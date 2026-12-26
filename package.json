@@ -1,0 +1,22 @@
+{
+  "name": "sunset-range",
+  "version": "0.1.0",
+  "description": "暮野牛场 · Sunset Range — 牧场与夜间汉堡店模拟",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "test:browser": "node test/browser.js",
+    "db:inspect": "node server/inspect.js"
+  },
+  "dependencies": {
+    "mysql2": "3.27.0",
+    "three": "0.180.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {"playwright":"1.65.2"}
+}
