@@ -26,7 +26,7 @@ export function herdPlan(s){
   ['早晨巡栏',checked===n?'已检查 '+n+' 头，今晚生病风险降低':'查看病弱牛、孕牛与新生幼犊',checked===n,
    b('all/check',checked===n?'已巡检':'巡检全群','ClipboardCheck','slim'+(!step?' prime':''),checked===n)],
   ['放牧或舍饲','饲喂 '+pair(fed,n)+'　饮足 '+pair(wet,n),fed===n&&wet===n,action],
-  ['归栏护理',care.length?care.length+' 头需要照料':s.barn<43?'牛舍需要清扫':'可刷毛、检查体况和预估肉质',!care.length&&s.barn>=43,
+  ['归栏护理',care.length?care.length+' 头需要照料':s.barn<43?'牛舍需要清扫':step<2?'全群吃饱喝足后，复查清洁与健康':'体况平稳，可刷毛或查看肉质',step===3,
    care.length||s.barn>=43?b('feedDesk','查看牛只','HandHeart','slim'):b('go/barn','去清扫','Brush','slim')],
   ['备肉开店','健康成牛可签出栏合同，两天后到冷库。',false,b('go/start','看菜单','Sunset','slim'+(step===3?' prime':''))]
  ];
@@ -54,13 +54,19 @@ export function advice(c,s){
  if(c.calm<42)notes.push('有些紧张，刷毛或散步可放松');
  return notes.join('。')||'状态平稳，可查看体重、油花和风味变化。';
 }
+function canSplit(p){
+ if(p.herd.length<2)return false;
+ const seats=p.riders.flatMap((r,i)=>r?[i]:[]);
+ const sizes=seats.map(i=>p.herd.filter(v=>v.leader===i).length);
+ return Math.max(...sizes)-Math.min(...sizes)>1;
+}
 const stations={west:'Leaf',east:'Wheat',spring:'Droplets',gate:'Fence'};
 const pinCoords={west:[-10.4,-3.6],east:[3.65,-8.8],spring:[10.3,3.1],gate:[-3.9,8.3]};
 export function trailScreen(s,net,close){
  const seat=net?.seat||0,host=!seat;
  const loc=Object.entries(grounds);
  const actions=b('whistle','短哨','Volume2','glass')+b('waitHerd','<span id="waitLabel">停队</span>','Hand','glass')+
-   (net?b('roundUp','集群','Users','glass'):'')+(host?b('stable','清点归栏','CheckCheck','prime'):'');
+   (net?b('roundUp','<span id="groupLabel">集群</span>','Users','glass'):'')+(host?b('stable','清点归栏','CheckCheck','prime'):'');
  return `<section class="trail-screen">
   <div class="trail-status glass"><div class="trail-day">${ico('Fence',24)}<span>放牧中 <b id="trTime"></b></span></div>
    <div id="trCounts">${['采食','饮足','入栏'].map((label,i)=>'<span>'+label+' <b id="trNum'+i+'"></b></span>').join('')}</div>
@@ -87,7 +93,11 @@ function suggest(s,seat){
  const at=key=>near(me,grounds[key]);
  const urgent=mine.find(v=>v.missed);
  if(urgent)return ['whistle',s.herd.find(c=>c.id===urgent.id).name+' 掉队了，吹短哨召回'];
- if(!r.total)return ['','队友正在领牛，点「集群」可接手全群'];
+ if(!r.total){
+  if(seat===0&&all.inside===all.total&&all.ate===all.total&&all.drank===all.total)return ['stable','全群到齐，点「清点归栏」完成放牧'];
+  if(canSplit(p))return ['splitHerd','队友正在领牛，点「分队」可重新分工'];
+  return ['','牛比领队少，点「集群」可接手带牛'];
+ }
  if(me.rest)return ['waitHerd','牛群停下了，点「跟上」或选个目的地'];
  const east=s.grass[0],west=s.grass[1],stock=Math.min(...mine.filter(v=>!v.ate).map(v=>forage(s.herd.find(c=>c.id===v.id))));
  const food=r.ate<r.total,water=r.drank<r.total;
@@ -117,6 +127,13 @@ export function trailFrame(s,stage,net,close){
  const [key,msg]=suggest(s,me),mine=herdReport(s,me);
  set('trAdvice',(net?'我带 '+mine.total+' 头　·　':'')+msg);
  set('waitLabel',r.rest?'跟上':'停队');
+ const group=el('groupLabel');
+ if(group){
+  const split=canSplit(p),btn=group.closest('button');
+  btn.hidden=p.riders.filter(Boolean).length<=1;
+  btn.dataset.c=split?'splitHerd':'roundUp';
+  set('groupLabel',split?'分队':'集群');
+ }
  const active=key in grounds?'way/'+key:key;
  for(const item of document.querySelectorAll('.trail-dock button'))item.classList.toggle('now',item.dataset.c===active);
  for(const [i,count] of [all.ate,all.drank,all.inside].entries()){
@@ -191,9 +208,10 @@ export function trailClick(app,op,id){
  if(op==='trailView'){app.closeTrail=!app.closeTrail;return}
  if(op==='abandonTrail')return app.confirm('提前收队？','牛群会被带回，已经吃掉的草不会恢复。未吃饱、喝足的牛可在围场补给。',()=>app.do({op}),'结束放牧');
  if(op==='stable'){
+  if(app.net?.seat)return app.toast('全群回到木门后，由房主清点归栏');
   const r=herdReport(s);
   if(r.inside===r.total&&(r.ate<r.total||r.drank<r.total))
    return app.confirm('还没吃饱喝足','采食 '+pair(r.ate,r.total)+'，饮足 '+pair(r.drank,r.total)+'。现在收队后今天不能再次放牧。',()=>app.do({op}),'确认归栏');
  }
- if(['whistle','roundUp','waitHerd','stable'].includes(op))return app.do({op});
+ if(['whistle','roundUp','splitHerd','waitHerd','stable'].includes(op))return app.do({op});
 }

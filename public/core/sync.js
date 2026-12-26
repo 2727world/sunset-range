@@ -27,7 +27,7 @@ export function sample(m){
   msg.hobs=k.pans.map(v=>access(v,panKeys));
   msg.plate=k.stack.map(v=>v.type==='meat'?access(v,panKeys):null);
  }else if(p){
-  msg.trip={time:p.time,used:p.used,fed:s.today.fed,grass:s.grass,herd:p.herd.map(v=>access(v,oxKeys)),
+  msg.trip={trail:m.players.map(p=>p?.work.trail??null),time:p.time,used:p.used,fed:s.today.fed,grass:s.grass,herd:p.herd.map(v=>access(v,oxKeys)),
    farm:s.herd.map(c=>access(c,cowKeys)),riders:p.riders.map(v=>access(v,riderKeys))};
  }else if(s.state==='ranch')msg.poses=m.players.map(p=>p?.pose??null);
  return msg;
@@ -45,6 +45,7 @@ export function applySample(prev,msg){
      pans:zip(k.pans,panKeys,msg.hobs),
      stack:k.stack.map((v,i)=>v.type==='meat'?merge(v,panKeys,msg.plate[i]):v)};
    }else if(p){
+    v.players=v.players.map((q,i)=>q?{...q,work:{...q.work,trail:d.trail[i]}}:null);
     s.grass=d.grass;s.today={...s.today,fed:d.fed};
     s.herd=zip(s.herd,cowKeys,d.farm);
     s.outing={...p,time:d.time,used:d.used,herd:zip(p.herd,oxKeys,d.herd),riders:zip(p.riders,riderKeys,d.riders)};

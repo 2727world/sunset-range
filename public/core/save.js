@@ -1,4 +1,4 @@
-import {validOuting} from './pasture.js';
+import {validOuting,releaseHerd} from './pasture.js';
 import {cuts,sizes,hotSides,isDrink,upgradeKitchen} from './sides.js';
 import {isSave} from './life.js';
 import {breeds,weatherTable,styles,people,pantry,rations,has,section} from './catalog.js';
@@ -91,6 +91,11 @@ export function validSave(s){
 export function resumeSave(s){
  if(s?.v===1&&record(s.stock)){
   for(const id of ['orange','tea'])if(!Object.hasOwn(s.stock,id))s.stock[id]=6;
+  // A personal save can resume only one leader. Return any companions'
+  // animals to the player without discarding their progress on the trail.
+  if(s.outing&&validSave(s)){
+   for(let i=1;i<s.outing.riders.length;i++)if(s.outing.riders[i])releaseHerd(s,i,0);
+  }
   if(record(s.k)){
    if(s.k.fryer==null||record(s.k.fryer))upgradeKitchen(s.k);
    if(record(s.k.cup))s.k.cup.running=false;

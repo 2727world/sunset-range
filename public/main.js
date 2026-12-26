@@ -7,7 +7,7 @@ import {sendPose,crewNames,receiveTeam} from './ui/team.js';
 import {platform} from '#platform';
 import {Sound} from './audio.js';
 import {home,guide,loading,pause,settings,accountBox} from './ui/home.js';
-import {fieldScreen,updateField,mapPanel,agenda,brushScreen} from './ui/field.js';
+import {fieldScreen,updateField,mapPanel,updateGoal,brushScreen} from './ui/field.js';
 import {panel,ranchState,ranchInput,ranchCommand,report,refreshGrind} from './ui/ranch.js';
 import {counter,review,cutScreen,counterFrame,kitchenState,firstStation,kitchenCommand} from './ui/counter.js';
 import {meet,lobby,waiting,teamBoard} from './ui/session.js';
@@ -188,7 +188,7 @@ class RangeApp{
   }else{
     this.scene='field';this.showStage(true);
     hud.innerHTML=fieldScreen(s,this.world,this.prefs,this.net);
-    this.goalId=agenda(s)[0];updateField(s,this.world);
+    updateField(s,this.world);
     if(this.hintUntil<performance.now())$('introHint').hidden=true;
   }
   this.stage?.resize();
@@ -246,7 +246,7 @@ class RangeApp{
      if(world.routeEvent==='park'){this.do({op:'finishHaul'});return}
     }
     if(now>=this.nextUI&&this.scene==='field'){
-      if(this.goalId!==agenda(s)[0])this.draw();
+      updateGoal(s);
       updateField(s,world,!this.overlay);
       if(this.net)crewNames(world,this.net);
       if($('introHint'))$('introHint').hidden=now>this.hintUntil||world.driving||!!this.overlay;
@@ -301,6 +301,7 @@ class RangeApp{
    if(done){
     this.do({op:'cow',task:'brush',tag:this.ranch.cow},'刷毛完成，亲手护理增加了信任与心情');
     this.audio.fx('groom');
+    if(this.net)this.draw();
    }else this.draw();
    this.open('ranch');
  }
@@ -346,7 +347,7 @@ class RangeApp{
     if(a.op==='cow'&&a.task==='rename')this.ranch.animal='detail';
     if(a.op==='contract'||a.op==='buy')this.ranch.animal='care';
     this.connection?.send(a);
-    if(!['lead','whistle','roundUp','turnout','stable'].includes(a.op))this.audio.fx(a.task||a.op);
+    if(!['lead','whistle','roundUp','splitHerd','turnout','stable'].includes(a.op))this.audio.fx(a.task||a.op);
     return;
   }
   if(!this.s||this.mode!=='play')return;

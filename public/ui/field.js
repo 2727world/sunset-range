@@ -27,6 +27,16 @@ export function agenda(s){
  if(volume(s)<580)return [s.cuts.length?'prep':'cold',s.cuts.length?'准备新鲜绞肉':'采购原料','可售肉馅 '+volume(s)+' g'];
  return ['start','准备晚间营业','食材已备好，可以直接到傍晚'];
 }
+// A teammate's actions can change the objective during a walk. Keep the
+// joystick and held keys alive by only updating this button's contents.
+export function updateGoal(s){
+ const button=document.querySelector('.field-screen .goal');if(!button)return;
+ const [place,name,desc]=agenda(s),cmd='go/'+place;
+ if(button.dataset.c!==cmd){
+  button.dataset.c=cmd;button.firstElementChild.innerHTML=ico(locations[place][1],20);
+ }
+ set('goalTitle',name);set('goalDetail',desc);
+}
 export function fieldScreen(s,world,prefs,net){
  const w=weatherTable[s.weather],date=dateOf(s.day);
  const [place,objective,desc]=agenda(s);
@@ -37,7 +47,7 @@ export function fieldScreen(s,world,prefs,net){
     ${ib('guide','BookOpen','经营手册 · H','glass help')}${net?teamButton(net):ib('pause','Menu','暂停 · Esc','glass')}</div>
   </div>
   <div id="crewBar">${net?teamStrip(net):''}</div><div id="partnerTags"></div>
-  <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b>${objective}</b><small>${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
+  <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${objective}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
   ${s.today.route?'<button class="haul glass" data-c="interact"><span id="turn">'+ico('ArrowRight',26)+'</span><span><b id="waypoint"></b><small id="metres"></small></span></button>':''}
   <div id="markers"></div><div id="reticle"></div><div id="context"></div>
   <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}</div>

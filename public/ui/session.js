@@ -69,7 +69,8 @@ export function teamBoard(net){
 export function contributions(net){
  const r=net.result;if(!r)return '';
  return title('今日分工','共 '+r.members.length+' 人 · '+duration(r.seconds))+
-   '<div class="contrib">'+r.members.map(p=>`<div><i style="background:${colors[p.seat]}"></i><b>${esc(p.name)}${p.seat===net.seat?' · 我':''}</b><small>照料 ${p.work.care}　煎肉 ${p.work.grill}　配餐 ${p.work.sides}　合盖 ${p.work.plated}</small></div>`).join('')+'</div>';
+   '<div class="contrib">'+r.members.map(p=>`<div><i style="background:${colors[p.seat]}"></i><b>${esc(p.name)}${p.seat===net.seat?' · 我':''}</b><small>放牧 ${p.work.trail}　照料 ${p.work.care}　煎肉 ${p.work.grill}　配餐 ${p.work.sides}　合盖 ${p.work.plated}</small></div>`).join('')+'</div>'+
+   (r.members.some(p=>p.work.trail)?'<small>放牧按牛只完成采食、饮水的次数计入当时的领队。</small>':'');
 }
 export function teamButton(net){
  return b('team','<span id="crewLabel">'+staff(net)+' 人协作</span>','Users','clear crew-button',false,'查看队友和分工');

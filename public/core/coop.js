@@ -1,7 +1,7 @@
 import {action,createSave,tick} from './life.js';
 import {idName,one,has} from './catalog.js';
 import {hotSides,isDrink,sideOps,sideRequests} from './sides.js';
-import {releaseHerd} from './pasture.js';
+import {releaseHerd,trailWords} from './pasture.js';
 import {validSave,scalarTree} from './save.js';
 
 // Shared rules for the independent WebSocket server and the VibeHub host.
@@ -16,12 +16,12 @@ export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
 const hostOnly=new Set(['open','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','contract','sellCut','advance']);
-const ranchOps=new Set(['turnout','lead','whistle','roundUp','waitHerd','stable','abandonTrail','cow','chore','buy','contract','source','stock','upgrade',
+const ranchOps=new Set([...trailWords,'cow','chore','buy','contract','source','stock','upgrade',
  'grind','saveRecipe','aging','sellCut','feature','menu','price','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
 export const continuous=a=>a?.op==='pose'||a?.op==='lead'&&a.move===true;
-const tally=()=>({care:0,grill:0,sides:0,plated:0});
+const tally=()=>({trail:0,care:0,grill:0,sides:0,plated:0});
 const crew=m=>m.players.flatMap((p,i)=>p?[i]:[]);
 export function newRoom(seed=Date.now()>>>0){
  return {seed:seed>>>0,phase:'lobby',countdown:3,seq:0,revision:0,players:Array(seats).fill(null),
@@ -89,6 +89,7 @@ function guard(s,a){
   if(op==='menu')return s.menu.join(',');
   if(op==='aging')return String(s.cuts.find(c=>c.id===a.id)?.aging);
   if(['stock','source','buy','chore','grind','upgrade','contract','sellCut'].includes(op))return [s.money,s.serial,s.nextTag,s.stock[a.id],s.feedStock,s.waterTank,s.barn,s.hygiene].join(',');
+  if(op==='splitHerd'||op==='roundUp')return s.outing?.herd.map(v=>v.leader).join(',')??'';
   if(op==='waitHerd')return String(s.outing?.riders[a.seat]?.rest);
   return '';
  }
@@ -197,7 +198,15 @@ export function advance(m,seconds){
  }
  if(m.phase!=='playing'||m.game.review||m.game.state==='report')return;
  const s=m.game,was=scope(s);
+ // Record a feed and a drink once, for the player leading at that moment.
+ // Gathering, trading animals and returning cannot re-earn a completed task.
+ const herd=s.outing?.herd,done=v=>Number(v.ate)+Number(v.drank);
+ const before=herd?.map(done);
  m.seconds+=seconds;tick(s,seconds);
+ if(herd)for(let j=0;j<herd.length;j++){
+  const v=herd[j];
+  m.players[v.leader].work.trail+=done(v)-before[j];
+ }
  if(!s.k?.cup?.running)m.tap=null;
  if(was!==scope(s))touch(m);else m.seq++;
 }

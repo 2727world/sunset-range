@@ -13,6 +13,7 @@
 .h-trip .btn.clear{padding:2px 0;min-height:24px;font-size:.8rem}
 .animal-advice{font-size:.84rem;color:#685736;margin:0 0 10px;display:flex;align-items:center;gap:6px}
 .animal-advice .ic{flex:none}
+#game:has(.trail-screen) #toast{top:calc(var(--top) + 80px);bottom:auto;padding:7px 16px}
 .trail-screen{position:absolute;inset:0;background:linear-gradient(180deg,#231b183d,transparent 18%,transparent 72%,#24180e70)}
 #stage:has(+ #hud .trail-screen) #view{cursor:crosshair}
 .trail-status,.trail-tools,.trail-dock,.trail-pins>*{position:absolute}

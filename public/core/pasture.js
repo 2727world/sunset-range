@@ -11,7 +11,7 @@ export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const near=(v,site)=>Math.hypot(v.x-site.x,v.z-site.z)<=site.r;
 export const forage=c=>c.fed?1.2:c.age<6?3.3:6.2;
-export const trailWords=new Set(['turnout','lead','whistle','waitHerd','roundUp','stable','abandonTrail']);
+export const trailWords=new Set(['turnout','lead','whistle','waitHerd','roundUp','splitHerd','stable','abandonTrail']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 function start(s,seats){
@@ -73,6 +73,20 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    rider.tx=a.x;rider.tz=a.z;rider.pace=Number(a.run===true);rider.rest=false;
    return '';
   }
+  case 'splitHerd':{
+   const team=p.riders.flatMap((r,i)=>r?[i]:[]);
+   if(team.length<2||p.herd.length<2)return '至少需要两位领队、两头牛才能分队';
+   if(p.herd.every((v,j)=>v.leader===team[j%team.length]))return '大家已经分好队了';
+   // Re-assignment changes ownership only. Eating, drinking and pasture use are never reset.
+   p.herd.forEach((v,j)=>{
+    v.leader=team[j%team.length];v.missed=false;v.waiting=false;
+   });
+   for(const id of team){
+    const r=p.riders[id];r.rest=false;r.call=p.time;
+   }
+   p.called++;
+   return '';
+  }
   case 'roundUp':
   case 'whistle':{
    if(p.time-rider.call<1.15)return '先让它们跟上来';
@@ -92,7 +106,9 @@ export function trailCommand(s,a,seat=0,seats=[0]){
 export function releaseHerd(s,seat,backup){
  const p=s?.outing;if(!p||!p.riders[backup])return;
  p.riders[seat]=null;
- for(const v of p.herd)if(v.leader===seat)v.leader=backup;
+ for(const v of p.herd)if(v.leader===seat){
+  v.leader=backup;v.missed=v.waiting=false;
+ }
 }
 function stride(v,dx,dz,max,dt){
  dx=clamp(v.x+dx,-13.5,13.5)-v.x;dz=clamp(v.z+dz,-10.9,10.9)-v.z;

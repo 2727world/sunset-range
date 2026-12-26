@@ -145,10 +145,14 @@ export function receiveTeam(app,v,code){
  }else if(app.scene==='field'&&change&&farmChanged(prev.game,s)){
   if(!s.herd.some(c=>c.id===app.ranch.cow))app.ranch.cow=s.herd[0].id;
   if(app.overlay==='ranch')refreshPanel(app);
-  if(!app.overlay)app.draw();
  }else if(app.scene==='brush'&&change&&!s.herd.some(c=>c.id===app.ranch.cow&&!c.brushed)){
   app.world.care.close();app.draw();app.toast('队友已照料这头牛');
  }else if(app.scene==='pasture'&&change){
-  if(prev.game.outing.called!==s.outing.called)app.audio.fx('whistle');
+  if(prev.game.outing.called!==s.outing.called){
+   const leaders=new Set(s.outing.herd.map(v=>v.leader));
+   const changed=s.outing.herd.some((v,i)=>v.leader!==prev.game.outing.herd[i]?.leader);
+   if(changed)app.toast(leaders.size===1?v.players[s.outing.herd[0].leader].name+' 正在带领全群':'已分好队，跟随你的是同色标记的牛');
+   app.audio.fx(changed?'roundUp':'whistle');
+  }
  }
 }

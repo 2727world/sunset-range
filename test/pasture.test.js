@@ -69,3 +69,13 @@ test('running in the rain can lose a calf. The whistle recovers it even at the b
  assert.equal(action(s,{op:'waitHerd'}),'');assert(s.outing.riders[0].rest);
  lead(s,'east');assert.equal(herdReport(s).ate,4);
 });
+
+test('personal imports return companions’ animals without losing grazing progress',()=>{
+ const s=createSave();start(s,[0,2,3]);lead(s,'west',3);
+ const r=readSave(JSON.stringify(s));
+ assert.equal(herdReport(r,0).total,4);assert.equal(herdReport(r).ate,1);
+ assert.equal(r.outing.riders.filter(Boolean).length,1);
+ assert(action(r,{op:'splitHerd'}));
+ lead(r,'east');lead(r,'spring');lead(r,'gate');assert.equal(action(r,{op:'stable'}),'');
+ assert(r.today.pasture.full);assert.equal(r.today.fed,4);
+});

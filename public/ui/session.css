@@ -104,6 +104,10 @@
 .contrib>div{display:flex;align-items:center;gap:8px;padding:6px 0}
 .contrib b{font-weight:500;min-width:0;flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:.92rem}
 .contrib small{font-size:.81rem}
+@media(max-width:380px){
+ .contrib>div{display:grid;grid-template-columns:auto 1fr;gap:2px 6px}
+ .contrib small{grid-column:2}
+}
 .crew-strip.glass{display:flex;justify-content:center;align-items:center;gap:12px;font-size:.83rem;padding:8px 12px}
 .crew-strip span{display:flex;align-items:center;gap:6px;color:#eedab9}
 .crew-strip b{color:white;font-weight:500;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:6.4em}

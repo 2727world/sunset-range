@@ -115,3 +115,28 @@ test('full sync, station events and independent samples survive packet loss, mal
  for(let i=0;i<150;i++)assert.ok(validCode(roomId()));
  for(const id of ['123456','<HTML>','FOOBAR','A'.repeat(45),''])assert.equal(validCode(id),false);
 });
+
+test('the leader at each meal and drink gets credit once, even after gathering and splitting again',()=>{
+ const m=begin(),s=m.game,score=()=>m.players.map(p=>p.work.trail);
+ const go=(i,k)=>perform(m,i,'lead',{x:grounds[k].x,z:grounds[k].z});
+ perform(m,0,'turnout');
+ go(0,'west');go(1,'east');go(2,'spring');
+ let v=json(view(m,0));advance(m,18);
+ assert.deepEqual(score(),[1,1,1,0]);
+ v=applySample(v,json(sample(m)));
+ assert.deepEqual(v.players.map(p=>p.work.trail),score());
+ const stale=payload(m,1,'roundUp');
+ perform(m,3,'roundUp');assert(command(m,1,stale));
+ assert.equal(herdReport(s,3).total,4);
+ go(3,'east');advance(m,22);assert.deepEqual(score(),[1,1,1,2]);
+ perform(m,2,'splitHerd');
+ assert(doIt(m,3,'splitHerd'));
+ assert.deepEqual(s.outing.herd.map(c=>c.leader),[0,1,2,3]);
+ for(const i of [0,1,2,3])go(i,'spring');
+ advance(m,25);assert.deepEqual(score(),[2,2,1,3]);assert.equal(s.today.fed,4);
+ for(const i of [0,1,2,3])go(i,'gate');
+ advance(m,19);perform(m,0,'stable');perform(m,0,'sleep');
+ assert.equal(m.result.members.reduce((n,p)=>n+p.work.trail,0),8);
+ assert.deepEqual(m.result.members.map(p=>p.work.trail),score());
+ assert(isView(view(m,2)));perform(m,0,'morning');assert.deepEqual(score(),[0,0,0,0]);
+});
