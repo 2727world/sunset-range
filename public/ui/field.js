@@ -125,3 +125,9 @@ export function mapPanel(s,world){
  ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}</div></div>
  ${tip('<b>'+event.title+'</b>　'+event.text,'Sunrise')}`,{cls:'atlas'});
 }
+
+export function brushScreen(cow){
+ return '<div class="care-screen"><div class="glass care-header">'+ico('Brush',22)+'<div><b>'+esc(cow.name)+'　·　亲手刷毛</b><small>按住并沿牛身往返拖动，清理三处被毛。</small></div></div>'+
+  '<div class="glass care-zones">'+['肩部','背腹','后胯'].map((v,i)=>'<div><span>'+v+'</span><b id="zone'+i+'">0%</b></div>').join('')+'</div>'+
+  ib('stopBrush','X','结束刷毛','glass care-exit')+'</div>';
+}

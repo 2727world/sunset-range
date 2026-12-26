@@ -28,6 +28,7 @@ export function bindInput(app){
    e.preventDefault();
    if(e.repeat)return;
    if(app.overlay)dispatch('back');
+   else if(app.scene==='brush')dispatch('stopBrush');
    else if(app.scene==='counter'&&app.station.inspect>=0)dispatch('backZoom');
    else if(app.mode==='net'&&['judged','counter'].includes(app.scene))dispatch('end');
    else if(app.mode==='net')dispatch('leave');
@@ -64,6 +65,11 @@ export function bindInput(app){
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,move:0};
  });
  canvas.addEventListener('pointermove',e=>{
+  if(app.scene==='brush'&&active()){
+   const rect=canvas.getBoundingClientRect();
+   app.brush(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height,!!drag&&drag.id===e.pointerId);
+   return;
+  }
   if(!active()||!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.x=e.clientX;drag.y=e.clientY;drag.move+=Math.abs(dx)+Math.abs(dy);
@@ -74,6 +80,7 @@ export function bindInput(app){
  canvas.addEventListener('pointerup',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const click=drag.move<7;drag=null;
+  if(app.scene==='brush'){app.world.care.last=null;return}
   if(!click||!active())return;
   const r=canvas.getBoundingClientRect();
   const nx=2*(e.clientX-r.left)/r.width-1,ny=1-2*(e.clientY-r.top)/r.height;

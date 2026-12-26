@@ -74,7 +74,7 @@ function cowAction(s,a){
    count++;
  }
  if(!count)return err;
- work(s,({gate:3,water:4,groom:9,walk:13,feed:8,vet:30,mate:25,rename:0}[a.task]??6)*count,1.55);
+ work(s,({gate:3,water:4,groom:9,brush:9,walk:13,feed:8,vet:30,mate:25,rename:0}[a.task]??6)*count,1.55);
  if(a.tag==='all')log(s,'本次照料 '+count+' / '+animals.length+' 头。');
  return '';
 }

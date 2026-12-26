@@ -54,9 +54,10 @@ export function tend(s,c,action,val) {
       if(c.water>89)return '水量充足';
       if(!s.waterTank)return '水罐空了，请先到风车井补水';
       c.water=100;s.waterTank--;break;
-    case 'groom':
+    case 'brush':case 'groom':
       if(c.brushed)return '今天刷过毛了';
-      c.clean=100;c.calm=clamp(c.calm+13);c.trust=clamp(c.trust+12);c.brushed=true;break;
+      c.clean=100;c.calm=clamp(c.calm+13);c.trust=clamp(c.trust+(action==='brush'?19:12));c.brushed=true;
+      if(action==='brush')c.calm=clamp(c.calm+5);break;
     case 'walk':
       if(c.walked)return '今天已经散过步';
       c.walked=true;c.calm=clamp(c.calm+15);c.trust=clamp(c.trust+6);c.food=clamp(c.food-6);break;

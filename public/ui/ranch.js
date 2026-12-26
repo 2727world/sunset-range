@@ -44,7 +44,7 @@ function cattlePanel(s,u){
     '<div class="ration">'+vals(rations).map(r=>cowRation(r,u.ration)).join('')+'</div>'+
     '<p class="caption">'+ration.info+' · 本头用料 '+feedCost(cow,ration)+' 份</p>'+
     bar(b('tend/feed',cow.fed?'已喂食':'喂这头','Wheat','prime',cow.fed),b('tend/water',cow.water>89?'已补水':'补水','Droplets','prime',cow.water>89))+
-    bar(b('tend/groom',cow.brushed?'已刷毛':'刷毛','Brush','',cow.brushed),b('tend/walk',cow.walked?'已散步':'散步','Footprints','',cow.walked),
+    bar(b('handBrush',cow.brushed?'已刷毛':'亲手刷毛','Brush','',cow.brushed),b('tend/walk',cow.walked?'已散步':'散步','Footprints','',cow.walked),
       b('tend/gate','换围场','Fence'))+
     title('整群照料',s.herd.length+' / '+capacity(s)+' 头')+
     bar(b('all/feed','喂全群 '+fed+'/'+s.herd.length,'Wheat','',fed===s.herd.length),b('all/water','全群补水 '+wet+'/'+s.herd.length,'Droplets','',wet===s.herd.length))+
@@ -254,6 +254,7 @@ export function ranchCommand(app,op,id){
   case 'animalTab':u.animal=id;break;
   case 'ration':u.ration=id;break;
   case 'rename':return task('rename',u.cow,document.getElementById('cowName').value);
+  case 'handBrush':return app.startBrush();
   case 'tend':return task(id,u.cow,id==='feed'?u.ration:id==='mate'?u.sire:undefined);
   case 'all':return task(id,'all',u.ration);
   case 'contract':{

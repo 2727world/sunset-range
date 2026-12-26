@@ -1,3 +1,4 @@
+import {Grooming,coat} from './care.js';
 import * as T from 'three';
 import {buildHaul} from './haul.js';
 import {haulStep} from '../core/route.js';
@@ -115,7 +116,7 @@ export class Range {
    blob(this.truck,0,.016,0,3.98,7.42,.88);
    this.haul=buildHaul(this.scene,this.truck);this.haul.update(null,0);
    this.wheels=['FL','FR','BL','BR'].map(n=>this.truck.getObjectByName('Wheel'+n));
-   this.guests=[];this.cows=new Map();this.person=new T.Vector3();
+   this.care=new Grooming(this.scene);this.guests=[];this.cows=new Map();this.person=new T.Vector3();
    this.view=1;this.yaw=0;this.pitch=-.09;this.wheel=0;this.speed=0;this.driving=false;
    this.breathe=0;this.clock=0;this.target=new T.Vector3();this.screen=new T.Vector3();this.sunset=-1;this.quality='high';
    this.travel('herd');
@@ -165,7 +166,7 @@ export class Range {
    for(const [id,h] of this.cows){
      const c=s.herd.find(c=>c.id===id);
      if(!c||c.breed!==h.breed||Math.abs(c.kg-h.kg)>14||c.sex!==h.sex||Math.floor(c.age/4)!==h.age){
-       h.ox.removeFromParent();this.cows.delete(id);
+       h.ox.removeFromParent();h.disposeHide?.();this.cows.delete(id);
      }
    }
    for(const c of s.herd){
@@ -173,7 +174,7 @@ export class Range {
      const key=[s.seed,c.id,c.field,j].join('-');
      let cow=this.cows.get(c.id);
      if(!cow){
-       cow=makeCow(this.assets.cattle,c);
+       cow=makeCow(this.assets.cattle,c);coat(cow);
        Object.assign(cow,{breed:c.breed,kg:c.kg,sex:c.sex,age:Math.floor(c.age/4)});
        this.cows.set(c.id,cow);this.scene.add(cow.ox);
      }
@@ -184,7 +185,8 @@ export class Range {
        cow.home=[(c.field===0?-18.91:-29.55)+u*2.63+(j>8?.82:0),.182+v*2.37];
        cow.ox.position.set(cow.home[0],.008,cow.home[1]);cow.ox.rotation.y=c.field?.24:.72;
      }
-     cow.c=c;
+     cow.c=c;cow.ox.visible=true;
+     if(cow.coatU)cow.coatU.dust.value=clamp((100-c.clean)/60,0,.9);
    }
  }
  syncPeople(s){

@@ -5,7 +5,7 @@ import {validCode,isView} from './core/duel.js';
 import {platform} from '#platform';
 import {Sound} from './audio.js';
 import {home,guide,loading,pause,settings,accountBox} from './ui/home.js';
-import {fieldScreen,updateField,mapPanel,agenda} from './ui/field.js';
+import {fieldScreen,updateField,mapPanel,agenda,brushScreen} from './ui/field.js';
 import {panel,ranchState,ranchInput,ranchCommand,report,refreshGrind} from './ui/ranch.js';
 import {counter,review,counterFrame,kitchenState,firstStation,kitchenCommand} from './ui/counter.js';
 import {meet,lobby,waiting,results} from './ui/session.js';
@@ -131,6 +131,7 @@ class RangeApp{
   if(this.mode==='loading')return;
   try{
    await this.ensureStage();
+   this.world.care.close();
    if(fresh||!this.s)this.s=createSave();
    this.ranch=ranchState();this.station=kitchenState();this.net=null;
    this.mode='play';this.nextSave=performance.now()+9000;
@@ -147,6 +148,7 @@ class RangeApp{
   this.fatalText='请确认浏览器已开启 WebGL 2 和硬件加速，并检查网络连接。切换省电画质后可以重试。';this.open('fatal');
  }
  home(){
+  this.world?.care.close();
   if(this.mode==='play')this.store(true);
   this.disconnect();this.audio.muteAmbience();this.clearModal();this.mode='home';
   this.resetKeys();this.draw();
@@ -206,7 +208,7 @@ class RangeApp{
    const s=this.game;
    if(!s||this.scene==='room'||this.scene==='report'||this.scene==='judged')return;
    const dt=Math.min(.08,raw),world=this.world;
-   if(this.mode==='play'&&!this.paused){
+   if(this.mode==='play'&&!this.paused&&this.scene!=='brush'){
     const prior=!!s.review;tick(s,Math.min(raw,.35));
     if(!prior&&s.review){this.store(true);this.draw();return}
     if(now>this.nextSave){this.nextSave=now+12000;this.store(true)}
@@ -255,6 +257,31 @@ class RangeApp{
    }
    this.frames=null;
   }
+ }
+ startBrush(){
+   const cow=this.world.cows.get(this.ranch.cow);
+   if(!cow||cow.c.brushed)return;
+   this.clearModal();this.scene='brush';this.world.care.start(cow);
+   $('hud').innerHTML=brushScreen(cow.c);
+ }
+ brush(x,y,pressed){
+   if(this.scene!=='brush'||this.overlay)return;
+   const care=this.world.care,progress=care.touch(this.world.camera,x,y,pressed);
+   if(!progress)return;
+   const t=performance.now();
+   if(care.sweep>0&&(!this.lastBrush||t-this.lastBrush>161)){
+    this.audio.burst(2810,530,.215,.104,'noise');this.lastBrush=t;
+   }
+   progress.forEach((p,i)=>set('zone'+i,p===1?'完成':Math.floor(p*100)+'%'));
+   if(progress.every(p=>p>=1))this.stopBrush(true);
+ }
+ stopBrush(done=false){
+   this.world.care.close();this.scene='field';
+   if(done){
+    this.do({op:'cow',task:'brush',tag:this.ranch.cow},'刷毛完成，亲手护理增加了信任与心情');
+    this.audio.fx('groom');
+   }else this.draw();
+   this.open('ranch');
  }
  go(id,stay=false){
   this.clearModal();this.hintUntil=0;
@@ -390,6 +417,7 @@ class RangeApp{
    const ready=this.net.players[this.net.seat]?.ready;
    this.connection?.send({op:'ready',value:!ready});return;
   }
+  if(op==='stopBrush')return this.stopBrush();
   if(op==='closePanel'){this.clearModal();return}
   if(this.mode==='play'&&this.s.today.route&&['go','map','cowSelect'].includes(op))return this.toast('送货途中，按 E 可以取消委托');
   if(op==='map'){this.clearModal();this.open('map');return}

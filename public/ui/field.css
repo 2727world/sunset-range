@@ -199,3 +199,13 @@
 .driver .btn{margin-left:5px}.on-route #introHint{display:none}
 @media(max-width:840px){.haul.glass{top:calc(var(--top) + 64px);min-width:auto;font-size:13px;padding:8px 16px}.on-route #context{bottom:calc(var(--bottom) + 64px)}}
 @media(max-height:500px){.haul.glass{top:var(--top);min-width:auto;font-size:12px;padding:6px 11px}.on-route .wallet{display:none}}
+
+.care-header,.care-zones,.care-exit{position:absolute}
+.care-header{top:var(--top);left:var(--left);padding:11px 18px}
+.care-exit{right:var(--right);top:var(--top)}
+.care-header small{color:#f3d7a8;margin-top:2px}
+.care-zones{bottom:calc(var(--bottom) + 13px);left:50%;transform:translateX(-50%);padding:13px 22px;gap:24px}
+.care-zones>div{display:flex;align-items:center;gap:11px;white-space:nowrap}
+.care-zones b{font:400 1.1rem var(--mono),var(--ch);color:var(--gold);min-width:3em}
+#stage:has(+ #hud .care-screen) #view{cursor:crosshair}
+@media(max-width:600px){.care-header{max-width:75%;padding:10px 12px}.care-zones{gap:12px;padding:12px 15px}.care-zones>div{gap:6px}}

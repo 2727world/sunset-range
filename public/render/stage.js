@@ -45,7 +45,8 @@ export class Stage{
   const w=this.world,cam=w.camera;
   w.step(s,dt,motion);
   let focus=0;
-  if(panel==='herd'&&innerWidth>740){
+  if(w.care.cow){focus=w.care.camera(w,dt,this.aspect)}
+  else if(panel==='herd'&&innerWidth>740){
    const cow=w.cows.get(cowId);
    if(cow){
     const {ox}=cow,p=ox.position;

@@ -56,3 +56,16 @@ test('every supplier ships cuts; new calves respect barn and reserved spaces',()
  assert(purchase(s,'brahman'));
  assert.equal(sum(cutBatch({grams:4901},1).parts),4901);
 });
+
+test('grooming by hand earns trust only once per day and resets at night',()=>{
+ const s=setup(),c=s.herd[0];
+ const before=c.trust;
+ assert.equal(tend(s,c,'brush'),'');
+ assert.equal(c.trust,before+19);assert.equal(c.clean,100);
+ assert(tend(s,c,'groom'));assert(tend(s,c,'brush'));
+ assert.equal(c.trust,before+19);
+ nightHerd(s,[]);s.day++;
+ const next=c.trust;
+ assert.equal(tend(s,c,'groom'),'');
+ assert.equal(c.trust,next+12);assert(tend(s,c,'brush'));
+});
