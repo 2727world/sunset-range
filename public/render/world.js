@@ -1,0 +1,316 @@
+import * as T from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {sky,earth,landscape,precipitation} from './valley.js';
+import {makeCow,makeHuman,loadWorld,blob,glow,tex} from './assets.js';
+import {clamp,roll,people} from '../core/catalog.js';
+
+const PI=Math.PI;
+export const sites={
+ barn:{label:'牛舍',at:[-22,-7],spot:[-21.7,-4.3],yaw:.06,target:1.54,reach:4.7},
+ herd:{label:'围场',at:[-17.51,.38],spot:[-14.4,2.52],yaw:.76,target:1.57,reach:5.9},
+ water:{label:'风车井',at:[-14.8,-3.76],spot:[-14.5,-1.96],yaw:.18,target:1.1,reach:3.2},
+ prep:{label:'绞肉台',at:[-3.11,-3.55],spot:[-3.12,-2.34],yaw:0,target:1.79,reach:2.25},
+ cold:{label:'冷库',at:[-5.45,-3.48],spot:[-5.33,-2.18],yaw:.04,target:1.77,reach:2.42},
+ start:{label:'餐厅',at:[0,-.33],spot:[.26,3.09],yaw:.064,target:1.51,reach:3.76},
+ cook:{label:'铁板',at:[0,-3.54],spot:[0,-2.44],yaw:0,target:1.49,reach:2.15},
+ sink:{label:'水槽',at:[3.17,-3.64],spot:[3.13,-2.34],yaw:0,target:1.58,reach:2.21},
+ house:{label:'木屋',at:[15,-5.8],spot:[15,-2],yaw:0,target:1.94,reach:4.37},
+ gas:{label:'油泵',at:[11.6,6.66],spot:[11.6,8.71],yaw:.02,target:2.13,reach:3.41},
+ road:{label:'公路',at:[2.24,8.22],spot:[1.28,12.2],yaw:.24,target:2.33,reach:4.25},
+ office:{label:'账房',at:[16.92,-8.11],spot:[15.73,-6.98],yaw:-.84,target:1.69,reach:2.07}
+};
+const walls=[
+ [-7.17,7.17,-4.94,-4.55],[-7.11,-6.79,-4.88,4.75],[6.77,7.18,-4.88,-3.15],[6.77,7.18,-1.51,4.75],
+ [-7.06,-1.12,4.61,4.98],[1.12,7.06,4.61,4.98],[-4.98,4.98,-1.69,-.42],
+ [-6.79,5.62,-4.61,-3.41],[-4.3,-1.875,-.43,.37],[1.875,4.3,-.43,.37],
+ [-6.83,-4.506,-.175,4.37],[4.506,6.83,-.175,4.37],[-28.32,-24,-7.51,-6.85],[-20,-15.77,-7.51,-6.85],[-28.19,-27.8,-15.89,-7.38],[-16.19,-15.87,-15.89,-7.38],
+ [-28.23,-15.7,-16,-15.64],[-27.89,-24.35,-14.6,-7.42],[-19.63,-15.87,-14.6,-7.42],[-24.58,-19.41,-14.9,-13.49],
+ [-34.04,-27.93,7.27,7.57],[-25.04,-17,7.27,7.57],[-14,-9.72,7.27,7.57],[-34.18,-33.84,-6,7.51],
+ [-34.09,-24,-5.91,-5.68],[-20,-9.71,-5.91,-5.68],[-9.93,-9.68,1.91,7.49],[-9.93,-9.68,-5.93,-.27],
+ [-22.15,-21.87,1.7,7.47],[-22.15,-21.87,-5.9,-1.11],[-33.9,-29,-5,-1.89],
+ [-32.96,-29.18,-16.39,-7.52],[-13.38,-10.11,-10.61,-7.59],
+ [-38,31,-18.2,-17.81],[-38.2,-37.81,-18.24,13.7],[29.79,30.22,-18.23,13.7],
+ [-38,-29.97,13.39,13.64],[-26,-16,13.39,13.64],[10,20,13.39,13.64],[23,30,13.39,13.64],
+ [11.29,14.02,-5.16,-4.81],[15.98,18.68,-5.16,-4.81],[11.42,11.78,-11,-4.91],[18.24,18.56,-11,-4.91],
+ [11.47,18.52,-11.2,-10.84],[12,14,-10,-7.37],[16.89,18.16,-8.87,-5.81],
+ [10.51,12.75,6.01,7.06],[-9.42,-7.85,9.79,10.3]
+];
+for(const x of [-26,-15])for(const z of [-3.756,5.97])walls.push([x-1.61,x+1.61,z-.45,z+.45]);
+export const blocked=(x,z,r=.28)=>walls.some(v=>x>=v[0]-r&&x<=v[1]+r&&z>=v[2]-r&&z<=v[3]+r);
+const height=(x,z)=>Math.abs(x)<7.58&&Math.abs(z)<5.55?.159:Math.abs(x-15)<3.7&&Math.abs(z+6.8)<4.18?.384:
+ Math.abs(x+22)<6.25&&Math.abs(z+11.46)<4.5?.136:Math.abs(z-23)<4?.025:.008;
+export function newRenderer(canvas,quality='high'){
+ const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:quality!=='low',powerPreference:'high-performance',preserveDrawingBuffer:false});
+ renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
+ renderer.shadowMap.enabled=quality!=='low';renderer.shadowMap.type=T.PCFSoftShadowMap;
+ renderer.setPixelRatio(1);
+ return renderer;
+}
+export function environment(renderer){
+ const pre=new T.PMREMGenerator(renderer),room=new RoomEnvironment();
+ const env=pre.fromScene(room,.035);pre.dispose();room.dispose();return env;
+}
+function sunRig(scene){
+ const sun=new T.DirectionalLight(0xfff0ca,3);
+ sun.castShadow=true;
+ const c=sun.shadow.camera;
+ c.near=1;c.far=125;c.left=c.bottom=-22;c.right=c.top=22;c.updateProjectionMatrix();
+ sun.shadow.mapSize.set(2048,2048);
+ sun.shadow.normalBias=.018;sun.shadow.bias=-.00019;sun.shadow.radius=2;
+ sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
+ const hemi=new T.HemisphereLight(0xb4d9ff,0x917153,1.28);
+ scene.add(sun,sun.target,hemi);
+ // Only four lights illuminate the room. Small bulbs use inexpensive camera-facing halos.
+ const hidden=[];
+ const point=(x,y,z,r,p,col)=>{
+   const l=new T.PointLight(col,p,r,1.74);l.position.set(x,y,z);scene.add(l);hidden.push(l);return l;
+ };
+ const bulbs=[];
+ for(const k of [-1,1]){
+  point(k*4.55,2.19,2.07,7,5.3,0xffb674);
+  for(const z of [.95,3.25])bulbs.push(glow(scene,k*5.63,2.386,z,1.42,1.31,0xff9e42,.32));
+ }
+ point(0,2.47,-2.41,8,10,0xfff1cd);
+ point(0,2.76,5.52,9,5,0xff9f56);
+ for(let i=-2;i<=2;i++)bulbs.push(glow(scene,i*1.85,2.362,-.85,1.112,1.17,0xffb363,.41));
+ for(let i=-4;i<=4;i++)bulbs.push(glow(scene,i*1.158,5.03,4.313,2.2,2.67,0xff913d,.27));
+ bulbs.push(glow(scene,-8.6,4.76,10.39,5.8,5.6,0xff5e25,.43));
+ for(const s of [-1,0,1])bulbs.push(glow(scene,-22+s*3.8,4.041,-6.235,1.66,1.44,0xffbf70,.4));
+ for(const s of [-1,1])bulbs.push(glow(scene,15+s*2.197,1.89,-4.608,3.82,3.42,0xff8f32,.48));
+ return {sun,hemi,hidden,bulbs};
+}
+function addContacts(scene){
+ blob(scene,0,.008,0,22,16,.87);
+ blob(scene,-22,.008,-11.4,18,13,.74);
+ blob(scene,15,.008,-8,13,12,.77);
+ blob(scene,0,.163,-1,14,3,.7);
+ for(const s of [-1,1]){
+   for(const z of [.95,3.25])blob(scene,s*5.67,.168,z,4,3.84,.87);
+   for(const x of [4.01,3.09,2.17])blob(scene,x*s,.169,.09,1.014,1.04,.62);
+ }
+ for(const x of [-15,-26])for(const z of [5.9,-3.8])blob(scene,x,.013,z,5.42,1.91,.74);
+}
+export class Range {
+ constructor(renderer,env,assets){
+   this.renderer=renderer;this.assets=assets;
+   this.scene=new T.Scene();this.scene.environment=env.texture;this.scene.environmentIntensity=.57;
+   this.scene.fog=new T.FogExp2(0xffecce,.0095);
+   this.camera=new T.PerspectiveCamera(63,1,.033,350);
+   this.camera.rotation.order='YXZ';
+   this.atm=sky(this.scene);this.ground=earth(this.scene,this.atm);
+   this.grass=landscape(this.scene,this.atm.U);
+   this.weather=precipitation(this.scene);
+   this.scene.add(assets.diner,assets.ranch);
+   this.rotor=assets.ranch.getObjectByName('Rotor');
+   addContacts(this.scene);
+   this.glowing=new Set();
+   this.scene.traverse(obj=>{if(obj.isMesh&&obj.material.userData?.glow)this.glowing.add(obj.material)});
+   this.lights=sunRig(this.scene);
+   this.player=makeHuman(assets.rancher,0,true);this.scene.add(this.player.root);
+   this.truck=assets.truck.clone();this.scene.add(this.truck);this.truck.position.set(6.77,.01,9.34);this.truck.rotation.y=-1.12;
+   blob(this.truck,0,.016,0,3.98,7.42,.88);
+   this.wheels=['FL','FR','BL','BR'].map(n=>this.truck.getObjectByName('Wheel'+n));
+   this.guests=[];this.cows=new Map();this.person=new T.Vector3();
+   this.view=1;this.yaw=0;this.pitch=-.09;this.wheel=0;this.speed=0;this.driving=false;
+   this.breathe=0;this.clock=0;this.target=new T.Vector3();this.screen=new T.Vector3();this.sunset=-1;this.quality='high';
+   this.travel('herd');
+ }
+ travel(key){
+  const loc=sites[key];if(!loc)return;
+  const [x,z]=loc.spot;
+  this.driving=false;this.speed=0;this.yaw=loc.yaw;this.pitch=['cold','prep','cook','sink'].includes(key)?-.18:-.086;
+  this.person.set(x,height(x,z),z);this.player.root.rotation.y=PI+this.yaw;
+  if(this.truck.position.distanceTo(this.person)<2.26)this.person.z+=2.55;
+  this.positionCamera(0);
+ }
+ ride(){
+  if(this.driving){
+    const t=this.truck;let exit;
+    for(const [x,z] of [[-1.66,-.41],[1.66,-.41],[0,-3.05],[0,3.1]]){
+      const p=new T.Vector3(x,0,z).applyAxisAngle(new T.Vector3(0,1,0),t.rotation.y).add(t.position);
+      if(!blocked(p.x,p.z)){exit=p;break}
+    }
+    if(!exit)return '两侧没有下车空间';
+    this.person.copy(exit);this.person.y=height(exit.x,exit.z);this.driving=false;this.speed=0;
+    this.yaw=t.rotation.y;return '';
+  }
+  if(this.truck.position.distanceTo(this.person)>4.1)return '先走到皮卡旁边';
+  this.driving=true;this.yaw=this.truck.rotation.y;this.pitch=-.09;this.speed=0;return '';
+ }
+ near(){
+   if(this.driving)return 'truck';
+   const x=this.person.x,z=this.person.z;
+   const vals=Object.entries(sites).map(([id,s])=>[id,Math.hypot(x-s.at[0],z-s.at[1]),s.reach]);
+   vals.push(['truck',this.truck.position.distanceTo(this.person),3.6]);
+   for(const [i,w] of this.cows)vals.push(['cow'+i,this.person.distanceTo(w.ox.position),2.28]);
+   return vals.filter(v=>v[1]<=v[2]).sort((a,b)=>(a[1]+(a[0]==='herd'?1.4:0))-(b[1]+(b[0]==='herd'?1.4:0)))[0]?.[0]??null;
+ }
+ look(x,y){
+   this.yaw-=x*.0037;this.pitch=clamp(this.pitch-y*.0033,-1.36,1.08);
+ }
+ syncHerd(s){
+   const count=[0,0];
+   for(const [id,h] of this.cows){
+     const c=s.herd.find(c=>c.id===id);
+     if(!c||c.breed!==h.breed||Math.abs(c.kg-h.kg)>14||c.sex!==h.sex||Math.floor(c.age/4)!==h.age){
+       h.ox.removeFromParent();this.cows.delete(id);
+     }
+   }
+   for(const c of s.herd){
+     const j=count[c.field]++;
+     const key=[s.seed,c.id,c.field,j].join('-');
+     let cow=this.cows.get(c.id);
+     if(!cow){
+       cow=makeCow(this.assets.cattle,c);
+       Object.assign(cow,{breed:c.breed,kg:c.kg,sex:c.sex,age:Math.floor(c.age/4)});
+       this.cows.set(c.id,cow);this.scene.add(cow.ox);
+     }
+     if(cow.key!==key){
+       cow.key=key;cow.start=this.clock;
+       const order=[[0,0],[2,-1],[1,1],[2,1],[1,-1],[0,1],[0,-1],[2,0],[1,0]];
+       const [u,v]=order[j%order.length];
+       cow.home=[(c.field===0?-18.91:-29.55)+u*2.63+(j>8?.82:0),.182+v*2.37];
+       cow.ox.position.set(cow.home[0],.008,cow.home[1]);cow.ox.rotation.y=c.field?.24:.72;
+     }
+     cow.c=c;
+   }
+ }
+ syncPeople(s){
+   const ids=s.state==='open'?[s.ticket?.person||s.review?.person,...s.reviews.slice(s.review?1:0,s.review?4:3).map(r=>r.person)].filter(Boolean):[];
+   if(this.guestKey===ids.join(','))return;
+   this.guestKey=ids.join(',');
+   for(const h of this.guests)h.root.removeFromParent();this.guests=[];
+   ids.forEach((id,i)=>{
+    const human=makeHuman(this.assets.rancher,Object.keys(people).indexOf(id));
+    this.scene.add(human.root);human.time=this.clock;
+    if(i){
+     const side=i===1?-1:1;
+     human.root.position.set(side*5.73,.68,(i===3?.95:3.25)+.69);
+     human.root.rotation.y=PI;
+    }else{human.root.position.set(.11,.16,4.16);human.root.rotation.y=PI}
+    this.guests.push(human);
+   });
+ }
+ light(min,weather,t){
+   const scene=this.scene,atm=this.atm.U;
+   const dark=clamp((min-1103)/124,0,1),dusk=Math.max(clamp((min-870)/206,0,1),clamp((568-min)/218,0,1));
+   const day=1-dark;
+   const storm=weather==='rain'?1:weather==='frost'?.66:0;
+   const {sun,hemi,bulbs,hidden}=this.lights;
+   const h=Math.max(.044,Math.sin((min-344)*PI/816));
+   const vector=new T.Vector3(min<746?1:-.63,h*1.51,.41).normalize();
+   atm.uSun.value.set(vector.x,vector.y,-vector.z).normalize();
+   atm.uClock.value=t;atm.uNight.value=dark;atm.uDusk.value=dusk;atm.uWeather.value=storm;
+   const here=this.camera.position;
+   if(sun.target.position.distanceTo(here)>5){sun.target.position.set(here.x,0,here.z);sun.shadow.needsUpdate=true}
+   if(min<1120)sun.position.copy(sun.target.position).addScaledVector(vector,64);
+   else sun.position.copy(sun.target.position).add(new T.Vector3(-28,43,37));
+   sun.color.set(0xffe5c9).lerp(new T.Color(0xffb66f),dusk).lerp(new T.Color(0xaacbff),dark);
+   sun.intensity=(3.66*day+.156)*(1-storm*.8);
+   if(t-(this.lastShadow??-1)>.089){
+    sun.shadow.needsUpdate=true;this.lastShadow=t;
+   }
+   const interior=Math.abs(here.x)<7.18&&Math.abs(here.z)<5.18;
+   hemi.color.set(0xc2dfff).lerp(new T.Color(0xe2bebc),dusk).lerp(new T.Color(0x739be9),dark);
+   hemi.intensity=(.46+(.44*storm))*(.31+.69*day);
+   scene.environmentIntensity=.091+day*.16;
+   hidden.forEach((l,i)=>{l.intensity=([8,8,18,9][i])*(.57+.43*dusk)});
+   bulbs.forEach(b=>b.material.opacity=b.userData.base*(.16+.84*dusk));
+   for (const m of this.glowing)m.emissiveIntensity=m.userData.glow*(.12+.62*dusk);
+   scene.fog.color.set(0xc0d6e3).lerp(new T.Color(0xeab387),dusk).lerp(new T.Color(0xa3b6bd),storm).lerp(new T.Color(0x17263f),dark);
+   scene.fog.density=.0136+.006*storm+.0015*dusk;
+   this.ground.uniforms.uWet.value=Number(weather==='rain');this.ground.uniforms.uFrost.value=Number(weather==='frost');
+   this.ground.m.roughness=weather==='rain'?.38:.94;
+   this.weather.visible=!!storm;this.weather.material.uniforms.t.value=t;this.weather.material.uniforms.f.value=Number(weather==='frost');
+   this.atm.m.position.copy(here);
+   this.renderer.toneMappingExposure=interior?1.32:1.04+.135*dusk;
+ }
+ step(s,dt,move={},animate=true){
+   this.clock+=dt;const t=this.clock;
+   const f=(move.forward||0),r=(move.right||0),running=move.run&&s.fatigue<88&&s.hunger>10;
+   let walk=0;const pos=this.person,truck=this.truck;
+   if(this.driving){
+    this.speed=clamp(this.speed+dt*(s.fuel>0?f*7:0),-6,13)*Math.exp(-dt*(move.brake?7.3:f?.28:1.41));
+    const q=-r*Math.min(1.5,Math.abs(this.speed)*.24)*Math.sign(this.speed)*dt;
+    const a=truck.rotation.y+q;
+    const x=truck.position.x-Math.sin(a)*this.speed*dt,z=truck.position.z-Math.cos(a)*this.speed*dt;
+    if(Math.abs(x)<63&&z<36&&z>-30&&![-1.65,0,1.65].some(n=>blocked(x+n*Math.sin(a),z+n*Math.cos(a),1.06))&&
+      ![...this.cows.values()].some(c=>Math.hypot(x-c.ox.position.x,z-c.ox.position.z)<3.33)){
+      const gas=Math.abs(this.speed)*dt*.014;
+      if(s.fuel>gas){s.fuel-=gas;s.today.km+=Math.abs(this.speed)*dt*.001;truck.position.set(x,height(x,z),z);truck.rotation.y=a;this.yaw+=q}
+      else {this.speed=0;s.fuel=0}
+    }else this.speed=0;
+    this.wheels.forEach((w,i)=>{w.rotation.x-=this.speed*dt/.46;if(i<2)w.rotation.y=-r*.28});
+    pos.copy(truck.position);
+   }else if(f||r){
+    const angle=this.yaw+Math.atan2(-r,f),rate=(running?5.72:3.21)*(s.hunger<18?.75:1)*dt;
+    const dx=-Math.sin(angle)*rate,dz=-Math.cos(angle)*rate;
+    const valid=(x,z)=>{
+      if(x<-45||x>39||z<-26||z>33||blocked(x,z))return false;
+      const p=truck.worldToLocal(new T.Vector3(x,0,z));
+      if(Math.abs(p.x)<1.28&&Math.abs(p.z)<2.67)return false;
+      return ![...this.cows.values()].some(c=>Math.hypot(x-c.ox.position.x,z-c.ox.position.z)<.71*c.ox.scale.y);
+    };
+    if(valid(pos.x+dx,pos.z))pos.x+=dx;
+    if(valid(pos.x,pos.z+dz))pos.z+=dz;
+    pos.y=height(pos.x,pos.z);
+    this.player.root.rotation.y=PI+angle;walk=running?1.37:.9;
+    if(running) s.fatigue=clamp(s.fatigue+dt*.31);
+   }
+   this.player.root.visible=!this.driving&&this.view===3;this.player.root.position.copy(pos);
+   this.player.update(t,walk,move.act||0);
+   this.rotor.rotation.z+=dt*(s.weather==='wind'?1.48:.42);
+   this.syncHerd(s);this.syncPeople(s);
+   for(const [id,c] of this.cows){
+    const n=roll(id+51),a=t*.295+n*21;
+    const near=pos.distanceTo(c.ox.position)<2.52;
+    const dx=Math.cos(a)*.64,dz=Math.sin(a*.84)*.59;
+    const x=c.home[0]+dx,z=c.home[1]+dz;
+    const active=!near&&c.c.health>35;
+    if(active){
+     c.ox.position.x+=clamp(x-c.ox.position.x,-dt*.21,dt*.21);
+     c.ox.position.z+=clamp(z-c.ox.position.z,-dt*.16,dt*.16);
+    }
+    const face=near?Math.atan2(pos.x-c.ox.position.x,pos.z-c.ox.position.z):.61+Math.sin(a*.4+n*47)*1.36;
+    c.ox.rotation.y+=Math.sin(face-c.ox.rotation.y)*Math.min(1,dt*2);
+    c.update(t,active?.26:0,active&&(Math.cos(a*.64)>.68||c.c.fed),near);
+   }
+   this.guests.forEach((g,i)=>{
+     if(!i){g.root.position.z=Math.max(.896,4.16-(t-g.time)*1.87)}
+     g.update(t+i,!i&&g.root.position.z>.91?.8:0,i?.56:0,!!i);
+   });
+   this.positionCamera(walk);
+   this.light(s.minute,s.weather,t);
+ }
+ positionCamera(walk){
+   const pos=this.person,cam=this.camera;
+   const rot=this.yaw;
+   const forward=new T.Vector3(-Math.sin(rot),0,-Math.cos(rot));
+   cam.rotation.set(this.pitch,rot,0,'YXZ');
+   if(this.view===1){
+    cam.position.copy(pos);
+    cam.position.y+=this.driving?1.68:1.629+.024*walk*Math.sin(this.clock*12);
+    if(this.driving){cam.position.x-=.4*Math.cos(rot);cam.position.z+=.4*Math.sin(rot);cam.position.addScaledVector(forward,.348)}
+   }else{
+    const center=pos.clone();center.y+=this.driving?1.55:1.26;
+    let range=this.driving?6.7:3.31;
+    if(!this.driving){
+      for(let t=.12;t<3.31;t+=.12){
+        if(blocked(pos.x-forward.x*t,pos.z-forward.z*t,.136)){range=Math.max(.12,t-.147);break}
+      }
+      if(range<.73){range=.02;center.y+=.39;this.player.root.visible=false}
+    }
+    const tilt=clamp(this.pitch-.155,-1.26,1.02);
+    cam.position.copy(center).addScaledVector(forward,-range*Math.cos(tilt));
+    cam.position.y=Math.max(.44,center.y-range*Math.sin(tilt));
+    if(Math.abs(cam.position.x)<7.53&&Math.abs(cam.position.z)<5.2)cam.position.y=Math.min(cam.position.y,3.09);
+    cam.lookAt(center.addScaledVector(forward,this.driving?2.44:2.07));
+   }
+   cam.updateMatrixWorld();
+ }
+ draw(){this.renderer.render(this.scene,this.camera)}
+ project(x,y,z){
+   const p=this.screen.set(x,y,z).project(this.camera);
+   return p.z<1&&p.z>-1?{x:p.x*.5+.5,y:.5-p.y*.5}:null;
+ }
+}

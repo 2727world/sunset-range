@@ -1,0 +1,212 @@
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {breeds,clamp,roll} from '../core/catalog.js';
+
+const models={},images={},resources=[],clones=new Map();
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const maps=new Set(['weathered_brown_planks','oak_wood_planks','wood_table','wood_plank_wall','red_brick','grass_ground','gravel_road',
+ 'dirt','asphalt_01','leather_red_02','dirty_concrete','rock_wall_02','brown_leather','metal_plate','worn_planks','box_profile_metal_sheet','fabric_leather_01']);
+const textured=new Set(['weathered_brown_planks','wood_table','red_brick','grass_ground','dirty_concrete','rock_wall_02',
+ 'brown_leather','metal_plate','leather_red_02','worn_planks','box_profile_metal_sheet','fabric_leather_01']);
+const imageLoader=new T.TextureLoader();
+export function tex(k) {
+ if(!images[k]){
+  const t=imageLoader.load('./materials/'+k+'.webp',undefined,undefined,()=>console.warn('Missing material '+k));
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
+  if(!k.endsWith('_n'))t.colorSpace=T.SRGBColorSpace;
+  images[k]=t;
+ }
+ return images[k];
+}
+export function canvasMap(w,h,paint) {
+ const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;
+ return t;
+}
+export function radialMap(){
+ return images.radial??=canvasMap(256,256,c=>{
+  const gr=c.createRadialGradient(128,128,0,128,128,128);
+  for(const [n,v] of [[0,1],[.19,.89],[.42,.56],[.7,.18],[1,0]])gr.addColorStop(n,'rgba(255,255,255,'+v+')');
+  c.fillStyle=gr;c.fillRect(0,0,256,256);
+ });
+}
+export function blob(parent,x,y,z,w,d,opacity=.5) {
+ const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:radialMap(),transparent:true,depthWrite:false,color:0x1b0f0a,opacity}));
+ m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.renderOrder=1;parent.add(m);return m;
+}
+export function glow(parent,x,y,z,w,h,color,opacity) {
+ const m=new T.Sprite(new T.SpriteMaterial({map:radialMap(),transparent:true,color,opacity,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+ m.scale.set(w,h,1);m.position.set(x,y,z);parent.add(m);m.userData.base=opacity;
+ return m;
+}
+const gray={red_brick:0xffe3c4,wood_table:0xede2cf,weathered_brown_planks:0xc2926c,oak_wood_planks:0xeba877,
+ wood_plank_wall:0xe7aa7b,box_profile_metal_sheet:0xb6bfbb,brown_leather:0x946343,leather_red_02:0xe9cfc8,asphalt_01:0x8d8a86};
+export function decorate(material) {
+ const m=material,k=m.name;
+ if(!k||m.userData.ready)return;
+ m.userData.ready=true;
+ if(maps.has(k)){
+   m.map=tex(k);m.color.setHex(gray[k]??0xeeeeee);
+   if(textured.has(k)){m.normalMap=tex(k+'_n');m.normalScale.set(.49,.49)}
+ }else if(k==='glass'){
+   m.transparent=true;m.depthWrite=false;m.opacity=.17;m.metalness=.7;m.roughness=.11;m.color.setHex(0xb3d2e2);
+ }else if(k==='hide'||k==='facepatch'||k==='hair'){
+   m.roughness=.94;m.map=hairMap();m.bumpMap=m.map;m.bumpScale=.007;
+   m.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float fur=pow(1.0-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.6);
+     outgoingLight+=fur*(0.08+diffuseColor.rgb)*vec3(0.5,0.31,0.17);
+     #include <opaque_fragment>`);
+   };
+ }else if(['crimson','signal','cream','garnet','petrol','iron','zinc','steel','chrome','shirt','shirtDark','jeans','hat'].includes(k)){
+   if(k==='shirt'){m.map=tex('plaid');m.map.repeat.set(2.2,2.2);m.color.multiplyScalar(1.48)}
+   if(k==='jeans'){m.map=tex('fabric_leather_01');m.color.multiplyScalar(1.43)}
+   if(['crimson','signal','garnet','petrol','cream'].includes(k)){
+    m.map=tex('weathered_brown_planks');
+    m.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','diffuseColor.rgb*=vec3(.75)+texture2D(map,vMapUv).rgb*1.4;')};
+   }
+   if(k!=='chrome'){
+     m.bumpMap=tex(['jeans','shirt','shirtDark','hat'].includes(k)?'fabric_leather_01_n':'metal_plate_n');
+     m.bumpScale=['jeans','shirt','shirtDark','hat'].includes(k)?.0018:.00045;
+   }
+ }
+ if(m.emissive?.getHex()){
+  m.userData.glow=m.emissiveIntensity;
+  m.emissiveIntensity*=.6;
+ }
+ m.needsUpdate=true;
+}
+function hairMap(){
+ if(images.hair)return images.hair;
+ const t=canvasMap(512,512,c=>{
+   c.fillStyle='#eedfcd';c.fillRect(0,0,512,512);
+   for(let i=0;i<48000;i++){
+    let x=roll(i*11)*512,y=roll(i*13)*512;
+    c.strokeStyle=i%2?'rgba(66,35,20,.35)':'rgba(255,255,252,.55)';
+    c.lineWidth=.4+roll(i*23);
+    c.beginPath();c.moveTo(x,y);
+    c.lineTo(x+Math.sin(x*.025+y*.008)*6+roll(i*43)*4,y+5+roll(i*31)*7);
+    c.stroke();
+   }
+ });
+ t.wrapS=t.wrapT=T.RepeatWrapping;images.hair=t;return t;
+}
+export function loadModel(key) {
+ return models[key]??=loader.loadAsync('./models/'+key+'.glb').then(g=>{
+   g.scene.traverse(m=>{
+    if(!m.isMesh)return;
+    decorate(m.material);
+    m.castShadow=!m.material.transparent&&!m.material.userData.glow;
+    m.receiveShadow=true;
+   });
+   return g.scene;
+ }).catch(e=>{delete models[key];throw e});
+}
+export async function loadWorld(progress) {
+ const assets=['ranch','diner','cattle','truck','rancher'];let count=0;
+ await Promise.all(assets.map(async k=>{await loadModel(k);progress?.(++count/5)}));
+ return Object.fromEntries(await Promise.all(assets.map(async k=>[k,await models[k]])));
+}
+// Compact rigged meshes once per pivot and material. The pivot node remains live.
+export function batchStatic(root,{all=false,exclude=[]}={}) {
+ const groups=new Map();
+ root.updateMatrixWorld(true);
+ root.traverse(o=>{
+   if(!o.isMesh||exclude.includes(o.name)||!o.geometry.attributes.position)return;
+   const key=(all?'all':o.parent.id)+'/'+o.material.id;
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(o);
+ });
+ for(const set of groups.values()){
+   if(set.length<2)continue;
+   const parent=all?root:set[0].parent;
+   const inv=parent.matrixWorld.clone().invert();
+   const arr=set.map(obj=>{
+    const g=obj.geometry;
+    const geo=new T.BufferGeometry();
+    for(const name of ['position','normal','uv']){
+      const a=g.getAttribute(name);if(!a)continue;
+      const sz=a.itemSize;const flat=new Float32Array(a.count*sz);
+      for(let i=0;i<a.count;i++)for(let j=0;j<sz;j++)flat[i*sz+j]=a.getComponent(i,j);
+      geo.setAttribute(name,new T.BufferAttribute(flat,sz));
+    }
+    if(g.index)geo.setIndex(g.index.clone());
+    geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,obj.matrixWorld));return geo;
+   });
+   const result=mergeGeometries(arr);
+   if(!result)continue;
+   const m=new T.Mesh(result,set[0].material);
+   m.name=set[0].name;m.castShadow=set[0].castShadow;m.receiveShadow=true;
+   for(const obj of set)obj.removeFromParent();
+   for(const a of arr)a.dispose();
+   parent.add(m);
+ }
+ return root;
+}
+const paintRig=(root,colors)=>{
+ const parts={};root.traverse(o=>{
+  if(!o.isMesh){if(o.name)parts[o.name]=o;return}
+  const name=o.material.name;
+  const color=colors[name];
+  if(color==null)return;
+  const key=o.material.uuid+':'+color;
+  if(!clones.has(key)){
+   const m=o.material.clone();m.color.set(color);m.onBeforeCompile=o.material.onBeforeCompile;
+   clones.set(key,m);
+  }
+  o.material=clones.get(key);
+ });return parts;
+};
+export function makeCow(asset,c){
+ const ox=asset.clone(),breed=breeds[c.breed];
+ const colors={hide:breed.coat,facepatch:['hereford','simmental'].includes(c.breed)?'#fff6e7':breed.coat};
+ const rig=paintRig(ox,colors);
+ rig.HornL.visible=rig.HornR.visible=['highland','brahman','charolais','shorthorn'].includes(c.breed)&&c.age>9;
+ rig.Udder.visible=c.sex==='F'&&c.age>14;
+ rig.Forelock.visible=['highland','hereford','simmental','aka'].includes(c.breed);
+ const size=clamp((c.kg/520)**.335,.5,1.16);
+ ox.scale.set(size*(.96+c.fat*.003),size,size);ox.name='cow-'+c.id;
+ const shadow=blob(ox,0,.017,0,2.2,3.65,.82);
+ return {ox,rig,shadow,update(time,speed,graze,focus=false){
+  const f=c.id*3.6+tSlow(time),swing=speed*Math.sin(time*4.82+c.id)*.32;
+  const head=graze&&!focus?1.02:Math.max(0,Math.sin(f)*.86-.24);
+  rig.Head.rotation.x=(focus?-.04:head)+.063*Math.cos(f*2.1);
+  rig.Neck.rotation.x=Math.max(0,rig.Head.rotation.x)*.91;
+  rig.Head.rotation.y=.12*Math.sin(f*.79);
+  rig.Head.position.y=1.271-Math.max(0,rig.Head.rotation.x)*.51;
+  rig.Head.position.z=.908+Math.max(0,rig.Head.rotation.x)*.11;
+  rig.ForeL.rotation.x=rig.RearR.rotation.x=swing;
+  rig.ForeR.rotation.x=rig.RearL.rotation.x=-swing;
+  rig.EarL.rotation.z=.27*Math.sin(2*f)*Math.pow(Math.abs(Math.cos(1.5*f)),9);
+  rig.EarR.rotation.z=.24*Math.cos(1.4*f)*Math.pow(Math.abs(Math.sin(2.77*f)),9);
+  rig.Tail.rotation.z=.24*Math.sin(f*3.13)+.42*Math.pow(Math.sin(f),9);
+  rig.Ox.scale.y=1+.004*Math.sin(f*1.8);
+ }};
+}
+function tSlow(t){return t*.74}
+const shirts=[0x567780,0x9a3725,0x8a673b,0x286359,0x364457,0x944f40,0x3c6658,0xb78145];
+const skins=[0xbe7852,0xd49a72,0x9b6245,0xebad87,0x75402d,0xdda27e,0xbb8159,0x8d513a];
+export function makeHuman(asset,index,player=false){
+ const root=asset.clone(),i=index%8;
+ const rig=paintRig(root,{shirt:shirts[i],skin:skins[i],hat:i%2?0xbb9162:0x593525,hair:[0x301f16,0x402c22,0x60381d,0x241914,0x2a1c14,0x703e27,0x4a433f,0x211a13][i]});
+ rig.Beard.visible=[0,2,4].includes(i);
+ rig.HairLong.visible=[1,3,5,7].includes(i);
+ rig.Hat.visible=player||i%3!==1;rig.Apron.visible=player;
+ root.scale.setScalar(player?1:.935+.076*roll(i+7));
+ blob(root,0,.018,0,1.13,1.13,.73);
+ return {root,rig,update(t,speed=0,act=0,sitting=false){
+   const walk=Math.sin(t*(speed>1.2?11:7.8))*speed;
+   for(const side of ['L','R']){
+    const q=side==='L'?1:-1;
+    rig['Arm'+side].rotation.x=sitting?-.59:-.12+q*walk*.29-act*.56;
+    rig['Elbow'+side].rotation.x=sitting?-.83:-.18-Math.abs(walk)*.133-act*.69;
+    rig['Arm'+side].rotation.z=q*(.09+.033*Math.sin(t*2.1));
+    rig['Thigh'+side].rotation.x=sitting?-1.46:-q*walk*.493;
+    rig['Shin'+side].rotation.x=sitting?1.51:Math.max(0,Math.cos(t*7.8)*q)*.57*speed;
+   }
+   rig.Face.rotation.y=.125*Math.sin(t*.814+i);rig.Face.rotation.x=.028*Math.cos(t*1.12+i)+act*.225;
+   rig.Rancher.position.y=sitting?-.81:Math.abs(walk)*.034;
+ }};
+}

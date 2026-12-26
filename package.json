@@ -16,6 +16,7 @@
     "db:inspect": "node server/inspect.js"
   },
   "dependencies": {
+    "lucide": "^1.96.0",
     "mysql2": "3.27.0",
     "three": "0.180.0",
     "ws": "^8.23.1"
