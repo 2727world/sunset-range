@@ -73,10 +73,13 @@ export class Stage{
   }else if(served){
     const portrait=this.aspect<=1;
     const bias=Math.atan(.435*this.aspect*.319);
-    cam.position.set(.025,portrait?1.496:1.413,portrait?-2.72:-2.052);
-    cam.rotation.set(portrait?-.212:.003,Math.PI-(portrait?0:bias),0,'YXZ');
+    const extra=served.sides.length;
+    const distance=portrait?Math.max(1.474,(extra?1.046:.77)/this.aspect):
+     extra?Math.max(.944,1.65/this.aspect):.804;
+    cam.position.set(.025,portrait?1.496:1.421,-1.248-distance);
+    cam.rotation.set(portrait?-.14-.106/distance:.003,Math.PI-(portrait?0:bias),0,'YXZ');
     cam.updateMatrixWorld();w.player.root.visible=false;
-    focus=portrait?1.75:1.025;
+    focus=distance+.19;
     w.renderer.toneMappingExposure=1.01;
     w.lights.hidden[2].intensity*=.34;
     const g=w.guests[0];

@@ -1,7 +1,8 @@
+import {potato,chipMaterial} from './portions.js';
 import * as T from 'three';
 import {roll,clamp} from '../core/catalog.js';
 import {cupLevel,drinks} from '../core/sides.js';
-import {node,mesh,box,oval,disc,rim,cable,lathe,mat,serving,tinyTexture} from './food.js';
+import {node,mesh,box,oval,disc,rim,cable,lathe,mat,serving} from './food.js';
 import {batchStatic,canvasMap,tex} from './assets.js';
 import {commonGLSL} from './valley.js';
 
@@ -284,37 +285,7 @@ function fryer(scene){
  batchStatic(net,{all:true});
  const oil=oilSurface(root);
  const meal=node(moving);
- const textures=tinyTexture('iron');
- // Rounded, tapered cuts with a little bend and a darker rind at the ends.
- const strips=Array.from({length:7},(_,i)=>{
-   const part=box(meal,0,0,0,.069,.067,.478,cream,.012);
-   const g=part.geometry.clone(),pos=g.attributes.position;
-   const colors=[];
-   for(let n=0;n<pos.count;n++){
-    const x=pos.getX(n),y=pos.getY(n),z=pos.getZ(n),h=z/.239;
-    const taper=1-(.061+.087*roll(58*i))*h**4+.046*Math.sin(i+z*32);
-    pos.setXYZ(n,x*taper+.007*Math.cos(z*13+i),y*taper+.021*h*h*Math.sin(i*21),z+.229*x*Math.sin(i+z));
-    const v=1-.29*h**6-.101*Math.sin(117*x+71*y+i+z*44);
-    colors.push(v,v**1.7,v**2.35);
-   }
-   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-   g.computeVertexNormals();part.removeFromParent();return g;
- });
- const fries=Array.from({length:46},(_,j)=>{
-  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.36,bumpMap:textures,bumpScale:.0025});
-  m.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 chip;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nchip=position;');
-    shader.fragmentShader='varying vec3 chip;\n'+commonGLSL+shader.fragmentShader.replace('#include <color_fragment>',`
-     #include <color_fragment>
-     vec2 uvChip=chip.zx+chip.y*vec2(1.1,-1.7);
-     float grit=noise2(uvChip*492.);
-     float caramel=noise2(uvChip*92.)*.45+grit*.55;
-     diffuseColor.rgb*=mix(vec3(.49,.25,.051),vec3(1.096,1.06,.96),smoothstep(.11,.53,caramel));
-    `);
-  };
-  const piece=mesh(meal,strips[j%7],m);
-  return piece;
- });
+ const fries=Array.from({length:46},(_,j)=>mesh(meal,potato(j),chipMaterial()));
  const other=node(meal);
  let otherKey='';
  const group=(geo,m,parent,count)=>{

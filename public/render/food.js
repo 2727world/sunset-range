@@ -407,12 +407,6 @@ export function serving(kind,browning=0){
  }else if(kind==='salad'){
    disc(g,0,.025,0,.248,.051,0xd7d7c8);
    leaf(g,7);tomato(g);
- }else{
-   const red=kind==='cola',tint=({cola:0xaa3021,tea:0x2d5468,orange:0xe66e16,lemon:0x208870})[kind];
-   lathe(g,[[0,.11],[.02,.115],[.352,.148],[.36,.14]],tint??0xe4a519);
-   disc(g,0,.195,0,.142,.095,0xf9eaca);
-   disc(g,0,.364,0,.156,.032,0xf6eee5);rim(g,0,.382,0,.13,.008,0xe2d5bc);
-   disc(g,.03,.45,0,.014,.184,red?0xe93828:0x2b9867).rotation.z=-.2;
  }
  prefabs.set(key,g);return g.clone();
 }

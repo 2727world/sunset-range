@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {clamp,roll} from '../core/catalog.js';
 import {commonGLSL} from './valley.js';
+import {plateSide} from './portions.js';
 import {node,mesh,box,oval,disc,rim,cable,lathe,mat,ingredient,serving,burgerMeat,detach} from './food.js';
 import {hotLine,pads} from './line.js';
 import {batchStatic,blob} from './assets.js';
@@ -164,10 +165,10 @@ export class Kitchen {
   this.slotMarks.forEach((o,i)=>{o.visible=i===selected&&this.inspect===-1});
   const used=new Set(),live=new Set();
   const layer=(name,item,x,y,z,size=1)=>{
-   const key=name+item.type+(item.bun||'')+(item.amount||'')+clamp(Math.round((item.brown??item.crust??0)*11),0,26);
+   const key=name+item.type+(item.serial||'')+(item.bun||'')+(item.amount||'')+clamp(Math.round((item.brown??item.crust??0)*11),0,26);
    let o=this.layers.get(key);
    if(!o){
-    o=(item.crust!=null)?serving(item.type,item.crust):ingredient(item);
+    o=name.startsWith('plated')?plateSide(item):(item.crust!=null)?serving(item.type,item.crust):ingredient(item);
     this.layers.set(key,o);scene.add(o);o.userData.at=now;
    }
    o.position.set(x,y+(name.startsWith('stack')?.192*Math.max(0,1-(now-o.userData.at)*4)**2:0),z);
@@ -230,7 +231,7 @@ export class Kitchen {
    }
   }
   this.foodHeight=h;
-  k.sides.forEach((s,i)=>layer('plated'+i,s,-.826+i*.4,-.046,1.328,.584));
+  k.sides.forEach((s,i)=>layer('plated'+i,s,-.657+i*.363,-.046,1.324,.652));
   for(const [id,p] of this.patties)if(!live.has(id)){p.free();this.patties.delete(id)}
   for(const [key,o] of this.layers)if(!used.has(key)){detach(o);this.layers.delete(key)}
   this.showCam(aspect,dt);

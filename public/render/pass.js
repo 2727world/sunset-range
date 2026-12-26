@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {disc,rim,ingredient,serving,burgerMeat,node,mat,detach} from './food.js';
+import {plateSide} from './portions.js';
+import {disc,rim,ingredient,burgerMeat,node,mat,detach} from './food.js';
 import {blob,canvasMap} from './assets.js';
 import {clamp,roll} from '../core/catalog.js';
 
@@ -55,11 +56,13 @@ export class ServiceCounter{
   this.items.scale.y=size;
   this.tray.scale.setScalar(.389);
   dish.sides.forEach((s,i)=>{
-    const o=serving(s.type,s.crust);
-    o.position.set((i%2?-.8:.8)*(i<2?1:1.7),.04,Math.floor(i/2)*.31+.09);
-    o.scale.setScalar(.91);this.items.add(o);
+    const o=plateSide(s);o.rotation.y=Math.PI+(i%2?.126:-.078);
+    const place=[[.786,.091],[-.786,.091],[.58,.726],[-.58,.726],[0,.855]][i];
+    o.position.set(place[0],.04/size,place[1]);
+    o.scale.set(.936,.936/size,.936);this.items.add(o);
     const base=disc(this.items,o.position.x,.018,o.position.z,.313,.029,mat(0xf6eed9,.32));
     base.scale.y*=1/size;
+    rim(this.items,o.position.x,.033/size,o.position.z,.294,.008,mat(0x205346),60);
   });
  }
  update(dish,dt,motion){
