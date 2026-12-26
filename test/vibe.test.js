@@ -90,3 +90,72 @@ test('a failed standby relay must not disturb healthy play, a missing opponent r
   assert.match(t.errors[0],/对手/);
  }finally{b.leave();a.leave()}
 });
+test('brief outage during countdown preserves seats and a missing ready action is retried exactly once',async ctx=>{
+ ctx.mock.timers.enable({apis:['setInterval','setTimeout','Date'],now:100000});
+ const t=transport(),a=await t.join(0),b=await t.join(1);
+ try{
+  const latest=id=>t.views[id].at(-1);
+  const peer=t.links[0],guest=t.links[1],transmit=guest.sendToHost.bind(guest);
+  let reconnects=0;
+  peer.reconnect=id=>{assert.equal(id,'1');reconnects++};
+  a.send({op:'ready',value:true});
+  guest.sendToHost=()=>{};
+  b.send({op:'ready',value:true});
+  assert.equal(latest(0).phase,'lobby');
+  guest.sendToHost=transmit;
+  ctx.mock.timers.tick(1510);
+  assert.equal(latest(0).phase,'countdown');
+  const seq=latest(0).seq;
+  guest.sendToHost=()=>{};
+  peer.peer({type:'leave',id:'1'});peer.peer({type:'leave',id:'1'});
+  t.beat(3100);ctx.mock.timers.tick(2999);
+  assert.equal(reconnects,1);assert.equal(latest(0).seq,seq);
+  assert.equal(t.log.length,0);assert.equal(t.closed.length,0);
+  guest.sendToHost=transmit;
+  ctx.mock.timers.tick(1500);t.beat(3001);
+  assert.equal(latest(1).phase,'playing');
+  b.send({op:'drop',lot:'G11',i:0,style:'house'});
+  assert.equal(latest(1).game.k.pans[0].flips,0);
+  guest.sendToHost=()=>{};b.send({op:'flip',i:0});
+  guest.sendToHost=transmit;
+  for(let j=0;j<20;j++)t.beat(50);
+  ctx.mock.timers.tick(1500);
+  assert.equal(latest(1).seq,latest(0).seq);
+  assert.equal(latest(1).game.k.pans[0].flips,0,'a stale flip would change the heat model');
+  assert.equal(t.log.length,0);
+ }finally{b.leave();a.leave()}
+});
+test('silent loss times out on both ends and records exactly one result',async ctx=>{
+ ctx.mock.timers.enable({apis:['setInterval','setTimeout','Date'],now:100000});
+ const t=transport(),a=await t.join(0),b=await t.join(1);
+ try{
+  a.send({op:'ready',value:true});b.send({op:'ready',value:true});t.beat(3010);
+  t.links[0].send=t.links[1].send=()=>{};
+  for(let i=0;i<7;i++)ctx.mock.timers.tick(1500);
+  assert.equal(t.log.length,0);
+  ctx.mock.timers.tick(1500);
+  assert.equal(t.views[0].at(-1).result.cause,'leave');
+  assert.equal(t.closed.length,1);assert.match(t.closed[0],/连接/);
+  ctx.mock.timers.tick(18000);assert.equal(t.log.length,1);
+ }finally{b.leave();a.leave()}
+});
+test('a new peer id may recover a seat only with the original guest session',async ctx=>{
+ ctx.mock.timers.enable({apis:['setInterval','setTimeout','Date'],now:100000});
+ const t=transport(),a=await t.join(0),b=await t.join(1);
+ try{
+  const host=t.links[0],guest=t.links[1];
+  let msg;
+  guest.sendToHost=packet=>{msg=packet};
+  ctx.mock.timers.tick(1500);
+  host.peer({type:'leave',id:'1'});
+  t.links[2]=guest;
+  host.receive({...msg,seatKey:'a different key'},'2');
+  host.receive({t:'act',index:1,action:{op:'ready',value:true}},'2');
+  assert.equal(t.views[0].at(-1).players[1].ready,false);
+  host.receive(msg,'2');
+  host.receive({t:'act',index:1,action:{op:'ready',value:true}},'2');
+  assert.equal(t.views[0].at(-1).players[1].ready,true);
+  host.receive({t:'bye'},'1');
+  assert(t.views[0].at(-1).players[1]);
+ }finally{b.leave();a.leave()}
+});
