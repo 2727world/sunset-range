@@ -15,15 +15,19 @@ const schema=[
    updated_ms BIGINT NOT NULL,
    payload MEDIUMTEXT NOT NULL
  )`,
- `CREATE TABLE IF NOT EXISTS service_duels (
-   match_id VARCHAR(64) PRIMARY KEY,
+ // Existing installations keep the old scores untouched. A shared shift is
+ // one atomic row, visible to any participating seat via their own identity.
+ `CREATE TABLE IF NOT EXISTS team_days (
+   room_day VARCHAR(64) PRIMARY KEY,
    finished_ms BIGINT NOT NULL,
-   left_player CHAR(64) NOT NULL,
-   right_player CHAR(64) NOT NULL,
-   left_score INT NOT NULL,
-   right_score INT NOT NULL,
-   winner INT NOT NULL,
-   cause VARCHAR(12) NOT NULL,
+   day_no INT NOT NULL,
+   seat0 CHAR(64) NOT NULL, seat1 CHAR(64), seat2 CHAR(64), seat3 CHAR(64),
+   crew_size INT NOT NULL,
+   orders_made INT NOT NULL,
+   served INT NOT NULL,
+   revenue INT NOT NULL,
+   balance INT NOT NULL,
+   mean_score INT NOT NULL,
    elapsed DOUBLE NOT NULL
  )`
 ];
@@ -80,25 +84,23 @@ export async function openDatabase({mysql=process.env.MYSQL_URL,file=process.env
    }
    return changed?{revision:revision+1,updated:now}:null;
   },
-  async record(matchId,ids,result){
+  async record(dayId,ids,r){
+   if(!ids[0]||!r?.members?.length)throw Error('Incomplete daily receipt');
    try{
-    await db.run('INSERT INTO service_duels(match_id, finished_ms, left_player, right_player, left_score, right_score, winner, cause, elapsed) VALUES(?,?,?,?,?,?,?,?,?)',
-     [matchId,Date.now(),...ids,...result.points,result.winner,result.cause,result.seconds]);
+    await db.run('INSERT INTO team_days(room_day,finished_ms,day_no,seat0,seat1,seat2,seat3,crew_size,orders_made,served,revenue,balance,mean_score,elapsed) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      [dayId,Date.now(),r.day,...Array.from({length:4},(_,i)=>ids[i]??null),r.members.length,r.orders,r.good,r.income,r.balance,r.score,r.seconds]);
     return true;
    }catch(e){if(e.code==='ER_DUP_ENTRY'||e.errcode===1555||e.errcode===2067)return false;throw e}
   },
   async results(id){
-   const data=await db.all('SELECT finished_ms,left_player,left_score,right_score,winner,cause,elapsed FROM service_duels WHERE left_player=? OR right_player=? ORDER BY finished_ms DESC LIMIT 15',[id,id]);
-   return data.map(v=>{
-    const left=v.left_player===id;
-    return {time:Number(v.finished_ms),mine:left?v.left_score:v.right_score,theirs:left?v.right_score:v.left_score,
-      outcome:v.winner<0?'平局':v.winner===Number(!left)?'获胜':'落败',cause:v.cause,elapsed:v.elapsed};
-   });
+   const data=await db.all('SELECT finished_ms,day_no,crew_size,orders_made,served,revenue,balance,mean_score,elapsed FROM team_days WHERE ? IN (seat0,seat1,seat2,seat3) ORDER BY finished_ms DESC LIMIT 15',[id]);
+   return data.map(v=>({time:Number(v.finished_ms),day:v.day_no,crew:v.crew_size,orders:v.orders_made,good:v.served,
+    income:v.revenue,balance:v.balance,score:v.mean_score,seconds:v.elapsed}));
   },
   async stats(){
    const [s]=await db.all('SELECT COUNT(*) AS n,MAX(day_no) AS longest FROM ranch_saves');
-   const [d]=await db.all('SELECT COUNT(*) AS n,MAX(left_score+right_score) AS highest FROM service_duels');
-   return {saves:Number(s.n),longest:Number(s.longest||0),duels:Number(d.n),highestCombinedPoints:Number(d.highest||0)};
+   const [d]=await db.all('SELECT COUNT(*) AS n,MAX(mean_score) AS highest FROM team_days');
+   return {saves:Number(s.n),longest:Number(s.longest||0),teamDays:Number(d.n),bestService:Number(d.highest||0)};
   }
  };
 }
