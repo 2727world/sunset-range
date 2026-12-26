@@ -9,6 +9,8 @@
   },
   "main": "server/index.js",
   "scripts": {
+    "build": "node tools/build.js",
+    "build:local": "node tools/build.js --local",
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",

@@ -1,0 +1,106 @@
+// All sound is synthesized locally, including the wind, grease and vehicle engine.
+export class Sound{
+ constructor(enabled){this.enabled=enabled;this.cool=0;this.walk=0;this.moos=4;this.spark=0}
+ unlock(){
+  if(!this.enabled)return;
+  if(!this.ctx){
+   const C=window.AudioContext||window.webkitAudioContext;
+   if(!C)return;
+   const c=this.ctx=new C();
+   this.bus=c.createGain();this.bus.gain.value=.6;
+   const comp=c.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=5;
+   this.bus.connect(comp);comp.connect(c.destination);
+   this.noise=c.createBuffer(1,c.sampleRate*3,c.sampleRate);
+   const a=this.noise.getChannelData(0);
+   for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+   this.wind=this.loop('lowpass',488);
+   this.rain=this.loop('highpass',5200);
+   this.hiss=this.loop('bandpass',3600);
+   this.motor=this.loop('lowpass',136,true);
+  }
+  if(this.ctx.state!=='running')this.ctx.resume().catch(()=>{});
+ }
+ enable(v){this.enabled=v;if(v)this.unlock();this.bus?.gain.setTargetAtTime(v?.6:0,this.ctx.currentTime,.035)}
+ loop(type,hz,engine=false){
+  const c=this.ctx;
+  const filter=c.createBiquadFilter(),gain=c.createGain();
+  const src=engine?c.createOscillator():c.createBufferSource();
+  if(engine){src.type='sawtooth';src.frequency.value=44}
+  else{src.buffer=this.noise;src.loop=true}
+  filter.type=type;filter.frequency.value=hz;filter.Q.value=.71;gain.gain.value=0;
+  src.connect(filter).connect(gain).connect(this.bus);src.start();
+  return {src,filter,set(v,delay=.16){gain.gain.setTargetAtTime(v,c.currentTime,delay)}};
+ }
+ burst(f,to,duration,level,type='sine',delay=0){
+  if(!this.ctx||!this.enabled)return;
+  const c=this.ctx,t=c.currentTime+delay;
+  const gain=c.createGain(),noise=type==='noise';
+  const src=noise?c.createBufferSource():c.createOscillator();
+  const param=noise?c.createBiquadFilter():src;
+  if(noise){src.buffer=this.noise;param.type='bandpass';param.Q.value=.9;src.connect(param)}
+  else src.type=type;
+  param.frequency.setValueAtTime(f,t);
+  param.frequency.exponentialRampToValueAtTime(to,t+duration);
+  gain.gain.setValueAtTime(.0001,t);
+  gain.gain.exponentialRampToValueAtTime(level,t+Math.min(.023,duration*.127));
+  gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  param.connect(gain).connect(this.bus);
+  src.start(t);src.stop(t+duration+.04);
+ }
+ fx(id){
+  if(!this.ctx||!this.enabled)return;
+  const play=(...args)=>this.burst(...args);
+  switch(id){
+   case 'bell':case 'deliver':case 'open':case 'next':
+    for(const [n,h] of [[1,.125],[2.04,.055],[2.76,.026]])play(n*986,n*982,.98,h);
+    play(4000,1800,.071,.18,'noise');break;
+   case 'cow':case 'groom':
+    play(121,81,1.44,.105,'triangle');play(242,162,1.4,.026,'sine',.058);play(385,171,1.2,.018,'sine',.098);break;
+   case 'water':case 'pump':case 'wash':
+    for(let i=0;i<7;i++)play(393+i*55,671+i*99,.16,.037,'sine',i*.061);
+    play(1011,4740,.77,.11,'noise');break;
+   case 'lift':case 'flip':case 'press':
+    play(1680,4700,.217,.26,'noise');play(169,74,.114,.15,'triangle',.115);play(5320,2560,.384,.146,'noise',.123);break;
+   case 'drop':case 'side':
+    play(152,64,.236,.19,'sine');play(5320,1920,.69,.35,'noise');break;
+   case 'grind':play(390,152,.96,.4,'noise');play(82,54,.95,.045,'sawtooth');break;
+   case 'error':play(181,95,.19,.089,'triangle');break;
+   case 'truck':play(81,38,.327,.167,'sine');play(1200,78,.39,.229,'noise');break;
+   case 'add':case 'close':case 'feed':case 'season':
+    play(2580,143,.279,.225,'noise');play(242,107,.15,.09,'sine');break;
+   default:play(650,386,.067,.066,'triangle');play(1440,1120,.044,.024,'noise');
+  }
+ }
+ muteAmbience(){
+  if(!this.ctx)return;
+  for(const loop of [this.wind,this.rain,this.motor,this.hiss])loop.set(0,.066);
+ }
+ frame(s,world,dt,moving){
+  if(!this.ctx||!this.enabled)return;
+  this.cool-=dt;if(this.cool>0)return;
+  const elapsed=.07-this.cool;this.cool=.07;
+  const c=this.ctx,t=c.currentTime;
+  const outside=s.state==='ranch'&&!s.k;
+  const rain=s.weather==='rain';
+  const indoors=world&&Math.abs(world.person.x)<7.4&&Math.abs(world.person.z)<5.6;
+  const wind=outside?(s.weather==='wind'?.129:.065)*(indoors?.32:1):0;
+  this.wind.set(wind*(1+.33*Math.sin(t*.618)));
+  this.wind.filter.frequency.setTargetAtTime(311+86*Math.cos(t*.81),t,.12);
+  this.rain.set(outside&&rain?(indoors?.019:.056):0);
+  const driving=outside&&world?.driving;
+  this.motor.set(driving?.14:0,.052);
+  if(driving)this.motor.src.frequency.setTargetAtTime(43+Math.abs(world.speed)*6.1+Math.sin(t*11),t,.063);
+  if(outside&&!driving){
+   this.moos-=elapsed;
+   if(this.moos<0&&world?.person.x< -9){this.fx('cow');this.moos=13+Math.random()*26}
+   this.walk-=elapsed;
+   if(moving&&this.walk<=0){
+    this.burst(indoors?285:1560,139,.21,.215,'noise');
+    this.burst(113,53,.14,.092,'sine');this.walk=moving>1?.259:.372;
+   }
+  }
+  const sizzle=s.k?s.k.pans.reduce((n,p)=>n+(p?Math.min(1,Math.max(0,(p.skin[p.face]-61)/82))*p.water:0),s.k.fryer?.52:0):0;
+  this.hiss.set(Math.min(.168,sizzle*.096),.12);
+  if(sizzle&&Math.random()<sizzle*.37)this.burst(2000+Math.random()*5000,1100,.039+Math.random()*.092,.1,'noise');
+ }
+}
