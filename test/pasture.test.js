@@ -95,3 +95,26 @@ test('hold one animal in clover, feed the rest elsewhere, reload and whistle to 
  assert.equal(herdReport(s).drank,4);assert(!held.parked);
  lead(s,'gate');assert.equal(action(s,{op:'stable'}),'');assert(s.today.pasture.full);
 });
+
+test('day three calf is named in the checklist after adults come home and costs exactly one milk ration',async()=>{
+ const {herdPlan,dailyNote}=await import('../public/ui/pasture.js');
+ const {agenda}=await import('../public/ui/field.js');
+ const s=createSave(5);
+ const run=(op,options={})=>assert.equal(action(s,{op,...options}),'',op);
+ for(let i=0;i<2;i++){
+  for(const task of ['check','feed','water','groom'])run('cow',{task,tag:'all',value:'mix'});
+  run('sleep');run('morning');
+ }
+ const calf=s.herd.at(-1);
+ assert.equal(s.day,3);assert.equal(calf.age,0);
+ run('cow',{task:'check',tag:'all'});start(s);
+ lead(s,'west',0,20);lead(s,'spring',0,20);lead(s,'gate',0,20);run('stable');
+ assert.equal(s.today.pasture.count,4);assert.equal(s.herd.length,5);
+ assert.equal(dailyNote(calf),'待喂奶');assert.match(agenda(s)[2],/105/);
+ assert.match(herdPlan(s),/饲喂 4\/5/);assert.match(herdPlan(s),/cowSelect\/105/);
+ const food=s.feedStock,water=s.waterTank;
+ run('cow',{task:'feed',tag:calf.id,value:'mix'});assert.equal(dailyNote(calf),'待补水');
+ run('cow',{task:'water',tag:calf.id});assert.equal(dailyNote(calf),'已照料');
+ assert.equal(s.feedStock,food-1);assert.equal(s.waterTank,water-1);
+ assert.match(herdPlan(s),/饲喂 5\/5/);assert(validSave(s));
+});

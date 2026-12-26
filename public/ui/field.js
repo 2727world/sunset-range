@@ -1,4 +1,5 @@
 import {teamStrip,teamButton} from './session.js';
+import {needsCare} from './pasture.js';
 import {availableCow} from '../core/pasture.js';
 import {distance,targetOf} from '../core/route.js';
 import {clock,dateOf,weatherTable,breeds} from '../core/catalog.js';
@@ -20,9 +21,14 @@ export function agenda(s){
  const checked=s.herd.filter(c=>c.checked).length;
  if(checked<n)return ['herd','早晨巡栏',checked+' / '+n+' 头已检查　·　点开查看今天的流程'];
  if(!s.today.pasture&&s.minute<=1230&&s.herd.some(availableCow)&&(fed<n||watered<n))return ['herd','带牛群去放牧','选草场 → 溪边饮水 → 木门归栏'];
+ const infant=s.herd.find(c=>c.age<3&&!c.fed);
+ if(infant)return ['herd','给牛犊喂奶',infant.name+' 在栏里等你喂代乳料'];
  if(fed<n)return ['herd','给牛群喂食',fed+' / '+n+'　今天已喂食'];
  if(watered<n&&!s.waterTank)return ['water','去风车井打水','水罐已空'];
  if(watered<n)return ['herd','给牛群补水',watered+' / '+n+'　饮水充足'];
+ const care=s.herd.find(needsCare);
+ if(care)return ['herd','归栏护理',care.name+(care.health<60&&!care.vet?' 健康偏低，预约兽医':' 被毛较脏，去刷毛')];
+ if(s.barn<43)return ['barn','清扫牛舍','打扫干净，降低晚间患病风险'];
  if(s.hygiene<32||s.dishes>9||s.condition<12)return ['sink','整理厨房','洗手、清洗餐具和养护炉具'];
  if(volume(s)<580)return [s.cuts.length?'prep':'cold',s.cuts.length?'准备新鲜绞肉':'采购原料','可售肉馅 '+volume(s)+' g'];
  return ['start','准备晚间营业','食材已备好，可以直接到傍晚'];
@@ -47,7 +53,7 @@ export function fieldScreen(s,world,prefs,net){
     ${ib('guide','BookOpen','经营手册 · H','glass help')}${net?teamButton(net):ib('pause','Menu','暂停 · Esc','glass')}</div>
   </div>
   <div id="crewBar">${net?teamStrip(net):''}</div><div id="partnerTags"></div>
-  <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${objective}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
+  <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
   ${s.today.route?'<button class="haul glass" data-c="interact"><span id="turn">'+ico('ArrowRight',26)+'</span><span><b id="waypoint"></b><small id="metres"></small></span></button>':''}
   <div id="markers"></div><div id="reticle"></div><div id="context"></div>
   <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}</div>

@@ -1,10 +1,21 @@
 import {grounds,herdReport,near,availableCow,forage} from '../core/pasture.js';
-import {clamp,clock} from '../core/catalog.js';
+import {clamp,clock,weatherTable} from '../core/catalog.js';
 import {button as b,iconBtn as ib,esc,ico,set,tip,row} from './kit.js';
 export const colors=['#ffcb65','#8beddd','#ff9781','#d2bbff'];
 const pair=(n,total)=>n+'/'+total;
 const el=id=>document.getElementById(id);
 
+export const needsCare=c=>(!c.vet&&c.health<60)||c.clean<38||(!c.fed&&c.age<3);
+export function dailyNote(c){
+ if(!c.fed&&c.age<3)return '待喂奶';
+ if(!c.vet&&c.health<60)return '需就诊';
+ if(c.water<30)return '缺水';
+ if(!c.checked)return '待巡检';
+ if(!c.fed)return '待喂';
+ if(c.water<90)return '待补水';
+ if(c.clean<38)return '待刷毛';
+ return '已照料';
+}
 export function herdPlan(s){
  const n=s.herd.length,day=s.today.pasture;
  const count=fn=>s.herd.filter(fn).length;
@@ -12,34 +23,40 @@ export function herdPlan(s){
  const ready=s.herd.filter(availableCow),out=ready.length;
  const need=Math.ceil(ready.reduce((a,c)=>a+forage(c),0));
  const left=s.herd.filter(c=>!availableCow(c)&&(!c.fed||c.water<90));
- const care=s.herd.filter(c=>!c.vet&&c.health<60||c.clean<38||!c.fed&&c.age<3);
+ const care=s.herd.filter(needsCare);
  const missed=s.herd.find(c=>!c.fed||c.water<90);
- const show=care[0]??left[0]??missed;
+ const show=left[0]??care[0]??missed;
  const step=checked<n?0:fed<n||wet<n?1:care.length||s.barn<43?2:3;
  const outdoor=!day&&out>0&&s.minute<=1230;
  const busy=day?day.full?'已归栏':day.abort?'提前收队':'已收队':!out?'全群留栏':'已入夜';
+ const first=ready.length?Math.min(...ready.map(forage)):0;
+ const dry=Math.max(...s.grass)<first;
+ const w=weatherTable[s.weather],weather=w.name+' '+w.temp+'°C';
+ const climate=s.weather==='heat'?'热天可先去溪边饮水。':s.weather==='rain'?'雨天走慢些，归栏后查看被毛。':s.weather==='frost'?'霜冻时草恢复慢，可改喂干草。':'';
  const ration=day?'东坡用草 '+day.used[0]+' · 西坡 '+day.used[1]:outdoor?
-  '带 '+out+' 头出发，约需 '+need+' 份草。东坡采食快，西坡更添风味。':'幼犊、身体虚弱或今天看过兽医的牛需要舍饲。';
- const action=outdoor?b('turnout','牵牛放牧','Footprints','prime'):b('feedDesk','舍饲补给','Wheat','slim');
- const summary=day?(day.full?'全群吃饱喝足，信任和心情上升。':'漏喂的牛仍可在围场补饲、补水。'):'选择一片草场，等牛吃完，再去溪边、回木门。';
+  '带 '+out+' 头，约需 '+need+' 份草。'+(dry?'两片草场都不够吃，建议舍饲优质干草。':s.grass[0]+s.grass[1]<need?'鲜草不足，归栏后补饲干草。':'东坡采食快，西坡更添风味。')+climate:
+  out?'天已晚，留在牛舍喂一份日粮并补水。':'幼犊、身体虚弱或今天看过兽医的牛需要舍饲。';
+ const feed=missed?b('cowSelect/'+(left[0]||missed).id,'去补给','Wheat','slim prime'):b('feedDesk','查看饲喂','Wheat','slim');
+ const action=outdoor?b('turnout','牵牛放牧','Footprints',dry?'slim':'prime'):feed;
+ const summary=day?(left.length?'还有 '+left.length+' 头留栏牛需要补给。':day.full?'全群吃饱喝足，信任和心情上升。':'漏喂的牛仍可在围场补饲、补水。'):'选择一片草场，等牛吃完，再去溪边、回木门。';
  const plan=[
   ['早晨巡栏',checked===n?'已检查 '+n+' 头，今晚生病风险降低':'查看病弱牛、孕牛与新生幼犊',checked===n,
    b('all/check',checked===n?'已巡检':'巡检全群','ClipboardCheck','slim'+(!step?' prime':''),checked===n)],
   ['放牧或舍饲','饲喂 '+pair(fed,n)+'　饮足 '+pair(wet,n),fed===n&&wet===n,action],
-  ['归栏护理',care.length?care.length+' 头需要照料':s.barn<43?'牛舍需要清扫':step<2?'全群吃饱喝足后，复查清洁与健康':'体况平稳，可刷毛或查看肉质',step===3,
-   care.length||s.barn>=43?b('feedDesk','查看牛只','HandHeart','slim'):b('go/barn','去清扫','Brush','slim')],
+  ['归栏护理',care.length?care.length+' 头需照料，先看'+esc(care[0].name):s.barn<43?'牛舍需要清扫':step<2?'全群吃饱喝足后，复查清洁与健康':'体况平稳，可刷毛或查看肉质',step===3,
+   care.length?b('cowSelect/'+care[0].id,'去照料','HandHeart','slim'):s.barn>=43?b('feedDesk','查看牛只','HandHeart','slim'):b('go/barn','去清扫','Brush','slim')],
   ['备肉开店','健康成牛可签出栏合同，两天后到冷库。',false,b('go/start','看菜单','Sunset','slim'+(step===3?' prime':''))]
  ];
- return `<div class="husbandry"><div class="h-title"><strong>今日养牛流程</strong><small>第 ${s.day} 天 · ${n} 头</small></div>
+ return `<div class="husbandry"><div class="h-title"><strong>今日养牛流程</strong><small>第 ${s.day} 天 · ${weather} · ${n} 头</small></div>
   ${plan.map(([name,sub,ok,cta],i)=>`<div class="h-step ${i===step?'next':''} ${ok?'done':''}">
    <i>${ok?ico('Check',15):i+1}</i><div><b>${name}</b><small>${sub}</small></div>${cta}</div>`+
    (i===1?`<div class="h-trip">
     <div>${day?'<strong>'+busy+'　'+day.ate+' 头采食 · '+day.drank+' 头饮足</strong>':
-     '东坡 '+Math.floor(s.grass[0])+'　西坡 '+Math.floor(s.grass[1])+'　·　'+(outdoor?'可放牧':busy)}</div>
+     '东坡 '+Math.floor(s.grass[0])+'　西坡 '+Math.floor(s.grass[1])+'　·　'+(outdoor?dry?'草场待恢复':'可放牧':busy)}</div>
     ${ration}${outdoor||day?'<br>'+summary:''}
-    ${outdoor?'<br>'+b('feedDesk','赶时间？直接舍饲','Wheat','clear tiny'):''}</div>`:'')).join('')}
+    ${outdoor?'<br>'+b('feedDesk',dry?'前往舍饲补给':'赶时间？直接舍饲','Wheat','clear tiny'):''}</div>`:'')).join('')}
  </div>`+
- (left.length?tip('留栏照料 · '+left.map(c=>esc(c.name)+'（'+(c.age<3?'喂代乳料':c.vet?'今日就诊':'体弱')+'）').join('、'),'Milk'):'')+
+ (left.length?tip('留栏照料 · '+left.map(c=>esc(c.name)+'（'+(!c.fed&&c.age<3?'喂代乳料':c.fed?'补清水':c.vet?'今日就诊':'体弱')+'）').join('、'),'Milk'):'')+
  (show&&step>=1&&(!outdoor||care.length||left.length)?row(esc(show.name)+' · #'+show.id,advice(show,s),b('cowSelect/'+show.id,'去照料','','tiny'),'HeartPulse'):'');
 }
 export function advice(c,s){
@@ -49,6 +66,7 @@ export function advice(c,s){
  else if(c.vet)notes.push('今天就诊，留栏休养');
  else if(!c.fed)notes.push(s.today.pasture?'还有一餐没吃，选一份日粮':'可随队出牧或选日粮舍饲');
  if(c.water<40)notes.push(s.weather==='heat'?'热天缺水，尽早补满':'缺水，需尽快补水');
+ else if(c.water<90&&(c.fed||c.age<3||!availableCow(c)))notes.push('饮水还没补满');
  if(c.pregnant)notes.push(c.pregnant<=3?'临近产犊，注意清洁和饮水':'孕期，保留犊牛栏');
  if(c.clean<45)notes.push('被毛较脏，建议刷毛');
  if(c.calm<42)notes.push('有些紧张，刷毛或散步可放松');
