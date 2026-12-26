@@ -1,0 +1,476 @@
+import {createSave,action,tick} from './core/life.js';
+import {clamp,idName,clock} from './core/catalog.js';
+import {read,write,readSave,validSave,MAX_BYTES} from './core/save.js';
+import {validCode,isView} from './core/duel.js';
+import {platform} from '#platform';
+import {Sound} from './audio.js';
+import {home,guide,loading,pause,settings,accountBox} from './ui/home.js';
+import {fieldScreen,updateField,mapPanel,agenda} from './ui/field.js';
+import {panel,ranchState,ranchInput,ranchCommand,report,refreshGrind} from './ui/ranch.js';
+import {counter,review,counterFrame,kitchenState,firstStation,kitchenCommand} from './ui/counter.js';
+import {meet,lobby,waiting,results} from './ui/session.js';
+import {esc,set,tip,dialog,button as b} from './ui/kit.js';
+import {bindInput} from './input.js';
+
+const $=id=>document.getElementById(id);
+const gesture=()=>new Promise(ok=>requestAnimationFrame(ok));
+const compact=()=>matchMedia('(pointer:coarse)').matches||innerWidth<=760;
+const defaults={quality:compact()?'medium':'high',sensitivity:1,sound:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,touch:'auto'};
+const defaultName=()=>['牛仔','小厨','牧场主','店长'][Math.floor(Math.random()*4)]+String(Math.floor(10+Math.random()*90));
+function note(err,alt='暂时无法连接，请稍后重试'){
+ const m=String(err?.message||'');
+ return /[\u4e00-\u9fa5]/.test(m)&&m.length<120?m:alt;
+}
+class RangeApp{
+ constructor(){
+  this.mode='home';this.scene='home';this.s=null;this.prefs={...defaults,...read('prefs',{})};
+  this.path=[];this.ranch=ranchState();this.station=kitchenState();
+  this.keys=new Set();this.stick={x:0,y:0};this.motionTime=0;
+  this.duelName=read('nickname')||defaultName();this.net=null;this.matchKey=0;this.history=read('history',[]);
+  this.platform=platform();this.audio=new Sound(this.prefs.sound);
+  this.stage=null;this.savedText='';this.time=performance.now();this.nextUI=0;this.nextSave=0;
+  const local=read('slot');
+  if(validSave(local))this.s=local;
+  this.setPrefs();this.draw();bindInput(this);
+  if(local&&!this.s)this.toast('本机存档不兼容，可从备份文件恢复',true);
+  this.connect();requestAnimationFrame(t=>this.frame(t));
+ }
+ get overlay(){return this.path.at(-1)||''}
+ get world(){return this.stage?.world}
+ get game(){return this.mode==='net'?this.net?.game:this.s}
+ get live(){return this.mode==='play'||this.mode==='net'}
+ get paused(){return this.mode==='play'&&(!!this.overlay||this.s?.review||this.s?.state==='report'||this.s?.awaitGuest)}
+ setPrefs(){
+  document.documentElement.classList.toggle('calm',!this.prefs.motion);
+  document.documentElement.classList.toggle('touch',this.prefs.touch==='on'||this.prefs.touch==='auto'&&compact());
+  write('prefs',this.prefs);
+ }
+ async connect(){
+  const initial=await this.platform.connect(()=>{
+   set('accountName',this.platform.info.label);
+   if(this.overlay==='account'||this.overlay==='lobby')this.redraw(true);
+  });
+  if(initial&&!this.s&&this.mode==='home'&&validSave(initial)){
+   this.s=initial;write('slot',this.s);this.draw();
+  }
+ }
+ toast(text,warn=false){
+  clearTimeout(this.toastTimer);
+  const el=$('toast');el.textContent=text;el.className='up'+(warn?' warn':'');
+  if(warn)this.audio.fx('error');
+  this.toastTimer=setTimeout(()=>el.className='',warn?3500:2350);
+ }
+ open(key){
+  this.resetKeys();
+  if(this.overlay!==key)this.path.push(key);
+  this.redraw();
+ }
+ back(){
+  if(!this.overlay)return;
+  this.path.pop();this.redraw();this.time=performance.now();
+ }
+ clearModal(){this.path=[];$('hud').inert=false;$('overlay').replaceChildren();this.time=performance.now()}
+ confirm(title,message,then,cta='确认'){
+  this.question={title,message,then,cta};this.open('confirm');
+ }
+ redraw(keep=false){
+  const target=$('overlay'),which=this.overlay;
+  const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
+  let html='';
+  if(which==='ranch')html=panel(this.s,this.ranch);
+  if(which==='map')html=mapPanel(this.s,this.world);
+  if(which==='pause')html=pause(this.s);
+  if(which==='guide')html=guide(this.chapter);
+  if(which==='settings')html=settings(this.prefs);
+  if(which==='account')html=accountBox(this.platform,this.s,this.savedText);
+  if(which==='lobby')html=lobby(this.platform,this.duelName,this.history);
+  if(which==='confirm'){
+   const q=this.question;
+   html=dialog(esc(q.title),'SUNSET RANGE',tip(esc(q.message),'AlertTriangle'),{cls:'small',dismiss:'back',foot:b('back','取消')+b('confirmed',esc(q.cta),'Check','prime')});
+  }
+  if(which==='fatal')html=dialog('三维场景未能启动','WEBGL 2',tip(esc(this.fatalText),'AlertTriangle'),{cls:'medium',dismiss:null,foot:b('main','返回菜单')+b('reload','重新载入','RefreshCcw','prime')});
+  target.innerHTML=html;$('hud').inert=!!which;
+  const next=target.querySelector('.sheet-body');
+  if(next)next.scrollTop=scroll;
+  if(which==='ranch'){
+   if(this.ranch.page==='prep')refreshGrind(this.s,this.ranch);
+   const tags=target.querySelector('.tags'),active=tags?.querySelector('.selected');
+   if(active)tags.scrollLeft=active.offsetLeft-tags.clientWidth/2;
+  }
+ }
+ resetKeys(){
+  this.keys.clear();this.stick.x=this.stick.y=0;
+  const knob=document.querySelector('#stick i');if(knob)knob.style.transform='';
+ }
+ store(server=false){
+  if(!this.s||this.mode==='net')return;
+  if(!validSave(this.s)){this.toast('当前进度无法写入，原有存档已保留',true);return}
+  const success=write('slot',this.s);
+  this.savedText=success?'本机已保存 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):'浏览器存储不可用，请导出备份';
+  if(!success&&!this.noSpace){this.noSpace=true;this.toast(this.savedText,true)}
+  if(server&&this.platform.info.ready&&this.platform.info.kind==='node'){
+   this.platform.put(this.s,true).then(saved=>{
+    if(saved)this.savedText='本机与 '+this.platform.info.db+' 已同步';
+    else this.savedText='保留本机进度，服务器上有其他存档';
+   }).catch(e=>{this.savedText=note(e,'仅保存在本机，服务器写入未完成')});
+  }
+ }
+ async ensureStage(onlyKitchen=false){
+  const show=(msg,progress)=>{$('hud').innerHTML=loading(msg,progress)};
+  this.mode='loading';this.scene='loading';this.clearModal();
+  $('stage').hidden=true;$('cover').hidden=false;$('game').className='';
+  document.documentElement.classList.remove('kitchen');
+  show('准备进入暮野牧场',6);await gesture();
+  const {Stage}=await import('./render/stage.js');
+  if(!this.stage)this.stage=new Stage($('view'),this.prefs);
+  await this.stage.load(show,onlyKitchen);
+  this.stage.bench.reset();
+  await gesture();
+ }
+ async start(fresh=false){
+  if(this.mode==='loading')return;
+  try{
+   await this.ensureStage();
+   if(fresh||!this.s)this.s=createSave();
+   this.ranch=ranchState();this.station=kitchenState();this.net=null;
+   this.mode='play';this.nextSave=performance.now()+9000;
+   this.world.view=read('view',1)===3?3:1;
+   this.world.travel(this.s.k?'cook':'herd');
+   this.hintUntil=performance.now()+11500;
+   this.time=performance.now();this.draw();this.store(true);
+  }catch(e){this.problem(e)}
+ }
+ problem(e){
+  console.error(e?.stack||e?.message||'Rendering error');
+  this.disconnect();this.mode='home';this.clearModal();this.draw();
+  this.fatalText='请确认浏览器已开启 WebGL 2 和硬件加速，并检查网络连接。切换省电画质后可以重试。';this.open('fatal');
+ }
+ home(){
+  if(this.mode==='play')this.store(true);
+  this.disconnect();this.audio.muteAmbience();this.clearModal();this.mode='home';
+  this.resetKeys();this.draw();
+ }
+ showStage(active,kitchen=false){
+  $('cover').hidden=active;$('stage').hidden=!active;
+  document.documentElement.classList.toggle('kitchen',kitchen);
+ }
+ draw(){
+  this.resetKeys();const hud=$('hud'),s=this.game;
+  if(this.mode==='home'){
+    this.scene='home';this.showStage(false);hud.innerHTML=home(this.s,this.prefs,this.platform.info.label);return;
+  }
+  if(this.mode==='net'){
+   if(!this.net||this.net.phase!=='playing'){
+    this.scene='room';this.showStage(false);this.audio.muteAmbience();
+    hud.innerHTML=this.net?.phase==='finished'?results(this.net):waiting(this.net,this.code);return;
+   }
+  }
+  if(!s)return;
+  if(s.state==='report'){
+   this.scene='report';this.showStage(false);this.audio.muteAmbience();
+   hud.innerHTML=report(s);return;
+  }
+  if(s.k&&!s.review&&!s.awaitGuest){
+    this.scene='counter';this.showStage(true,true);
+    firstStation(s,this.station);this.drawCounter(false);
+  }else if(s.review||s.awaitGuest){
+    if(this.net){
+      this.scene='judged';this.showStage(false);hud.innerHTML=review(s,this.net);
+    }else{
+      this.scene='guest';this.showStage(true);
+      this.world.travel('cook');hud.innerHTML=s.review?review(s,null):meet(s);
+    }
+  }else{
+    this.scene='field';this.showStage(true);
+    hud.innerHTML=fieldScreen(s,this.world,this.prefs);
+    this.goalId=agenda(s)[0];updateField(s,this.world);
+    if(this.hintUntil<performance.now())$('introHint').hidden=true;
+  }
+  this.stage?.resize();
+  this.time=performance.now();
+ }
+ drawCounter(keep=true){
+  if(!this.game?.k)return;
+  const pos=keep?[...document.querySelectorAll('[data-scroll]')].map(el=>el.scrollTop):[0,0];
+  $('hud').innerHTML=counter(this.game,this.station,this.net);
+  [...document.querySelectorAll('[data-scroll]')].forEach((el,i)=>el.scrollTop=pos[i]||0);
+  this.stage.resize();
+ }
+
+ frame(now){
+  requestAnimationFrame(t=>this.frame(t));
+  const raw=Math.max(0,(now-this.time)*.001);this.time=now;
+  if(!this.live||!this.stage||document.hidden)return;
+  try{
+   const s=this.game;
+   if(!s||this.scene==='room'||this.scene==='report'||this.scene==='judged')return;
+   const dt=Math.min(.08,raw),world=this.world;
+   if(this.mode==='play'&&!this.paused){
+    const prior=!!s.review;tick(s,Math.min(raw,.35));
+    if(!prior&&s.review){this.store(true);this.draw();return}
+    if(now>this.nextSave){this.nextSave=now+12000;this.store(true)}
+   }
+   const still=this.overlay&&!['ranch'].includes(this.overlay);
+   if(still&&this.mode==='play'){
+     this.audio.muteAmbience();
+     if(!this.redrawStage)return;
+   }
+   const moving=!this.paused&&this.scene==='field';
+   const down=c=>Number(this.keys.has(c));
+   const move=moving?{forward:down('KeyW')+down('ArrowUp')-down('KeyS')-down('ArrowDown')-this.stick.y,
+     right:down('KeyD')+down('ArrowRight')-down('KeyA')-down('ArrowLeft')+this.stick.x,
+     run:down('ShiftLeft')||down('ShiftRight')||Math.hypot(this.stick.x,this.stick.y)>.92,brake:down('Space')}:{};
+   move.act=Math.max(0,(this.motionTime-now)/710);
+   if(this.scene==='counter'){
+    this.stage.cook(s,dt,this.station);
+    if(now>=this.nextUI)counterFrame(s,this.stage.bench,this.net);
+   }else{
+    this.stage.ranch(s,dt,move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow);
+    if(now>=this.nextUI&&this.scene==='field'){
+      if(this.goalId!==agenda(s)[0])this.draw();
+      updateField(s,world,!this.overlay);
+      if($('introHint'))$('introHint').hidden=now>this.hintUntil||world.driving||!!this.overlay;
+    }
+   }
+   this.redrawStage=false;
+   if(now>=this.nextUI)this.nextUI=now+59;
+   if(!still)this.audio.frame(s,world,dt,move.forward||move.right?(move.run?2:1):0);
+   this.tune(raw);
+  }catch(e){this.problem(e)}
+ }
+ tune(dt){
+  if(!dt||dt>.4||this.overlay)return;
+  if(!this.frames)this.frames={count:0,total:0};
+  const f=this.frames;f.count++;f.total+=dt;
+  if(f.count>=45){
+   const mean=f.total/f.count;
+   if(mean>.041&&this.stage.factor>.67){
+    this.stage.factor=Math.max(.65,this.stage.factor*.82);this.stage.resize();
+   }
+   this.frames=null;
+  }
+ }
+ go(id,stay=false){
+  this.clearModal();this.hintUntil=0;
+  if(id==='truck'){
+   const t=this.world.truck,w=this.world;
+   w.driving=false;w.speed=0;
+   const x=t.rotation.y;
+   w.person.set(t.position.x-1.86*Math.cos(x),t.position.y,t.position.z+1.86*Math.sin(x));
+   w.yaw=x-Math.PI/2;w.pitch=-.12;this.toast('按 E 或点「驾驶皮卡」上车');return;
+  }
+  if(!stay)this.world.travel(id);
+  this.ranch.page=id;this.open('ranch');
+ }
+ interact(){
+  const key=this.world.near();
+  if(!key)return this.open('map');
+  if(key==='truck'){
+   const err=this.world.ride();
+   if(err)this.toast(err,true);else this.audio.fx('truck');
+   return;
+  }
+  if(key.startsWith('cow'))return this.click('cowSelect/'+key.slice(3));
+  this.go(key,true);
+ }
+ toggleView(){
+  const w=this.world;w.view=w.view===1?3:1;write('view',w.view);
+  set('pov',w.view===1?'第一人称':'第三人称');
+ }
+ do(a,success=''){
+  if(this.mode==='net'){
+    if(a.op==='end')return this.home();
+    this.connection?.send(a);this.audio.fx(a.op);return;
+  }
+  if(!this.s||this.mode!=='play')return;
+  const s=this.s,begin=s.state,fromKitchen=!!s.k;
+  const err=action(s,a);
+  if(err){this.toast(err,true);return}
+  this.motionTime=performance.now()+710;
+  this.audio.fx(a.task||a.id&&a.op==='chore'&&a.id||a.op);
+  if(a.op==='cow'&&a.tag==='all')success=s.log[0]?.text;
+  if(a.op==='deliver'&&begin==='tasting')success=s.log[0]?.text;
+  if(success)this.toast(success);
+  if(s.state==='open'&&['open','next'].includes(a.op)&&s.ticket)s.awaitGuest=true;
+  else if(!s.ticket)s.awaitGuest=false;
+  if(s.state!==begin||['deliver','refuse','next','end','morning','open','practice'].includes(a.op)){
+    this.clearModal();
+    this.station=kitchenState();
+    if(fromKitchen||s.k)this.stage.bench.reset();
+    if(s.state==='ranch')this.world.travel(begin==='tasting'?'cook':'herd');
+    this.draw();this.store(true);
+  }else if(s.k){
+    if(a.op==='lift')this.station.tab='items';
+    if(a.op==='drop')this.station.tab='tools';
+    this.drawCounter();this.store();
+  }else{
+    if(['contract','buy'].includes(a.op))this.ranch.animal='care';
+    if(a.op==='grind')this.ranch.page='start';
+    if(a.op==='cow'&&a.task==='rename')this.ranch.animal='detail';
+    this.draw();this.redraw(true);this.store(true);
+  }
+ }
+ async click(cmd){
+  const [op,id]=cmd.split('/');
+  if(op==='back'){
+   if(this.scene==='report'&&!this.overlay)return;
+   return this.back();
+  }
+  if(op==='confirmed'){
+    const f=this.question?.then;this.question=null;this.back();
+    if(f)await f();return;
+  }
+  if(op==='start')return this.start();
+  if(op==='main'||op==='leave')return this.home();
+  if(op==='reload')return location.reload();
+  if(op==='pause'){this.store();return this.open('pause')}
+  if(op==='accept'){
+    this.s.awaitGuest=false;this.station=kitchenState();this.draw();this.store(true);return;
+  }
+  if(op==='guide'||op==='manual'){
+   this.chapter=op==='manual'?id:this.scene==='counter'?'grill':'start';return this.open('guide');
+  }
+  if(op==='settings'||op==='account')return this.open(op);
+  if(op==='sound'||op==='quality'||op==='motion'||op==='control'){
+   const p=this.prefs;
+   if(op==='sound'){p.sound=!p.sound;this.audio.enable(p.sound)}
+   if(op==='quality'){p.quality=id;this.stage?.quality();this.redrawStage=true}
+   if(op==='motion')p.motion=!p.motion;
+   if(op==='control')p.touch=({auto:'on',on:'off',off:'auto'})[p.touch];
+   this.setPrefs();if(this.mode==='home')this.draw();
+   return this.redraw(true);
+  }
+  if(op==='full'){
+   try{
+    if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();
+    if(this.mode==='home')this.draw();
+   }catch{this.toast('当前浏览器不支持全屏切换',true)}
+   return;
+  }
+  if(op==='retry')return this.connect();
+  if(['login','logout','export','import','restart','sendSave','loadSave'].includes(op))return this.accountAction(op);
+  if(op==='duel'){
+   this.open('lobby');
+   if(this.platform.history&&this.platform.info.ready){
+    try{
+     this.history=await this.platform.history();
+     if(this.overlay==='lobby'&&!['roomCode','playerName'].includes(document.activeElement?.id)&&!$('roomCode')?.value)this.redraw(true);
+    }catch{}
+   }
+   return;
+  }
+  if(op==='join'||op==='create')return this.join(op==='create');
+  if(op==='copy'){
+   try{await navigator.clipboard.writeText(this.code);this.toast('已复制房间码')}
+   catch{this.toast('房间码　'+this.code)}
+   return;
+  }
+  if(op==='ready'){
+   const ready=this.net.players[this.net.seat]?.ready;
+   this.connection?.send({op:'ready',value:!ready});return;
+  }
+  if(op==='closePanel'){this.clearModal();return}
+  if(op==='map'){this.clearModal();this.open('map');return}
+  if(op==='interact')return this.interact();
+  if(op==='view')return this.toggleView();
+  if(this.scene==='counter'||this.scene==='guest'||this.scene==='judged')return kitchenCommand(this,op,id);
+  if(this.live)return ranchCommand(this,op,id);
+ }
+ accountAction(cmd){
+  if(cmd==='login')return this.platform.login?.().catch(e=>this.toast(note(e,'尚未登录'),true));
+  if(cmd==='logout')return this.platform.logout?.();
+  if(cmd==='export'){
+    if(!this.s)return;
+    const href=URL.createObjectURL(new Blob([JSON.stringify(this.s)],{type:'application/json'}));
+    const a=document.createElement('a');a.href=href;a.download='sunset-range-day-'+this.s.day+'.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(href),3000);return;
+  }
+  if(cmd==='import')return $('saveFile').click();
+  if(cmd==='restart')return this.confirm('新建牧场','新牧场会替换本机进度。需要保留旧牧场时，请先导出备份。',()=>this.start(true),'开始新牧场');
+  if(cmd==='sendSave')return this.confirm('上传当前牧场','将本机第 '+this.s.day+' 天的进度写入当前账号，替换同一存档槽。',async()=>{
+   try{await this.platform.put(this.s);this.toast('进度已上传')}catch(e){this.toast(note(e,'上传失败'),true)}
+  },'上传');
+  if(cmd==='loadSave')return this.platform.get().then(value=>{
+    if(!value)return this.toast('这个账号暂时没有存档');
+    this.restore(value.save,value.accept);
+  }).catch(e=>this.toast(note(e,'读取失败'),true));
+ }
+ restore(s,accept){
+  if(!validSave(s))return this.toast('无法读取存档',true);
+  this.confirm('恢复存档','使用第 '+s.day+' 天 '+clock(s.minute)+' 的进度替换此浏览器的存档。',()=>{
+   this.s=s;accept?.();write('slot',s);this.clearModal();
+   if(this.mode==='play')this.start();else this.draw();
+   this.toast('已恢复进度');
+  },'使用这份存档');
+ }
+ async importFile(file){
+   try{
+    if(!file)return;
+    if(file.size>MAX_BYTES)throw Error('文件过大');
+    this.restore(readSave(await file.text()));
+   }catch(e){this.toast(note(e,'请选择有效的游戏存档文件'),true)}
+ }
+ input(el){
+  if(el.id==='saveFile')return this.importFile(el.files[0]);
+  if(el.id==='sensitivity'){this.prefs.sensitivity=Number(el.value);set('senseNum',this.prefs.sensitivity.toFixed(1));this.setPrefs()}
+  if(el.id==='playerName')this.duelName=el.value;
+  if(el.id==='roomCode')el.value=el.value.toUpperCase().trim();
+  if(el.id==='lot'||el.id==='style'){this.station[el.id]=el.value;this.drawCounter();return}
+  if(this.overlay==='ranch'&&ranchInput(this.s,this.ranch,el)==='reload')this.redraw(true);
+ }
+
+ disconnect(){
+  this.matchKey++;
+  this.connection?.leave();this.connection=null;this.net=null;this.code=null;this.signature='';this.lastResult=null;
+ }
+ async join(create){
+  const code=$('roomCode')?.value?.toUpperCase().trim();
+  if(!create&&!validCode(code))return this.toast('请输入正确的六位房间码',true);
+  this.duelName=idName($('playerName')?.value,12)||defaultName();write('nickname',this.duelName);
+  this.disconnect();const key=this.matchKey;
+  try{await this.ensureStage(true)}catch(e){this.problem(e);return}
+  if(this.matchKey!==key)return;
+  this.mode='net';this.draw();
+  try{
+   const connection=await this.platform.join({create,code,name:this.duelName},{
+     frame:(view,id)=>{if(this.matchKey===key)this.networkFrame(view,id)},
+     closed:why=>{if(key===this.matchKey){this.home();this.toast(why||'对战已结束',true)}},
+     error:msg=>{if(key===this.matchKey)this.toast(msg,true)}
+   });
+   if(this.matchKey!==key)connection.leave();else this.connection=connection;
+  }catch(e){if(key===this.matchKey){this.home();this.toast(note(e,'房间连接失败，请重试'),true)}}
+ }
+ networkFrame(v,code){
+  if(!isView(v)||v.seq<=(this.net?.seq??-1))return;
+  const prev=this.net,s=v.game;this.net=v;this.code=code;
+  const edge=prev?.phase!==v.phase||prev?.round!==v.round;
+  const order=prev?.game?.ticket?.id!==s?.ticket?.id;
+  if(edge||order){
+   this.clearModal();this.station=kitchenState();this.stage.bench.reset();
+   if(v.phase==='playing'&&s?.ticket){firstStation(s,this.station);this.audio.fx('bell')}
+  }
+  if(v.phase==='finished'&&v.result&&this.lastResult!==v.round){
+   this.lastResult=v.round;
+   const r=v.result,i=v.seat;
+   if(this.platform.info.kind==='vibe'){
+    this.history.unshift({mine:r.points[i],theirs:r.points[1-i],outcome:r.winner<0?'平局':r.winner===i?'获胜':'落败',time:Date.now()});
+    this.history=this.history.slice(0,15);write('history',this.history);
+   }
+  }
+  if(v.phase!=='playing'){
+   if(edge||v.phase!=='countdown'||Math.ceil(prev.countdown)!==Math.ceil(v.countdown))this.draw();
+   return;
+  }
+  const k=s.k;
+  const sig=JSON.stringify([s.ticket?.id,s.review?.score,k.sequence,k.pans.map(p=>p?[p.serial,p.face,p.pressed,p.lid,p.salt,p.pepper,p.onions,p.cheese]:0),
+    k.stack.length,k.sides.length,k.heat,k.coal,k.toast?.type,k.fryer?.type,k.waste]);
+  if(edge||order||!!s.review!==!!prev?.game?.review){this.draw()}
+  else if(sig!==this.signature&&this.scene==='counter'){this.drawCounter()}
+  if(this.scene==='judged'){
+   set('duelWait','等待对手 · '+durationText(v.left));
+  }
+  this.signature=sig;
+ }
+}
+function durationText(n){return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')}
+const app=new RangeApp();
