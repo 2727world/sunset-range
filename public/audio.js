@@ -16,6 +16,7 @@ export class Sound{
    this.wind=this.loop('lowpass',488);
    this.rain=this.loop('highpass',5200);
    this.hiss=this.loop('bandpass',3600);
+   this.tap=this.loop('bandpass',1760);
    this.motor=this.loop('lowpass',136,true);
   }
   if(this.ctx.state!=='running')this.ctx.resume().catch(()=>{});
@@ -59,6 +60,16 @@ export class Sound{
    case 'water':case 'pump':case 'wash':
     for(let i=0;i<7;i++)play(393+i*55,671+i*99,.16,.037,'sine',i*.061);
     play(1011,4740,.77,.11,'noise');break;
+   case 'ice':
+    for(let i=0;i<5;i++)play(2080+i*133,1480+103*i,.136,.041,'sine',i*.057);
+    play(2287,1101,.256,.12,'noise');break;
+   case 'lower':case 'raise':case 'takeSide':case 'shake':
+    play(1312,986,.131,.071,'triangle');play(3201,7321,.117,.157,'noise');
+    if(id==='lower')play(872,5781,.678,.39,'noise',.024);
+    if(id==='shake')play(3120,1560,.112,.164,'noise',.128);
+    break;
+   case 'sprinkle':play(4820,6900,.313,.101,'noise');break;
+   case 'pour':play(421,165,.141,.103,'triangle');break;
    case 'lift':case 'flip':case 'press':
     play(1680,4700,.217,.26,'noise');play(169,74,.114,.15,'triangle',.115);play(5320,2560,.384,.146,'noise',.123);break;
    case 'drop':case 'side':
@@ -73,7 +84,7 @@ export class Sound{
  }
  muteAmbience(){
   if(!this.ctx)return;
-  for(const loop of [this.wind,this.rain,this.motor,this.hiss])loop.set(0,.066);
+  for(const loop of [this.wind,this.rain,this.motor,this.hiss,this.tap])loop.set(0,.066);
  }
  frame(s,world,dt,moving){
   if(!this.ctx||!this.enabled)return;
@@ -99,7 +110,13 @@ export class Sound{
     this.burst(113,53,.14,.092,'sine');this.walk=moving>1?.259:.372;
    }
   }
-  const sizzle=s.k?s.k.pans.reduce((n,p)=>n+(p?Math.min(1,Math.max(0,(p.skin[p.face]-61)/82))*p.water:0),s.k.fryer?.52:0):0;
+  const cup=s.k?.cup;
+  this.tap.set(cup?.running?.174:0,.04);
+  if(cup?.running){
+   this.tap.filter.frequency.setTargetAtTime(1060+cup.liquid*2310,t,.071);
+   this.burst(306+cup.liquid*390,550+cup.liquid*330,.11,.021,'sine');
+  }
+  const sizzle=s.k?s.k.pans.reduce((n,p)=>n+(p?Math.min(1,Math.max(0,(p.skin[p.face]-61)/82))*p.water:0),s.k.fryer?.down?.44+s.k.fryer.moisture*.5:0):0;
   this.hiss.set(Math.min(.168,sizzle*.096),.12);
   if(sizzle&&Math.random()<sizzle*.37)this.burst(2000+Math.random()*5000,1100,.039+Math.random()*.092,.1,'noise');
  }

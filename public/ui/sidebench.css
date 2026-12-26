@@ -1,0 +1,84 @@
+.side-dock{position:absolute;top:13px;left:13px;display:flex;gap:6px}
+.side-dock .btn{font-size:.86rem;min-height:37px;padding:6px 10px}
+.side-dock .btn.busy{box-shadow:0 0 0 2px #f8ad51 inset;color:#ffbb78!important}
+.side-feedback{font-size:.88rem;background:#123c3521;color:var(--teal);padding:8px 11px;border-radius:5px}
+.bay{
+ position:absolute;inset:0;display:grid;grid-template-areas:"nav nav" "stage recipe";color:#fff2da;
+ grid-template-columns:minmax(0,1fr) clamp(321px,27.8vw,438px);grid-template-rows:57px minmax(0,1fr)
+}
+.bay-switch{grid-area:nav;display:flex;align-items:center;gap:8px;padding:0 var(--right) 0 var(--left);background:#103730;border-bottom:2px solid #df9f59}
+.bay-switch .active{background:#f6c687;border-color:#ffc78e;color:#34220e}
+.bay-switch #dinnerTime{font:1rem var(--mono);color:#ffe5ad}
+.bay .live-grill{position:absolute;top:14px;left:14px;display:flex;gap:8px;align-items:center;font-size:.85rem;padding:8px 13px;max-width:92%}
+.live-grill .ic{color:#fdab56}
+.bay-caption{position:absolute;bottom:18px;left:19px;font:normal 13px/1 var(--mono);letter-spacing:.145em;color:#fff2cf;text-shadow:1px 2px 4px #000}
+.bay-controls{grid-area:recipe;pointer-events:auto;overflow:auto;background:#20261f;border-left:1px solid #ffe5b33d;padding:clamp(14px,1.46vw,27px);padding-bottom:var(--bottom)}
+.bay-slip{background-color:#ffedcc;color:#472b19;padding:14px 19px;border-radius:6px;display:grid;gap:6px;border-bottom:4px double #cca981;box-shadow:0 6px 14px #0003}
+.bay-slip>div,.bay-label,.active-batch{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bay-slip>div{font-size:1.07rem;padding-bottom:8px;border-bottom:1px dashed #ab8653;color:#8e3620}
+.bay-slip>div span{font:normal .85rem var(--mono);letter-spacing:0}
+.bay-slip>span{font-size:.91rem;line-height:1.6}
+.bay-slip>span.made{color:#22604a}
+.bay-form{display:grid;gap:11px;margin-top:20px}
+.bay-label{font-size:1.09rem;font-weight:700;padding:4px 0;letter-spacing:.04em}
+.bay-label span{font-size:.872rem;font-weight:500;letter-spacing:0;color:#ffd78e}
+.bay-row{display:flex;gap:7px}
+.bay-row .btn{flex:1;min-height:46px;line-height:1.45;padding:8px 4px}
+.bay-row .btn:not(.prime):not(.hot):not(.selected),.soda-choices .btn:not(.selected),.bay-ready .btn{
+ color:#feeacc;background:#363a32;border-color:#56584e
+}
+.bay-row .btn:not(.prime):not(.hot):not(.selected):enabled:hover,.soda-choices .btn:not(.selected):enabled:hover{background:#524737}
+.bay-form .btn.selected{background:#ffdc9e;color:#2d241a;border-color:#ffedc8}
+.bay-row .btn.prime{background:#26715c;border-color:#63a882}
+.bay-hint,.bay-ready small{font-size:.87rem;color:#d4ccb8;line-height:1.68}
+.active-batch{background:#101e1a;padding:8px 10px;border-radius:8px}
+.active-batch b{flex:1;font-size:.96rem}.active-batch small{color:#ffda94}
+.active-batch .btn.solo{padding:3px;width:32px;height:34px}
+.soda-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.soda-choices .btn{min-height:50px}
+.soda-choices i{width:17px;height:17px;border-radius:50%;border:2px solid #fff9;box-shadow:0 1px 4px #0004}
+.bay-form .tap{min-height:68px;touch-action:none;user-select:none;-webkit-touch-callout:none;font-size:1.04rem;flex:1.45}
+.bay-form .btn.tap.flowing{background:#ffaa52;box-shadow:inset 0 5px 12px #63291c6b;transform:translateY(1px)}
+.bay-ready{padding-top:13px;margin-top:20px;border-top:1px dashed #dbcba35c}
+.bay-ready .btn{margin:5px 7px 0 0}
+@media(max-width:1100px){
+ .side-dock{left:8px;top:8px;gap:4px}
+ .side-dock .btn{font-size:12px;min-height:33px;height:34px;padding:3px 7px}
+ .bay-row .btn{font-size:13px}
+}
+@media(min-width:901px) and (max-width:1100px){
+ .side-dock .btn .ic{display:none}
+}
+@media(max-width:760px) and (orientation:portrait),(max-aspect-ratio:4/5) and (max-width:950px){
+ .bay{grid-template-areas:"nav" "stage" "recipe";grid-template-columns:100%;grid-template-rows:48px minmax(0,1fr) min(47%,406px)}
+ .bay-switch{gap:3px;padding:0 8px}
+ .bay-switch .btn{font-size:13px;padding:6px 9px;min-height:34px}
+ .bay-switch #dinnerTime{display:none}
+ .bay .live-grill{font-size:11px;padding:4px 8px;top:6px;left:8px}
+ .bay-caption{display:none}
+ .bay-controls{padding:10px 12px var(--bottom);border-left:0;border-top:2px solid #bf8550}
+ .bay-slip{padding:8px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+ .bay-slip>div{border:0;font-size:12px;padding:0}.bay-slip>div span{display:none}
+ .bay-slip>span{font-size:12px}.bay-form{gap:7px;margin-top:7px}
+ .bay-row .btn,.soda-choices .btn,.bay-form .btn.full{min-height:38px}
+ .bay-form .tap{min-height:49px}
+ .soda-choices{display:flex;gap:4px}.soda-choices .btn{font-size:12px;flex:1;padding:6px 2px;gap:4px}
+ .soda-choices i{width:11px;height:11px;border-width:1px}
+ .bay-label{font-size:15px}.bay-label span{font-size:13px}
+ .bay-hint,.bay-ready small{font-size:12px}
+ .active-batch{padding:4px 9px}.bay-ready{margin-top:8px;padding-top:4px}
+ .bay-row .btn{font-size:14px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .bay{grid-template-rows:41px minmax(0,1fr);grid-template-columns:minmax(0,1fr) 300px}
+ .bay-switch{gap:4px}.bay-switch .btn{min-height:31px;font-size:12px;padding:3px 10px}
+ .bay-switch .solo{height:30px}.bay-controls{padding:8px 11px}
+ .bay-slip{padding:5px 9px;gap:1px}.bay-slip>div{font-size:13px;padding-bottom:3px}
+ .bay-slip>span,.bay-hint,.bay-label span{font-size:11px}.bay-form{margin-top:6px;gap:5px}
+ .bay-row .btn,.soda-choices .btn,.bay-form .btn.full{min-height:32px;padding:5px;font-size:12px}
+ .bay-form .btn.tap{min-height:43px}.active-batch{padding:3px 9px}.soda-choices{gap:4px}
+ .bay-label{font-size:14px}.bay-ready{margin-top:6px}.bay-caption{display:none}
+}
+@media(max-width:420px),(max-height:530px){
+ .side-dock .btn .ic{display:none}
+}

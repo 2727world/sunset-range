@@ -215,9 +215,9 @@ export class Kitchen {
    this.tools.rotation.set(-.13,-grip.dx*.44,.19*grip.dx);
    if(grip.to>=0&&grip.to<3&&!k.pans[grip.to])this.slotMarks[grip.to].visible=true;
   }
-  this.steam[5](now,k.fryer,true);
+  this.steam[5](now,k.fryer?.down?k.fryer:null,true);
   if(k.toast)layer('toast',k.toast,...pads[3],1.161);
-  if(k.fryer)layer('side',k.fryer,...pads[5],1.08);
+  if(k.fryer)layer('side',k.fryer,pads[5][0],pads[5][1]+(k.fryer.down?0:.085),pads[5][2],1.08);
   let h=.032;
   this.board.visible=!!k.stack.length;
   for(const item of k.stack){

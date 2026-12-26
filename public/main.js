@@ -61,7 +61,7 @@ class RangeApp{
   this.toastTimer=setTimeout(()=>el.className='',warn?3500:2350);
  }
  open(key){
-  this.resetKeys();
+  this.releasePour?.();this.resetKeys();
   if(this.overlay!==key)this.path.push(key);
   this.redraw();
  }
@@ -148,7 +148,7 @@ class RangeApp{
   this.fatalText='请确认浏览器已开启 WebGL 2 和硬件加速，并检查网络连接。切换省电画质后可以重试。';this.open('fatal');
  }
  home(){
-  this.world?.care.close();this.stage?.board?.clear();this.sample=null;
+  this.releasePour?.();this.world?.care.close();this.stage?.board?.clear();this.sample=null;
   if(this.mode==='play')this.store(true);
   this.disconnect();this.audio.muteAmbience();this.clearModal();this.mode='home';
   this.resetKeys();this.draw();
@@ -361,6 +361,7 @@ class RangeApp{
     this.draw();this.store(true);
     if(sample)this.showSample(sample,0,true);
   }else if(s.k){
+    if(a.op==='takeSide'||a.op==='cap'){this.toast('已放到配餐托盘');this.audio.fx('bell')}
     if(a.op==='lift')this.station.tab='items';
     if(a.op==='drop')this.station.tab='tools';
     this.drawCounter();this.store();

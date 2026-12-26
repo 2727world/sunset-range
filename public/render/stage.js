@@ -1,3 +1,4 @@
+import {SideBench} from './sidebench.js';
 import {SampleBoard} from './slice.js';
 import {ServiceCounter} from './pass.js';
 import {Range,newRenderer,environment} from './world.js';
@@ -106,6 +107,13 @@ export class Stage{
   this.film.render(this.board.scene,this.board.camera,{focus,bloom:.09,strength:.74,off:this.prefs.quality!=='high'});
  }
  cook(s,dt,u){
+  if(u.bay){
+   this.side??=new SideBench(this.env);
+   this.lastTarget=u.bay;this.renderer.toneMappingExposure=.995;
+   this.side.step(s.k,u,dt,this.aspect,this.prefs.motion);
+   this.film.render(this.side.scene,this.side.camera,{bloom:.086,off:this.prefs.quality!=='high'});
+   return;
+  }
   const bench=this.bench;
   if(this.lastTarget!=='kitchen'){bench.camReady=false;this.lastTarget='kitchen'}
   this.renderer.toneMappingExposure=1;
