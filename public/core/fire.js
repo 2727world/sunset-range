@@ -1,9 +1,10 @@
 // Reduced heat model for a game. Seconds below are game seconds, not cooking instructions.
 // Each burger has two faces and a core. Faces have independent accumulated browning.
+import {freshStation,sideStep} from './sides.js';
 import {clamp,styles} from './catalog.js';
 export function makeKitchen(upgraded=false){
   return {time:0,upgraded,heat:3,coal:3,plates:[187,187,215],pans:[null,null,null],
-    toast:null,fryer:null,sides:[],stack:[],history:[],probe:null,waste:0,spent:0,sequence:0,grease:0};
+    toast:null,...freshStation(),sides:[],stack:[],history:[],probe:null,waste:0,spent:0,sequence:0,grease:0};
 }
 export function meat(lot,style,serial) {
   const recipe=styles[style];
@@ -100,10 +101,7 @@ export function heatStep(k,seconds) {
       const t=k.toast;t.seconds+=dt;
       t.brown+=dt*Math.max(0,(k.plates[1]-90)/115)*.096;
     }
-    if(k.fryer) {
-      const f=k.fryer;
-      f.seconds+=dt;f.crust+=dt*(f.type==='rings'?.071:f.type==='corn'?.049:.058);
-    }
+    sideStep(k,dt);
     if(k.probe && k.probe.until<k.time)k.probe=null;
   }
 }

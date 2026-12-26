@@ -1,3 +1,4 @@
+import {cuts,sizes,hotSides,isDrink,upgradeKitchen} from './sides.js';
 import {isSave} from './life.js';
 import {breeds,weatherTable,styles,people,pantry,rations,has,section} from './catalog.js';
 import {validateRecipe} from './herd.js';
@@ -20,11 +21,20 @@ const strings=(xs,n=128)=>list(xs,n)&&xs.every(x=>str(x,500));
 const logEntry=entry=>record(entry)&&num(entry.day)&&str(entry.time)&&str(entry.text,500);
 const numericDay=d=>numbers(d,['start','fed','made','income','tips','good','lost','km','orders','house','waste','items'])&&
  list(d.scores,10)&&d.scores.every(x=>num(x,0,100))&&num(d.orders,0,10);
-const review=r=>has(people,r?.person)&&strings(r.notes)&&numbers(r,['score','earned','stars','base','tip','day','seconds'])&&
+const integer=(x,min,max)=>Number.isInteger(x)&&num(x,min,max);
+const validExtras=extras=>extras===undefined||record(extras)&&Object.entries(extras).every(([id,q])=>record(q)&&(
+ isDrink(id)?has(sizes,q.size)&&integer(q.ice,0,3):
+ hotSides.includes(id)&&has(cuts,q.cut)&&integer(q.salt,0,2)&&typeof q.crisp==='boolean'));
+const cup=c=>isDrink(c?.type)&&has(sizes,c.size)&&integer(c.ice,0,3)&&num(c.liquid,0,1.001)&&num(c.foam,0,1)&&num(c.spill,0,1)&&
+ typeof c.running==='boolean'&&numbers(c,['serial','until']);
+const fried=f=>hotSides.includes(f?.type)&&numbers(f,['seconds','crust'])&&
+ (f.down===undefined||typeof f.down==='boolean'&&has(cuts,f.cut)&&integer(f.salt,0,3)&&integer(f.turns,0,1e6)&&
+ numbers(f,['shakes','shakeAt','drained','serial'])&&['oil','moisture','core','even'].every(a=>num(f[a],0,1)));
+const review=r=>(r?.sideNotes===undefined||strings(r.sideNotes,5))&&has(people,r?.person)&&strings(r.notes)&&numbers(r,['score','earned','stars','base','tip','day','seconds'])&&
  num(r.stars,1,5)&&num(r.score,0,100)&&(!r.trace||str(r.trace.name)&&str(r.trace.source)&&has(breeds,r.trace.breed)&&
  has(styles,r.trace.style)&&numbers(r.trace,['count','grams','fat','age','grind']));
 function order(q){
- return record(q)&&has(styles,q.style)&&has(pantry.bun,q.bun)&&[1,2].includes(q.patties)&&
+ return record(q)&&validExtras(q.extras)&&has(styles,q.style)&&has(pantry.bun,q.bun)&&[1,2].includes(q.patties)&&
   (!q.cheese||has(pantry.cheese,q.cheese))&&list(q.sides,3)&&q.sides.every(id=>has(pantry.side,id))&&
   list(q.sauces,4)&&q.sauces.every(id=>has(pantry.sauce,id))&&list(q.veg,6)&&q.veg.every(id=>has(pantry.veg,id));
 }
@@ -34,12 +44,14 @@ const beef=p=>p?.type==='meat'&&has(styles,p.style)&&nums(p.skin,2)&&nums(p.brow
  has(breeds,p.breed)&&str(p.lot,24)&&str(p.name,24)&&(!p.cheese||has(pantry.cheese,p.cheese));
 function validDish(d){
  return list(d.stack,24)&&d.stack.every(it=>it?.type==='meat'?beef(it):it?.type==='top'?has(pantry.bun,it.bun):!!section(it?.type))&&
-  list(d.sides,5)&&d.sides.every(x=>has(pantry.side,x?.type)&&numbers(x,['served','crust']));
+  list(d.sides,5)&&d.sides.every(x=>has(pantry.side,x?.type)&&numbers(x,['served','crust'])&&
+   (x.liquid==null||cup(x))&&(x.down==null||fried(x)));
 }
 function validKitchen(k){
  return record(k)&&nums(k.plates,3)&&[k.heat,k.coal].every(v=>Number.isInteger(v)&&num(v,0,5))&&
   Array.isArray(k.pans)&&k.pans.length===3&&numbers(k,['spent','waste','grease','sequence'])&&k.pans.every(p=>p===null||beef(p))&&num(k.time,0)&&validDish(k)&&list(k.history,24)&&
-  (!k.fryer||has(pantry.side,k.fryer.type))&&
+  (!k.fryer||fried(k.fryer))&&(!k.cup||cup(k.cup))&&
+  (!k.oil||num(k.oil.temp,50,220)&&[155,180,195].includes(k.oil.set))&&
   (!k.toast||has(pantry.bun,k.toast.type)&&numbers(k.toast,['seconds','brown']))&&
   (!k.fryer||numbers(k.fryer,['seconds','crust']))&&
   (!k.probe||numbers(k.probe,['start','until','serial'])&&[-1,0,1,2].includes(k.probe.index));
@@ -77,9 +89,20 @@ export function validSave(s){
    (s.state!=='report'||numericDay(s.summary)&&strings(s.summary.logs)&&numbers(s.summary,['day','cash','fees','balance']));
  }catch{return false}
 }
+// These are the only additions to the v1 pantry. Do not refill existing bins.
+export function resumeSave(s){
+ if(s?.v===1&&record(s.stock)){
+  for(const id of ['orange','tea'])if(!Object.hasOwn(s.stock,id))s.stock[id]=6;
+  if(record(s.k)){
+   if(s.k.fryer==null||record(s.k.fryer))upgradeKitchen(s.k);
+   if(record(s.k.cup))s.k.cup.running=false;
+  }
+ }
+ return s;
+}
 export function readSave(raw){
  if(typeof raw!=='string'||raw.length>MAX_BYTES||new TextEncoder().encode(raw).length>MAX_BYTES)throw Error('存档太大');
- const parsed=JSON.parse(raw);
+ const parsed=resumeSave(JSON.parse(raw));
  if(!validSave(parsed))throw Error('存档损坏，或版本与当前游戏不兼容');
  return parsed;
 }

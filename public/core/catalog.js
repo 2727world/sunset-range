@@ -49,7 +49,7 @@ export const pantry={
   cheese:{american:'美式芝士',cheddar:'切达',swiss:'瑞士芝士',blue:'蓝纹',jack:'胡椒杰克',gouda:'高达',mozz:'莫扎里拉'},
   veg:{lettuce:'生菜',tomato:'番茄',pickle:'酸黄瓜',onion:'紫洋葱',grilled:'焦糖洋葱',pepper:'墨西哥椒',bacon:'培根',egg:'煎蛋',avocado:'牛油果',mushroom:'蘑菇',slaw:'卷心菜丝'},
   sauce:{mustard:'黄芥末',ketchup:'番茄酱',mayo:'蛋黄酱',ranch:'牧场酱',bbq:'烧烤酱',chili:'烟熏辣酱',honey:'蜂蜜芥末',garlic:'蒜香酱',houseSauce:'自制酱'},
-  side:{fries:'薯条',rings:'洋葱圈',salad:'沙拉',cola:'冰可乐',lemon:'柠檬汽水',corn:'烤玉米'}
+  side:{fries:'薯条',rings:'洋葱圈',salad:'沙拉',cola:'可乐',lemon:'柠檬汽水',orange:'橙子汽水',tea:'红茶',corn:'玉米脆棒'}
 };
 export const labels={...Object.assign({},...Object.values(pantry)),salt:'海盐',black:'黑胡椒',meat:'肉饼'};
 export const section=id=>Object.keys(pantry).find(k=>has(pantry[k],id));

@@ -1,6 +1,6 @@
 import {createSave,action,tick} from './core/life.js';
 import {clamp,idName,clock} from './core/catalog.js';
-import {read,write,readSave,validSave,MAX_BYTES} from './core/save.js';
+import {read,write,readSave,resumeSave,validSave,MAX_BYTES} from './core/save.js';
 import {validCode,isView} from './core/duel.js';
 import {platform} from '#platform';
 import {Sound} from './audio.js';
@@ -29,7 +29,7 @@ class RangeApp{
   this.duelName=read('nickname')||defaultName();this.net=null;this.matchKey=0;this.history=read('history',[]);
   this.platform=platform();this.audio=new Sound(this.prefs.sound);
   this.stage=null;this.savedText='';this.time=performance.now();this.nextUI=0;this.nextSave=0;
-  const local=read('slot');
+  const local=resumeSave(read('slot'));
   if(validSave(local))this.s=local;
   this.setPrefs();this.draw();bindInput(this);
   if(local&&!this.s)this.toast('本机存档不兼容，可从备份文件恢复',true);

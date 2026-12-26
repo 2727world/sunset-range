@@ -1,6 +1,7 @@
 import {has,names,people,styles,pantry,labels,section,costOf,clamp,pick,roll,sum,one} from './catalog.js';
 import {meat,addPatty,press,turn,meatFlaws,taste,slide,charFlavor} from './fire.js';
 
+import {sideRequests,sideOps,doSide,sideText,sideTaste} from './sides.js';
 const keys=Object.keys;
 export function stockRoom(n=12) {
  return Object.fromEntries(Object.values(pantry).flatMap(g=>keys(g).map(id=>[id,n])));
@@ -61,6 +62,7 @@ export function newTicket(s,number,batch=false) {
  const bun=choose('bun',6,style==='melt'?'rye':choice?.[1]);
  const custom={style,patties,bun,cheese,veg,sauces,sides,toast:bun==='wrap'?'none':first?'any':pick(['any','light','dark','any'],n+47),amount:!first&&roll(n+89)<.27?'light':'normal'};
  const q=repeat?structuredClone(usual.last):custom;
+ q.extras??=sideRequests(q.sides,n+240,first);
  const surprise=!first&&person==='ben'&&!repeat;
  const matchingHouse=repeat&&usual.house&&sameBlend(lot);
  const sandwich=surprise?17:10+q.patties*styles[q.style].g*.042+q.veg.length*.5+Math.max(lot.quality-70,0)*.18;
@@ -69,8 +71,8 @@ export function newTicket(s,number,batch=false) {
   time:s.k.time,repeat,matchingHouse:!!matchingHouse,surprise,patience:Math.round((first&&number===0?420:175+q.sides.length*32+q.patties*24)*(person==='ray'?.79:1)/(s.price??1))};
 }
 export function remember(t){
- const {style,patties,bun,cheese,veg,sauces,sides,toast,amount}=t;
- return {style,patties,bun,cheese,veg,sauces,sides,toast,amount};
+ const {style,patties,bun,cheese,veg,sauces,sides,toast,amount,extras}=t;
+ return {style,patties,bun,cheese,veg,sauces,sides,toast,amount,extras:extras??{}};
 }
 // Translate a chef's-choice dish back into a reproducible ticket. Only
 // promise a return visit for combinations the normal order slip can express.
@@ -86,6 +88,7 @@ export function houseOrder(k){
   !saucesOnBun.every(x=>x.amount===saucesOnBun[0].amount)||
   (cheese.length&&(cheese.length!==meat.length||new Set(cheese).size!==1)))return null;
  return {style:meat[0].style,patties:meat.length,bun:base.type,cheese:cheese[0]||null,veg,sauces,sides,
+  extras:Object.fromEntries(k.sides.flatMap(it=>it.size?[[it.type,{size:it.size,ice:it.ice}]]:it.cut?[[it.type,{cut:it.cut,salt:Math.min(2,it.salt),crisp:it.crust>=1}]]:[])),
   amount:saucesOnBun[0].amount,toast:base.type==='wrap'?'none':base.brown>=.66?'dark':base.brown>=.08?'light':'any'};
 }
 export const maxLayers=24;
@@ -114,6 +117,7 @@ function plate(k,id,data={}){
 export function operate(s,a) {
  const k=s.k;
  if(!k||!a||typeof a.op!=='string')return '工位尚未开放';
+ if(sideOps.has(a.op))return doSide(s,a,used);
  const i=Number.isInteger(a.i)&&a.i>=0&&a.i<3?a.i:-1;
  const p=k.pans[i],id=a.id;
  const group=section(id);
@@ -211,31 +215,15 @@ export function operate(s,a) {
   }
   case 'clear':
     k.waste+=sum(k.stack.map(x=>x.g||0));k.stack=[];k.history=[];k.sides=[];break;
-  case 'side':
-    if(group!=='side')return '请选择配餐';
-    if(k.sides.length>=5)return '配餐托盘已满';
-    if(['fries','rings','corn'].includes(id)){
-      if(k.fryer)return '边炉正在使用';
-      if(!used(s,id))return '这种配餐已用完';
-      k.fryer={type:id,seconds:0,crust:0};break;
-    }
-    if(!used(s,id))return '这种配餐已用完';
-    k.sides.push({type:id,served:k.time,crust:.87});break;
-  case 'takeSide':
-    if(!k.fryer)return '边炉是空的';
-    if(k.sides.length>=5)return '配餐托盘已满';
-    k.sides.push({...k.fryer,served:k.time});k.fryer=null;break;
-  case 'binSide':
-    if(k.fryer)k.fryer=null;else k.sides.pop();break;
   default:return '无效的厨房操作';
  }
  return '';
 }
 export function ingredientList(t){
- if(t.surprise)return ['交给店主决定',...t.sides.map(i=>labels[i])];
+ if(t.surprise)return ['交给店主决定',...t.sides.map(i=>sideText(t,i))];
  return [labels[t.bun]+({light:' · 微烤',dark:' · 烤脆'}[t.toast]||''),
   t.cheese?labels[t.cheese]+(t.patties>1?' × '+t.patties:''):'不加芝士',
-  ...t.veg,...t.sauces.map(id=>labels[id]+(t.amount==='light'?' · 少量':'')),...t.sides].map(i=>labels[i]||i);
+  ...t.veg,...t.sauces.map(id=>labels[id]+(t.amount==='light'?' · 少量':'')),...t.sides.map(i=>sideText(t,i))].map(i=>labels[i]||i);
 }
 function mismatches(need,got) {
  const extra=[...got],missing=[];
@@ -288,8 +276,8 @@ export function judge(s) {
  const diff=mismatches(t.sides,k.sides.map(x=>x.type));
  if(diff.missing.length)mark(11*diff.missing.length,'缺少'+diff.missing.map(id=>labels[id]).join('、'));
  if(diff.extra.length)mark(3*diff.extra.length,'多了一份配餐');
- if(k.sides.some(x=>x.crust<.45||x.crust>1.55))mark(7,'配餐的火候不合适');
- if(k.sides.some(x=>k.time-x.served>85))mark(4,'配餐放太久了');
+ const sides=k.sides.map(it=>sideTaste(it,t.extras?.[it.type],k.time));
+ for(const part of sides)mark(part.penalty);
  if(time>t.patience*.7)mark(Math.min(22,Math.ceil((time/t.patience-.7)*32)),'等得有点久');
  if((s.hygiene??100)<35)mark(9,'台面上全是油');
  if((s.fatigue??0)>88)mark(4,'摆盘太仓促了');
@@ -299,9 +287,10 @@ export function judge(s) {
  const base=accepted?t.price:0;
  const tip=accepted&&score>=76?Math.round((score-70)*.19*(time<t.patience*.45?1.35:1)):0;
  const positives=guest.trait==='bark'?'边缘脆得像薯片，下次还要这份。':guest.trait==='juice'?'轻轻一咬就能尝到肉汁。':guest.trait==='source'?'能尝出这批牛肉的香气，值得绕路来吃。':'肉香和配菜刚好，下回我还来。';
- return {person:t.person,score,stars,tip,base,earned:base+tip,accepted,unsafe,notes:notes.length?notes:[score>=80?positives:'有点普通，期待下次的新配方。'],
+ return {person:t.person,score,stars,tip,base,earned:base+tip,accepted,unsafe,sideNotes:sides.map(x=>x.text),notes:notes.length?notes:[score>=80?positives:'有点普通，期待下次的新配方。'],
    seconds:one(time),lot:ps[0].lot,style:ps[0].style,own:ps.every(p=>p.own),day:s.day};
 }
 export function clearServed(k){
  k.stack=[];k.history=[];k.sides=[];k.probe=null;
+ if(k.cup)k.cup.running=false;
 }
