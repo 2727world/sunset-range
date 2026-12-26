@@ -1,3 +1,4 @@
+import {availableCow} from '../core/pasture.js';
 import {distance,targetOf} from '../core/route.js';
 import {clock,dateOf,weatherTable,breeds} from '../core/catalog.js';
 import {currentEvent,volume} from '../core/life.js';
@@ -12,9 +13,12 @@ const locations={
 const go=(id,cls='',description='',name='')=>b('go/'+id,'<span>'+(name||locations[id][0])+(description?'<small>'+description+'</small>':'')+'</span>',locations[id][1],cls);
 export function agenda(s){
  if(s.today.route)return ['truck','运送干草','前往乡道货站'];
- const n=s.herd.length,fed=s.herd.filter(c=>c.fed).length,watered=s.herd.filter(c=>c.water>=83).length;
+ const n=s.herd.length,fed=s.herd.filter(c=>c.fed).length,watered=s.herd.filter(c=>c.water>=90).length;
  if(s.minute>=1380)return ['house','今天该收工了','回木屋休息，查看今日账单'];
  if(s.minute>=1020&&volume(s)&&s.hygiene>=20&&s.dishes<=11)return ['start','餐厅营业时间','今晚的菜单已经可以开门'];
+ const checked=s.herd.filter(c=>c.checked).length;
+ if(checked<n)return ['herd','早晨巡栏',checked+' / '+n+' 头已检查　·　点开查看今天的流程'];
+ if(!s.today.pasture&&s.minute<=1230&&s.herd.some(availableCow)&&(fed<n||watered<n))return ['herd','带牛群去放牧','选草场 → 溪边饮水 → 木门归栏'];
  if(fed<n)return ['herd','给牛群喂食',fed+' / '+n+'　今天已喂食'];
  if(watered<n&&!s.waterTank)return ['water','去风车井打水','水罐已空'];
  if(watered<n)return ['herd','给牛群补水',watered+' / '+n+'　饮水充足'];
@@ -78,7 +82,7 @@ export function updateField(s,world,markers=true){
   const v=world.project(p.x,p.y+1.67*cow.ox.scale.y,p.z);
   if(!v||v.x<.055||v.x>.945||v.y<.12||v.y>.8)continue;
   const c=cow.c;
-  items.push({x:v.x,y:v.y,d,id,text:esc(c.name),ok:c.fed&&c.water>82,sub:breeds[c.breed].name});
+  items.push({x:v.x,y:v.y,d,id,text:esc(c.name),ok:c.fed&&c.water>=90,sub:breeds[c.breed].name});
  }
  const seen=new Set(),placed=[];
  for(const it of items.sort((a,b)=>a.d-b.d)){

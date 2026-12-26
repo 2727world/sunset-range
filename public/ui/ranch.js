@@ -1,3 +1,4 @@
+import {herdPlan,advice} from './pasture.js';
 import {breeds,cuts,styles,pantry,labels,people,rations,upgrades,weatherTable,clock,dateOf,one,clamp,sum,costOf} from '../core/catalog.js';
 import {ingredientList} from '../core/kitchen.js';
 import {phase,metrics,feedCost,capacity,marketPrice,foreignCost,yieldGrams,newLot,validateRecipe} from '../core/herd.js';
@@ -39,12 +40,16 @@ function cattlePanel(s,u){
  const ration=rations[u.ration];
  let main='';
  if(u.animal==='care'){
-  main=stats(stat('饱腹',cow.food,50),stat('饮水',cow.water,50),stat('健康',cow.health),stat('心情',cow.calm),
+  main='<div class="animal-advice">'+ico('HeartPulse',17)+'<span>'+advice(cow,s)+'</span></div>'+
+    stats(stat('饱腹',cow.food,50),stat('饮水',cow.water,50),stat('健康',cow.health),stat('心情',cow.calm),
     stat('清洁',cow.clean),stat('信任',cow.trust,10))+
     title('今日饲喂','余粮 '+s.feedStock+' 份 · 清水 '+s.waterTank+' 份')+
+    bar(b('tend/check',cow.checked?'今日已巡检':'检查这头','ClipboardCheck','',cow.checked),b('tend/vet',cow.vet?'已就诊':'兽医 $24','HeartPulse','',cow.vet))+
+    (cow.age<3?tip('未断奶的牛犊留栏喂代乳料，每天消耗 1 份日粮。','Milk'):
     '<div class="ration">'+vals(rations).map(r=>cowRation(r,u.ration)).join('')+'</div>'+
     '<p class="caption">'+ration.info+' · 本头用料 '+feedCost(cow,ration)+' 份</p>'+
-    bar(b('tend/feed',cow.fed?'已喂食':'喂这头','Wheat','prime',cow.fed),b('tend/water',cow.water>89?'已补水':'补水','Droplets','prime',cow.water>89))+
+    (cow.age>=3&&u.ration==='grain'&&['pasture','hay'].includes(cow.feed)&&!cow.fed?tip('直接换谷饲会让牛紧张，先用一天草谷混饲。','AlertTriangle'):''))
+    +bar(b('tend/feed',cow.fed?'已喂食':cow.age<3?'喂代乳料':'喂这头','Wheat','prime',cow.fed),b('tend/water',cow.water>89?'已补水':'补水','Droplets','prime',cow.water>89))+
     bar(b('handBrush',cow.brushed?'已刷毛':'亲手刷毛','Brush','',cow.brushed),b('tend/walk',cow.walked?'已散步':'散步','Footprints','',cow.walked),
       b('tend/gate','换围场','Fence'))+
     title('整群照料',s.herd.length+' / '+capacity(s)+' 头')+
@@ -71,7 +76,7 @@ function cattlePanel(s,u){
    }).join('')+
    tip('签约后牛会离开围场，第 '+(s.day+2)+' 天收到牛肉与分销款。出栏不可撤回。','Truck');
  }
- return '<div class="tags">'+s.herd.map(c=>b('animal/'+c.id,'<strong>'+esc(c.name)+'</strong><small>#'+c.id+(c.fed?' · 饱':'')+'</small>','',c.id===cow.id?'selected':'')).join('')+'</div>'+
+ return (u.animal==='care'?herdPlan(s):'')+'<div class="tags" id="feedDesk">'+s.herd.map(c=>b('animal/'+c.id,'<strong>'+esc(c.name)+'</strong><small>#'+c.id+(c.fed?' · 饱':'')+'</small>','',c.id===cow.id?'selected':'')).join('')+'</div>'+
   '<div class="breed-head"><i style="background:'+v.coat+'"></i><div class="flex"><b>'+v.name+' · '+(cow.sex==='F'?'母':'公')+'</b><small>'+phase(cow)+'　'+one(cow.age)+' 月龄 · '+cow.kg+' kg · '+(cow.field?'西栏':'东栏')+'</small></div>'+
   (cow.pregnant?'<span class="stamp">孕期 '+cow.pregnant+' 天</span>':'<span class="stamp">品质 '+m.quality+'</span>')+'</div>'+
   tabs({care:'日常照料',detail:'档案与繁育',ship:'出栏合同'},u.animal,'animalTab')+'<div class="segment">'+main+'</div>';
@@ -230,7 +235,7 @@ export function report(s){
   nums(metric('今日净变动',money(r.balance)),metric('总余额',money(s.money)),metric('平均评分',r.scores.length?avg:'—'))+
   title('餐厅')+kv('成交 / 接单',r.good+' / '+r.scores.length+' 桌')+kv('自养肉汉堡',r.house+' 份')+
   kv('餐费与小费',money(r.income)+'　含小费 '+money(r.tips))+kv('原料估值 · 已从库存扣除',money(r.items))+kv('废弃牛肉',r.waste+' g')+
-  title('牧场与生活')+kv('基础费用',money(r.fees))+kv('采购、分销及其他',money(r.balance-r.income+r.fees))+
+  title('牧场与生活')+(r.pasture?kv(r.pasture.full?'全群归栏':'牧场小结','采食 '+r.pasture.ate+'/'+r.pasture.count+' · 饮足 '+r.pasture.drank+'/'+r.pasture.count):'')+kv('基础费用',money(r.fees))+kv('采购、分销及其他',money(r.balance-r.income+r.fees))+
   (r.logs.length?tip(r.logs.map(esc).join('<br>'),'ClipboardList'):'')+
   title('明日天气',date.season+' · '+date.date+' 日')+kv(weatherTable[s.weather].name,weatherTable[s.weather].temp+'°C'),
   {cls:'medium',dismiss:null,icon:'Receipt',foot:b('morning','开始第 '+s.day+' 天','Sunrise','prime full')});
@@ -250,12 +255,14 @@ export function ranchInput(s,u,input,event){
  refreshGrind(s,u);
 }
 export function ranchCommand(app,op,id){
- const {s,ranch:u}=app;
+ const {game:s,ranch:u}=app;
  const yes=(a,txt)=>app.do(a,txt);
- const task=(task,tag=u.cow,value)=>yes({op:'cow',tag,task,value},tag==='all'?null:({water:'已补水',feed:'已经喂好日粮',groom:'毛发清理好了',walk:'散步归来',gate:'已更换围场',vet:'检查完成',rename:'已更名',mate:'已预约配种'})[task]);
+ const task=(task,tag=u.cow,value)=>yes({op:'cow',tag,task,value},tag==='all'?null:({check:'巡检完成，今晚患病风险降低',water:'已补水',feed:'已经喂好日粮',groom:'毛发清理好了',walk:'散步归来',gate:'已更换围场',vet:'检查完成',rename:'已更名',mate:'已预约配种'})[task]);
  switch(op){
-  case 'go':app.go(id);return;
-  case 'cowSelect':u.cow=+id;u.animal='care';app.go('herd',true);return;
+  case 'go':if(id==='herd')u.animal='care';app.go(id);return;
+  case 'turnout':return yes({op});
+  case 'feedDesk':u.animal='care';app.redraw();document.getElementById('feedDesk')?.scrollIntoView({block:'start'});return;
+  case 'cowSelect':u.cow=+id;u.animal='care';app.go('herd',true);document.getElementById('feedDesk')?.scrollIntoView({block:'start'});return;
   case 'animal':u.cow=+id;break;
   case 'animalTab':u.animal=id;break;
   case 'ration':u.ration=id;break;
@@ -299,5 +306,6 @@ export function ranchCommand(app,op,id){
   case 'startHaul':case 'practice':case 'morning':return yes({op});
   default:return;
  }
- app.redraw(op==='ration'||op==='balance'||op==='remaining');
+ app.redraw(['ration','balance','remaining','animal','animalTab'].includes(op));
+ if(op==='animalTab'||op==='animal')document.getElementById('feedDesk')?.scrollIntoView({block:'start'});
 }

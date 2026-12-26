@@ -1,0 +1,103 @@
+.husbandry{padding:12px 14px;border-radius:12px;background:linear-gradient(150deg,#fffaee,#f7eedb);border:1px solid #deccac;margin-bottom:15px}
+.h-title,.h-step{display:flex;gap:10px;align-items:center}
+.h-title{justify-content:space-between;padding:0 0 7px;border-bottom:1px solid #e0d5bd;color:var(--teal)}
+.h-step{padding-top:10px;font-size:.91rem}
+.h-step>i{font:500 .91rem var(--mono);width:22px;height:22px;flex:none;display:grid;place-items:center;border-radius:50%;background:#ddceb3}
+.h-step.next>i{background:#ffb35d;color:#361700}
+.h-step.done>i{background:var(--teal);color:#fff}
+.h-step>div{flex:1}
+.h-step small,.h-trip{font-size:.78rem}
+.h-step .btn{padding:6px 10px;min-height:36px;flex:none}
+.h-trip{margin:9px 0 3px 31px;padding:8px 12px;background:#e3ecd9;color:#335537;line-height:1.6;border-radius:8px}
+.h-trip>div,.h-trip .btn.clear{font-weight:700;color:#1b463b}
+.h-trip .btn.clear{padding:2px 0;min-height:24px;font-size:.8rem}
+.animal-advice{font-size:.84rem;color:#685736;margin:0 0 10px;display:flex;align-items:center;gap:6px}
+.animal-advice .ic{flex:none}
+.trail-screen{position:absolute;inset:0;background:linear-gradient(180deg,#231b183d,transparent 18%,transparent 72%,#24180e70)}
+#stage:has(+ #hud .trail-screen) #view{cursor:crosshair}
+.trail-status,.trail-tools,.trail-dock,.trail-pins>*{position:absolute}
+.trail-status,.trail-tools,.trail-dock{z-index:2}
+.trail-status{left:var(--left);top:var(--top);padding:9px 17px}
+.trail-day,#trCounts,.trail-tools,.trail-actions,.trail-row{display:flex;align-items:center;gap:9px}
+.trail-day{padding-right:15px;border-right:1px solid #ead3b455}
+.trail-day .ic{color:var(--gold)}
+.trail-day span{font-size:.93rem;font-weight:bold}
+.trail-day b{font:normal .88rem var(--mono);margin-left:5px}
+#trCounts{gap:17px;font-size:.86rem}
+#trCounts b{color:#ffd898;font:normal 1rem var(--mono)}
+#trCounts b.ok{color:#aaffbb}
+.trail-tools{top:var(--top);right:var(--right)}
+.trail-pins>*{transform:translate(-50%,-100%);white-space:nowrap;display:flex;align-items:center;gap:5px;text-shadow:0 1px 3px #25180fc4}
+.trail-pins button{background:#172220c2;color:#fcf2db;font-size:.82rem;padding:6px 11px;border:1px solid #ffedc68c;border-radius:15px}
+.trail-pins button.now,.trail-screen .btn.now{background:#ffd993;color:#30200d;box-shadow:0 1px 12px #d699365c;border-color:#ffe3b4;text-shadow:none}
+.trail-pins>span{background:var(--tone);border-radius:5px;padding:2px 9px;color:#271608;text-shadow:none;font-size:12px;font-weight:bold;max-width:112px;overflow:hidden}
+.trail-cow{background:#19180fc7;font-size:11px;min-width:38px;display:flex;justify-content:center;color:var(--tone);padding:3px 7px;border-radius:6px;border-bottom:2px solid var(--tone)}
+.trail-cow.lost{color:white;background:#aa391d}
+.trail-cow i{position:absolute;left:0;bottom:-5px;height:4px;border-radius:2px;background:#9df5bf}
+.trail-dock{bottom:var(--bottom);left:var(--left);right:var(--right);display:grid;justify-items:center;gap:11px}
+#trAdvice{padding:8px 19px;font-size:.93rem;max-width:100%;text-align:center;background:#162622eb}
+.trail-row{gap:16px}
+.trail-zones.glass{padding:5px;gap:3px}
+.trail-zones .btn{gap:8px;white-space:nowrap;padding:6px 15px;font-size:.89rem;min-height:51px}
+.trail-zones .ic{width:22px;height:22px}
+.trail-zones small{font-size:.76rem;color:inherit;font-weight:400;line-height:1.3;opacity:.89}
+.trail-actions .btn{min-height:49px;white-space:nowrap}
+.trail-actions .prime,.trail-actions .glass{border-color:#ffefcc72}
+.trail-actions .btn.prime{background:#17473f}
+.trail-screen #stick{bottom:calc(var(--bottom) + 136px)}
+.trail-dock .btn:not(.now):hover,.trail-pins button:hover{background:#344941;color:#ffefca}
+@media(max-width:1035px){
+ .trail-row{gap:7px}
+ .trail-zones .btn,.trail-actions .btn{padding:6px 9px;font-size:.85rem;gap:4px}
+ .trail-actions{gap:5px}
+ .trail-zones .ic{width:18px;height:18px}
+}
+@media(max-width:850px){
+ .trail-status{padding:8px 11px}
+ .trail-day{padding-right:8px}
+ #trCounts{gap:10px;font-size:.8rem}
+ .trail-zones .ic{display:none}
+ .trail-tools{gap:5px}
+ .trail-actions .btn{padding-inline:8px}
+}
+@media(max-width:710px) and (min-height:501px){
+ .trail-row{flex-direction:column-reverse;width:100%}
+ .trail-zones{width:100%;justify-content:space-between}
+ .trail-zones .btn,.trail-actions .btn{padding:5px;flex:1}
+ .trail-actions{width:100%;gap:7px}
+ .trail-actions .btn{min-height:40px}
+ .trail-actions .btn[data-c=stable]{flex:1.5}
+ .trail-zones .btn{min-height:44px}
+ .trail-screen #stick{bottom:calc(var(--bottom) + 161px);width:85px;height:85px}
+ .trail-status{flex-direction:column;align-items:flex-start;gap:5px}
+ .trail-day{width:100%;justify-content:flex-start;border:none;gap:5px}
+ .trail-day .ic{width:18px;height:18px}
+ .trail-tools .btn{padding:5px;width:35px;height:35px;min-height:35px;font-size:0}
+ .trail-tools .btn>.ic{width:18px;height:18px}
+ #trCounts span{display:flex;flex-direction:column;align-items:center}
+ .trail-tools{max-width:47%;flex-wrap:wrap;justify-content:flex-end}
+ #trAdvice{font-size:.84rem;padding:7px 9px}
+ .trail-dock{gap:6px}
+ .trail-pins button{font-size:11px;padding:4px 6px}
+ .trail-pins button .ic{display:none}
+ .h-step{gap:6px}
+ .husbandry{padding:10px}
+ .h-trip{margin-left:27px}
+ .h-step .btn{padding-inline:7px}
+}
+@media(max-height:500px){
+ .trail-status{gap:8px;padding:6px 8px}
+ .trail-day b,.trail-zones small,.trail-zones .ic,.trail-actions .btn>.ic,.trail-tools .btn[data-c=abandonTrail] .ic{display:none}
+ .trail-tools .btn,.trail-actions .btn,.trail-zones .btn{font-size:12px;min-height:33px;height:33px;padding:4px 8px;gap:0}
+ .trail-tools .btn.solo{width:33px}
+ .trail-zones.glass{padding:2px;gap:1px}
+ .trail-dock{gap:4px}
+ #trAdvice{font-size:12px;padding:4px 9px}
+ .trail-screen #stick{bottom:calc(var(--bottom) + 44px)}
+ .trail-pins button{padding:4px 8px;font-size:11px}
+}
+@media(max-height:500px) and (max-width:622px){
+ .trail-row{gap:4px;flex-wrap:wrap;justify-content:center}
+ .trail-day{display:none}
+ .trail-zones .btn,.trail-actions .btn{font-size:11px;padding:2px 5px}
+}

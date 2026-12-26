@@ -144,7 +144,16 @@ function step(s,p,dt){
   v.waiting=r.rest||v.missed;
   // Staggered targets make room for the rest of a large herd at the water.
   const a=i*2.39996+.315,rad=1.21+1.94*Math.sqrt(i/p.herd.length);
-  const dx=r.x+Math.sin(a)*rad-v.x,dz=r.z+Math.cos(a)*rad-v.z;
+  let dx=r.x+Math.sin(a)*rad-v.x,dz=r.z+Math.cos(a)*rad-v.z;
+  const drinking=Math.hypot(r.x-grounds.spring.x,r.z-grounds.spring.z)<1.74;
+  if(drinking){
+   // Approach the bank from both sides. Even the last calf gets its own place at the water.
+   const place=i%5-2,rank=Math.floor(i/5);
+   const lane=p.herd.length<=4?i-(p.herd.length-1)*.5:rank===3?0:place;
+   const offset=lane*1.43;
+   const x=[5.48,8.52,4.02,10.37][rank]+(rank===0?.151*offset*offset:0);
+   dx=x-v.x;dz=1+offset-v.z;
+  }
   let sx=0,sz=0;
   for(const u of p.herd){
    if(u===v)continue;
@@ -156,6 +165,10 @@ function step(s,p,dt){
   if(!v.waiting){
    stride(v,dx+sx*.67,dz+sz*.67,max,dt);v.walk+=v.speed*dt;
   }else v.speed=0;
+  if(drinking&&v.speed<.4){
+    const bend=Math.PI/2-v.angle;
+    v.angle+=clamp(Math.atan2(Math.sin(bend),Math.cos(bend)),-dt*2.3,dt*2.3);
+  }
   eat(s,p,v,c,dt);
  }
 }

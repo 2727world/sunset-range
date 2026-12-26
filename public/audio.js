@@ -55,6 +55,12 @@ export class Sound{
    case 'bell':case 'deliver':case 'open':case 'next':
     for(const [n,h] of [[1,.125],[2.04,.055],[2.76,.026]])play(n*986,n*982,.98,h);
     play(4000,1800,.071,.18,'noise');break;
+   case 'whistle':case 'roundUp':
+    play(1226,1993,.256,.124);play(1910,1423,.308,.125,'sine',.167);
+    if(id==='roundUp')play(1402,2140,.399,.091,'sine',.32);break;
+   case 'turnout':case 'stable':case 'abandonTrail':
+    play(356,149,.32,.18,'noise');play(518,247,.19,.092,'triangle',.16);
+    if(id==='stable')this.fx('bell');break;
    case 'cow':case 'groom':
     play(121,81,1.44,.105,'triangle');play(242,162,1.4,.026,'sine',.058);play(385,171,1.2,.018,'sine',.098);break;
    case 'water':case 'pump':case 'wash':
@@ -98,7 +104,7 @@ export class Sound{
   this.wind.set(wind*(1+.33*Math.sin(t*.618)));
   this.wind.filter.frequency.setTargetAtTime(311+86*Math.cos(t*.81),t,.12);
   this.rain.set(outside&&rain?(indoors?.019:.056):0);
-  const driving=outside&&world?.driving;
+  const driving=outside&&!s.outing&&world?.driving;
   this.motor.set(driving?.14:0,.052);
   if(driving)this.motor.src.frequency.setTargetAtTime(43+Math.abs(world.speed)*6.1+Math.sin(t*11),t,.063);
   if(outside&&!driving){

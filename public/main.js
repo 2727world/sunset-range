@@ -1,3 +1,4 @@
+import {trailClick,trailScreen,trailFrame,trailKeys} from './ui/pasture.js';
 import {createSave,action,tick} from './core/life.js';
 import {clamp,idName,clock} from './core/catalog.js';
 import {read,write,readSave,resumeSave,validSave,MAX_BYTES} from './core/save.js';
@@ -99,7 +100,7 @@ class RangeApp{
   }
  }
  resetKeys(){
-  this.keys.clear();this.stick.x=this.stick.y=0;
+  this.keys.clear();this.stick.x=this.stick.y=0;this.holding=false;
   const knob=document.querySelector('#stick i');if(knob)knob.style.transform='';
  }
  store(server=false){
@@ -173,7 +174,10 @@ class RangeApp{
    this.scene='report';this.showStage(false);this.audio.muteAmbience();
    hud.innerHTML=report(s);return;
   }
-  if(s.k&&!s.review&&!s.awaitGuest){
+  if(s.outing){
+    this.scene='pasture';this.showStage(true);this.holding=false;
+    hud.innerHTML=trailScreen(s,this.net,this.closeTrail);
+  }else if(s.k&&!s.review&&!s.awaitGuest){
     this.scene='counter';this.showStage(true,true);
     firstStation(s,this.station);this.drawCounter(false);
   }else if(s.review||s.awaitGuest){
@@ -218,7 +222,7 @@ class RangeApp{
      this.audio.muteAmbience();
      if(!this.redrawStage)return;
    }
-   const moving=!this.paused&&this.scene==='field';
+   const moving=!this.paused&&!this.overlay&&['field','pasture'].includes(this.scene);
    const down=c=>Number(this.keys.has(c));
    const move=moving?{forward:down('KeyW')+down('ArrowUp')-down('KeyS')-down('ArrowDown')-this.stick.y,
      right:down('KeyD')+down('ArrowRight')-down('KeyA')-down('ArrowLeft')+this.stick.x,
@@ -227,7 +231,11 @@ class RangeApp{
    if(this.scene==='slice'){
     this.stage.cut(dt);this.tune(raw);return;
    }
-   if(this.scene==='counter'){
+   if(this.scene==='pasture'){
+    if(moving)trailKeys(this,move,now);
+    this.stage.pasture(s,dt,this.net?.seat||0,this.closeTrail);
+    if(now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail);
+   }else if(this.scene==='counter'){
     this.stage.cook(s,dt,this.station);
     if(now>=this.nextUI)counterFrame(s,this.stage.bench,this.net);
    }else{
@@ -336,6 +344,17 @@ class RangeApp{
   const sample=begin==='tasting'&&a.op==='deliver'?s.k.stack.filter(x=>x.type==='meat'):null;
   const err=action(s,a);
   if(err){this.toast(err,true);return}
+  if(a.op==='lead')return;
+  if(['whistle','waitHerd','roundUp'].includes(a.op)){this.audio.fx(a.op);return}
+  if(['turnout','stable','abandonTrail'].includes(a.op)){
+   this.clearModal();this.hintUntil=0;this.closeTrail=false;
+   this.audio.fx(a.op);this.draw();this.store(true);
+   if(!s.outing){
+    this.go('herd');
+    if(s.today.pasture)this.toast(s.log[0]?.text||'牛群已归栏');
+   }
+   return;
+  }
   this.motionTime=performance.now()+710;
   this.audio.fx(a.task||a.id&&a.op==='chore'&&a.id||a.op);
   if(a.op==='startHaul'){
@@ -390,7 +409,7 @@ class RangeApp{
     this.s.awaitGuest=false;this.station=kitchenState();this.draw();this.store(true);return;
   }
   if(op==='guide'||op==='manual'){
-   this.chapter=op==='manual'?id:this.scene==='counter'?'grill':'start';return this.open('guide');
+   this.chapter=op==='manual'?id:this.scene==='counter'?'grill':this.scene==='pasture'?'trail':'start';return this.open('guide');
   }
   if(op==='settings'||op==='account')return this.open(op);
   if(op==='sound'||op==='quality'||op==='motion'||op==='control'){
@@ -439,6 +458,7 @@ class RangeApp{
     this.stage.board.clear();this.sample=null;this.draw();return;
    }
   }
+  if(this.scene==='pasture')return trailClick(this,op,id);
   if(op==='stopBrush')return this.stopBrush();
   if(op==='closePanel'){this.clearModal();return}
   if(this.mode==='play'&&this.s.today.route&&['go','map','cowSelect'].includes(op))return this.toast('送货途中，按 E 可以取消委托');

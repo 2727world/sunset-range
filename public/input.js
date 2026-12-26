@@ -1,6 +1,7 @@
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide'};
+const trailCodes={Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
 const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFire',KeyP:'press',KeyL:'lid',KeyT:'probe',KeyR:'lift',
  KeyS:'season/salt',KeyB:'season/black',KeyQ:'inspect',KeyV:'burger',KeyZ:'undo',KeyC:'close',Enter:'deliver',KeyH:'guide'};
 const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
@@ -101,6 +102,7 @@ export function bindInput(app){
   if(e.repeat)return;
   let cmd;
   if(app.scene==='field')cmd=fieldKeys[e.code];
+  if(app.scene==='pasture')cmd=trailCodes[e.code];
   if(app.scene==='counter'&&e.shiftKey&&/^Digit[123]$/.test(e.code)){
    e.preventDefault();transfer(app.station.i,Number(e.code.at(-1))-1);return;
   }
@@ -194,6 +196,9 @@ export function bindInput(app){
   if(app.scene==='counter'){
    const slot=app.stage.bench.hit(nx,ny),now=performance.now();
    benchClick(app,slot,slot===prevSlot&&now-prevHit<310);prevHit=now;prevSlot=slot;
+  }else if(app.scene==='pasture'){
+   const point=app.stage.meadow?.point(nx,ny);
+   if(point){app.holding=false;app.do({op:'lead',...point})}
   }else if(app.scene==='field'){
    const near=app.world.near();
    if(near&&Math.hypot(nx,ny)<.21)dispatch('interact');

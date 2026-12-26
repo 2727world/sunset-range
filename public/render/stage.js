@@ -1,3 +1,4 @@
+import {Pasture} from './pasture.js';
 import {SideBench} from './sidebench.js';
 import {SampleBoard} from './slice.js';
 import {ServiceCounter} from './pass.js';
@@ -95,6 +96,15 @@ export class Stage{
     focus=3.69;
   }
   this.film.render(w.scene,cam,{focus,bloom:.164,off:this.prefs.quality!=='high'});
+ }
+ pasture(s,dt,seat,close){
+  this.meadow??=new Pasture(this.world.assets,this.env);
+  if(this.lastTarget!=='pasture')this.meadow.ready=false;
+  this.lastTarget='pasture';
+  const m=this.meadow;
+  m.step(s,dt,this.aspect,seat,close,this.prefs.motion);
+  this.renderer.toneMappingExposure=.98;
+  this.film.render(m.scene,m.camera,{bloom:.116,off:this.prefs.quality!=='high'});
  }
  showCut(patty){
   this.board??=new SampleBoard(this.env);
