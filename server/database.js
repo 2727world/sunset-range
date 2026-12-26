@@ -1,5 +1,5 @@
 import {dirname,resolve} from 'node:path';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {readSave} from '../public/core/save.js';
 
@@ -29,7 +29,9 @@ const schema=[
 ];
 async function mysqlStore(url){
  const {createPool}=await import('mysql2/promise');
- const pool=createPool({uri:url,connectionLimit:5,waitForConnections:true,queueLimit:32,charset:'utf8mb4',multipleStatements:false});
+ const serverPublicKey=process.env.MYSQL_SERVER_PUBLIC_KEY?await readFile(process.env.MYSQL_SERVER_PUBLIC_KEY,'utf8'):undefined;
+ const ssl=process.env.MYSQL_CA?{ca:await readFile(process.env.MYSQL_CA,'utf8'),rejectUnauthorized:true,verifyIdentity:true}:undefined;
+ const pool=createPool({uri:url,connectionLimit:5,waitForConnections:true,queueLimit:32,charset:'utf8mb4',multipleStatements:false,serverPublicKey,ssl});
  return {
   async run(sql,params=[]){const [r]=await pool.execute(sql,params);return r.affectedRows},
   async all(sql,params=[]){const [rows]=await pool.execute(sql,params);return rows},
