@@ -41,3 +41,16 @@ for(const [asset,names] of Object.entries(rigs)){
   }
  });
 }
+
+test('both expanded pens have sixteen distinct unobstructed positions',async()=>{
+ const {grazingSpot,blocked}=await import('../public/render/world.js');
+ for(const field of [0,1]){
+  const spots=[];
+  for(let j=0;j<16;j++){
+   const [x,z]=grazingSpot(field,j,true);
+   assert(!blocked(x,z,.68),'blocked position '+[field,j,x,z]);
+   assert(spots.every(([u,v])=>Math.hypot(x-u,z-v)>1.7));
+   spots.push([x,z]);
+  }
+ }
+});

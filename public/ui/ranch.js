@@ -71,7 +71,7 @@ function cattlePanel(s,u){
    tip('签约后牛会离开围场，第 '+(s.day+2)+' 天收到牛肉与分销款。出栏不可撤回。','Truck');
  }
  return '<div class="tags">'+s.herd.map(c=>b('animal/'+c.id,'<strong>'+esc(c.name)+'</strong><small>#'+c.id+(c.fed?' · 饱':'')+'</small>','',c.id===cow.id?'selected':'')).join('')+'</div>'+
-  '<div class="breed-head"><i style="background:'+v.coat+'"></i><div class="flex"><b>'+v.name+' · '+(cow.sex==='F'?'母':'公')+'</b><small>'+phase(cow)+'　'+one(cow.age)+' 月龄 · '+cow.kg+' kg · '+(cow.field?'东栏':'西栏')+'</small></div>'+
+  '<div class="breed-head"><i style="background:'+v.coat+'"></i><div class="flex"><b>'+v.name+' · '+(cow.sex==='F'?'母':'公')+'</b><small>'+phase(cow)+'　'+one(cow.age)+' 月龄 · '+cow.kg+' kg · '+(cow.field?'西栏':'东栏')+'</small></div>'+
   (cow.pregnant?'<span class="stamp">孕期 '+cow.pregnant+' 天</span>':'<span class="stamp">品质 '+m.quality+'</span>')+'</div>'+
   tabs({care:'日常照料',detail:'档案与繁育',ship:'出栏合同'},u.animal,'animalTab')+'<div class="segment">'+main+'</div>';
 }

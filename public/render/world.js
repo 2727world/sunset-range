@@ -95,6 +95,20 @@ function addContacts(scene){
  }
  for(const x of [-15,-26])for(const z of [5.9,-3.8])blob(scene,x,.013,z,5.42,1.91,.74);
 }
+// Down the middle of each pen first, then the two outer lanes. The
+// offsets keep adult muzzles away from the troughs and leave a central gate.
+const smallPen=[[0,0],[2,-1],[1,1],[2,1],[1,-1],[0,1],[0,-1],[2,0],[1,0]];
+export function grazingSpot(field,j,crowded){
+ if(!crowded){
+  const [u,v]=smallPen[j];
+  return [(field===0?-18.91:-29.55)+u*2.63,.182+v*2.37];
+ }
+ const edge=field?-32.42:-20.42;
+ if(j<12)return [edge+(j%6)*1.79,j<6?.62:3.72];
+ const far=field?[[-28.27,-2.35],[-26.19,-2.25],[-23.86,-2.35],[-30.66,5.97]]:
+   [[-20.32,-2.63],[-18.01,-2.63],[-15.49,-2.26],[-11.71,-2.63]];
+ return far[j-12];
+}
 export class Range {
  constructor(renderer,env,assets){
    this.renderer=renderer;this.assets=assets;
@@ -162,16 +176,18 @@ export class Range {
    this.yaw-=x*.0037;this.pitch=clamp(this.pitch-y*.0033,-1.36,1.08);
  }
  syncHerd(s){
-   const count=[0,0];
+   const count=[0,0],sizes=[0,0];
+   for(const c of s.herd)sizes[c.field]++;
    for(const [id,h] of this.cows){
      const c=s.herd.find(c=>c.id===id);
      if(!c||c.breed!==h.breed||Math.abs(c.kg-h.kg)>14||c.sex!==h.sex||Math.floor(c.age/4)!==h.age){
-       h.ox.removeFromParent();h.disposeHide?.();this.cows.delete(id);
+       h.ox.removeFromParent();h.dispose();this.cows.delete(id);
      }
    }
    for(const c of s.herd){
      const j=count[c.field]++;
-     const key=[s.seed,c.id,c.field,j].join('-');
+     const crowded=sizes[c.field]>8;
+     const key=[s.seed,c.id,c.field,j,crowded].join('-');
      let cow=this.cows.get(c.id);
      if(!cow){
        cow=makeCow(this.assets.cattle,c);coat(cow);
@@ -180,9 +196,7 @@ export class Range {
      }
      if(cow.key!==key){
        cow.key=key;cow.start=this.clock;
-       const order=[[0,0],[2,-1],[1,1],[2,1],[1,-1],[0,1],[0,-1],[2,0],[1,0]];
-       const [u,v]=order[j%order.length];
-       cow.home=[(c.field===0?-18.91:-29.55)+u*2.63+(j>8?.82:0),.182+v*2.37];
+       cow.crowded=crowded;cow.home=grazingSpot(c.field,j,crowded);
        cow.ox.position.set(cow.home[0],.008,cow.home[1]);cow.ox.rotation.y=c.field?.24:.72;
      }
      cow.c=c;cow.ox.visible=true;
@@ -283,14 +297,14 @@ export class Range {
    for(const [id,c] of this.cows){
     const n=roll(id+51),a=t*.295+n*21;
     const near=pos.distanceTo(c.ox.position)<2.52;
-    const dx=Math.cos(a)*.64,dz=Math.sin(a*.84)*.59;
+    const dx=Math.cos(a)*(c.crowded?.098:.64),dz=Math.sin(a*.84)*(c.crowded?.071:.59);
     const x=c.home[0]+dx,z=c.home[1]+dz;
     const active=!near&&c.c.health>35;
     if(active){
      c.ox.position.x+=clamp(x-c.ox.position.x,-dt*.21,dt*.21);
      c.ox.position.z+=clamp(z-c.ox.position.z,-dt*.16,dt*.16);
     }
-    const face=near?Math.atan2(pos.x-c.ox.position.x,pos.z-c.ox.position.z):.61+Math.sin(a*.4+n*47)*1.36;
+    const face=c.crowded?(c.home[1]>5?Math.PI/2:0)+Math.sin(a)*.126:near?Math.atan2(pos.x-c.ox.position.x,pos.z-c.ox.position.z):.61+Math.sin(a*.4+n*47)*1.36;
     c.ox.rotation.y+=Math.sin(face-c.ox.rotation.y)*Math.min(1,dt*2);
     c.update(t,active?.26:0,active&&(Math.cos(a*.64)>.68||c.c.fed),near);
    }

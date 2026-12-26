@@ -159,6 +159,22 @@ const paintRig=(root,colors)=>{
   o.material=clones.get(key);
  });return parts;
 };
+const tagPlane=new T.PlaneGeometry(.072,.044);
+function earTag(rig,id){
+ const map=canvasMap(192,112,c=>{
+  c.font='900 78px sans-serif';c.fillStyle='#221713';
+  c.textAlign='center';c.textBaseline='middle';c.fillText(String(id),96,48,175);
+  for(let i=0;i<21;i++)c.fillRect(14+i*8,90,i%3===0?4:2,14);
+ });
+ const material=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
+ for(const side of [-1,1]){
+  const pivot=side<0?rig.EarL:rig.EarR;
+  const mesh=new T.Mesh(tagPlane,material);
+  mesh.position.set(side*.151,-.042,.078);mesh.rotation.z=.123*side;
+  mesh.renderOrder=3;pivot.add(mesh);
+ }
+ return ()=>{map.dispose();material.dispose()};
+}
 export function makeCow(asset,c){
  const ox=asset.clone(),breed=breeds[c.breed];
  const colors={hide:breed.coat,facepatch:['hereford','simmental'].includes(c.breed)?'#fff6e7':breed.coat};
@@ -168,8 +184,9 @@ export function makeCow(asset,c){
  rig.Forelock.visible=['highland','hereford','simmental','aka'].includes(c.breed);
  const size=clamp((c.kg/520)**.335,.5,1.16);
  ox.scale.set(size*(.96+c.fat*.003),size,size);ox.name='cow-'+c.id;
+ const freeTag=earTag(rig,c.id);
  const shadow=blob(ox,0,.017,0,2.2,3.65,.82);
- return {ox,rig,shadow,update(time,speed,graze,focus=false){
+ return {ox,rig,shadow,dispose(){this.disposeHide?.();freeTag();shadow.geometry.dispose();shadow.material.dispose()},update(time,speed,graze,focus=false){
   const f=c.id*3.6+tSlow(time),swing=speed*Math.sin(time*4.82+c.id)*.32;
   const head=graze&&!focus?1.02:Math.max(0,Math.sin(f)*.86-.24);
   rig.Head.rotation.x=(focus?-.04:head)+.063*Math.cos(f*2.1);
