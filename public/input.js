@@ -91,6 +91,11 @@ export function bindInput(app){
   }
   if(e.code==='Enter'&&e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))return;
   if(app.scene==='counter'&&app.station.bay){
+   if(e.code==='KeyH'||e.code==='KeyG'&&app.net){
+     e.preventDefault();
+     if(!e.repeat)dispatch(e.code==='KeyH'?'guide':'team');
+     return;
+   }
    if(['Space','Enter'].includes(e.code)&&!(e.code==='Enter'&&e.target.tagName==='BUTTON')){
      e.preventDefault();
      if(e.repeat)return;

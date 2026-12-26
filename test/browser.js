@@ -117,9 +117,13 @@ try{
  await click('closePanel');await click('go/start');await click('open');
  await Promise.all([page.locator('.counter').waitFor(),b.locator('.pouring').waitFor()]);
  await click('drop');await b.locator('#grillNow').filter({hasText:'1 号'}).waitFor();
- await click('bay/fry');await click('loadFry');await click('lower');
+ await click('bay/fry');
+ await page.keyboard.press('h');await page.locator('.prose').filter({hasText:'炸炉'}).waitFor();
+ await page.keyboard.press('Escape');await page.keyboard.press('g');await cmd('earlyEnd').waitFor();
+ await page.keyboard.press('Escape');await click('loadFry');await click('lower');
  await b.locator('#grillNow').filter({hasText:'炸篮在锅中'}).waitFor();
- await mobile.click('loadCup');await mobile.click('ice/2');
+ await mobile.click('guide');await b.locator('.prose').filter({hasText:'慢速补杯'}).waitFor();
+ await mobile.click('back');await mobile.click('loadCup');await mobile.click('ice/2');
  await mobile.cmd('ice/2').and(b.locator('.selected')).waitFor();
  const lever=await mobile.cmd('pourHandle').boundingBox();
  assert(lever,'The drink handle must be visible after adding ice');

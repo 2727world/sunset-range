@@ -144,7 +144,14 @@ export function receiveTeam(app,v,code){
   if(stationSignature(prev.game.k,u)!==stationSignature(s.k,u))app.drawCounter();
  }else if(app.scene==='field'&&change&&farmChanged(prev.game,s)){
   if(!s.herd.some(c=>c.id===app.ranch.cow))app.ranch.cow=s.herd[0].id;
-  if(app.overlay==='ranch')refreshPanel(app);
+  if(app.overlay==='ranch'){
+   // A rejected recipe must stay editable. Only announce confirmed, newly made lots.
+   if(app.ranch.page==='prep'&&s.today.made>prev.game.today.made){
+    const lot=s.lots.at(-1);
+    if(lot)app.toast('已绞制 '+lot.id+' · '+lot.name+' '+lot.grams+' g，可到菜单查看');
+   }
+   refreshPanel(app);
+  }
  }else if(app.scene==='brush'&&change&&!s.herd.some(c=>c.id===app.ranch.cow&&!c.brushed)){
   app.world.care.close();app.draw();app.toast('队友已照料这头牛');
  }else if(app.scene==='pasture'&&change){

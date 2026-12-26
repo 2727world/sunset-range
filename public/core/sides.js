@@ -189,7 +189,7 @@ export function sideTaste(it,q,now){
   const goal=q?.crisp?1.09:.81;
   if(it.core<.85||it.crust<goal-.37)note(8,'里面还硬，火候不够');
   else if(it.crust>goal+.53)note(it.crust>1.8?11:6,'炸得太深了，有点苦');
-  if(it.even>.66)note(3,'有些粘在一起，下次记得翻动');
+  if(it.even>.66)note(3,it.type==='corn'?'各面上色不均，下次记得抖篮翻动':'有些粘在一起，下次记得翻动');
   if(it.oil>.32)note(3,'油没沥干');
   if(q&&it.salt!=null&&it.salt!==q.salt)note(3,it.salt>q.salt?'盐太重了':'少了一点盐');
   if(q&&it.cut&&it.type==='fries'&&q.cut!==it.cut)note(3,'切法不对');

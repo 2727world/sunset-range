@@ -88,6 +88,7 @@ export function sideBoard(s,u,net){
    ${b('bay/drink','饮料机'+(k.cup?' ●':''),'CupSoda',fry?'clear':'active')}
    <div class="flex"></div>
    <span id="dinnerTime">${clock(s.minute)}</span>
+   ${ib('guide','BookOpen','厨房手册 (H)','clear')}
    ${net?ib('team','Users','合作分工','clear'):ib('pause','Pause','暂停','clear')}
   </header>
   <div id="lineView">

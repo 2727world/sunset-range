@@ -72,6 +72,11 @@
  .active-batch{padding:4px 9px}.bay-ready{margin-top:8px;padding-top:4px}
  .bay-row .btn{font-size:14px}
 }
+@media(max-width:375px){
+ .bay-switch .btn:not(.solo) .ic{display:none}
+ .bay-switch .btn{padding:4px 6px}
+ .bay-switch .btn.solo{width:34px}
+}
 @media(max-height:540px) and (orientation:landscape){
  .bay{grid-template-rows:41px minmax(0,1fr);grid-template-columns:minmax(0,1fr) 300px}
  .bay-switch{gap:4px}.bay-switch .btn{min-height:31px;font-size:12px;padding:3px 10px}

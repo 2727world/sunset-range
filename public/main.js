@@ -343,7 +343,6 @@ class RangeApp{
   if(this.mode==='net'){
     if(a.op==='lift')this.station.tab='items';
     if(a.op==='drop')this.station.tab='tools';
-    if(a.op==='grind')this.ranch.page='start';
     if(a.op==='cow'&&a.task==='rename')this.ranch.animal='detail';
     if(a.op==='contract'||a.op==='buy')this.ranch.animal='care';
     this.connection?.send(a);
