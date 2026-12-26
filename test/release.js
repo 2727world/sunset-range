@@ -28,6 +28,21 @@ const server=createServer(async(req,res)=>{
   loaded.add(name);res.writeHead(200,{'Content-Type':types[extname(name)]+'; charset=utf-8'});res.end(data);
  }catch{res.writeHead(404);res.end()}
 });
+// Read the lower centre of the actual WebGL framebuffer just after a frame.
+// The camera looks down at the first pen. No HUD text is drawn into this canvas.
+async function checkPasture(page){
+ const level=await page.locator('#view').evaluate(c=>new Promise(resolve=>{
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   const gl=c.getContext('webgl2'),w=Math.round(c.width*.25),h=Math.round(c.height*.085);
+   const data=new Uint8Array(w*h*4);
+   gl.readPixels(Math.round(c.width*.417),Math.round(c.height*.25),w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
+   let rgb=0;
+   for(let i=0;i<data.length;i+=4)rgb+=data[i]+data[i+1]+data[i+2];
+   resolve(rgb/(w*h*3));
+  }));
+ }));
+ assert(level>24,'The first pen is black (mean RGB '+level.toFixed(2)+')');
+}
 const browser=await chromium.launch({channel:'chromium',args:['--enable-unsafe-swiftshader',...(process.env.CI?['--use-angle=swiftshader']:[])]});
 try{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -35,6 +50,10 @@ try{
  await p.route('https://gamesvibe.app/**',r=>r.fulfill({contentType:'text/javascript',body:'/* offline */'}));
  await p.addInitScript(()=>localStorage.setItem('sunset.v1.prefs',JSON.stringify({quality:'low',sound:false})));
  p.on('pageerror',e=>errors.push(e.message));
+ p.on('console',m=>{if(/WebGL.*(?:INVALID_|GL_INVALID)|THREE.WebGLProgram: Shader Error/.test(m.text()))errors.push(m.text().slice(0,200))});
+ const ground=/\/materials\/(grass_ground|dirt|dirt_n|gravel_road)\.webp$/;
+ const held=[];
+ await p.route(ground,route=>{held.push(route)});
  p.on('response',r=>{if(r.status()>=400)errors.push(new URL(r.url()).pathname)});
  p.setDefaultTimeout(80000);
  await p.goto('http://127.0.0.1:'+server.address().port+release);
@@ -44,10 +63,22 @@ try{
   await p.locator('[data-c="start"]').click();
   await p.locator('.field-screen').waitFor();
   assert(await p.locator('#view').evaluate(c=>!!c.getContext('webgl2')&&c.width>0));
+  if(!i){
+   await checkPasture(p);
+   assert.equal(held.length,4);
+   assert(!loaded.has('materials/grass_ground.webp'));
+   await p.unroute(ground);
+   await Promise.all(held.map(async route=>{
+    await route.continue();
+    const response=await route.request().response();
+    assert(response?.ok());await response.finished();
+   }));
+  }
+  await checkPasture(p);
  }
  for(const name of ['fonts/bevan.woff2','posters/sunset.webp','models/cattle.glb','models/diner.glb','models/rancher.glb','models/truck.glb','models/ranch.glb'])assert(loaded.has(name),name);
  assert.deepEqual(errors,[]);
- console.log('Static release with redirected JS URLs: menu, lazy 3D models, WebGL and reload passed');
+ console.log('Static release with redirected JS URLs: menu, lazy 3D models, delayed terrain, WebGL and reload passed');
 }finally{
  await browser.close();server.close();server.closeAllConnections();
 }
