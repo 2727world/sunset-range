@@ -50,3 +50,16 @@ test('menu exclusion, re-supply and equipment investments',()=>{
  act(s,'refuse');act(s,'end');act(s,'morning');
  assert(s.herd.every(c=>c.water===100));
 });
+
+test('invalid save structures cannot replace a working ranch or crash the ledger',async()=>{
+ const {validSave}=await import('../public/core/save.js');
+ const s=createSave(84);
+ for(const change of [
+  f=>{f.herd[0].history=[null]},f=>{f.herd[1].id=f.herd[0].id},f=>{f.herd[0].sire='missing'},
+  f=>{f.log=[{}]},f=>{f.today.km=null},f=>{f.regulars.jo={last:{}}},f=>{f.reviews=[{notes:{}}]},
+  f=>{f.lots[0].fat=NaN}
+ ]){
+  const copy=structuredClone(s);change(copy);assert.equal(validSave(copy),false);
+ }
+ assert(validSave(s));
+});

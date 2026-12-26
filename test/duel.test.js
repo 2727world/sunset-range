@@ -56,3 +56,15 @@ test('Timeout, disconnect, room code validation and frame size',()=>{
  }
  assert.ok(Buffer.byteLength(JSON.stringify(view(big,0)))<60000);
 });
+
+test('HUD accepts only well-formed names, orders, players and final results',()=>{
+ const m=match(7),v=view(m,0);assert.equal(isView(v),true);
+ for(const change of [
+  f=>{f.players[1].name={}},f=>{f.game.ticket.person='missing'},
+  f=>{f.game.k.pans=['bad',null,null]},f=>{f.game.k.stack=null},
+  f=>{f.game.ticket.lot='<invalid>'},f=>{f.phase='finished'},
+  f=>{f.game.today.orders=-1},f=>{f.game.lots[0].fat=Infinity}
+ ]){
+  const copy=structuredClone(v);change(copy);assert.equal(isView(copy),false);
+ }
+});

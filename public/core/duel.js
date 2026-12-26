@@ -1,3 +1,4 @@
+import {scalarTree,validDuelKitchen} from './save.js';
 import {action,createSave,tick} from './life.js';
 import {newTicket} from './kitchen.js';
 import {idName,one,clamp} from './catalog.js';
@@ -112,8 +113,18 @@ export function view(m,seat){
    players:m.players.map(displayPlayer),game:s?{day:s.day,state:s.state,minute:s.minute,stock:s.stock,
     lots:s.lots,feature:s.feature,k:s.k,review:s.review,ticket:s.ticket,today:{scores:s.today.scores,orders:ORDERS}}:null};
 }
+// Peer messages are not save files, but every value used by the HUD and
+// renderer still has to be of the expected type before the frame is installed.
+const pair=(arr,predicate)=>Array.isArray(arr)&&arr.length===2&&arr.every(predicate);
+const player=p=>p===null||typeof p?.name==='string'&&Number.isFinite(p.score)&&Number.isInteger(p.pans)&&Number.isInteger(p.layers)&&
+ typeof p.ready==='boolean'&&typeof p.done==='boolean'&&Array.isArray(p.results)&&p.results.length<=ORDERS&&
+ p.results.every(r=>Number.isFinite(r?.points)&&Number.isFinite(r.seconds));
+const outcome=r=>['served','time','leave'].includes(r?.cause)&&[-1,0,1].includes(r.winner)&&
+ pair(r.names,x=>typeof x==='string')&&pair(r.points,Number.isFinite)&&pair(r.completed,Number.isInteger)&&Number.isFinite(r.seconds);
 export function isView(v){
- return v&&[0,1].includes(v.seat)&&Number.isSafeInteger(v.seq)&&['lobby','countdown','playing','finished'].includes(v.phase)&&
-   Array.isArray(v.players)&&v.players.length===2&&v.players[v.seat]&&Number.isFinite(v.left)&&
-   (v.phase==='lobby'||v.game?.k?.pans?.length===3);
+ try{
+  return !!v&&[0,1].includes(v.seat)&&Number.isSafeInteger(v.seq)&&['lobby','countdown','playing','finished'].includes(v.phase)&&
+   pair(v.players,player)&&!!v.players[v.seat]&&Number.isFinite(v.left)&&Number.isFinite(v.countdown)&&Number.isInteger(v.round)&&
+   (v.phase!=='finished'||outcome(v.result))&&(v.phase==='lobby'||validDuelKitchen(v.game))&&scalarTree(v);
+ }catch{return false}
 }

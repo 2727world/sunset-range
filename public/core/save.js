@@ -7,7 +7,7 @@ const num=(x,lo=-1e10,hi=1e10)=>Number.isFinite(x)&&x>=lo&&x<=hi;
 const nums=(xs,n)=>list(xs,n)&&xs.length===n&&xs.every(x=>num(x));
 const str=(x,n=160)=>typeof x==='string'&&x.length<=n&&!/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(x);
 const record=x=>x!=null&&typeof x==='object'&&!Array.isArray(x);
-function scalarTree(x,depth=0){
+export function scalarTree(x,depth=0){
  if(depth>13)return false;
  if(typeof x==='string')return str(x,500);
  if(typeof x==='number')return Number.isFinite(x);
@@ -15,6 +15,13 @@ function scalarTree(x,depth=0){
  if(typeof x!=='object'||Object.keys(x).length>180)return false;
  return Object.entries(x).every(([key,v])=>str(key,42)&&!Object.hasOwn(Object.prototype,key)&&key!=='prototype'&&scalarTree(v,depth+1));
 }
+const numbers=(o,keys)=>record(o)&&keys.every(k=>num(o[k]));
+const strings=(xs,n=128)=>list(xs,n)&&xs.every(x=>str(x,500));
+const logEntry=entry=>record(entry)&&num(entry.day)&&str(entry.time)&&str(entry.text,500);
+const numericDay=d=>numbers(d,['start','fed','made','income','tips','good','lost','km','orders','house','waste','items'])&&
+ list(d.scores,10)&&d.scores.every(x=>num(x,0,100))&&num(d.orders,0,10);
+const review=r=>has(people,r?.person)&&strings(r.notes)&&numbers(r,['score','earned','stars','base','tip','day','seconds'])&&
+ num(r.stars,1,5)&&num(r.score,0,100);
 function order(q){
  return record(q)&&has(styles,q.style)&&has(pantry.bun,q.bun)&&[1,2].includes(q.patties)&&
   (!q.cheese||has(pantry.cheese,q.cheese))&&list(q.sides,3)&&q.sides.every(id=>has(pantry.side,id))&&
@@ -22,13 +29,25 @@ function order(q){
 }
 const beef=p=>p?.type==='meat'&&has(styles,p.style)&&nums(p.skin,2)&&nums(p.brown,2)&&nums(p.contact,2)&&
  [0,1].includes(p.face)&&num(p.mm,1,32)&&num(p.grind,3,10)&&num(p.water,0,1)&&num(p.core)&&num(p.peak)&&num(p.oil)&&
- num(p.serial)&&(!p.cheese||has(pantry.cheese,p.cheese));
+ numbers(p,['serial','g','fat','quality','juice','tender','flavor','seconds','flips','salt','pepper','melt','smoke'])&&
+ has(breeds,p.breed)&&str(p.lot,24)&&str(p.name,24)&&(!p.cheese||has(pantry.cheese,p.cheese));
 function validKitchen(k){
  return record(k)&&nums(k.plates,3)&&[k.heat,k.coal].every(v=>Number.isInteger(v)&&num(v,0,5))&&
-  k.pans.every(p=>p===null||beef(p))&&num(k.time,0)&&list(k.stack,24)&&list(k.history,24)&&
+  Array.isArray(k.pans)&&k.pans.length===3&&numbers(k,['spent','waste','grease','sequence'])&&k.pans.every(p=>p===null||beef(p))&&num(k.time,0)&&list(k.stack,24)&&list(k.history,24)&&
   k.stack.every(it=>it?.type==='meat'?beef(it):it?.type==='top'?has(pantry.bun,it.bun):!!section(it?.type))&&
   list(k.sides,5)&&k.sides.every(x=>has(pantry.side,x?.type))&&(!k.fryer||has(pantry.side,k.fryer.type))&&
-  (!k.toast||has(pantry.bun,k.toast.type));
+  (!k.toast||has(pantry.bun,k.toast.type)&&numbers(k.toast,['seconds','brown']))&&
+  (!k.fryer||numbers(k.fryer,['seconds','crust']))&&
+  (!k.probe||numbers(k.probe,['start','until','serial'])&&[-1,0,1,2].includes(k.probe.index));
+}
+const validLots=lots=>list(lots,14)&&lots.every(b=>has(breeds,b.breed)&&str(b.name,24)&&str(b.id,24)&&nums(b.mix,6)&&
+ numbers(b,['fresh','grams','fat','quality','flavor','tender','juice','age'])&&num(b.grind,3,10));
+const validStock=stock=>record(stock)&&Object.values(pantry).every(g=>Object.keys(g).every(key=>Number.isInteger(stock[key])&&num(stock[key],0,100)));
+const validTicket=q=>order(q)&&has(people,q.person)&&has(breeds,q.breed)&&str(q.lot,24)&&str(q.lotName,24)&&numbers(q,['id','price','time','patience']);
+export function validDuelKitchen(g){
+ return record(g)&&g.state==='open'&&num(g.minute)&&validKitchen(g.k)&&validStock(g.stock)&&validLots(g.lots)&&
+  list(g.today?.scores,2)&&g.today.orders===2&&(g.review?review(g.review):validTicket(g.ticket));
+
 }
 export function validSave(s){
  try{
@@ -36,19 +55,22 @@ export function validSave(s){
   if(r&&(!record(r)||![0,1].includes(r.step)||typeof r.east!=='boolean'||!num(r.x,-63,63)||!num(r.z,-30,36)||!num(r.angle)||!num(r.elapsed,0)||s.state!=='ranch'))return false;
   return isSave(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
-   nums(s.grass,2)&&list(s.log,32)&&list(s.reviews,24)&&list(s.records,35)&&list(s.record,25)&&list(s.badges,12)&&list(s.menu,15)&&
+   nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
+   list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
+   list(s.record,25)&&s.record.every(r=>numbers(r,['quality','arrival']))&&strings(s.badges,12)&&strings(s.menu,15)&&
    record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.last||order(r.last)))&&
-   record(s.owns)&&record(s.today)&&record(s.totals)&&list(s.today.scores,10)&&num(s.today.orders,0,10)&&
-   Object.values(pantry).every(g=>Object.keys(g).every(key=>Number.isInteger(s.stock[key])&&num(s.stock[key],0,100)))&&
-   s.herd.every(c=>has(breeds,c.breed)&&str(c.name,16)&&num(c.kg,25,850)&&num(c.age,0)&&num(c.id,1)&&list(c.history,14)&&
+   record(s.owns)&&numericDay(s.today)&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
+   new Set(s.herd.map(c=>c.id)).size===s.herd.length&&s.herd.length+s.herd.filter(c=>c.pregnant).length<=16&&
+   s.herd.every(c=>has(breeds,c.breed)&&str(c.name,16)&&num(c.kg,25,850)&&num(c.age,0)&&Number.isSafeInteger(c.id)&&num(c.id,1)&&list(c.history,14)&&c.history.every(h=>nums(h,3))&&
+     numbers(c,['genes','grass','pregnant'])&&(!c.sire||has(breeds,c.sire))&&['F','M'].includes(c.sex)&&
      [0,1].includes(c.field)&&has(rations,c.feed)&&['food','water','clean','fat','calm','health','trust'].every(k=>num(c[k],0,100)))&&
-   list(s.recipes,16)&&s.recipes.length>=4&&s.recipes.every(r=>!validateRecipe(r))&&
+   list(s.recipes,16)&&s.recipes.length>=4&&s.recipes.every(r=>str(r?.name,24)&&!validateRecipe(r))&&
    list(s.shipments,64)&&s.shipments.every(b=>has(breeds,b.breed)&&num(b.grams)&&num(b.arrival))&&
-   s.cuts.every(b=>has(breeds,b.breed)&&nums(b.parts,6)&&str(b.id,24)&&num(b.age)&&num(b.fresh))&&
-   list(s.lots,14)&&s.lots.every(b=>has(breeds,b.breed)&&str(b.name,24)&&str(b.id,24)&&nums(b.mix,6)&&num(b.grams)&&num(b.fat)&&num(b.grind,3,10))&&
+   s.cuts.every(b=>numbers(b,['quality','flavor','tender','juice','marble'])&&has(breeds,b.breed)&&nums(b.parts,6)&&str(b.id,24)&&num(b.age)&&num(b.fresh))&&
+   validLots(s.lots)&&
    (!s.k||validKitchen(s.k))&&
-   (s.state!=='open'||(s.review?has(people,s.review.person)&&list(s.review.notes):order(s.ticket)&&has(people,s.ticket.person)))&&
-   (s.state!=='report'||record(s.summary)&&list(s.summary.logs)&&list(s.summary.scores,10));
+   (s.state!=='open'||(s.review?review(s.review):validTicket(s.ticket)))&&
+   (s.state!=='report'||numericDay(s.summary)&&strings(s.summary.logs)&&numbers(s.summary,['day','cash','fees','balance']));
  }catch{return false}
 }
 export function readSave(raw){
