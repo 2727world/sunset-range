@@ -58,3 +58,28 @@ jobs:
         env:
           MYSQL_SERVER_PUBLIC_KEY: ${{ runner.temp }}/mysql-public.pem
           MYSQL_URL: mysql://runner:integration_only@127.0.0.1:3306/sunset_test
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:local
+      - run: npx playwright install --with-deps chromium
+      - name: Exercise the UI through two isolated Chromium sessions
+        run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-screenshots
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 5
