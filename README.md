@@ -56,6 +56,10 @@ npm start
 
 两种版本共享经营、烹饪、评分、画面与操作。它们的房间和在线存储彼此独立。独立版默认只在回环地址监听。详见 [部署、MySQL 与自测](docs/course.md) 和 [联机架构](docs/architecture.md)。
 
+## Windows 免安装包
+
+在已安装官方签名版 Node.js x64 的 Windows 电脑上，用 PowerShell 运行 `./tools/windows/package.ps1`。脚本将独立版、生产依赖和本机 Node.js 运行时放入 `exports/` 下的 ZIP。完整解压后双击 `Start.cmd` 打开游戏，`Stats.cmd` 可查看本机 SQLite 统计。发布包固定使用本机回环地址，使用 MySQL 或局域网时请从源码启动独立版。
+
 ## 构建与验证
 
 ```sh
