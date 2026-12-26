@@ -1,0 +1,25 @@
+# 画面与素材许可
+
+以下 [Poly Haven](https://polyhaven.com/license) 摄影材质与全景图使用 CC0 许可。tools/materials.py 下载源文件并在本地缩放、调整曝光、压缩成 WebP。
+
+- [Wood Table](https://polyhaven.com/a/wood_table) · Dimitrios Savva
+- [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) · Dimitrios Savva, Rico Cilliers
+- [Oak Wood Planks](https://polyhaven.com/a/oak_wood_planks) · Dimitrios Savva
+- [Wood Plank Wall](https://polyhaven.com/a/wood_plank_wall) · Dimitrios Savva
+- [Red Brick](https://polyhaven.com/a/red_brick) · Rob Tuytel
+- [Grass Ground](https://polyhaven.com/a/grass_ground) · Charlotte Baglioni
+- [Dirt](https://polyhaven.com/a/dirt) · Charlotte Baglioni
+- [Gravel Road](https://polyhaven.com/a/gravel_road) · Amal Kumar
+- [Asphalt 01](https://polyhaven.com/a/asphalt_01) · Dario Barresi, Charlotte Baglioni
+- [Leather Red 02](https://polyhaven.com/a/leather_red_02) · Rob Tuytel
+- [Metal Plate](https://polyhaven.com/a/metal_plate) · Rob Tuytel
+- [Dirty Concrete](https://polyhaven.com/a/dirty_concrete) · Rob Tuytel
+- [Rock Wall 02](https://polyhaven.com/a/rock_wall_02) · Rob Tuytel
+- [Brown Leather](https://polyhaven.com/a/brown_leather) · Rob Tuytel
+- [Worn Planks](https://polyhaven.com/a/worn_planks) · Dimitrios Savva
+- [Box Profile Metal Sheet](https://polyhaven.com/a/box_profile_metal_sheet) · Amal Kumar
+- [Fabric Leather 01](https://polyhaven.com/a/fabric_leather_01) · Rob Tuytel
+- [Golden Gate Hills](https://polyhaven.com/a/golden_gate_hills) · Dimitrios Savva, Jarod Guest
+- [Belfast Sunset (Pure Sky)](https://polyhaven.com/a/belfast_sunset_puresky) · Greg Zaal, Dimitrios Savva, Jarod Guest
+
+网页英文字体 Anton、Bevan、DM Mono、Rye 来自 Fontsource，按 SIL OFL 1.1 随包保留授权文件，见 public/fonts。中文由系统字体显示。
