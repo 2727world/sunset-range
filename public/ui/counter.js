@@ -37,8 +37,8 @@ function receipt(s,u){
  return `<div class="stub">
   <div class="check-head"><b>GUEST CHECK</b><span>№ ${String(t.id+1).padStart(2,'0')}</span></div>
   <div class="guest"><div><h2>${guest.name}${t.repeat?'<small>熟客</small>':''}</h2><small>${guest.job} · ${traits[guest.trait]}</small></div><strong>${money(t.price)}</strong></div>
-  <p class="quote">“${t.repeat?'上次的搭配很好，今天还是老样子。':guest.line}”</p>
-  ${!t.surprise?'<button class="meat-order" data-c="selectOrder" title="选择这款肉馅和工艺"><div>'+ico('Beef',18)+' <b>'+q+'</b></div><span>'+esc(t.lotName)+' · '+t.lot+'</span><small>'+breeds[t.breed].name+' / 每块 '+styles[t.style].g+' g</small></button>':tip('汉堡交给你决定。配餐仍按小票准备。','ChefHat')}
+  <p class="quote">“${t.matchingHouse?'招牌单，还是上次的味道。加价 $4 已算进小票。':t.repeat?'上次的搭配很好，今天还是老样子。':guest.line}”</p>
+  ${!t.surprise?'<button class="meat-order" data-c="selectOrder" title="选择这款肉馅和工艺"><div>'+ico('Beef',18)+' <b>'+q+'</b></div><span>'+esc(t.lotName)+' · '+t.lot+'</span><small>'+breeds[t.breed].name+' / 每块 '+styles[t.style].g+' g</small></button>':tip('汉堡由你设计，试试搭配夹层和酱料。配餐按小票准备。','ChefHat')}
   <div class="want">
   ${t.surprise?'':ask(t.bun,({light:' · 微烤',dark:' · 烤脆'}[t.toast]||''))+
     (t.cheese?ask(t.cheese,'',t.patties):'<small>不加芝士</small>')+

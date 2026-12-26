@@ -123,7 +123,7 @@ export function mapPanel(s,world){
  return dialog('暮野牧场地图','SUNSET RANGE · ROUTE 07',`
  <div class="map-flex"><div>${chart(world)}<div class="legend"><i></i> 你的位置　　${ico('Truck',16)} 皮卡</div></div><div class="map-links">
  ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}</div></div>
- ${tip('<b>'+event.title+'</b>　'+event.text,'Sunrise')}`,{cls:'atlas'});
+ ${tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunrise')}`,{cls:'atlas'});
 }
 
 export function brushScreen(cow){

@@ -81,3 +81,27 @@ test('counter retains the exact burger and sides across reload without charging 
  }
  assert(s.reviews.every(r=>r.trace&&!r.stack));
 });
+
+test('a regular remembers a chef-designed burger and rewards the blend across new batches',async()=>{
+ const {readSave}=await import('../public/core/save.js');
+ const {newTicket}=await import('../public/core/kitchen.js');
+ const s=createSave(40);act(s,'sleep');act(s,'morning');act(s,'open');
+ assert.equal(s.day,2);assert(s.ticket.surprise);assert.equal(s.ticket.person,'ben');
+ const original=s.ticket;
+ s.ticket={...original,style:'house',bun:'brioche',lot:'G11',patties:1,cheese:'swiss',
+  veg:['pickle','bacon'],sauces:['bbq'],toast:'any',amount:'normal'};
+ cook(s);s.ticket=original;act(s,'deliver');
+ assert(s.review.accepted&&s.review.score>=70);assert(readSave(JSON.stringify(s)).regulars.ben.house);
+ const remembered=s.regulars.ben;
+ assert.deepEqual(remembered.last.veg,['pickle','bacon']);
+ assert.deepEqual(remembered.last.sauces,['bbq']);
+ act(s,'end');act(s,'morning');act(s,'sleep');act(s,'morning');assert.equal(s.day,4);
+ act(s,'grind',{id:'F07',grams:500,recipe:{...remembered.recipe,grind:8}});
+ act(s,'grind',{id:'F07',grams:500,recipe:{...remembered.recipe,name:'别名'}});
+ act(s,'open');
+ const q=s.ticket;
+ assert(q.repeat&&q.matchingHouse&&!q.surprise);assert.equal(q.lot,s.lots.at(-1).id);
+ const wrong=newTicket({...s,lots:s.lots.slice(0,1)},0);
+ assert(!wrong.matchingHouse);assert.equal(wrong.price+4,q.price);
+ s.stock.bacon=0;const fallback=newTicket(s,0);assert(!fallback.repeat&&fallback.surprise);
+});

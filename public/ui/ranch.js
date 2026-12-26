@@ -1,4 +1,5 @@
 import {breeds,cuts,styles,pantry,labels,people,rations,upgrades,weatherTable,clock,dateOf,one,clamp,sum,costOf} from '../core/catalog.js';
+import {ingredientList} from '../core/kitchen.js';
 import {phase,metrics,feedCost,capacity,marketPrice,foreignCost,yieldGrams,newLot,validateRecipe} from '../core/herd.js';
 import {chores,volume,guests,seasonGoal,currentEvent} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,ico,dialog,title,row,tip,stat,metric,money,kv,field,opt,tabs,groupNames,starRow,set} from './kit.js';
@@ -155,8 +156,11 @@ function book(s,u){
  let body;
  if(u.book==='goals')body=seasonGoal(s).map(m=>row(m[0],m[1],m[4]?ico('CheckCheck',21):Math.min(m[2],m[3])+' / '+m[3],'Trophy')).join('');
  else if(u.book==='log')body=s.log.map(log=>row(esc(log.text),'第 '+log.day+' 天 · '+log.time)).join('')||tip('巡栏、采购、绞肉或开门营业后，这里会记录最近的工作。');
- else if(u.book==='voices')body=s.reviews.map(r=>row('第 '+r.day+' 天 · '+people[r.person].name+'　'+starRow(r.stars),
-  (r.trace?esc(r.trace.name)+' / '+styles[r.trace.style].name+' / '+esc(r.trace.source)+'<br>':'')+esc(r.notes.join(' ')),money(r.earned))).join('')||tip('今晚开张后，就能在这里看到顾客的评价。');
+ else if(u.book==='voices')body=(s.regulars.ben?.house?
+  title('班尼的招牌单')+row(esc(s.regulars.ben.blend)+' · '+breeds[s.regulars.ben.breed].name,
+   styles[s.regulars.ben.last.style].name+' × '+s.regulars.ben.last.patties+' · '+ingredientList(s.regulars.ben.last).join(' / '),b('remake','重做肉馅','Beef','slim'),'Star')+title('食客留言'):'')+
+  (s.reviews.map(r=>row('第 '+r.day+' 天 · '+people[r.person].name+'　'+starRow(r.stars),
+  (r.trace?esc(r.trace.name)+' / '+styles[r.trace.style].name+' / '+esc(r.trace.source)+'<br>':'')+esc(r.notes.join(' ')),money(r.earned))).join('')||tip('今晚开张后，就能在这里看到顾客的评价。'));
  else body=nums(metric('余额',money(s.money)),metric('名气',Math.round(s.rep)),metric('垫款',money(s.debt)))+
   title('今日收支')+kv('开门前余额',money(s.today.start))+kv('当前净变动',money(s.money-s.today.start))+
   title('历日账本')+(s.records.slice(0,14).map(v=>kv('第 '+v.day+' 天　·　成交 '+v.good+' 桌',money(v.balance),v.balance>=0?'positive':'negative')).join('')||'<small>还未结束第一晚营业。</small>')+
@@ -168,7 +172,8 @@ function dinner(s){
  const all=s.lots.filter(x=>x.fresh>0&&x.grams>=90);
  const closed=s.minute>=1380;
  return nums(metric('可售肉馅',volume(s)+' g'),metric('预计来客',guests(s)+' 桌'),metric('卫生',Math.round(s.hygiene)))+
-  tip('<b>'+event.title+'</b>　'+event.text,'Sunset')+
+  tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
+  (s.regulars.ben?.house?row('班尼的招牌单',breeds[s.regulars.ben.breed].name+' · '+esc(s.regulars.ben.blend),b('remake','重做肉馅','Beef','slim'),'Star'):'')+
   title('肉馅菜单','客人会从上架批次中点单')+
   (all.map(l=>{
    const listed=!s.menu.length||s.menu.includes(l.id);
@@ -270,6 +275,14 @@ export function ranchCommand(app,op,id){
   case 'buy':return app.confirm('购买小牛','支付 '+money(marketPrice(s,id))+'，把一头'+breeds[id].name+'小牛带回围场。',()=>yes({op,id},'新牛已加入围场'));
   case 'upgrade':return app.confirm('安装'+upgrades[id].name,upgrades[id].info+'，费用为 '+money(upgrades[id].price)+'。',()=>yes({op,id},'安装完成'));
   case 'stock':case 'source':case 'feature':case 'menu':case 'aging':return yes({op,id},({stock:'已补充 6 份',source:'预订成功，明天到货',feature:'已调整主推肉馅',menu:'已更新今晚的菜单',aging:'已调整熟成状态'})[op]);
+  case 'remake':{
+   const v=s.regulars.ben;if(!v?.house)return;
+   const match=s.cuts.find(c=>c.breed===v.breed);
+   if(!match){u.market='source';app.go('road');app.toast('冷库没有'+breeds[v.breed].name+'，可以预订次日配送');return}
+   u.batch=match.id;u.recipe=structuredClone(v.recipe);
+   u.grams=Math.ceil(styles[v.last.style].g*v.last.patties/100)*100;
+   app.go('prep');app.toast('已放入班尼上次点的配方，请核对用量');return;
+  }
   case 'batch':u.batch=id;app.go('prep');return;
   case 'sellCut':return app.confirm('转售整批原料','将转售 '+id+' 剩余的全部未绞部位，确认后不能取回。',()=>yes({op,id},'已转售'));
   case 'balance':u.recipe.mix=balance(u.recipe.mix);break;

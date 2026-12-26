@@ -62,7 +62,7 @@ export function validSave(s){
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
    list(s.record,25)&&s.record.every(r=>numbers(r,['quality','arrival']))&&strings(s.badges,12)&&strings(s.menu,15)&&
-   record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.last||order(r.last)))&&
+   record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.house||r.last&&str(r.blend,24)&&has(breeds,r.breed)&&r.recipe)&&(!r.recipe||!validateRecipe(r.recipe))&&(!r.last||order(r.last)))&&
    record(s.owns)&&numericDay(s.today)&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
    new Set(s.herd.map(c=>c.id)).size===s.herd.length&&s.herd.length+s.herd.filter(c=>c.pregnant).length<=16&&
    s.herd.every(c=>has(breeds,c.breed)&&str(c.name,16)&&num(c.kg,25,850)&&num(c.age,0)&&Number.isSafeInteger(c.id)&&num(c.id,1)&&list(c.history,14)&&c.history.every(h=>nums(h,3))&&

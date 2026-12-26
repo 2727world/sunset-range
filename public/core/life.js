@@ -2,7 +2,7 @@ import {startHaul,endHaul} from './route.js';
 import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf} from './catalog.js';
 import {ranchStart,tend,purchase,processCow,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
 import {makeKitchen,heatStep} from './fire.js';
-import {stockRoom,operate,newTicket,remember,judge,clearServed} from './kitchen.js';
+import {stockRoom,operate,newTicket,remember,houseOrder,judge,clearServed} from './kitchen.js';
 
 export const chores={
  hay:['采购 36 份日粮',32,20,'料仓最多存 180 份'],
@@ -27,6 +27,11 @@ export function createSave(seed=42){
 export const wholeHour=s=>clock(s.minute);
 export function currentEvent(s){
  if(s.day===1)return {title:'重新开门',text:'第一位客人是夜班司机山姆。他还记得上次的焦脆边。',extra:0};
+ if(s.day===2)return {title:'店主推荐',text:'班尼今晚来尝鲜。给他做一款有夹层和酱料的汉堡，满意的话，他会记住你的搭配。',extra:0};
+ if(s.day%4===0&&s.day%5!==0&&s.day%7!==0&&s.regulars.ben?.house){
+  const v=s.regulars.ben;
+  return {title:'班尼又来了',text:'他想点之前那款「'+v.blend+'」。备好同品种、同配方的肉馅，老主顾愿意多付 $4。',extra:0};
+ }
  if(s.day%7===0)return {title:'周末车聚',text:'车友们开始在镇上集合。今晚多备两份牛肉。',extra:2};
  if(s.day%5===0)return {title:'小镇美食专栏',text:'报社编辑会到店，满意的专访能让更多人记住你的招牌。',extra:1};
  if(s.weather==='rain')return {title:'雨夜',text:s.day%4===0?'有停电预警。后备电源可以保护冷库。':'雨天会让牧草生长，今晚客流偏少。',extra:0};
@@ -225,7 +230,20 @@ export function settle(s,r){
    if(r.stars===5)s.totals.stars++;
    if(r.own){s.totals.own++;s.today.house++}
    const prev=s.regulars[t.person]??{visits:0,best:0};
-   prev.visits++;prev.best=Math.max(r.score,prev.best);if(r.score>=70&&!t.surprise)prev.last=remember(t);
+   prev.visits++;prev.best=Math.max(r.score,prev.best);
+   if(r.score>=70){
+    const favourite=t.surprise?houseOrder(s.k):remember(t);
+    if(favourite){
+     prev.last=favourite;
+     if(!prev.house||t.surprise){
+      prev.house=!!t.surprise;prev.blend=r.trace.name;prev.breed=r.trace.breed;
+      const source=s.lots.find(l=>l.id===r.lot);
+      if(source)prev.recipe={name:source.name,grind:source.grind,mix:source.mix.slice()};
+     }
+     if(t.surprise)r.notes.push('这份搭配替我记着，下回来就点「'+r.trace.name+'」。');
+    }
+   }
+   prev.day=s.day;
    s.regulars[t.person]=prev;
  }else{
    s.today.lost++;

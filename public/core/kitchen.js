@@ -25,16 +25,24 @@ export function newTicket(s,number,batch=false) {
  const choose=(group,k,alt)=>options(group).includes(alt)?alt:pick(options(group),n+k);
  const available=s.lots.filter(l=>l.grams>=90&&l.fresh>0);
  const featured=available.find(l=>l.id===s.feature);
- const lot=(number===0||number%3===2?featured:null)||pick(available,n+1);
+ let lot=(number===0||number%3===2?featured:null)||pick(available,n+1);
  if(!lot||!options('bun').length)return null;
- const person=!batch&&s.day%5===0&&number===0?'lyn':first?['sam','jo','tom','mae','ray','lyn'][number]||'ida':pick(keys(people),n+5);
+ const houseVisit=!batch&&number===0&&(s.day===2||s.day%4===0&&s.regulars?.ben?.house);
+ const person=!batch&&s.day%5===0&&number===0?'lyn':houseVisit?'ben':first?['sam','jo','tom','mae','ray','lyn'][number]||'ida':pick(keys(people),n+5);
  const choice=first?[['house','sesame','american',['pickle'],['mustard'],[],1],
     ['smash','potato','cheddar',['lettuce','tomato'],['ketchup'],['fries'],1],
     ['house','brioche','american',['bacon','grilled'],['bbq'],['cola'],2],
     ['fire','sesame','jack',['onion','pepper'],['ranch'],['rings'],1]][number]:null;
  const usual=s.regulars?.[person];
- const repeat=!batch&&!first&&usual?.last&&roll(n+54)<.32&&styles[usual.last.style].g*usual.last.patties<=lot.grams&&
-  canRepeat(usual.last,stock);
+ // A favourite survives a change in batch number. Prefer the same breed
+ // and grind when offered. Never order food that isn't on tonight's menu.
+ const memory=!batch&&!first&&usual?.last&&usual.day!==s.day&&(houseVisit||roll(n+54)<.32)&&canRepeat(usual.last,stock);
+ const fits=l=>l.grams>=styles[usual.last.style].g*usual.last.patties;
+ const sameBlend=l=>l.breed===usual.breed&&l.grind===usual.recipe?.grind&&l.mix.every((g,i)=>g===usual.recipe.mix[i]);
+ const matching=memory&&available.filter(fits);
+ const repeat=!!matching?.length;
+ if(repeat)lot=matching.find(sameBlend)||
+  matching.find(l=>l.breed===usual.breed)||(fits(lot)?lot:matching[0]);
  const list=keys(styles).filter(id=>styles[id].g<=lot.grams&&(!filling(id)||stock[filling(id)]>0));
  const preferred=choice?.[0]??(person==='mae'?'fire':null);
  const style=list.includes(preferred)?preferred:pick(list,n+2);
@@ -54,13 +62,31 @@ export function newTicket(s,number,batch=false) {
  const custom={style,patties,bun,cheese,veg,sauces,sides,toast:bun==='wrap'?'none':first?'any':pick(['any','light','dark','any'],n+47),amount:!first&&roll(n+89)<.27?'light':'normal'};
  const q=repeat?structuredClone(usual.last):custom;
  const surprise=!first&&person==='ben'&&!repeat;
- const price=Math.round((10+q.patties*styles[q.style].g*.042+q.sides.length*3.5+q.veg.length*.5+Math.max(lot.quality-70,0)*.18)*(s.price??1));
+ const matchingHouse=repeat&&usual.house&&sameBlend(lot);
+ const sandwich=surprise?17:10+q.patties*styles[q.style].g*.042+q.veg.length*.5+Math.max(lot.quality-70,0)*.18;
+ const price=Math.round((sandwich+q.sides.length*3.5)*(s.price??1))+(matchingHouse?4:0);
  return {...q,id:number,person,lot:lot.id,lotName:lot.name,breed:lot.breed,own:lot.own,price:price+(s.rep>80?2:0),
-  time:s.k.time,repeat:Boolean(repeat),surprise,patience:Math.round((first&&number===0?420:175+q.sides.length*32+q.patties*24)*(person==='ray'?.79:1)/(s.price??1))};
+  time:s.k.time,repeat,matchingHouse:!!matchingHouse,surprise,patience:Math.round((first&&number===0?420:175+q.sides.length*32+q.patties*24)*(person==='ray'?.79:1)/(s.price??1))};
 }
 export function remember(t){
  const {style,patties,bun,cheese,veg,sauces,sides,toast,amount}=t;
  return {style,patties,bun,cheese,veg,sauces,sides,toast,amount};
+}
+// Translate a chef's-choice dish back into a reproducible ticket. Only
+// promise a return visit for combinations the normal order slip can express.
+export function houseOrder(k){
+ const stack=k.stack,base=stack[0],meat=stack.filter(x=>x.type==='meat');
+ const ids=g=>stack.filter(x=>section(x.type)===g).map(x=>x.type);
+ const veg=ids('veg'),sauces=ids('sauce'),sides=k.sides.map(s=>s.type);
+ const cheese=[...ids('cheese'),...meat.map(x=>x.cheese).filter(Boolean)];
+ const saucesOnBun=stack.filter(x=>section(x.type)==='sauce');
+ const single=xs=>new Set(xs).size===xs.length;
+ if(!base||!meat.length||meat.length>2||!meat.every(p=>p.style===meat[0].style&&p.lot===meat[0].lot)||
+  !veg.length||veg.length>6||!single(veg)||!sauces.length||sauces.length>4||!single(sauces)||sides.length>3||!single(sides)||
+  !saucesOnBun.every(x=>x.amount===saucesOnBun[0].amount)||
+  (cheese.length&&(cheese.length!==meat.length||new Set(cheese).size!==1)))return null;
+ return {style:meat[0].style,patties:meat.length,bun:base.type,cheese:cheese[0]||null,veg,sauces,sides,
+  amount:saucesOnBun[0].amount,toast:base.type==='wrap'?'none':base.brown>=.66?'dark':base.brown>=.08?'light':'any'};
 }
 export const maxLayers=24;
 function used(s,id) {
