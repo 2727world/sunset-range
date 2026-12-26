@@ -1,0 +1,102 @@
+import {dirname,resolve} from 'node:path';
+import {mkdir} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {readSave} from '../public/core/save.js';
+
+export function playerId(credential){
+ if(typeof credential!=='string'||!(/^[a-zA-Z0-9_-]{40,72}$/).test(credential))return null;
+ return createHash('sha256').update('sunset-range/v1/'+credential).digest('hex');
+}
+const schema=[
+ `CREATE TABLE IF NOT EXISTS ranch_saves (
+   player_id CHAR(64) PRIMARY KEY,
+   revision BIGINT NOT NULL,
+   day_no INT NOT NULL,
+   updated_ms BIGINT NOT NULL,
+   payload MEDIUMTEXT NOT NULL
+ )`,
+ `CREATE TABLE IF NOT EXISTS service_duels (
+   match_id VARCHAR(64) PRIMARY KEY,
+   finished_ms BIGINT NOT NULL,
+   left_player CHAR(64) NOT NULL,
+   right_player CHAR(64) NOT NULL,
+   left_score INT NOT NULL,
+   right_score INT NOT NULL,
+   winner INT NOT NULL,
+   cause VARCHAR(12) NOT NULL,
+   elapsed DOUBLE NOT NULL
+ )`
+];
+async function mysqlStore(url){
+ const {createPool}=await import('mysql2/promise');
+ const pool=createPool({uri:url,connectionLimit:5,waitForConnections:true,queueLimit:32,charset:'utf8mb4',multipleStatements:false});
+ return {
+  async run(sql,params=[]){const [r]=await pool.execute(sql,params);return r.affectedRows},
+  async all(sql,params=[]){const [rows]=await pool.execute(sql,params);return rows},
+  close:()=>pool.end()
+ };
+}
+async function sqliteStore(file){
+ const {DatabaseSync}=await import('node:sqlite');
+ if(file!==':memory:')await mkdir(dirname(resolve(file)),{recursive:true});
+ const db=new DatabaseSync(file);
+ if(file!==':memory:')db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;');
+ return {
+  async run(sql,params=[]){return db.prepare(sql).run(...params).changes},
+  async all(sql,params=[]){return db.prepare(sql).all(...params)},
+  async close(){db.close()}
+ };
+}
+export async function openDatabase({mysql=process.env.MYSQL_URL,file=process.env.SUNSET_DB||'data/sunset.db'}={}){
+ const db=mysql?await mysqlStore(mysql):await sqliteStore(file);
+ try{
+  for(const sql of schema)await db.run(sql+(mysql?' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4':''));
+ }catch(e){await db.close();throw e}
+ return {
+  kind:mysql?'MySQL':'SQLite',
+  close:db.close,
+  async get(id){
+   const [r]=await db.all('SELECT revision,updated_ms,payload FROM ranch_saves WHERE player_id=?',[id]);
+   if(!r)return {revision:0,save:null};
+   return {revision:Number(r.revision),updated:Number(r.updated_ms),save:readSave(r.payload)};
+  },
+  async put(id,save,revision){
+   const now=Date.now(),payload=JSON.stringify(save);
+   readSave(payload);
+   let changed;
+   if(revision===0){
+    try{
+     changed=await db.run('INSERT INTO ranch_saves(player_id, revision, day_no, updated_ms, payload) VALUES(?,1,?,?,?)',
+      [id,save.day,now,payload]);
+    }catch(e){
+     if(e.code==='ER_DUP_ENTRY'||e.errcode===1555||e.errcode===2067)return null;
+     throw e;
+    }
+   }else{
+    changed=await db.run('UPDATE ranch_saves SET payload=?,day_no=?,updated_ms=?,revision=revision+1 WHERE player_id=? AND revision=?',
+     [payload,save.day,now,id,revision]);
+   }
+   return changed?{revision:revision+1,updated:now}:null;
+  },
+  async record(matchId,ids,result){
+   try{
+    await db.run('INSERT INTO service_duels(match_id, finished_ms, left_player, right_player, left_score, right_score, winner, cause, elapsed) VALUES(?,?,?,?,?,?,?,?,?)',
+     [matchId,Date.now(),...ids,...result.points,result.winner,result.cause,result.seconds]);
+    return true;
+   }catch(e){if(e.code==='ER_DUP_ENTRY'||e.errcode===1555||e.errcode===2067)return false;throw e}
+  },
+  async results(id){
+   const data=await db.all('SELECT finished_ms,left_player,left_score,right_score,winner,cause,elapsed FROM service_duels WHERE left_player=? OR right_player=? ORDER BY finished_ms DESC LIMIT 15',[id,id]);
+   return data.map(v=>{
+    const left=v.left_player===id;
+    return {time:Number(v.finished_ms),mine:left?v.left_score:v.right_score,theirs:left?v.right_score:v.left_score,
+      outcome:v.winner<0?'平局':v.winner===Number(!left)?'获胜':'落败',cause:v.cause,elapsed:v.elapsed};
+   });
+  },
+  async stats(){
+   const [s]=await db.all('SELECT COUNT(*) AS n,MAX(day_no) AS longest FROM ranch_saves');
+   const [d]=await db.all('SELECT COUNT(*) AS n,MAX(left_score+right_score) AS highest FROM service_duels');
+   return {saves:Number(s.n),longest:Number(s.longest||0),duels:Number(d.n),highestCombinedPoints:Number(d.highest||0)};
+  }
+ };
+}
