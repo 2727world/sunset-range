@@ -102,7 +102,7 @@ function guard(s,a){
  if(panOps.has(op))return [p?.serial,p?.flips,p?.lid,p?.pressed,p?.salt,p?.pepper,p?.onions,p?.cheese,op==='lift'?plate:''].join('/');
  if(['add','close','undo','takeToast'].includes(op))return plate;
  if(['deliver','clear'].includes(op))return plate+'/'+tray;
- if(['ice','binCup','cap','pour'].includes(op))return String(c?.serial??'-');
+ if(['slideCup','ice','binCup','cap','pour'].includes(op))return [c?.serial,c?.type,c?.ice].join('/');
  if(['lower','raise','shake','sprinkle','takeSide','binSide'].includes(op))return [f?.serial,f?.down,f?.turns,f?.salt].join('/');
  if(op==='removeSide')return tray;
  return '';

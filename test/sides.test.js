@@ -62,3 +62,31 @@ test('the old pantry, mid-fry saves and interrupted taps resume without producin
  const t={extras:sideRequests(['cola','fries'],3,true)};
  assert.match(sideText(t,'cola'),/中杯 · 正常冰/);assert.match(sideText(t,'fries'),/直切 · 薄盐/);
 });
+
+test('empty cup slides between taps with one reservation, and a soft pour makes less foam',()=>{
+ const {s,k,act,wait}=open();
+ act('side',{id:'cola'});act('ice',{value:3});
+ const serial=k.cup.serial,spent=k.spent;
+ for(const id of ['orange','lemon','tea','cola','lemon'])act('slideCup',{id,serial});
+ assert.equal(k.cup.ice,3);assert.equal(k.cup.serial,serial);
+ assert.equal(k.spent,spent);assert.equal(s.stock.lemon,7);assert.equal(s.stock.cola,8);
+ s.stock.tea=0;assert(action(s,{op:'slideCup',id:'tea'}));
+ assert.equal(s.stock.lemon,7);assert.equal(k.cup.type,'lemon');
+ const start=structuredClone(s);
+ act('pour',{value:true,light:true,serial});wait(1.2);
+ assert.equal(action(start,{op:'pour',value:true,serial}),'');tick(start,1.2);
+ assert(k.cup.liquid<start.k.cup.liquid*.34);assert(k.cup.foam<start.k.cup.foam*.22);
+ act('pour',{value:false});assert(action(s,{op:'slideCup',id:'orange',serial}));
+ act('pour',{value:true});wait(1.84);act('pour',{value:false});act('cap');
+ act('side',{id:'orange'});assert(action(s,{op:'binCup',serial}));
+ assert(k.cup);assert.equal(k.sides[0].type,'lemon');assert(validSave(s));
+});
+test('a stale removal confirmation never discards the next portion',()=>{
+ const {s,k,act}=open();
+ act('side',{id:'salad'});act('side',{id:'salad'});
+ const request={i:0,serial:k.sides[0].serial};act('removeSide',request);
+ assert(action(s,{op:'removeSide',...request}));assert.equal(k.sides.length,1);
+ act('side',{id:'fries'});const serial=k.fryer.serial;
+ act('binSide',{serial});act('side',{id:'corn'});
+ assert(action(s,{op:'binSide',serial}));assert.equal(k.fryer.type,'corn');
+});

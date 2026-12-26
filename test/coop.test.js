@@ -153,3 +153,16 @@ test('only the current leader can toggle a specific animal and handoff clears a 
  assert(!m.game.outing.herd[0].parked);
  assert.equal(m.game.outing.herd[0].leader,0);assert(isView(view(m,1)));
 });
+
+test('a stale pour cannot start after a teammate moves the empty cup or changes the ice',()=>{
+ const m=begin();perform(m,0,'open');perform(m,1,'side',{id:'cola'});
+ const pour=payload(m,2,'pour',{value:true});
+ perform(m,3,'ice',{value:1});assert(command(m,2,pour));
+ const next=payload(m,2,'pour',{value:true});
+ perform(m,3,'slideCup',{id:'lemon'});assert(command(m,2,next));
+ const c=m.game.k.cup;assert(!c.running);
+ perform(m,2,'pour',{value:true,light:true});
+ assert(doIt(m,3,'slideCup',{id:'tea'}));advance(m,.9);
+ assert(c.running&&c.slow&&c.type==='lemon'&&c.liquid>0);assert(isView(view(m,1)));
+ perform(m,2,'pour',{value:false});assert(!c.running);
+});

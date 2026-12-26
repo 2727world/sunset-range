@@ -29,7 +29,7 @@ const validExtras=extras=>extras===undefined||record(extras)&&Object.entries(ext
  isDrink(id)?has(sizes,q.size)&&integer(q.ice,0,3):
  hotSides.includes(id)&&has(cuts,q.cut)&&integer(q.salt,0,2)&&typeof q.crisp==='boolean'));
 const cup=c=>isDrink(c?.type)&&has(sizes,c.size)&&integer(c.ice,0,3)&&num(c.liquid,0,1.001)&&num(c.foam,0,1)&&num(c.spill,0,1)&&
- typeof c.running==='boolean'&&numbers(c,['serial','until']);
+ typeof c.running==='boolean'&&(c.slow==null||typeof c.slow==='boolean')&&numbers(c,['serial','until']);
 const fried=f=>hotSides.includes(f?.type)&&numbers(f,['seconds','crust'])&&
  (f.down===undefined||typeof f.down==='boolean'&&has(cuts,f.cut)&&integer(f.salt,0,3)&&integer(f.turns,0,1e6)&&
  numbers(f,['shakes','shakeAt','drained','serial'])&&['oil','moisture','core','even'].every(a=>num(f[a],0,1)));

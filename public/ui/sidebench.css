@@ -38,6 +38,9 @@
 .soda-choices .btn{min-height:50px}
 .soda-choices i{width:17px;height:17px;border-radius:50%;border:2px solid #fff9;box-shadow:0 1px 4px #0004}
 .bay-form .tap{min-height:68px;touch-action:none;user-select:none;-webkit-touch-callout:none;font-size:1.04rem;flex:1.45}
+.bay-form .pump .btn{min-width:0;gap:4px;font-size:clamp(12px,1vw,16px);white-space:nowrap}
+.bay-form .pump .tap.slow{flex:1}
+@media(max-width:1210px){.bay-form .pump .ic{display:none}}
 .bay-form .btn.tap.flowing{background:#ffaa52;box-shadow:inset 0 5px 12px #63291c6b;transform:translateY(1px)}
 .bay-ready{padding-top:13px;margin-top:20px;border-top:1px dashed #dbcba35c}
 .bay-ready .btn{margin:5px 7px 0 0}

@@ -19,15 +19,25 @@ export function bayActions(app,op,id){
  switch(op){
   case 'bay':return chooseBay(app,id);
   case 'size':u.size=id;break;
-  case 'flavour':if(!k.cup)u.flavour=id;break;
+  case 'flavour':
+   if(k.cup)return app.do({op:'slideCup',id,serial:k.cup.serial});
+   u.flavour=id;break;
   case 'cut':u.cut=id;break;
   case 'fryType':u.fryType=id;break;
   case 'loadFry':return app.do({op:'side',id:u.fryType,cut:u.cut});
   case 'loadCup':return app.do({op:'side',id:u.flavour,size:u.size});
+  case 'dial':return app.do({op:'oil',value:({155:180,180:195,195:155})[k.oil.set]});
   case 'oil':case 'ice':return app.do({op,value:+id});
   case 'lower':case 'raise':case 'shake':case 'sprinkle':case 'takeSide':case 'cap':return app.do({op});
-  case 'removePortion':return app.confirm('撤掉这份配餐','丢弃这份'+labels[k.sides[+id].type]+'，食材不会退回。',()=>app.do({op:'removeSide',i:+id}));
-  case 'binSide':case 'binCup':return app.confirm('重新做这份配餐','这一份将丢弃，原料不会退回。',()=>app.do({op}));
+  case 'removePortion':{
+   const part=k.sides[+id];if(!part)return;
+   return app.confirm('撤掉这份配餐','丢弃这份'+labels[part.type]+'，食材不会退回。',()=>app.do({op:'removeSide',i:+id,serial:part.serial}));
+  }
+  case 'binSide':case 'binCup':{
+   const part=op==='binSide'?k.fryer:k.cup;if(!part)return;
+   return app.confirm('重新做这份配餐','这一份将丢弃，原料不会退回。',()=>app.do({op,serial:part.serial}));
+  }
+  case 'topUp':
   case 'pourHandle':return;
   default:return;
  }
@@ -52,7 +62,7 @@ function fryer(s,u){
     b('raise','提篮','ArrowUpFromLine',f.down?'hot':'',!f.down),b('shake','抖篮','Move','',!f.turns))+
     group(b('sprinkle',f.salt?(saltNames[f.salt]||'重盐')+' · 再撒':'撒盐','Plus','',!f.turns||f.down||f.salt>=3),
       b('takeSide','装盘','HandPlatter','prime',!f.turns||f.down)))+
-  '<p class="bay-hint">'+(!f?'细薯容易上色，厚薯需要更久。冷食下锅会让油温下降。':!f.turns?'点下锅或向下拖动篮子。自己观察薯条和油泡。':f.down?'抖一抖把食材分开。观察颜色，向上拖篮子或点提篮。':'提起后先沥油，可抖篮加快。撒一次是薄盐，两次是海盐。')+'</p>';
+  '<p class="bay-hint">'+(!f?'选切法，点原料或篮子装篮。左侧旋钮可调油温，细薯比厚薯上色快。':!f.turns?'点下锅或向下拖动篮子。自己观察薯条和油泡。':f.down?'抖一抖把食材分开。观察颜色，向上拖篮子或点提篮。':'抖篮沥油，点盐罐调味，点左下纸盒装盘。一次薄盐，两次海盐。')+'</p>';
 }
 function dispenser(s,u){
  const k=s.k,c=k.cup,id=c?.type||u.flavour;
@@ -63,8 +73,8 @@ function dispenser(s,u){
    b('loadCup','取杯 · '+drinks[id].name+'　余 '+s.stock[id],'CupSoda','full hot',!s.stock[id]):
    '<div class="active-batch">'+ico('CupSoda')+'<b>'+labels[id]+' · '+sizes[c.size]+'</b><small>'+iceNames[c.ice]+'</small>'+ib('binCup','Trash2','弃杯重做','tiny clear')+'</div>'+
    group(...iceNames.map((name,j)=>choice('ice/'+j,name,j===c.ice,!!c.liquid||c.running)))+
-   '<div class="bay-row pump">'+b('pourHandle','按住接饮料','Droplets','hot tap')+b('cap','封杯装盘','Check','prime',c.running||c.liquid<.18)+'</div>')+
-  '<p class="bay-hint">'+(!c?'先选口味，也可以直接点机器上的标牌，然后取杯。':'按住按钮或杯子上方的手柄，松手停流。泡沫消退后可补到红线。')+'</p>';
+   '<div class="bay-row pump">'+b('pourHandle','按住接饮料','Droplets','hot tap')+b('topUp','慢速补杯','','tap slow')+b('cap','封杯装盘','Check','prime',c.running||c.liquid<.18)+'</div>')+
+  '<p class="bay-hint">'+(!c?'先选口味，也可以直接点机器上的标牌，然后取杯。':'滑动空杯或点标牌换口味。按住手柄接饮，松手停流。泡沫消退后按住「慢速补杯」补到红线。')+'</p>';
 }
 export function sideBoard(s,u,net){
  const k=s.k,fry=u.bay==='fry',ticket=s.ticket;
@@ -97,15 +107,15 @@ export function sideFrame(s,net){
  if(s.ticket)set('waited','已等 '+duration(k.time-s.ticket.time));
  set('dinnerTime',clock(s.minute));
  set('thermostat','油温 '+Math.round(k.oil.temp)+'°C');
- set('glassStatus',!c?'自助出饮':c.spill>.045?'接水盘有溢出':c.running?'正在出饮':c.foam>.074?'泡沫回落中':c.liquid?'可补杯':'空杯');
+ set('glassStatus',!c?'自助出饮':c.spill>.045?'接水盘有溢出':c.running?(c.slow?'低流量出饮':'正在出饮'):c.foam>.074?'泡沫回落中':c.liquid?'可补杯':'空杯');
  const btn=document.querySelector('.bay [data-c="cap"]');
  if(btn)btn.disabled=!c||c.running||c.liquid<.18;
- const lever=document.querySelector('.bay .tap');
- if(lever){
-  lever.classList.toggle('flowing',!!c?.running);
+ for(const lever of document.querySelectorAll('.bay .tap')){
+  const holding=!!c?.running&&!!c.slow===(lever.dataset.c==='topUp');
+  lever.classList.toggle('flowing',holding);
   lever.disabled=!!(c?.running&&net&&net.tap!==net.seat);
   if(lever.disabled)set('glassStatus','队友正在接饮料');
-  lever.setAttribute('aria-pressed',String(!!c?.running));
+  lever.setAttribute('aria-pressed',String(holding));
  }
  const pans=k.pans.flatMap((p,i)=>p?[(i+1)+' 号 · '+duration(p.seconds)]:[]);
  if(k.toast)pans.push('烘架 · '+duration(k.toast.seconds));

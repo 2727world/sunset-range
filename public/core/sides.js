@@ -1,5 +1,5 @@
 // Kitchen units are accelerated game seconds, not real cooking advice.
-import {clamp,labels,has,pantry,pick,roll,section} from './catalog.js';
+import {clamp,labels,has,one,pick,roll,section,costOf} from './catalog.js';
 export const drinks={
  cola:{name:'可乐',tint:0x521c0a,foam:0xffcb8d,gas:1,mark:0xb93024,logo:'COLA'},
  lemon:{name:'柠檬汽水',tint:0xe3bd35,foam:0xfffcd9,gas:.78,mark:0x218169,logo:'LEMON'},
@@ -12,7 +12,7 @@ export const cuts={thin:'细薯',classic:'直切',wedge:'厚薯'};
 export const saltNames=['无盐','薄盐','海盐'];
 export const iceNames=['去冰','少冰','正常冰','多冰'];
 export const sizes={regular:'中杯',large:'大杯'};
-export const sideOps=new Set(['side','oil','lower','raise','shake','sprinkle','takeSide','binSide','ice','pour','cap','binCup','removeSide']);
+export const sideOps=new Set(['side','oil','lower','raise','shake','sprinkle','takeSide','binSide','slideCup','ice','pour','cap','binCup','removeSide']);
 export const iceVolume=c=>c.ice*(c.size==='large'?.067:.084);
 export const cupLevel=c=>c.liquid+iceVolume(c);
 export const oilDefaults=()=>({temp:178,set:180});
@@ -75,9 +75,9 @@ export function sideStep(k,dt){
  c.foam*=Math.exp(-dt*(c.running?.48:1.32));
  if(!c.running)return;
  // The tap closes on release, on a missing input timeout or once the catch pan fills.
- const flow=Math.min(dt,Math.max(0,c.until-(k.time-dt)))*(c.size==='large'?.21:.272);
+ const flow=Math.min(dt,Math.max(0,c.until-(k.time-dt)))*(c.size==='large'?.21:.272)*(c.slow?.31:1);
  c.liquid+=flow;
- c.foam+=flow*drinks[c.type].gas*(.39-.041*c.ice);
+ c.foam+=flow*drinks[c.type].gas*(.39-.041*c.ice)*(c.slow?.52:1);
  const excess=Math.max(0,cupLevel(c)+c.foam-1);
  c.spill+=excess;
  const out=Math.min(excess,c.foam);
@@ -88,6 +88,10 @@ export function doSide(s,a,use){
  const k=s.k;upgradeKitchen(k);
  const {op,id,value}=a,f=k.fryer,c=k.cup;
  const full=k.sides.length>=5;
+ if(a.serial!=null){
+  const item=op==='removeSide'?k.sides[a.i]:['slideCup','ice','pour','cap','binCup'].includes(op)?c:f;
+  if(item?.serial!==a.serial)return '这份配餐已更换，请确认后再操作';
+ }
  switch(op){
   case 'side':{
    if(section(id)!=='side')return '请选择配餐';
@@ -136,6 +140,15 @@ export function doSide(s,a,use){
   case 'binSide':
    if(!f)return '炸篮是空的';
    k.fryer=null;return '';
+  case 'slideCup':{
+   if(!c||!isDrink(id))return '选一个出饮口';
+   if(c.running||c.liquid>0)return '杯里已有饮料，不能改口味';
+   if(id===c.type)return '';
+   // Taking the cup reserves one portion. Exchange reservations atomically.
+   if(s.stock[c.type]>=100||!use(s,id))return '这个出饮口已售罄';
+   s.stock[c.type]++;k.spent=one(Math.max(0,k.spent-costOf(c.type)));
+   c.type=id;return '';
+  }
   case 'ice':
    if(!c||c.liquid>0||c.running)return '请在接饮料前加冰';
    if(!Number.isInteger(value)||value<0||value>3)return '冰量无效';
@@ -144,7 +157,7 @@ export function doSide(s,a,use){
    if(!c||typeof value!=='boolean')return '先取杯选好口味';
    if(value&&c.spill>=.42)return '接水盘已满，请封杯或重做';
    if(value===c.running)return '手柄已经在这个位置';
-   c.running=value;c.until=value?k.time+6:k.time;return '';
+   c.running=value;c.slow=value&&a.light===true;c.until=value?k.time+6:k.time;return '';
   case 'cap':
    if(!c||c.running)return '先松开手柄';
    if(c.liquid<.18)return '杯中还没有足够的饮料';
@@ -168,7 +181,7 @@ export function sideTaste(it,q,now){
   const liquid=cupLevel(it);
   if(q&&q.size!==it.size)note(4,'杯型拿错了');
   if(q&&q.ice!==it.ice)note(4,'冰量不对');
-  if(liquid<.83)note(liquid<.64?9:4,'泡沫退掉后少了半截');
+  if(liquid<.83)note(liquid<.64?9:4,liquid<.64?'泡沫消退后饮料太少':'离满杯线还差一点');
   if(it.spill>.045)note(it.spill>.24?6:3,'饮料溢到杯壁上了');
   if(it.foam>.15)note(2,'泡沫太多了');
   if(now-it.served>96&&it.ice)note(2,'冰化了，味道有点淡');

@@ -1,10 +1,9 @@
-import {potato,chipMaterial} from './portions.js';
+import {fryPot} from './frypot.js';
 import * as T from 'three';
 import {roll,clamp} from '../core/catalog.js';
 import {cupLevel,drinks} from '../core/sides.js';
-import {node,mesh,box,oval,disc,rim,cable,lathe,mat,serving} from './food.js';
+import {node,mesh,box,oval,disc,rim,lathe,mat} from './food.js';
 import {batchStatic,canvasMap,tex} from './assets.js';
-import {commonGLSL} from './valley.js';
 
 const pi=Math.PI,tau=2*pi;
 const steel=mat(0xaeb3b3,.27,.81),chrome=mat(0xe8e3da,.13,.92),black=mat(0x241f19,.42,.17),
@@ -112,9 +111,9 @@ function fountain(scene){
  const spill=new T.InstancedMesh(new T.SphereGeometry(1,7,5),liquidMat,18);body.add(spill);
  const wet=oval(body,0,.253,.458,.31,.003,.192,liquidMat);
  batchStatic(decor,{all:true});
- let last='',x=0,prior=null,carry=null;
+ let last='',x=0,prior=null,carry=null,iceTime=0,iceCount=0,previousIce=0,glassId=-1;
 
- function step(k,u,t,dt){
+ function step(k,u,t,dt,drag){
   if(prior&&!k.cup&&k.sides.some(it=>it.serial===prior.serial))carry={item:{...prior,running:false},time:t};
   prior=k.cup;
   if(k.cup||carry&&t-carry.time>.65)carry=null;
@@ -127,19 +126,27 @@ function fountain(scene){
   const running=!!c?.running;
   const target=tapPosition(selected),size=c?.size==='large'?1.23:1;
   x=last?x+(target-x)*(1-Math.exp(-16*dt)):target;
+  if(c&&!running&&!c.liquid&&drag?.serial===c.serial&&Number.isFinite(drag.slide))x=drag.slide;
   if(running)x=target;
-  stream.scale.x=stream.scale.z=.021+.0018*Math.sin(t*39);
+  const slow=running&&c.slow;
+  stream.scale.x=stream.scale.z=(slow?.011:.021)+.0018*Math.sin(t*39);
+  streamEdge.scale.x=streamEdge.scale.z=slow?.0014:.003;
   cup.position.x=x;cup.scale.y=size;
   if(last!==selected){
    liquidMat.color.setHex(d.tint);foamMat.color.setHex(d.foam);last=selected;
   }
+  const closest=Math.round(x/.436+1.5);
   for(const [j,l] of levers.entries()){
-   l.led.material.color.setHex(ids[j]===selected?0xfaffae:0x44231c);
-   l.lever.rotation.x+=((ids[j]===selected&&running?.23:0)-l.lever.rotation.x)*(1-Math.exp(-24*dt));
+   l.led.material.color.setHex(j===closest?0xfaffae:0x44231c);
+   l.lever.rotation.x+=((ids[j]===selected&&running?(slow?.11:.23):0)-l.lever.rotation.x)*(1-Math.exp(-24*dt));
   }
   cup.visible=!!c;stream.visible=streamEdge.visible=running;
   spill.visible=wet.visible=!!c?.spill;
   if(!c)return;
+  if(c.serial!==glassId){iceCount=0;glassId=c.serial}
+  if(iceCount!==c.ice){
+   previousIce=iceCount;iceCount=c.ice;iceTime=t;
+  }
   const filled=cupLevel(c);
   const height=.509*filled,froth=.515*c.foam;
   const y=.018+height;
@@ -158,7 +165,14 @@ function fountain(scene){
    const a=j*2.36+.14*Math.cos(t+j);
    const bottom=.067+.073*Math.floor(j/3);
    q.position.set(.088*Math.sin(a),Math.max(bottom,Math.min(.498,y+.017-.058*Math.floor(j/3)))+.004*Math.sin(t*3+j),.088*Math.cos(a));
-   q.rotation.set(.27*Math.sin(2*t+j),a,.52*j+.081*Math.sin(t+j));
+   const delay=Math.max(0,j-previousIce*3)*.031;
+   const fall=dt<1&&j>=previousIce*3?clamp((t-iceTime-delay)/.363,0,1):1;
+   if(fall<1){
+    q.visible=q.visible&&t>=iceTime+delay;
+    q.position.y+=(.61-q.position.y)*(1-fall*fall);
+    q.position.z+=.146*(1-fall);
+   }
+   q.rotation.set(.27*Math.sin(2*t+j)+(1-fall)*1.9,a,.52*j+.081*Math.sin(t+j));
   }
   drops.visible=!!c.liquid;
   drops.count=Math.round(d.gas*(56+Number(running)*48));
@@ -183,34 +197,6 @@ function fountain(scene){
  return {body,step};
 }
 
-// Scrolling noise in two directions breaks up the oil reflection. Bubble
-// geometry intersects the same surface as the moving basket.
-function oilSurface(g){
- const u={clock:{value:0},boil:{value:0}};
- const m=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,
- vertexShader:`varying vec2 st;
- void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:commonGLSL+`varying vec2 st;
- uniform float clock,boil;
- void main(){
-  vec2 p=st*14.;
-  float t=clock*(.36+boil*1.89);
-  float rip=noise2(p*2.2+vec2(t,-t))+noise2(p+t);
-  vec2 q=p+sin(t+p)*.34;
-  float rough=fb(q*3.+rip*.63+t*.77);
-  float glint=pow(clamp(rough*1.47,0.,1.),12.);
-  float ring=max(0.,1.-abs(length(fract(q*1.3)-.5)-.21-.051*sin(t+rough*21.))*24.);
-  float rim=pow(1.-min(min(st.x,1.-st.x),min(st.y,1.-st.y)),17.);
-  vec3 oil=mix(vec3(.25,.084,.006),vec3(.85,.48,.039),rough);
-  oil+=glint*vec3(1.3,1.27,.74)*(.2+boil)+vec3(.84,.73,.34)*ring*boil+rim*.31;
-  gl_FragColor=vec4(oil,clamp(.315+ring*boil*.44+rim*.28+glint*.26,0.,.83));
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
- }`});
- const layer=mesh(g,new T.PlaneGeometry(1.376,1.29),m,0,.344,-.026);
- layer.rotation.x=-pi/2;layer.castShadow=false;layer.renderOrder=2;
- return u;
-}
 function fryer(scene){
  const root=node(scene),stand=node(root);
  const base=mat(0x58595a,.35,.73);
@@ -245,7 +231,7 @@ function fryer(scene){
   rim(stand,x,.68,-.358,.137,.012,chrome);
   disc(stand,x,.727,-.358,.128,.08,chrome);
   for(let j=0;j<11;j++)disc(stand,x+.077*Math.sin(j*2.4),.769,-.358+.077*Math.cos(j*2.4),.011,.006,black,10);
-  panel(stand,x,.526,-.214,.204,.118,x<0?'SALT':'SPICE',x<0?'#146a61':'#93291b');
+  panel(stand,x,.526,-.214,.204,.118,x<0?'SALT':'SEA SALT',x<0?'#146a61':'#93291b');
  }
  for(let i=0;i<3;i++){
   const tray=node(stand,-1.15,.383+i*.049,.244);
@@ -260,107 +246,11 @@ function fryer(scene){
  box(friesBin,0,0,0,.401,.04,.57,steel);
  for(let i=0;i<23;i++)box(friesBin,(roll(27*i+1)-.5)*.31,.066+Math.floor(i/5)*.039,roll(7*i)*.134-.067,.046,.058,.32+roll(i*13)*.115,mat(i%2?0xf8d486:0xead39a),.01).rotation.set(.063*i,.17*Math.sin(i),.43*i);
  batchStatic(stand,{all:true});
- const moving=node(root),net=node(moving);
- for(const side of [-1,1]){
-  for(const y of [0,.397,.428]){
-   box(net,side*.61,y,0,.019,.019,1.137,chrome,.006);
-   box(net,0,y,side*.569,1.235,.019,.019,chrome,.006);
-  }
-  for(let j=1;j<=6;j++){
-   box(net,0,.061*j,side*.57,1.218,.005,.005,steel);
-   box(net,side*.61,.061*j,0,.005,.005,1.143,steel);
-  }
-  for(let j=0;j<=22;j++){
-   box(net,(j-11)*.0553,.21,side*.57,.006,.42,.006,chrome);
-   box(net,side*.61,.21,(j-11)*.0517,.006,.42,.006,chrome);
-  }
-  cable(net,[[side*.22,.31,.574],[side*.134,.434,.667],[side*.065,.531,.787],[side*.062,.554,1.44]],.018,chrome,12);
- }
- for(let j=0;j<24;j++){
-  box(net,(j-11.5)*.052,0,0,.007,.007,1.14,steel);
-  box(net,0,0,(j-11.5)*.049,1.214,.007,.007,steel);
- }
- const grip=box(net,0,.57,1.251,.188,.109,.736,red,.04);grip.rotation.x=-.048;
- for(let j=0;j<5;j++)box(net,0,.619,1.456+j*.028,.143,.018,.014,mat(0x741e11),.006);
- batchStatic(net,{all:true});
- const oil=oilSurface(root);
- const meal=node(moving);
- const fries=Array.from({length:46},(_,j)=>mesh(meal,potato(j),chipMaterial()));
- const other=node(meal);
- let otherKey='';
- const group=(geo,m,parent,count)=>{
-  const list=new T.InstancedMesh(geo,m,count);list.frustumCulled=false;parent.add(list);return list;
- };
- const bubbleMat=new T.MeshStandardMaterial({color:0xffe69e,transparent:true,opacity:.73,metalness:.27,roughness:.15,depthWrite:false});
- const bubbles=group(new T.SphereGeometry(1,7,5),bubbleMat,root,264);
- const dummy=new T.Object3D();
- function put(obj,i,x,y,z,r,h=r){
-   dummy.position.set(x,y,z);dummy.scale.set(r,h,r);dummy.updateMatrix();obj.setMatrixAt(i,dummy.matrix);
- }
- const grains=group(new T.BoxGeometry(1,1,1),cream,moving,135);
- const drips=group(new T.SphereGeometry(1,7,4),mat(0xffbb3a,.19,.23),root,62);
- bubbles.renderOrder=3;
- const straw=new T.Color(0xe7b364),gold=new T.Color(0xf39a1d),brown=new T.Color(0x411307);
- let salt=-1,saltTime=-1,serial=null;
- function step(k,u,t,dt){
-  const f=k.fryer;
-  const hot=f?.down?clamp(.26+f.moisture*.81,.1,1):.015;
-  const down=f?.down;
-  const y=down?.119:.482;
-  const shake=f?.shakes?k.time-f.shakeAt:3;
-  const pulse=Math.max(0,1-shake*2.4);
-  const jolt=Math.sin(shake*37)*pulse;
-  moving.position.set(.054*jolt,(moving.position.y||y)+(y-(moving.position.y||y))*(1-Math.exp(-dt*12))+.014*Math.abs(jolt),-.026+jolt*.047);
-  moving.rotation.z=jolt*.096;moving.rotation.x=down?0:.031;
+ const pot=fryPot(root);
+ function step(k,u,t,dt,drag){
   knob.rotation.z=-(k.oil.set-177)*.047;
   lamp.material.color.setHex(k.oil.temp<k.oil.set-1?0xff9120:0xa7ff9d);
-  oil.clock.value=t;oil.boil.value=hot;
-  meal.visible=!!f;
-  if(f){
-   if(f.serial!==serial){serial=f.serial;salt=f.salt;saltTime=-1}
-   const fried=f.type==='fries',thin=f.cut==='thin',thick=f.cut==='wedge';
-   const nf=thin?46:thick?23:35;
-   const color=clamp(f.crust,0,2.2);
-   for(const [j,p] of fries.entries()){
-    p.visible=fried&&j<nf;if(!p.visible)continue;
-    const seed=113+j+f.shakes*271;
-    const layer=Math.floor(j/(thin?11:thick?6:9)),width=thin?.69:thick?1.55:1;
-    p.scale.set(width,thin?.75:thick?1.3:1,.76+roll(109*j)*.47);
-    const lift=down?.018+Math.sin(3*t+j)*.012:0;
-    p.position.set((roll(seed*37)-.5)*.833,.055+lift+layer*(down?.038:.055)+Math.abs(jolt)*.136*roll(j+2),(roll(seed*81)-.5)*.631);
-    p.rotation.set(.54*(roll(seed*317)-.5),roll(seed*59)*3.14,seed*.63);
-    const shade=clamp(color+(roll(173*j+1)-.5)*f.even*.74,0,2.16);
-    p.material.color.copy(straw).lerp(gold,clamp(shade,0,1)).lerp(brown,clamp((shade-1)*.94,0,1)).multiplyScalar(.684+.36*roll(91*j+1));
-    p.material.roughness=.54-.32*f.oil;
-   }
-   other.visible=!fried;
-   const key=f.type+Math.round(f.crust*10);
-   if(!fried&&otherKey!==key){
-    other.clear();otherKey=key;
-    const v=serving(f.type,f.crust);v.scale.setScalar(1.9);other.add(v);
-   }
-   other.position.y=down?-.027:0;
-   if(f.salt!==salt){salt=f.salt;saltTime=t}
-  }
-  grains.count=f?Math.min(135,f.salt*45):0;
-  for(let j=0;j<grains.count;j++){
-    const rise=j>grains.count-46?clamp(1-(t-saltTime)*2.27+roll(33*j)*.152,0,1):0;
-    put(grains,j,(roll(53*j)-.5)*.876,.221+.08*roll(79*j)+rise*.942,(roll(19*j)-.5)*.667,.009);
-  }
-  grains.instanceMatrix.needsUpdate=true;
-  bubbles.count=Math.round(260*hot);
-  for(let j=0;j<bubbles.count;j++){
-   const q=(roll(j*73)+t*(1.7+roll(j*17)*2.39))%1;
-   const r=(.01+.026*roll(j*41))*Math.sin(q*pi);
-   put(bubbles,j,(roll(j*57)-.5)*1.327,.344+q*q*.027,(roll(j*133)-.5)*1.25-.026,r);
-  }
-  bubbles.instanceMatrix.needsUpdate=true;
-  drips.count=f&&!down?Math.round(60*f.oil):0;
-  for(let j=0;j<drips.count;j++){
-   const q=(roll(j*81)+t*3.36)%1;
-   put(drips,j,(roll(j*23)-.5)*1.127,.546-q*q*.206,(roll(j*117)-.5),.006,.015);
-  }
-  drips.instanceMatrix.needsUpdate=true;
+  pot(k,t,dt,drag);
  }
  return {body:root,step};
 }
@@ -385,6 +275,16 @@ export class SideBench{
   this.drink=fountain(scene);this.fry=fryer(scene);this.clock=0;
   this.ray=new T.Raycaster();this.intersect=new T.Vector3();
   this.plane=new T.Plane(new T.Vector3(0,0,1),-.355);
+  // Volumes in station space, including the long handle beyond the oil pan.
+  this.targets=[
+   ['dial',-.61,.844,-.61,.36,.35,.21],
+   ['sprinkle',-1.13,.576,-.36,.32,.43,.31],
+   ['sprinkle',1.12,.576,-.36,.32,.43,.31],
+   ['takeSide',-1.15,.51,.25,.436,.26,.582],
+   ['loadFry',1.12,.53,.216,.401,.29,.55],
+   ['basket',0,.53,-.026,1.39,.812,1.25],
+   ['basket',0,.84,1.15,.33,.64,1.15]
+  ].map(([id,x,y,z,w,h,d])=>[id,new T.Box3().setFromCenterAndSize(new T.Vector3(x,y,z),new T.Vector3(w,h,d))]);
  }
  step(k,u,dt,aspect,animate){
   this.clock+=dt;
@@ -396,12 +296,22 @@ export class SideBench{
   const x=fry?.084:0;
   cam.position.set(dist*Math.sin(x),dist*Math.sin(tilt)+(fry?.463:.917),dist*Math.cos(x)*Math.cos(tilt)+.12);
   cam.aspect=aspect;cam.lookAt(0,fry?.463:.917,.12);cam.updateProjectionMatrix();cam.updateMatrixWorld();
-  (fry?this.fry:this.drink).step(k,u,this.clock,animate?dt:1);
+  (fry?this.fry:this.drink).step(k,u,this.clock,animate?dt:1,this.drag);
  }
+ tapPoint(x,y){
+  this.ray.setFromCamera({x,y},this.camera);
+  return this.ray.ray.intersectPlane(this.plane,this.intersect);
+ }
+ slide(x,y){return clamp(this.tapPoint(x,y)?.x??0,-.654,.654)}
+ flavourAt(x,y){return ids[Math.round(this.slide(x,y)/.436+1.5)]}
+ touchCup(x,y){return this.tapPoint(x,y)?.y<.72}
  hit(x,y){
   this.ray.setFromCamera({x,y},this.camera);
   const p=this.ray.ray.intersectPlane(this.plane,this.intersect);if(!p)return null;
-  if(this.fry.body.visible)return Math.abs(p.x)<.754&&Math.abs(p.y-.551)<1.04?'basket':null;
+  if(this.fry.body.visible){
+   for(const [id,volume] of this.targets)if(this.ray.ray.intersectsBox(volume))return id;
+   return null;
+  }
   if(p.y<.161||p.y>1.614||Math.abs(p.x)>.879)return null;
   return ids[clamp(Math.floor((p.x+.872)/.436),0,3)];
  }

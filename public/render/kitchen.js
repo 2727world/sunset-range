@@ -2,7 +2,7 @@ import * as T from 'three';
 import {clamp,roll} from '../core/catalog.js';
 import {commonGLSL} from './valley.js';
 import {plateSide} from './portions.js';
-import {node,mesh,box,oval,disc,rim,cable,lathe,mat,ingredient,serving,burgerMeat,detach} from './food.js';
+import {node,mesh,box,oval,disc,rim,cable,lathe,mat,ingredient,burgerMeat,detach} from './food.js';
 import {hotLine,pads} from './line.js';
 import {batchStatic,blob} from './assets.js';
 const pi=Math.PI;
@@ -168,7 +168,7 @@ export class Kitchen {
    const key=name+item.type+(item.serial||'')+(item.bun||'')+(item.amount||'')+clamp(Math.round((item.brown??item.crust??0)*11),0,26);
    let o=this.layers.get(key);
    if(!o){
-    o=name.startsWith('plated')?plateSide(item):(item.crust!=null)?serving(item.type,item.crust):ingredient(item);
+    o=name.startsWith('plated')?plateSide(item):ingredient(item);
     this.layers.set(key,o);scene.add(o);o.userData.at=now;
    }
    o.position.set(x,y+(name.startsWith('stack')?.192*Math.max(0,1-(now-o.userData.at)*4)**2:0),z);
@@ -218,7 +218,7 @@ export class Kitchen {
   }
   this.steam[5](now,k.fryer?.down?k.fryer:null,true);
   if(k.toast)layer('toast',k.toast,...pads[3],1.161);
-  if(k.fryer)layer('side',k.fryer,pads[5][0],pads[5][1]+(k.fryer.down?0:.085),pads[5][2],1.08);
+  this.line.pot(k,now,dt);
   let h=.032;
   this.board.visible=!!k.stack.length;
   for(const item of k.stack){

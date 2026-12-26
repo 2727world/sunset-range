@@ -18,7 +18,7 @@ function stationSignature(k,u){
  const fry=k.fryer,drink=k.cup;
  const active=[!!k.pans[0],!!k.pans[1],!!k.pans[2],!!k.toast,!!fry?.down,!!drink];
  if(u.bay==='fry')return JSON.stringify([active,tray,k.oil.set,fry?.serial,fry?.turns,fry?.salt]);
- if(u.bay==='drink')return JSON.stringify([active,tray,drink?.serial,drink?.ice,drink?.running]);
+ if(u.bay==='drink')return JSON.stringify([active,tray,drink?.serial,drink?.type,drink?.ice,drink?.running,drink?.slow]);
  return JSON.stringify([active,tray,k.stack.map(v=>v.serial),k.pans.map(v=>v&&
   [v.serial,v.flips,v.lid,v.salt,v.pepper,v.pressed,v.cheese,v.onions]),k.heat,k.coal,
   k.toast?.type,fry?.serial,drink?.serial,k.waste,k.sequence]);
