@@ -74,6 +74,8 @@ jobs:
       - run: npm run build
       - run: npm run build:local
       - run: npx playwright install --with-deps chromium
+      - name: Open the static release behind content-addressed module redirects
+        run: node test/release.js
       - name: Exercise the UI through two isolated Chromium sessions
         run: npm run test:browser
       - uses: actions/upload-artifact@v4
