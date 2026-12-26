@@ -1,8 +1,9 @@
 import * as T from 'three';
+import previews from './previews.json' with {type:'json'};
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {breeds,clamp,roll} from '../core/catalog.js';
 
-const models={},images={},resources=[],clones=new Map();
+const models={},images={},clones=new Map();
 // A duel loads only the procedural kitchen. Defer GLB and meshopt until
 // a scene with the ranch, animal rigs or the truck is actually requested.
 let loader;
@@ -17,15 +18,32 @@ const maps=new Set(['weathered_brown_planks','oak_wood_planks','wood_table','woo
  'dirt','asphalt_01','leather_red_02','dirty_concrete','rock_wall_02','brown_leather','metal_plate','worn_planks','box_profile_metal_sheet','fabric_leather_01']);
 const textured=new Set(['weathered_brown_planks','wood_table','red_brick','grass_ground','dirty_concrete','rock_wall_02',
  'brown_leather','metal_plate','leather_red_02','worn_planks','box_profile_metal_sheet','fabric_leather_01']);
-const imageLoader=new T.TextureLoader();
+const imageLoader=new T.ImageLoader();
+// A cold CDN may deliver the models before any of their maps. Always give
+// WebGL a valid texel: the average albedo, clear cutout, or a flat normal.
+function swatch(color) {
+ const c=document.createElement('canvas');c.width=c.height=1;
+ const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,1,1);
+ return c;
+}
 export function tex(k) {
- if(!images[k]){
-  const t=imageLoader.load('./materials/'+k+'.webp',undefined,undefined,()=>console.warn('Missing material '+k));
-  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
-  if(!k.endsWith('_n'))t.colorSpace=T.SRGBColorSpace;
-  images[k]=t;
+ if(images[k])return images[k];
+ const normal=k.endsWith('_n');
+ const [base,small]=previews[k]??[normal?'#8080ff':'#999999'];
+ const t=images[k]=new T.Texture(swatch(base));
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
+ if(!normal)t.colorSpace=T.SRGBColorSpace;
+ t.needsUpdate=true;
+ function replace(image){
+  // Storage dimensions are immutable after the first GPU upload. Release
+  // that allocation but keep all material/uniform references and UVs.
+  t.dispose();t.image=image;t.needsUpdate=true;
  }
- return images[k];
+ let full=false;
+ if(small)imageLoader.load('data:image/webp;base64,'+small,image=>{if(!full)replace(image)});
+ imageLoader.load('./materials/'+k+'.webp',image=>{full=true;replace(image)},undefined,
+   ()=>console.warn('Using material preview for '+k));
+ return t;
 }
 export function canvasMap(w,h,paint) {
  const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);
@@ -113,6 +131,8 @@ export function loadModel(key) {
 }
 export async function loadWorld(progress) {
  const assets=['ranch','diner','cattle','truck','rancher'];let count=0;
+ // Stream the foreground alongside the models, never for kitchen-only duels.
+ for(const key of ['grass_ground','dirt','dirt_n','gravel_road'])tex(key);
  await Promise.all(assets.map(async k=>{await loadModel(k);progress?.(++count/5)}));
  return Object.fromEntries(await Promise.all(assets.map(async k=>[k,await models[k]])));
 }
