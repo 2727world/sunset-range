@@ -123,7 +123,7 @@ function grinder(s,u){
   field('绞盘孔径　<b id="mm">'+r.grind+' mm</b>',slider('grind',3,10,1,r.grind,'绞盘孔径'))+
   field('分装　<b id="grams">'+u.grams+' g</b>',slider('gramsSlider',100,3000,100,u.grams,'分装重量'))+
   tip('<span id="mixName">'+(preview.reason||'预计含脂 '+preview.lot.fat+'% · 品质 '+preview.lot.quality)+'</span>','Beef')+
-  bar(b('keepRecipe','另存配方','NotebookPen'),b('grindNow','绞制 · 18 分钟','Beef','prime'))+
+  b('keepRecipe','另存配方','NotebookPen','full')+
   '<p class="caption">六个部位合计 100%。独立牛脂最多 18%，绞制当天和次日可用。</p>';
 }
 export function balance(weights){
@@ -178,7 +178,7 @@ function dinner(s){
   title('全店定价','价格会影响客流与耐心')+
   tabs({'0.85':'优惠 85%','1.00':'原价','1.15':'+15%','1.35':'+35%'},s.price.toFixed(2),'price')+
   '<p class="caption">'+(closed?'今天已过营业时间。':'17:00 开门，23:00 停止接新客。开门后不能再回到白天。')+'</p>'+
-  bar(jump('prep','去绞肉','Beef'),b('practice','试煎','Flame','',!volume(s)),b('open',s.minute<1020?'到傍晚营业':'开门营业','Store','prime',closed||!volume(s)));
+  bar(jump('prep','去绞肉','Beef'),b('practice','试煎','Flame','',!volume(s)));
 }
 export function panel(s,u){
  const k=u.page,[name,sub]=header[k];
@@ -209,9 +209,12 @@ export function panel(s,u){
   case 'sink':content=nums(metric('台面卫生',Math.round(s.hygiene)),metric('脏餐具',s.dishes),metric('设备状态',Math.round(s.condition)))+
     job('wash',s)+job('repair',s)+tip('低卫生和过多脏餐具会阻止开业。铁板失修后蓄热能力下降。')+bar(jump('start','准备营业','Sunset'),b('market/upgrade','升级设备','Hammer'));break;
  }
+ const destination=k==='start'||k==='cook'?(s.minute>=1380?jump('house','回屋休息','BedDouble'):volume(s)?
+    b('open',s.minute<1020?'到傍晚营业':'开门营业','Store','prime'):jump('prep','先备牛肉','Beef')):
+    k==='prep'&&s.cuts.length?b('grindNow','绞制 · 18 分钟','Beef','prime'):null;
  return dialog(name,sub,head+'<div class="segment">'+content+'</div>',{
   cls:'ranch-panel',dismiss:'closePanel',side:'<div class="ledger-balance">'+money(s.money)+'<small>'+clock(s.minute)+'</small></div>',
-  foot:bar(b('map','地图','Map'),b('closePanel','回到场景','ArrowRight','prime'))
+  foot:bar(b('map','地图','Map'),destination||b('closePanel','回到场景','ArrowRight','prime'))
  });
 }
 export function report(s){

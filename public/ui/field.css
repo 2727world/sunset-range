@@ -138,6 +138,7 @@
 .ranch-panel .sheet-body{padding:13px 18px 17px}
 .ranch-panel .sheet>footer{padding:10px 18px}
 .ranch-panel footer .bar{width:100%}
+.ranch-panel .sheet>footer .btn.prime{flex:1.65}
 .ranch-panel .btn{font-size:.9rem}
 .ranch-panel .row{padding:10px 0}
 .ranch-panel .section{margin:15px 0 9px}

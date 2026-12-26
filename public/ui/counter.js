@@ -2,7 +2,6 @@ import {breeds,styles,people,traits,pantry,labels,section,clock,sum} from '../co
 import {displayProbe} from '../core/fire.js';
 import {ico,button as b,iconBtn as ib,esc,set,dialog,title,row,tip,kv,metric,starRow,money,opt,tabs,groupNames,groupIcons,duration} from './kit.js';
 const entries=Object.entries;
-const hotSides=['fries','rings','corn'];
 const bar=(...a)=>'<div class="bar">'+a.join('')+'</div>';
 const tabsOf={bun:'面包',veg:'夹层',cheese:'芝士',sauce:'酱料',side:'配餐'};
 const itemColor={
@@ -13,7 +12,6 @@ const itemColor={
  chili:'#b4391c',honey:'#e89c12',garlic:'#ffdb8a',houseSauce:'#c46b2a',fries:'#f4aa29',rings:'#ce7628',salad:'#86aa44',cola:'#6b2620',lemon:'#e7bd2b',corn:'#e2a92b'
 };
 const dot=id=>'<i class="sample" style="--sample:'+itemColor[id]+'"></i>';
-const cutLabel=(id,u)=>labels[id]+(section(id)==='sauce'&&u.light?' · 少量':'');
 export function kitchenState(){
  return {i:0,lot:null,style:'house',category:'bun',light:false,tab:'order',key:'',toast:false,cheese:'hot',inspect:-1};
 }

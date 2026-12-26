@@ -14,7 +14,7 @@ export const sites={
  start:{label:'餐厅',at:[0,-.33],spot:[.26,3.09],yaw:.064,target:1.51,reach:3.76},
  cook:{label:'铁板',at:[0,-3.54],spot:[0,-2.44],yaw:0,target:1.49,reach:2.15},
  sink:{label:'水槽',at:[3.17,-3.64],spot:[3.13,-2.34],yaw:0,target:1.58,reach:2.21},
- house:{label:'木屋',at:[15,-5.8],spot:[15,-2],yaw:0,target:1.94,reach:4.37},
+ house:{label:'木屋',at:[15,-5.8],spot:[15,-2.78],yaw:0,target:1.94,reach:4.37},
  gas:{label:'油泵',at:[11.6,6.66],spot:[11.6,8.71],yaw:.02,target:2.13,reach:3.41},
  road:{label:'公路',at:[2.24,8.22],spot:[1.28,12.2],yaw:.24,target:2.33,reach:4.25},
  office:{label:'账房',at:[16.92,-8.11],spot:[15.73,-6.98],yaw:-.84,target:1.69,reach:2.07}
@@ -132,10 +132,10 @@ export class Range {
     }
     if(!exit)return '两侧没有下车空间';
     this.person.copy(exit);this.person.y=height(exit.x,exit.z);this.driving=false;this.speed=0;
-    this.yaw=t.rotation.y;return '';
+    this.yaw=t.rotation.y+PI;return '';
   }
   if(this.truck.position.distanceTo(this.person)>4.1)return '先走到皮卡旁边';
-  this.driving=true;this.yaw=this.truck.rotation.y;this.pitch=-.09;this.speed=0;return '';
+  this.driving=true;this.yaw=this.truck.rotation.y+PI;this.pitch=-.09;this.speed=0;return '';
  }
  near(){
    if(this.driving)return 'truck';
@@ -233,7 +233,7 @@ export class Range {
     this.speed=clamp(this.speed+dt*(s.fuel>0?f*7:0),-6,13)*Math.exp(-dt*(move.brake?7.3:f?.28:1.41));
     const q=-r*Math.min(1.5,Math.abs(this.speed)*.24)*Math.sign(this.speed)*dt;
     const a=truck.rotation.y+q;
-    const x=truck.position.x-Math.sin(a)*this.speed*dt,z=truck.position.z-Math.cos(a)*this.speed*dt;
+    const x=truck.position.x+Math.sin(a)*this.speed*dt,z=truck.position.z+Math.cos(a)*this.speed*dt;
     if(Math.abs(x)<63&&z<36&&z>-30&&![-1.65,0,1.65].some(n=>blocked(x+n*Math.sin(a),z+n*Math.cos(a),1.06))&&
       ![...this.cows.values()].some(c=>Math.hypot(x-c.ox.position.x,z-c.ox.position.z)<3.33)){
       const gas=Math.abs(this.speed)*dt*.014;
@@ -290,7 +290,11 @@ export class Range {
    if(this.view===1){
     cam.position.copy(pos);
     cam.position.y+=this.driving?1.68:1.629+.024*walk*Math.sin(this.clock*12);
-    if(this.driving){cam.position.x-=.4*Math.cos(rot);cam.position.z+=.4*Math.sin(rot);cam.position.addScaledVector(forward,.348)}
+    if(this.driving){
+      const a=this.truck.rotation.y;
+      cam.position.x+=-.41*Math.cos(a)+.043*Math.sin(a);
+      cam.position.z+=.41*Math.sin(a)+.043*Math.cos(a);
+    }
    }else{
     const center=pos.clone();center.y+=this.driving?1.55:1.26;
     let range=this.driving?6.7:3.31;
