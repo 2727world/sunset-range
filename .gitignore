@@ -20,3 +20,4 @@ __pycache__/
 .wbapp*
 dist/
 exports/
+tools/blender/fonts/
