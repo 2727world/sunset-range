@@ -1,0 +1,35 @@
+.plateExtras{display:none}
+.arrival{position:absolute;inset:0;background:linear-gradient(90deg,#0f121400 34%,#130f0b82 100%)}
+.docket{position:absolute;top:50%;right:max(4vw,var(--right));transform:translateY(-50%);max-height:calc(100% - 50px);overflow:auto;overscroll-behavior:contain;pointer-events:auto;
+ width:min(348px,35%);background:#fff0d3;color:var(--ink);border-radius:9px;padding:23px 25px 20px;box-shadow:0 18px 58px #190e0677,0 3px 1px #80583b}
+.arrivalPause{position:absolute;top:var(--top);left:var(--left)}
+.docket h2{display:flex;gap:10px;align-items:baseline;margin:8px 0;font-size:1.61rem}
+.docket h2 small{font-size:.86rem}
+.docket p{font-size:1.02rem;line-height:1.72;color:#67503b;margin:13px 0}
+.docket .kv{border-top:1px dashed #c5a678;padding:14px 0 9px;flex-wrap:wrap;gap:4px}
+.order-list{display:flex;gap:5px;flex-wrap:wrap}
+.order-list>span{display:inline-block;color:#704123;background:#efd7b5;border:1px solid #d4bb97;font-size:.85rem;padding:4px 9px;border-radius:5px}
+.docket footer{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed #c5a678;padding-top:16px;margin-top:17px}
+.docket footer strong{font:normal 1.6rem var(--mono);color:#91401b}
+.docket footer .btn{min-height:46px;padding-inline:25px}
+.join-code{display:flex;gap:8px;align-items:stretch}
+.join-code input{flex:1;text-transform:uppercase;font-family:var(--mono),var(--ch);letter-spacing:.15em}
+.room-create{margin:15px 0 21px}
+.match-code,.countdown{text-align:center}
+.match-code strong{font:400 2.34rem/1.55 var(--mono);letter-spacing:.13em;color:var(--teal);vertical-align:middle;user-select:text}
+.sheet .countdown{font:400 3.2rem/1.5 var(--display);color:#b34f25}
+@media(max-width:900px),(max-height:540px){
+ .plateExtras{display:flex;margin-top:15px}
+ .docket{padding:16px 18px;right:var(--right);width:39%;max-height:calc(100% - 32px)}
+ .docket h2{font-size:1.28rem;line-height:1.25}
+ .docket p{font-size:.94rem;margin:7px 0}
+ .docket footer{padding-top:10px;margin-top:12px}
+ .docket footer .btn{min-height:37px;padding-inline:13px}
+}
+@media(max-aspect-ratio:1/1){
+ .docket{width:min(92%,440px);top:auto;left:50%;transform:translateX(-50%);max-height:48%;bottom:var(--bottom);right:auto}
+ .docket p{font-size:1rem}
+}
+.scrim{pointer-events:auto}
+#hud .scrim>.sheet{pointer-events:auto}
+#hud:has(.arrival){pointer-events:auto}

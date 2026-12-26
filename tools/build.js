@@ -12,7 +12,7 @@ await mkdir(out,{recursive:true});
 if(await realpath(out)!==join(await realpath(root),local?'exports/site':'dist'))throw Error('Unexpected build directory');
 const entry=local?'node':'vibe';
 const bundle=await build({
-  absWorkingDir:root,entryPoints:{game:'public/main.js',look:'public/ui/base.css'},
+  absWorkingDir:root,entryPoints:{game:'public/main.js',look:'public/style.css'},
   alias:{'#platform':path('public/platform/'+entry+'.js')},
   entryNames:'[name]-[hash]',chunkNames:'piece-[hash]',outdir:out,write:false,
   metafile:true,assetNames:'[name]',target:['es2022'],splitting:true,format:'esm',bundle:true,
