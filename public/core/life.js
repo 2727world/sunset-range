@@ -1,0 +1,295 @@
+import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf} from './catalog.js';
+import {ranchStart,tend,purchase,processCow,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
+import {makeKitchen,heatStep} from './fire.js';
+import {stockRoom,operate,newTicket,remember,judge,clearServed} from './kitchen.js';
+
+export const chores={
+ hay:['采购 36 份日粮',32,20,'料仓最多存 180 份'],
+ pump:['打满水罐',0,8,'风车井可提供 24 份清水'],
+ muck:['清扫牛舍',0,32,'降低牛群患病概率'],
+ wash:['洗手与清洗餐具',0,12,'恢复卫生，清除积油和脏盘'],
+ repair:['保养烤台',12,28,'恢复铁板的蓄热效率'],
+ food:['做一份员工餐',5,20,'补足饱腹感'],
+ nap:['小睡一小时',0,60,'恢复精力'],
+ gas:['给皮卡加油',18,16,'油箱加至 60 升'],
+ job:['替邻居送一车干草',0,90,'每日一次，报酬 $58'],
+ supplies:['送一箱新鲜配料',48,20,'面包、芝士、蔬菜、酱料和配餐各补 5 份'],
+ long:['把牧场托管一周',0,0,'支付 $112，连续七天自动照料，餐厅歇业。生鲜仍会过期']
+};
+export function createSave(seed=42){
+ const s={v:1,seed,day:1,minute:420,weather:'clear',money:540,rep:41,hunger:84,fatigue:7,hygiene:85,
+   fuel:34,condition:86,owns:{},debt:0,stock:stockRoom(8),menu:[],price:1,staff:[],dishes:0,focus:101,
+   state:'ranch',k:null,ticket:null,review:null,regulars:{},summary:null,reviews:[],log:[],totals:{guests:0,stars:0,own:0,earned:0},
+   records:[],badges:[],avatar:0,lastPlan:[],...ranchStart()};
+ startMeat(s);resetDay(s);return s;
+}
+export const wholeHour=s=>clock(s.minute);
+export function currentEvent(s){
+ if(s.day===1)return {title:'重新开门',text:'第一位客人是夜班司机山姆。他还记得上次的焦脆边。',extra:0};
+ if(s.day%7===0)return {title:'周末车聚',text:'车友们开始在镇上集合。今晚多备两份牛肉。',extra:2};
+ if(s.day%5===0)return {title:'小镇美食专栏',text:'报社编辑会到店，满意的专访能让更多人记住你的招牌。',extra:1};
+ if(s.weather==='rain')return {title:'雨夜',text:s.day%4===0?'有停电预警。后备电源可以保护冷库。':'雨天会让牧草生长，今晚客流偏少。',extra:0};
+ if(s.weather==='heat')return {title:'干热季风',text:'饮水消耗增加。给牛群补满清水并检查遮阳棚。',extra:0};
+ return {title:'回头客',text:'熟客可能再点上一回吃过的搭配。好评能为你带来小费与名气。',extra:0};
+}
+export function guests(s) {
+ if(s.day===1)return 3;
+ const base=3+Math.floor(s.rep/27)+currentEvent(s).extra+(s.owns.chairs?1:0)+(s.owns.sign?1:0);
+ return clamp(Math.round(base*weatherTable[s.weather].demand*(2-s.price)),2,10);
+}
+function resetDay(s) {
+ s.today={start:s.money,fed:0,made:0,income:0,tips:0,good:0,scores:[],lost:0,job:false,km:0,clean:false,orders:0,house:0,waste:0,items:0};
+}
+export const readyStock=s=>s.lots.filter(l=>l.fresh>0&&l.grams>=90&&(!s.menu.length||s.menu.includes(l.id)));
+export const volume=s=>sum(readyStock(s).map(l=>l.grams));
+export function work(s,mins,effort=1) {
+ if(!Number.isFinite(mins)||mins<0)return;
+ const spent=Math.min(1440-s.minute,mins);
+ s.hunger=clamp(s.hunger-spent*(.036+.016*effort));
+ s.fatigue=clamp(s.fatigue+spent*(.031+.027*effort)*(s.hunger<20?1.55:1));
+ s.minute+=spent;
+}
+export function drive(s,dist) {
+ if(!Number.isFinite(dist)||dist<0||s.fuel<dist*.014)return false;
+ s.fuel-=dist*.014;s.today.km+=dist*.001;return true;
+}
+export const seasonGoal=s=>[
+ ['第一桌','送出一份顾客接受的汉堡',s.totals.guests,1],
+ ['自家招牌','卖出 8 份自养牛肉汉堡',s.totals.own,8],
+ ['牧场主','培养出一头综合品质 88 以上的牛',Math.max(0,...s.herd.map(c=>metrics(c).quality),...s.record.map(c=>c.quality)),88],
+ ['值得绕路','收获 15 次五星评价',s.totals.stars,15],
+ ['独家菜单','保存三款自己设计的肉馅',s.recipes.length-4,3],
+ ['小镇名店','让名气达到 85',Math.round(s.rep),85],
+ ['从头到尾','完成一次专业出栏并收到牛肉',s.record.filter(b=>b.arrival<=s.day).length,1]
+].map(([name,goal,value,limit])=>({name,goal,value,limit,got:s.badges.includes(name)||value>=limit}));
+function log(s,text){s.log.unshift({day:s.day,time:wholeHour(s),text});s.log=s.log.slice(0,32)}
+function cowAction(s,a){
+ const animals=a.tag==='all'&&['feed','water','groom','walk'].includes(a.task)?s.herd:s.herd.filter(c=>c.id===a.tag);
+ let err='请选择耳标',count=0;
+ for (const c of animals){
+   const e=tend(s,c,a.task,a.value);
+   if(e){err=e;continue}
+   if(a.task==='feed')s.today.fed++;
+   count++;
+ }
+ if(!count)return err;
+ work(s,({gate:3,water:4,groom:9,walk:13,feed:8,vet:30,mate:25,rename:0}[a.task]??6)*count,1.55);
+ if(a.tag==='all')log(s,'本次照料 '+count+' / '+animals.length+' 头。');
+ return '';
+}
+export function ranchAction(s,a) {
+ if(!a||typeof a.op!=='string')return '请选择动作';
+ if(s.state!=='ranch')return '营业期间无法离开厨房';
+ if(s.minute>=1440&&!['sleep','closeDay'].includes(a.op))return '已经午夜，回屋休息吧';
+ const id=a.id;
+ switch(a.op){
+  case 'cow':return cowAction(s,a);
+  case 'chore':{
+    if(!has(chores,id))return '没有这项工作';
+    const [name,cost,duration]=chores[id];
+    if(s.money<cost&&cost>0)return '现金不足，可以替邻居送货';
+    if(id==='job'&&(s.today.job||s.minute>1260))return '今天没有更多送货委托';
+    if(id==='job'&&s.fuel<3)return '皮卡需要 3 升油';
+    if(id==='hay'&&s.feedStock>144)return '请给料仓留出 36 份空间';
+    if(id==='long'){
+      if(s.money<112)return '一周托管费需要 $112';
+      for(let i=0;i<7;i++)endDay(s,true);
+      return '';
+    }
+    if(id==='supplies'&&Object.values(s.stock).every(n=>n>19))return '冷库已经装满';
+    s.money-=cost;work(s,duration,id==='nap'?0:1.4);
+    if(id==='hay')s.feedStock+=36;
+    if(id==='pump')s.waterTank=24;
+    if(id==='muck')s.barn=100;
+    if(id==='wash'){s.hygiene=100;s.dishes=0;s.today.clean=true}
+    if(id==='repair')s.condition=100;
+    if(id==='food')s.hunger=100;
+    if(id==='nap')s.fatigue=clamp(s.fatigue-32);
+    if(id==='gas')s.fuel=60;
+    if(id==='job'){s.money+=58;s.today.job=true;s.fuel-=3}
+    if(id==='supplies')for(const key in s.stock)s.stock[key]=Math.min(36,s.stock[key]+5);
+    log(s,name);break;
+  }
+  case 'buy': {
+    const error=purchase(s,id);if(error)return error;work(s,32);log(s,'新牛已进围场');break;
+  }
+  case 'contract':{
+    const c=s.herd.find(x=>x.id===a.tag);
+    const err=processCow(s,c,id);if(err)return err;
+    work(s,45);log(s,c.name+' 已由加工场接收，后天到货。');break;
+  }
+  case 'source':{
+    const err=orderBeef(s,id);if(err)return err;
+    work(s,10);log(s,'已预约冷运，次日到货。');break;
+  }
+  case 'stock':
+    if(!has(s.stock,id)||s.stock[id]>30)return '请为这批货留出空间';
+    if(s.money<Math.ceil(costOf(id)*6))return '现金不足';
+    s.money-=Math.ceil(costOf(id)*6);s.stock[id]+=6;work(s,4);break;
+  case 'upgrade':{
+    if(!has(upgrades,id)||s.owns[id])return '设备已经安装';
+    const u=upgrades[id];if(s.money<u.price)return '余额不足';
+    s.money-=u.price;s.owns[id]=true;if(id==='sign')s.rep=clamp(s.rep+5);
+    work(s,26);log(s,'已添置'+u.name);break;
+  }
+  case 'grind':{
+    const err=grind(s,id,a.recipe,a.grams);if(err)return err;
+    s.today.made+=a.grams;s.hygiene=clamp(s.hygiene-4);work(s,18);
+    log(s,'新鲜绞制 '+a.grams+' g · '+s.lots.at(-1).name);break;
+  }
+  case 'saveRecipe':return storeRecipe(s,a.recipe);
+  case 'aging':{
+    const b=s.cuts.find(c=>c.id===id);
+    if(!b)return '批次已用完';
+    b.aging=!b.aging;break;
+  }
+  case 'sellCut':{
+    const b=s.cuts.find(c=>c.id===id);
+    if(!b)return '批次不存在';
+    const earned=Math.round(sum(b.parts)*(.0017+b.quality*.000023));
+    s.money+=earned;s.cuts=s.cuts.filter(x=>x!==b);log(s,'转售批次 '+b.id+'，收到 $'+earned);break;
+  }
+  case 'feature':
+    if(!s.lots.some(x=>x.id===id&&x.grams>=90))return '该批库存不足';
+    s.feature=id;if(s.menu.length&&!s.menu.includes(id))s.menu.push(id);break;
+  case 'menu':
+    if(!s.lots.some(x=>x.id===id&&x.grams>=90))return '没有可供应的肉';
+    if(!s.menu.length)s.menu=s.lots.filter(x=>x.grams>=90).map(x=>x.id);
+    if(s.menu.includes(id)){
+      if(s.menu.length===1)return '菜单至少留一款肉';
+      s.menu=s.menu.filter(x=>x!==id);
+    }else s.menu.push(id);
+    break;
+  case 'price':
+    if(![.85,1,1.15,1.35].includes(a.value))return '价目表无此档';
+    s.price=a.value;break;
+  case 'advance':
+    if(![30,60,120,240].includes(a.value))return '时间间隔有误';
+    work(s,a.value,0);break;
+  case 'practice':
+    if(!volume(s))return '先备好牛肉再试锅';
+    s.state='tasting';s.k=makeKitchen(s.owns.stove);s.ticket=null;work(s,12);break;
+  case 'open':{
+    if(s.minute>=1380)return '已过营业时间，请明天再来';
+    if(s.condition<10)return '烤台需要保养';
+    if(!volume(s))return '今晚没有可用的牛肉，请先绞肉';
+    if(!Object.keys(s.stock).some(id=>section(id)==='bun'&&s.stock[id]>0))return '请先补充面包';
+    if(s.hygiene<20||s.dishes>11)return '请先清洗台面和餐具';
+    if(s.minute<1020)work(s,1020-s.minute,0);
+    s.state='open';s.today.orders=guests(s);
+    s.k=makeKitchen(s.owns.stove&&s.condition>=45);s.review=null;
+    s.k.plates=s.k.plates.map(t=>t-(s.condition<45?45:0));
+    nextGuest(s);log(s,'开门营业，预计接待 '+s.today.orders+' 桌。');break;
+  }
+  case 'sleep':case 'closeDay':endDay(s,false);break;
+  default:return '未登记的动作';
+ }
+ return '';
+}
+export function nextGuest(s) {
+  s.review=null;
+  if(s.state!=='open')return;
+  if(s.today.scores.length>=s.today.orders||s.minute>=1380){finishService(s);return}
+  s.ticket=newTicket({...s,lots:readyStock(s)},s.today.scores.length);
+  if(!s.ticket){log(s,'可售原料不足，提前打烊。');finishService(s);return}
+  if(s.day%5===0&&!s.today.scores.length)s.ticket.person='lyn';
+}
+export function settle(s,r){
+ const t=s.ticket;
+ s.review=r;s.ticket=null;
+ s.reviews.unshift({...r});s.reviews.length=Math.min(s.reviews.length,24);
+ s.today.scores.push(r.score);s.today.income+=r.earned;s.today.tips+=r.tip;
+ s.dishes+=1;s.hygiene=clamp(s.hygiene-4);s.condition=clamp(s.condition-1.5);
+ s.money+=r.earned;
+ const rate=(r.score>87?3:r.score>=69?1:r.score>=44?-2:-5)*(t.person==='lyn'&&s.day%5===0?2:1);
+ s.rep=clamp(s.rep+rate);
+ if(r.accepted){
+   s.today.good++;s.totals.guests++;s.totals.earned+=r.earned;
+   if(r.stars===5)s.totals.stars++;
+   if(r.own){s.totals.own++;s.today.house++}
+   const prev=s.regulars[t.person]??{visits:0,best:0};
+   prev.visits++;prev.best=Math.max(r.score,prev.best);if(r.score>=70&&!t.surprise)prev.last=remember(t);
+   s.regulars[t.person]=prev;
+ }else s.today.lost++;
+ clearServed(s.k);
+}
+export function abandonTicket(s){
+ const t=s.ticket;if(!t)return;
+ settle(s,{person:t.person,score:0,earned:0,stars:1,base:0,tip:0,accepted:false,unsafe:false,notes:['没能等到餐，这次得先走了。'],day:s.day,seconds:one(s.k.time-t.time)});
+}
+export function serve(s) {
+ if(s.state==='tasting'){
+   const p=s.k.stack.find(x=>x.type==='meat');
+   if(!p)return '先把试煎的肉饼放进面包';
+   const note=p.peak<71.1?'中心没有熟透，丢弃这个试样。':
+    (Math.max(...p.brown)>1.65?'外层发苦':Math.min(...p.brown)<.22?'表面焦香不明显':'焦边清晰')+'，'+(p.water<.65||p.peak>95?'汁水偏少。':'汁水充足。')+' 这批牛肉含脂 '+p.fat+'%。';
+   log(s,'试煎 · '+note);finishService(s);return '';
+ }
+ if(!s.ticket)return '这张单已经结束';
+ const r=judge(s);if(r.error)return r.error;
+ settle(s,r);return '';
+}
+export function finishService(s){
+ if(!s.k)return;
+ const k=s.k;
+ s.today.items+=k.spent;s.today.waste+=k.waste+sum(k.pans.map(p=>p?.g||0))+sum(k.stack.map(x=>x.g||0));
+ s.hygiene=clamp(s.hygiene-k.grease*.09);
+ s.k=null;s.ticket=null;s.review=null;
+ if(s.state==='tasting'){s.state='ranch';return}
+ endDay(s,false);
+}
+function endDay(s,auto) {
+ const logs=[];
+ if(auto){
+   s.money-=16;
+   for(const c of s.herd){c.food=100;c.water=100;c.clean=94;c.calm=clamp(c.calm+4);c.fed=true}
+   s.barn=100;s.hygiene=86;s.dishes=0;
+ }
+ if(!auto&&s.herd.some(c=>!c.fed||c.water<40))logs.push('有牛没有吃饱或喝足水，明天记得巡栏。');
+ const fees=auto?0:7+Math.ceil(s.herd.length*.85)-(s.owns.solar?4:0);
+ s.money-=fees;
+ nightHerd(s,logs);nightCold(s,logs);
+ if(s.day%4===0){
+   let lost=0;
+   for(const id in s.stock)if(['veg','bun'].includes(section(id))&&s.stock[id]>0){s.stock[id]--;lost++}
+   logs.push('轮换蔬菜和面包，淘汰临期配料 '+lost+' 份。');
+ }
+ if(s.money<25&&!auto){s.money+=145;s.debt+=160;logs.push('供应社垫付 $145，后续每日有余款时扣还 $20。')}
+ if(s.money>200&&s.debt>0){const payment=Math.min(s.debt,20);s.debt-=payment;s.money-=payment}
+ for(const m of seasonGoal(s))if(m.got&&!s.badges.includes(m.name)){s.badges.push(m.name);logs.push('里程碑 · '+m.name)}
+ const balance=s.money-s.today.start;
+ s.summary={day:s.day,...structuredClone(s.today),cash:s.money,fees,balance,logs,auto,weather:s.weather};
+ s.records.unshift({day:s.day,good:s.today.good,balance,rep:s.rep,cash:s.money});s.records.length=Math.min(35,s.records.length);
+ for(const text of logs)log(s,text);
+ s.day++;s.weather=weatherAt(s.day,s.seed);
+ s.fatigue=clamp(s.fatigue-68);
+ s.hunger=clamp(Math.max(42,s.hunger-13));s.hygiene=clamp(s.hygiene+16);
+ s.state='report';s.minute=390;s.menu=[];resetDay(s);
+}
+export function action(s,a) {
+ if(!a||typeof a.op!=='string')return '操作缺失';
+ if(s.state==='report'){
+  if(a.op!=='morning')return '先读完日报';
+  s.summary=null;s.state='ranch';return '';
+ }
+ if(s.state==='ranch')return ranchAction(s,a);
+ if(a.op==='end'){if(s.ticket)abandonTicket(s);finishService(s);return ''}
+ if(a.op==='next'&&s.review){nextGuest(s);return ''}
+ if(s.review)return '请先阅读客人的反馈';
+ if(a.op==='deliver')return serve(s);
+ if(a.op==='refuse'&&s.ticket){abandonTicket(s);return ''}
+ return operate(s,a);
+}
+export function tick(s,dt) {
+ if(!Number.isFinite(dt)||dt<=0)return;
+ if(s.state==='ranch'){work(s,dt*.95,.3);return}
+ if(!s.k||s.review)return;
+ heatStep(s.k,dt);work(s,dt*.73,1.12);
+ if(s.ticket&&(s.k.time-s.ticket.time>s.ticket.patience||s.minute>=1440))abandonTicket(s);
+}
+export function isSave(s) {
+ return s?.v===1&&Number.isInteger(s.day)&&s.day>=1&&Number.isFinite(s.minute)&&s.minute>=0&&s.minute<=1440&&
+  Number.isFinite(s.money)&&Number.isFinite(s.rep)&&['open','report','ranch','tasting'].includes(s.state)&&Array.isArray(s.herd)&&
+  s.herd.length>=1&&s.herd.length<=16&&Array.isArray(s.lots)&&Array.isArray(s.cuts)&&!!s.today&&!!s.stock&&
+  (!!s.k===['open','tasting'].includes(s.state))&&(!s.k||Array.isArray(s.k.pans)&&s.k.pans.length===3);
+}

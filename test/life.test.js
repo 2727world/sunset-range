@@ -1,0 +1,52 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createSave,isSave,action,tick,readyStock,volume,seasonGoal} from '../public/core/life.js';
+import {cook} from './recipe.js';
+function act(s,op,data={}){
+ const err=action(s,{op,...data});assert.equal(err,'',JSON.stringify({op,data,err}));
+}
+test('morning, dusk, three real tickets, persistence during cooking, next morning',()=>{
+ let s=createSave();
+ const calls=[['cow',{task:'feed',tag:'all',value:'mix'}],['cow',{task:'water',tag:'all'}],['grind',{recipe:s.recipes[1],id:s.cuts[0].id,grams:600}],['open',{}]];
+ for(const [a,b] of calls)act(s,a,b);
+ assert.equal(s.minute,1020);assert.equal(s.today.orders,3);
+ assert.equal(s.herd.length,4);
+ for(let i=0;i<3;i++){
+   assert.equal(i,s.ticket.id);
+   cook(s,a=>action(s,a),n=>{tick(s,n);s=JSON.parse(JSON.stringify(s));assert(isSave(s))});
+   act(s,'deliver');const value=s.money;assert(action(s,{op:'deliver'}));assert.equal(s.money,value);assert(s.review.accepted,JSON.stringify(s.review));
+   act(s,'next');
+ }
+ assert.equal(s.state,'report');assert.equal(s.summary.good,3);assert(s.summary.income>50);assert.equal(s.record.length,0);
+ assert.equal(s.day,2);assert(seasonGoal(s)[0].got);act(s,'morning');
+ assert(s.herd.length===4);assert.equal(s.state,'ranch');assert(isSave(s));
+});
+test('expiring supplies, feed shortage, work late, recover on next morning',()=>{
+ const s=createSave();
+ act(s,'chore',{id:'long'});act(s,'morning');assert.equal(s.day,8);
+ assert.equal(volume(s),0);assert(action(s,{op:'open'}));
+ act(s,'grind',{id:'F07',recipe:s.recipes[0],grams:500});act(s,'open');
+ tick(s,500);assert(s.review&&!s.review.accepted);act(s,'end');
+ act(s,'morning');assert(s.hygiene>0);
+});
+test('36-day ledger and preserved meat provenance through delivery and tasting',()=>{
+ const s=createSave();act(s,'contract',{tag:102,id:'prime'});
+ for(let i=0;i<2;i++){act(s,'sleep');act(s,'morning')}
+ const lot=s.cuts.at(-1);assert(lot.source.includes('雪线'));
+ act(s,'grind',{id:lot.id,recipe:s.recipes[0],grams:600});
+ const l=s.lots.at(-1);assert(l.own);assert.equal(l.batch,lot.id);act(s,'practice');
+ act(s,'add',{id:'brioche'});act(s,'drop',{i:0,lot:l.id,style:'house'});tick(s,9);
+ act(s,'flip',{i:0});tick(s,9);act(s,'lift',{i:0});act(s,'deliver');
+ assert.equal(s.state,'ranch');assert(s.log[0].text.includes('试煎'));
+ for(let i=0;i<34;i++){act(s,'sleep');act(s,'morning');assert(isSave(s))}
+ assert.equal(s.records.length,35);assert(s.money>200);
+ s.money=9;act(s,'sleep');assert.equal(s.debt,160);assert(s.money>100);
+});
+test('menu exclusion, re-supply and equipment investments',()=>{
+ const s=createSave();
+ act(s,'menu',{id:s.lots[0].id});assert.equal(readyStock(s).length,1);
+ act(s,'upgrade',{id:'pump'});assert(action(s,{op:'upgrade',id:'pump'}));
+ act(s,'open');assert.equal(s.ticket.lot,s.lots[1].id);
+ act(s,'refuse');act(s,'end');act(s,'morning');
+ assert(s.herd.every(c=>c.water===100));
+});
