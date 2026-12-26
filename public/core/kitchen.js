@@ -5,28 +5,42 @@ const keys=Object.keys;
 export function stockRoom(n=12) {
  return Object.fromEntries(Object.values(pantry).flatMap(g=>keys(g).map(id=>[id,n])));
 }
+// The same pantry bin supplies the inside of a patty and toppings.
+// Reserve those portions while deciding what a customer can actually order.
+function filling(style){
+ return style==='stuff'?'cheddar':style==='okla'?'onion':null;
+}
+function canRepeat(q,stock){
+ const needed={};
+ const use=(id,count=1)=>{if(id)needed[id]=(needed[id]||0)+count};
+ for(const id of [q.bun,...q.veg,...q.sauces,...q.sides])use(id);
+ use(q.cheese,q.patties);use(filling(q.style),q.patties);
+ return Object.entries(needed).every(([id,n])=>stock[id]>=n);
+}
 export function newTicket(s,number,batch=false) {
  const n=s.seed+s.day*251+number*1877;
  const first=s.day===1;
- const stock=s.stock;
+ const stock={...s.stock};
  const options=group=>keys(pantry[group]).filter(k=>stock[k]>0);
  const choose=(group,k,alt)=>options(group).includes(alt)?alt:pick(options(group),n+k);
  const available=s.lots.filter(l=>l.grams>=90&&l.fresh>0);
  const featured=available.find(l=>l.id===s.feature);
  const lot=(number===0||number%3===2?featured:null)||pick(available,n+1);
  if(!lot||!options('bun').length)return null;
- const person=first?['sam','jo','tom','mae','ray','lyn'][number]||'ida':pick(keys(people),n+5);
+ const person=!batch&&s.day%5===0&&number===0?'lyn':first?['sam','jo','tom','mae','ray','lyn'][number]||'ida':pick(keys(people),n+5);
  const choice=first?[['house','sesame','american',['pickle'],['mustard'],[],1],
     ['smash','potato','cheddar',['lettuce','tomato'],['ketchup'],['fries'],1],
     ['house','brioche','american',['bacon','grilled'],['bbq'],['cola'],2],
     ['fire','sesame','jack',['onion','pepper'],['ranch'],['rings'],1]][number]:null;
  const usual=s.regulars?.[person];
  const repeat=!batch&&!first&&usual?.last&&roll(n+54)<.32&&styles[usual.last.style].g*usual.last.patties<=lot.grams&&
-  [usual.last.bun,...usual.last.veg,...usual.last.sauces,...usual.last.sides,...(usual.last.cheese?[usual.last.cheese]:[])].every(id=>stock[id]>=2);
- const list=keys(styles).filter(id=>styles[id].g<=lot.grams&&(id!=='stuff'||stock.cheddar>0));
+  canRepeat(usual.last,stock);
+ const list=keys(styles).filter(id=>styles[id].g<=lot.grams&&(!filling(id)||stock[filling(id)]>0));
  const preferred=choice?.[0]??(person==='mae'?'fire':null);
  const style=list.includes(preferred)?preferred:pick(list,n+2);
- const patties=styles[style].g*2<=lot.grams?(choice?.[6]??(roll(n+3)<.3?2:1)):1;
+ const inside=filling(style);
+ const patties=styles[style].g*2<=lot.grams&&(!inside||stock[inside]>=2)?(choice?.[6]??(roll(n+3)<.3?2:1)):1;
+ if(inside)stock[inside]-=patties;
  const distinct=(group,count,k)=>{
   const xs=options(group);
   return Array.from({length:Math.min(xs.length,count)},(_,i)=>xs.splice(Math.floor(roll(n+k+i)*xs.length),1)[0]);
@@ -34,7 +48,7 @@ export function newTicket(s,number,batch=false) {
  const veg=(choice?.[3]??distinct('veg',1+Math.floor(roll(n+12)*3),14)).filter(x=>stock[x]);
  const sauces=(choice?.[4]??distinct('sauce',1+Number(roll(n+25)>.83),20)).filter(x=>stock[x]);
  const sides=(choice?.[5]??distinct('side',Number(roll(n+77)>.22)+Number(roll(n+93)>.8),23)).filter(x=>stock[x]);
- const cheeses=options('cheese').filter(x=>stock[x]>=patties+(x==='cheddar'&&style==='stuff'?patties:0));
+ const cheeses=options('cheese').filter(x=>stock[x]>=patties);
  const cheese=choice&&cheeses.includes(choice[2])?choice[2]:roll(n+8)<.13?null:pick(cheeses,n+8)||null;
  const bun=choose('bun',6,style==='melt'?'rye':choice?.[1]);
  const custom={style,patties,bun,cheese,veg,sauces,sides,toast:bun==='wrap'?'none':first?'any':pick(['any','light','dark','any'],n+47),amount:!first&&roll(n+89)<.27?'light':'normal'};
@@ -62,7 +76,7 @@ function lift(s,i) {
  if(k.stack.length>=maxLayers-1)return '盘子已经满了';
  if(!k.stack.some(x=>section(x.type)==='bun'))return '先在盘中放一只面包';
  if(k.stack.some(x=>x.type==='top'))return '上盖已经放好';
- p.lid=false;p.removed=k.time;k.pans[i]=null;
+ p.lid=false;p.removed=k.time;p.fromPan=i;k.pans[i]=null;
  if(k.probe?.serial===p.serial)k.probe.index=-1;
  return onStack(k,p);
 }
@@ -134,7 +148,7 @@ export function operate(s,a) {
   case 'takeToast':
     if(!k.toast)return '烘面包架空着';
     if(bun||k.stack.length)return '盘子上已有面包';
-    plate(k,k.toast.type,{brown:k.toast.brown});k.toast=null;break;
+    plate(k,k.toast.type,{brown:k.toast.brown,toasted:k.toast.seconds});k.toast=null;break;
   case 'binToast':
     if(!k.toast)return '架子上没有面包';
     k.toast=null;break;
@@ -154,14 +168,14 @@ export function operate(s,a) {
     if(!k.stack.length)return '装配盘是空的';
     const layer=k.stack.at(-1);
     if(layer.type==='meat'){
-      const slot=k.pans.findIndex(p=>!p);
+      const slot=Number.isInteger(layer.fromPan)&&layer.fromPan>=0&&layer.fromPan<3&&!k.pans[layer.fromPan]?layer.fromPan:k.pans.findIndex(p=>!p);
       if(slot<0)return '没有空位回锅';
-      k.pans[slot]=layer;layer.removed=null;
+      k.pans[slot]=layer;layer.removed=null;layer.grill=slot===2;
       if(k.probe?.serial===layer.serial)k.probe.index=slot;
     }else if(layer.type!=='top'){
-      if(section(layer.type)==='bun'&&layer.brown>0){
+      if(section(layer.type)==='bun'&&(layer.brown>0||layer.toasted!=null)){
         if(k.toast)return '烘架已占用';
-        k.toast={type:layer.type,brown:layer.brown,seconds:0};
+        k.toast={type:layer.type,brown:layer.brown,seconds:layer.toasted??0};
       }else{
         s.stock[layer.type]++;k.spent=one(k.spent-costOf(layer.type));
       }

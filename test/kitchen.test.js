@@ -53,3 +53,31 @@ test('heat integration independent of frame rate',()=>{
  const other=structuredClone(k);heatStep(k,8);for(let i=0;i<800;i++)heatStep(other,.01);
  assert(Math.abs(k.pans[0].core-other.pans[0].core)<.5);
 });
+
+test('low stock reserves every filling and topping for new orders and regulars',()=>{
+ const seen=new Set(),s=fixture(1,7);
+ const usual={bun:'sesame',style:'stuff',cheese:'cheddar',patties:2,veg:[],sides:[],sauces:[],toast:'any',amount:'normal'};
+ for(const key of ['mae','jo','tom','sam','ida','ben','lyn','ray'])s.regulars[key]={last:usual};
+ for(let seed=1;seed<=1800;seed++){
+  s.seed=seed;s.stock.cheddar=seed%5;s.stock.onion=seed%3;
+  const stock={...s.stock},q=newTicket(s,0);seen.add(q.style);
+  assert.deepEqual(s.stock,stock);
+  if(q.repeat)assert(s.stock.cheddar>=4);
+  const onion=(q.style==='okla'?q.patties:0)+Number(q.veg.includes('onion'));
+  const cheese=(Number(q.style==='stuff')+Number(q.cheese==='cheddar'))*q.patties;
+  assert(onion<=stock.onion&&cheese<=stock.cheddar);
+ }
+ assert.equal(seen.size,7);
+ s.day=5;
+ for(let i=0;i<20;i++){
+  s.seed=i;const q=newTicket(s,0);assert.equal(q.person,'lyn');assert.equal(q.surprise,false);
+ }
+});
+test('undo keeps the original toast and charcoal grate rather than refunding cooked food',()=>{
+ const s=fixture(),k=s.k;
+ const run=(op,props={})=>assert.equal(operate(s,{op,i:2,...props}),'');
+ run('toast',{id:'potato'});heatStep(k,3);const toast={...k.toast},left=s.stock.potato;
+ run('takeToast');run('undo');assert.deepEqual(k.toast,toast);assert.equal(s.stock.potato,left);
+ run('takeToast');run('drop',{style:'fire',lot:s.ticket.lot});run('lift');run('undo');
+ assert(k.pans[2].grill);assert.equal(k.pans[0],null);
+});

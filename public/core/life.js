@@ -201,8 +201,7 @@ export function nextGuest(s) {
   if(s.today.scores.length>=s.today.orders||s.minute>=1380){finishService(s);return}
   s.ticket=newTicket({...s,lots:readyStock(s)},s.today.scores.length);
   if(!s.ticket){log(s,'可售原料不足，提前打烊。');finishService(s);return}
-  if(s.day%5===0&&!s.today.scores.length)s.ticket.person='lyn';
-}
+ }
 export function settle(s,r){
  const t=s.ticket;
  s.review=r;s.ticket=null;
@@ -219,7 +218,10 @@ export function settle(s,r){
    const prev=s.regulars[t.person]??{visits:0,best:0};
    prev.visits++;prev.best=Math.max(r.score,prev.best);if(r.score>=70&&!t.surprise)prev.last=remember(t);
    s.regulars[t.person]=prev;
- }else s.today.lost++;
+ }else{
+   s.today.lost++;
+   s.k.waste+=sum(s.k.stack.map(x=>x.g||0));
+ }
  clearServed(s.k);
 }
 export function abandonTicket(s){
