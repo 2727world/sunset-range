@@ -1,0 +1,92 @@
+import {clock,dateOf,styles} from '../core/catalog.js';
+import {ico,button as b,iconBtn as ib,esc,kv,field,tip,row,dialog,brandMark,tabs,title,money} from './kit.js';
+export function home(save,prefs,account) {
+ const start=save?'继续经营':'开始经营';
+ return `<section class="front">
+  <nav class="utility">${b('account','<span id="accountName">'+esc(account)+'</span>','UserRound','account')}${ib('sound',prefs.sound?'Volume2':'VolumeX',prefs.sound?'关闭音效':'打开音效')}${ib('full',document.fullscreenElement?'Minimize':'Maximize','全屏切换','screen')}</nav>
+  <div class="intro">
+   <div class="mast" aria-label="Sunset Range 暮野牧场">
+    <div class="brand"><i></i>✦ ${brandMark} ✦<i></i></div>
+    <h1><span>SUNSET</span><span>RANGE</span></h1>
+    <div class="hanzi"><i></i>暮野牧场<i></i></div>
+   </div>
+   <div class="choices">
+    ${b('start','<span>'+start+'</span>'+ico('ArrowRight',23),'','cta new')}
+    ${b('duel','双人对决','Swords','cta two')}
+   </div>
+   <div class="subnav">${b('guide','经营手册','BookOpen','clear')}<em></em>${b('settings','游戏设置','Settings2','clear')}</div>
+  </div>
+  <div class="signature">${save?'<span>第 '+save.day+' 天　'+clock(save.minute)+'　'+({open:'夜间营业',ranch:'日间牧场',tasting:'厨房试煎',report:'打烊结算'}[save.state])+'</span>':''}</div>
+ </section>`;
+}
+export function loading(msg='正在驶入牧场',progress=0){
+ return `<div class="loading"><section>${brandMark}<h2>SUNSET RANGE</h2><div><i style="width:${progress}%"></i></div><p>${esc(msg)}</p></section></div>`;
+}
+export function pause(s){
+ return dialog('暂歇片刻','SUNSET RANGE · PAUSED',
+ '<div class="column">'+b('back','继续游戏','Play','prime')+b('guide','经营手册','BookOpen')+b('settings','游戏设置','Settings2')+
+ b('account','存档与账号','Save')+b('main','保存并返回主菜单','Home')+'</div>',{cls:'small',foot:'第 '+s.day+' 天 · '+clock(s.minute)+' ﹒ 当前时间已暂停'});
+}
+export function settings(prefs){
+ return dialog('游戏设置','SETTINGS',
+  title('画质','可随时调整')+tabs({low:'省电',medium:'均衡',high:'精细'},prefs.quality,'quality')+
+  tip(({low:'降低渲染分辨率，关闭实时阴影和泛光，适合低功耗设备。',medium:'保留太阳光阴影，降低分辨率，关闭全屏泛光。',high:'开启动态阴影、接触阴影、色调映射和高光泛光。'})[prefs.quality],'Camera')+
+  row('环境与操作音效','牧场风雨、脚步、引擎、煎肉和餐铃',b('sound',prefs.sound?'已开启':'已关闭',prefs.sound?'Volume2':'VolumeX',prefs.sound?'selected':''))+
+  row('界面动效','关闭后缩短相机过渡',b('motion',prefs.motion?'标准':'减少','',''))+
+  row('移动控制','支持触屏摇杆与拖动转向',b('control',prefs.touch==='auto'?'自动':prefs.touch==='on'?'常显':'隐藏','Joystick'))+
+  field('视角灵敏度　<span id="senseNum">'+prefs.sensitivity.toFixed(1)+'</span> ×','<input type="range" aria-label="视角灵敏度" id="sensitivity" min="0.4" max="2" step="0.1" value="'+prefs.sensitivity+'">')+
+  row('画面显示','浏览器授权后可切换全屏',b('full','切换全屏','Maximize')),{cls:'medium',foot:b('back','完成','Check','prime full')});
+}
+const guides={
+ start:()=>`
+  <h3>天亮巡栏，日落开店</h3>
+  <p>你接手了一座有四头牛的牧场，以及公路边的老餐厅。餐厅傍晚五点开门，晚上十一点停止接新客。第一天冷库已经备好两款肉馅。</p>
+  ${row('01　围场照料','靠近围栏按 E，选日粮、喂水。可以整群照料，也可以单独刷毛、散步。','','Wheat')}
+  ${row('02　肉馅配方','在绞肉台选择批次和六个部位的比例，调整绞盘。绞肉只能保存两天。','','Beef')}
+  ${row('03　准备营业','打开餐厅，选择主推肉馅和价格，按「开门营业」直接到傍晚。想先练手可以试煎。','','Store')}
+  ${row('04　交付与结算','按小票选食材，自己掌握火候。复盘客人的评价，打烊后查账，安排第二天。','','Receipt')}
+  ${tip('每天保留一点现金用于运营。手头紧时，可以到油泵给皮卡加油，接一趟送货委托。','Truck')}`,
+ ranch:()=>`
+  <h3>牛肉风味从围场开始</h3>
+  <p>每头牛都有自己的血统、月龄、油花潜力和健康记录。小牛需要时间长大。母牛怀孕会占用一个空栏，开局的黑莓即将产犊。</p>
+  ${row('换料要循序渐进','草饲增加牧草风味，谷物有助增重与油花。从干草直接切到高谷物日粮会增加应激。')}
+  ${row('照顾饮水和清洁','天气会改变草量、饮水和患病风险。轮换围场，定期清扫牛舍。')}
+  ${row('选择供应方式','成年牛可以签订加工合同，全部自留或分销部分牛肉。两个游戏日后送到冷库。也能直接从十个产地下单，次日到货。')}
+  ${row('熟成与损耗','开启熟成会提升早期风味，并减少重量。留意保鲜天数，暴雨可能造成停电。用不完的整批部位可转售。')}
+  ${tip('生长、妊娠和烹饪时间经过压缩，游戏数值仅用于模拟，不作为现实养殖和食品安全指导。')}`,
+ grill:()=>`
+  <h3>一张小票，一份汉堡</h3>
+  <p>先看肉馅批次、做法和层数。面包可直接放底，也可先放上烘架，再取回装配盘。双层要做两块肉饼。顾客要的芝士可以铺在肉上，也能冷放到盘中。</p>
+  ${row('铁板与炭烤','点烤位或按 1 / 2 / 3 切换。左右铁板共用火力，炭烤独立。旋钮有余热，关火不会立即降温。')}
+  ${row('观察与测量','观察边缘、蒸汽和焦色，听油脂声。翻面才能看到贴锅那面。使用探针读取中心温度，温度计只短时显示读数。')}
+  ${row('配料与交付','下肉后可以同时摆盘或做配餐。把肉移到面包上，按小票加菜、挤酱、盖面包再出餐。撤回一层可把肉移回空烤位。')}
+  ${tip('模拟绞肉以中心达到 71.1 °C 为最低食安条件。游戏没有自动翻面、熟度条和出锅提醒。试煎也会消耗原料。','Thermometer')}
+  ${title('肉饼工艺')}${Object.values(styles).map(v=>row(v.name+' · '+v.g+' g',v.info)).join('')}`,
+ keys:()=>`
+  ${title('牧场')}
+  ${[['步行 / 转向','W A S D · 拖动画面'],['奔跑 / 驾车制动','Shift / 空格'],['交互 / 上下车','E'],['第一 / 第三人称','V'],['地图 / 手册','M / H'],['退出面板 / 暂停','Esc']].map(([a,k])=>kv(a,k)).join('')}
+  ${title('厨房')}
+  ${[['切换烤位','1 · 2 · 3'],['下肉 / 翻面','F'],['压肉 / 加盖','P / L'],['探针 / 装盘','T / R'],['加盐 / 黑胡椒','S / B'],['检查当前烤位 / 汉堡','Q / V'],['撤回一层 / 盖面包','Z / C'],['交付','Enter']].map(([a,k])=>kv(a,k)).join('')}
+  ${tip('手机可直接点击操作，左侧摇杆移动，右侧拖动视角。双人对决不中途暂停，切换页面会继续计时。','Joystick')}`
+};
+export function guide(key='start'){
+ return dialog('经营手册','RANGE HANDBOOK',tabs({start:'第一天',ranch:'养牛与供应',grill:'煎烤与装盘',keys:'操作'},key,'manual')+'<div class="prose">'+guides[key]()+'</div>',{cls:'medium',icon:'BookOpen',foot:b('back','合上手册','Check','prime full')});
+}
+export function accountBox(platform,save,status){
+ const a=platform.info;
+ const user=a.user;
+ const name=esc(user?.name||a.label);
+ const net=a.ready;
+ const local=a.kind==='node';
+ const linked=net&&!!user&&!user.isGuest;
+ const label=local?'服务器存档':'云存档';
+ const peer=local?'本机演示服务器':user?.isGuest?'游客身份':'VibeHub 账号';
+ const record=save?'第 '+save.day+' 天 · '+clock(save.minute)+' · '+money(save.money):'没有本机进度';
+ return dialog('存档与账号','RANGE RECORDS',
+  row(name,net?peer:a.error?'连接不可用':'正在连接…',!net?b('retry','重连','RefreshCcw'):local?'':linked?b('logout','退出','LogOut'):b('login','登录','LogIn','prime'),'UserRound')+
+  title('此浏览器')+row(record,status||'自动保留最近一次经营进度',b('export','导出','Download','',!save),'HardDrive')+
+  '<div class="bar">'+b('import','从文件恢复','Upload')+b('restart','新建牧场','RotateCcw','danger',!save)+'</div>'+
+  title(label)+tip(local?'同一浏览器使用独立存档密钥。清除站点数据前，请导出备份。':linked?'登录后可以手动上传或恢复云端的经营进度。':'游客可以联机对战，进度仅保留在此浏览器。登录 VibeHub 可使用云存档。','Cloud')+
+  '<div class="bar">'+b('sendSave','上传进度','Upload','',!save||!linked)+b('loadSave','读取'+label,'Download','',!linked)+'</div>'+
+  '<input id="saveFile" type="file" accept=".json,application/json" hidden>',{cls:'medium'});
+}
