@@ -1,0 +1,57 @@
+name: Sunset Range tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+  mysql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      database:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: sunset_test
+          MYSQL_USER: runner
+          MYSQL_PASSWORD: integration_only
+          MYSQL_RANDOM_ROOT_PASSWORD: yes
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=4s
+          --health-retries=22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify saves, restart, optimistic concurrency and duel records against MySQL
+        run: node --test test/server.test.js
+        env:
+          MYSQL_URL: mysql://runner:integration_only@127.0.0.1:3306/sunset_test
