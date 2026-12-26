@@ -1,4 +1,5 @@
-import {newContest,command,enter,leave,advance,roomId,validCode,view,isView} from '../core/duel.js';
+import {newRoom,command,enter,leave,advance,roomId,validCode,view,intent,seats,continuous} from '../core/coop.js';
+import {event,sample,applyEvent,applySample} from '../core/sync.js';
 import {readSave} from '../core/save.js';
 const work='sunset-range',slot='range-v1';
 async function loadSdk(){
@@ -58,8 +59,9 @@ export function platform(){
  };
 }
 
-// House authority only. Reliable channel carries commands, confirmations and
-// transitions. Lossy snapshots replace old ones without replaying actions.
+// VibeHub host topology. The authority advances one farm at 20 Hz. Commands
+// are ordered on the reliable channel. Each guest owns an independent seat,
+// retry window and movement stream. No game state is written per tick.
 export async function joinTable(vibe,{create,code,name},events){
  if(create)code=roomId();
  if(!validCode(code))throw Error('房间码无效');
@@ -67,175 +69,246 @@ export async function joinTable(vibe,{create,code,name},events){
  if(!create){
   const meta=await vibe.rooms.get(key);
   if(!meta||meta.open===false)throw Error('房间未开放，请检查房间码');
-  if(meta.players>=2)throw Error('对局已满');
+  if(meta.players>=seats)throw Error('牧场已经满员');
  }
  const room=await vibe.room.join(key,{topology:'host',forwardClientBroadcasts:false});
- let stopped=false,remote=null,ticker,timeout,helloTimer,order=0,lastReceived=0,confirmed=false,seen=-1;
- let lastTime=performance.now(),quota=35,finalRound=-1;
- const host=create,m=host?newContest():null;
- // Keep the guest's seat across brief transport outages. An explicit bye
- // remains final. Never replay a delayed flip or sale on a different order.
- const seatKey=host?null:roomId()+roomId()+roomId();
- let guestKey=null,heartbeat,lastHeard=Date.now(),recovering=false,readyIntent=null;
- const send=(msg,to=remote)=>{
-  if(!to||stopped)return;
-  try{room.send(msg,to)}catch{if(to===remote)recover()}
+ const host=!!create,m=host?newRoom():null;
+ const peers=new Map();
+ const account=(id,seat,key)=>({id,seat,key,heard:Date.now(),recovering:false,lastAct:0,lastMove:0,quota:48,stamp:performance.now(),revision:-1});
+ const house=host?null:account(room.hostId,0,roomId()+roomId()+roomId());
+ let stopped=false,latest,ticker,timeout,helloTimer,heartbeat,readyIntent,order=0,day=0;
+ let lastWarning=-Infinity,part=0,assembling=null,currentAnnouncement='';
+ const warn=message=>{
+  if(stopped||performance.now()-lastWarning<8000)return;
+  lastWarning=performance.now();events.error(message);
  };
- const heard=()=>{lastHeard=Date.now();recovering=false};
- function recover(){
-  if(!remote||stopped||recovering)return;
-  recovering=true;
-  warnRoute('正在恢复对战连接，暂时保留席位…');
-  try{room.reconnect?.(remote)}catch{}
- }
- function pulse(){
-  if(stopped||!remote)return;
-  const gap=Date.now()-lastHeard;
-  if(gap>=12000){
-   if(host)guestLeft();else lost('无法恢复房主连接，本次对决结束');
-   return;
-  }
-  if(gap>3700)recover();
-  if(host)return;
-  try{
-   room.sendToHost({t:'ping',seatKey,seq:seen,sync:recovering});
-   // Duplicate ready requests use the same sequence number. A delayed
-   // packet is harmless, even when both clients clicked at the same time.
-   if(readyIntent)room.sendToHost(readyIntent);
-  }catch{recover()}
- }
+ const announce=()=>{
+  if(!host||stopped||!room.isHost)return;
+  const open=m.phase==='lobby'&&peers.size<seats-1;
+  const sign=String(open);
+  if(currentAnnouncement===sign)return;
+  currentAnnouncement=sign;
+  return room.announce({open,listed:false,max:seats,mode:'牧场协作 · 2–4 人'}).catch(e=>{
+   currentAnnouncement='';
+   if(!latest)throw e;
+  });
+ };
  const stop=()=>{
    if(stopped)return;
    stopped=true;clearTimeout(timeout);clearInterval(helloTimer);clearInterval(heartbeat);ticker?.stop();
    try{room.leave()}catch{}
  };
  const lost=reason=>{if(!stopped){stop();events.closed(reason)}};
- const receive=v=>{
-  if(stopped||!isView(v)||v.seq<=seen)return;
-  clearInterval(helloTimer);clearTimeout(timeout);confirmed=true;
-  if(readyIntent&&(!['lobby','finished'].includes(v.phase)||v.players[1]?.ready===readyIntent.action.value))readyIntent=null;
-  seen=v.seq;events.frame(v,code);
- };
- const hello=()=>{
-   if(stopped||host||room.isHost)return;
-   try{room.sendToHost({t:'hello',name,protocol:1,seatKey})}catch{}
- };
+ function recover(peer){
+  if(!peer||stopped||peer.recovering)return;
+  peer.recovering=true;
+  warn('正在恢复协作连接，短暂保留席位…');
+  try{room.reconnect?.(peer.id)}catch{}
+ }
+ const heard=p=>{p.heard=Date.now();p.recovering=false};
+ function send(peer,msg){
+  if(!peer||stopped)return;
+  try{
+   // Split large late-game receipts only on the reliable channel.
+   if(msg.t==='sync'||msg.t==='station'){
+    const str=JSON.stringify(msg);
+    if(str.length>6400){
+     const id=++part,n=Math.ceil(str.length/6400);
+     for(let j=0;j<n;j++)room.send({t:'part',id,j,n,body:str.slice(j*6400,(j+1)*6400)},peer.id);
+     return;
+    }
+   }
+   room.send(msg,peer.id);
+  }catch{recover(peer)}
+ }
+ function receive(v){
+  if(stopped||!v||latest&&v.seq<=latest.seq)return;
+  clearTimeout(timeout);clearInterval(helloTimer);
+  if(readyIntent&&(v.phase!=='lobby'||v.players[v.seat]?.ready===readyIntent.action.value))readyIntent=null;
+  latest=v;events.frame(v,code);
+ }
+ function hello(){
+  if(stopped||host||room.isHost)return;
+  try{room.sendToHost({t:'hello',name,protocol:2,seatKey:house.key})}catch{}
+ }
+ function full(peer){
+  send(peer,{t:'sync',view:view(m,peer.seat)});peer.revision=m.revision;
+ }
  function publish(force=false){
-  if(!host||stopped||!m.players[0])return;
+  if(stopped||!host||!m.players[0])return;
+  if(!force&&latest?.seq===m.seq)return;
+  const changed=latest?.revision!==m.revision;
+  if(changed)announce();
+  // Publish peers first. Rendering callbacks can immediately enqueue a new role or location.
+  let snap;
+  for(const p of peers.values()){
+   if(force||p.revision!==m.revision){
+    send(p,event(m,p.seat,force?-1:p.revision));p.revision=m.revision;
+   }else{
+    snap??={t:'snap',data:sample(m)};
+    try{room.sendRealtime(snap,p.id)}catch{recover(p)}
+   }
+  }
+  if(m.result&&day!==m.result.day){
+   day=m.result.day;
+   const {good,orders,income,score,members}=m.result;
+   room.data.set('last-service',{day,good,orders,income,score,crew:members.length},{ttl:1200})
+    .catch(()=>events.error('日报未写入房间记录'));
+  }
   receive(structuredClone(view(m,0)));
-  if(remote&&m.players[1]){
-   const v=view(m,1);
-   if(force)send({t:'sync',view:v});
-   else try{room.sendRealtime({t:'snap',view:v},remote)}catch{recover()}
+ }
+ function remove(p){
+  if(!host||!p||!peers.delete(p.id))return;
+  leave(m,p.seat);publish(true);
+ }
+ function processAction(peer,a){
+  const error=command(m,peer?.seat||0,a);
+  if(error){
+   if(!peer)events.error(error);
+   else if(!continuous(a))send(peer,{t:'reject',message:error});
+   return;
   }
-  if(m.result&&finalRound!==m.round){
-   finalRound=m.round;
-   room.data.set('last-result',m.result,{ttl:1200}).catch(()=>events.error('本场结果未写入房间记录'));
+  if(!continuous(a))publish();
+ }
+ function pulse(){
+  if(stopped)return;
+  for(const p of host?[...peers.values()]:[house]){
+   if(!host&&!latest)continue;
+   const gap=Date.now()-p.heard;
+   if(gap>=12000){
+    if(host)remove(p);else lost('房主连接超时，已退出协作牧场');
+    continue;
+   }
+   if(gap>3700)recover(p);
+   if(!host)try{
+    room.sendToHost({t:'ping',seatKey:p.key,seq:latest.seq,revision:latest.revision,sync:p.recovering});
+    if(readyIntent)room.sendToHost(readyIntent);
+   }catch{recover(p)}
   }
  }
- function processAction(seat,action){
-  const error=command(m,seat,action);
-  if(error){if(seat===0)events.error(error);else send({t:'reject',message:error});return}
-  if(remote)send({t:'confirmed',seat,op:action.op,seq:m.seq});
-  publish(true);
+ function fromMember(msg,from){
+  let p=peers.get(from);
+  if(msg.t==='hello'||msg.t==='ping'){
+   if(typeof msg.seatKey!=='string'||!/^[A-HJ-NP-Z2-9]{18}$/.test(msg.seatKey))return;
+   if(!p){
+    const old=[...peers.values()].find(v=>v.key===msg.seatKey);
+    if(old){
+     peers.delete(old.id);old.id=from;peers.set(from,old);heard(old);full(old);return;
+    }
+   }
+   if(msg.t==='hello'){
+    if(msg.protocol!==2){send({id:from},{t:'denied'});return}
+    if(p){if(p.key===msg.seatKey){heard(p);full(p)}return}
+    const i=m.players.indexOf(null);
+    if(i<1||enter(m,i,msg.name)){send({id:from},{t:'denied'});return}
+    peers.set(from,account(from,i,msg.seatKey));publish(true);return;
+   }
+  }
+  if(!p||p.key!==msg.seatKey)return;
+  const recovering=p.recovering;
+  heard(p);
+  if(msg.t==='ping'){
+   if(recovering||msg.sync||msg.revision!==m.revision||m.seq-msg.seq>18)full(p);
+   else send(p,{t:'pong'});
+   return;
+  }
+  if(msg.t==='bye'){remove(p);return}
+  if(msg.t!=='act'||!Number.isSafeInteger(msg.index)||msg.index<=0)return;
+  const time=performance.now();p.quota=Math.min(48,p.quota+(time-p.stamp)*.03);p.stamp=time;
+  if(--p.quota<0)return;
+  const move=continuous(msg.action);
+  if(move){
+   if(msg.index<=p.lastMove)return;
+   p.lastMove=msg.index;
+  }else{
+   if(msg.index<=p.lastAct)return;
+   p.lastAct=msg.index;
+   if(msg.action?.op==='lead')p.lastMove=Math.max(p.lastMove,msg.index);
+  }
+  processAction(p,msg.action);
  }
- function guestLeft(){
-  if(!remote||!host||stopped)return;
-  leave(m,1);remote=null;lastReceived=0;guestKey=null;recovering=false;
-  if(m.phase==='lobby')room.announce({open:true,listed:false,max:2}).catch(()=>{});
-  publish(true);
+ function fromHouse(msg,from){
+  if(from!==room.hostId&&from!==house.id)return;
+  house.id=from;heard(house);
+  if(msg.t==='part'){
+   if(!Number.isInteger(msg.n)||msg.n<2||msg.n>85||typeof msg.body!=='string'||msg.body.length>6400)return;
+   if(msg.j===0)assembling={id:msg.id,n:msg.n,parts:[]};
+   if(!assembling||assembling.id!==msg.id||assembling.n!==msg.n||msg.j!==assembling.parts.length)return;
+   assembling.parts.push(msg.body);
+   if(assembling.parts.length!==msg.n)return;
+   const data=assembling.parts.join('');assembling=null;
+   try{msg=JSON.parse(data)}catch{return}
+   if(!['sync','station'].includes(msg?.t))return;
+  }
+  if(msg.t==='reject'){readyIntent=null;events.error(String(msg.message).slice(0,84))}
+  if(msg.t==='denied')lost('房间已满、已开工或版本不同，请刷新后确认');
+  if(msg.t==='bye')lost('房主已解散牧场，个人存档未受影响');
+  if(msg.t==='sync'||msg.t==='station')receive(applyEvent(latest,msg));
+  if(msg.t==='snap')receive(applySample(latest,msg.data));
  }
  room.onMessage((msg,from)=>{
-  if(stopped||!msg||typeof msg.t!=='string')return;
-  if(host){
-   if((msg.t==='hello'||msg.t==='ping')&&remote&&guestKey&&msg.seatKey===guestKey&&from!==remote){
-    remote=from;heard();publish(true);return;
-   }
-   if(msg.t==='hello'&&msg.protocol===1){
-    if(remote===from){heard();publish(true);return}
-    if(remote||m.phase!=='lobby'){send({t:'denied',message:'房间已满'},from);return}
-    if(enter(m,1,msg.name))return;
-    guestKey=typeof msg.seatKey==='string'&&msg.seatKey.length===18?msg.seatKey:null;
-    remote=from;lastReceived=0;heard();publish(true);return;
-   }
-   if(!remote||from!==remote)return;
-   const recoveringNow=recovering;heard();
-   if(msg.t==='ping'){
-    if(recoveringNow||msg.sync||m.seq-msg.seq>18||(msg.seq!==m.seq&&!['countdown','playing'].includes(m.phase)))publish(true);
-    else send({t:'pong'});
-    return;
-   }
-   if(msg.t==='bye'){guestLeft();return}
-   if(msg.t!=='act'||!Number.isSafeInteger(msg.index)||msg.index<=lastReceived)return;
-   const t=performance.now();quota=Math.min(35,quota+(t-lastTime)*.022);lastTime=t;
-   if(--quota<0)return;
-   lastReceived=msg.index;
-   processAction(1,msg.action);
-  }else{
-   if(from!==room.hostId&&from!==remote)return;
-   remote=from;heard();
-   if(msg.t==='reject'){readyIntent=null;events.error(String(msg.message).slice(0,84))}
-   if(msg.t==='denied')lost('房间已满或已解散');
-   if(msg.t==='bye')lost('房主已离开');
-   if(msg.t==='sync'||msg.t==='snap')receive(msg.view);
-  }
+  if(stopped||typeof msg?.t!=='string')return;
+  if(host)fromMember(msg,from);else fromHouse(msg,from);
  });
- // The SDK probes standby relays even during a healthy peer connection.
- // Diagnose the route to the actual player before interrupting a timed order.
- let lastWarning=-Infinity;
- const warnRoute=message=>{
-  if(!remote||performance.now()-lastWarning<8000)return;
-  lastWarning=performance.now();events.error(message);
- };
+ // A failing standby relay is not a failure of a healthy direct connection.
  room.onPeer(({type,id})=>{
   if(stopped)return;
-  if(type==='join'){if(!host)hello();else if(remote===id)publish(true)}
-  if(type==='reconnecting'&&id===remote)warnRoute('正在恢复对战连接…');
-  if(type==='error'&&remote){
-   const path=room.networkStats?.().targets?.[remote]?.path;
-   const open=room.peers?.().some(p=>p.id===remote&&p.open&&!p.reconnecting);
-   if(!open&&path!=='direct'&&path!=='relay')warnRoute('暂时无法连接对手，正在检查房间');
+  const peer=host?peers.get(id):house.id===id?house:null;
+  if(type==='join'){
+   if(host&&peer)full(peer);
+   if(!host&&!latest)hello();
   }
-  if(type==='leave'&&id===remote)recover();
+  if(type==='leave'||type==='reconnecting')recover(peer);
+  if(type==='error'){
+   const targets=peer?[peer]:id!=null?[]:host?[...peers.values()]:latest?[house]:[];
+   for(const destination of targets){
+    const path=room.networkStats?.().targets?.[destination.id]?.path;
+    const open=room.peers?.().some(p=>p.id===destination.id&&p.open&&!p.reconnecting);
+    if(!open&&path!=='direct'&&path!=='relay')warn('暂时无法连接队友，正在检查房间');
+   }
+  }
  });
  room.onHostChange(({previousHostId,hostId,isHost})=>{
   if(stopped)return;
-  if(previousHostId&&hostId!==previousHostId&&isHost!==host)lost('房主已离线，对战结束');
-  else if(!host&&!isHost)hello();
+  if(previousHostId&&hostId!==previousHostId)lost('房主已离线，协作牧场关闭');
+  else if(!host&&!isHost){house.id=hostId;hello()}
  });
  try{
   heartbeat=setInterval(pulse,1500);
   if(host){
    if(!room.isHost)throw Error('房间码正被使用，请重试建房');
    enter(m,0,name);
-   await room.announce({open:true,listed:false,max:2,mode:'双人煎台'});
-   publish(true);
+   await announce();publish(true);
    ticker=room.createTicker(20,dtMs=>{
-    if(stopped||!room.isHost||!['playing','countdown'].includes(m.phase))return;
-    if(m.phase==='countdown'&&recovering)return;
-    const phase=m.phase,progress=m.players.map(p=>p.results.length).join();
-    advance(m,Math.min(5,dtMs/1000));
-    const edge=phase!==m.phase||progress!==m.players.map(p=>p.results.length).join();
-    publish(edge);
+    if(stopped||!room.isHost||m.phase==='lobby')return;
+    if(m.phase==='countdown'&&[...peers.values()].some(p=>p.recovering))return;
+    advance(m,Math.min(5,dtMs/1000));publish();
    });
   }else{
    if(room.isHost)throw Error('原房间已关闭，请重新核对房间码');
    helloTimer=setInterval(hello,1100);
-   timeout=setTimeout(()=>{if(!confirmed)lost('连接超时，请确认房主在线')},20000);
+   timeout=setTimeout(()=>{if(!latest)lost('连接超时，请确认房主在线')},20000);
    hello();
   }
  }catch(e){stop();throw e}
  return {
   send(action){
-   if(stopped)return;
-   if(host){processAction(0,action);return}
-   const msg={t:'act',index:++order,action};
+   if(stopped||!latest)return;
+   const a=intent(latest,action);
+   if(host){processAction(null,a);return}
+   const msg={t:'act',seatKey:house.key,index:++order,action:a};
    if(action.op==='ready')readyIntent=msg;
-   try{room.sendToHost(msg)}catch{recover()}
+   try{
+    if(continuous(a))room.sendRealtimeToHost(msg);
+    else room.sendToHost(msg);
+   }catch{recover(house)}
   },
   leave(){
    if(stopped)return;
-   try{if(host)send({t:'bye'});else room.sendToHost({t:'bye'})}catch{}
+   try{
+    if(host){for(const peer of peers.values())send(peer,{t:'bye'})}
+    else room.sendToHost({t:'bye',seatKey:house.key});
+   }catch{}
    stop();
   },
   expire(){lost('登录状态已变更，请重新进入房间')}
