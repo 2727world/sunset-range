@@ -114,8 +114,8 @@ export function batchStatic(root,{all=false,exclude=[]}={}) {
  const groups=new Map();
  root.updateMatrixWorld(true);
  root.traverse(o=>{
-   if(!o.isMesh||exclude.includes(o.name)||!o.geometry.attributes.position)return;
-   const key=(all?'all':o.parent.id)+'/'+o.material.id;
+   if(!o.isMesh||o.isInstancedMesh||o.geometry.attributes.color||o.material.transparent||exclude.includes(o.name)||!o.geometry.attributes.position)return;
+   const key=(all?'all':o.parent.id)+'/'+o.material.id+'/'+Boolean(o.geometry.index);
    if(!groups.has(key))groups.set(key,[]);
    groups.get(key).push(o);
  });
