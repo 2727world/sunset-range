@@ -258,8 +258,8 @@ export function ingredient(item,melt=0){
 
 // Object coordinates stay fixed when a patty is turned. The bottom and top
 // crusts accumulate independently, even after taking a burger off the grill.
-function pattyGeometry(){
- return cached('ground-beef',()=>{
+function pattyGeometry(split=false){
+ return cached(split?'cut-beef':'ground-beef',()=>{
   const outline=[[0,-.47],[.23,-.474],[.53,-.485],[.79,-.5],[.91,-.49],[.966,-.435],[.99,-.33],[1,-.12],[1,.035],[.995,.225],[.98,.345],[.94,.449],[.89,.486],[.78,.502],[.55,.51],[.325,.515],[.12,.515],[0,.51]];
   const points=[];
   for(let i=1;i<outline.length;i++){
@@ -268,7 +268,8 @@ function pattyGeometry(){
    for(let j=0;j<samples;j++)points.push(new T.Vector2(x+(x1-x)*j/samples,y+(y1-y)*j/samples));
   }
   points.push(new T.Vector2(0,.51));
-  const geo=new T.LatheGeometry(points,137),p=geo.attributes.position;
+  const geo=split?new T.LatheGeometry(points,72,pi/2,pi):new T.LatheGeometry(points,137);
+  const p=geo.attributes.position;
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),z=p.getZ(i),y=p.getY(i),a=Math.atan2(x,z);
    const f=1+.014*Math.sin(a*11)+.021*Math.cos(a*15)+.011*Math.cos(a*47+y*5)+.009*Math.sin(a*63);
@@ -282,7 +283,17 @@ export function detach(group){
  group.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
  group.removeFromParent();
 }
-export function burgerMeat(parent,serial) {
+// Close the half-lathe with the same deformed rim, including its craggy edges.
+export function cutFace(){
+ return cached('cut-face',()=>{
+  const geo=pattyGeometry(true),p=geo.attributes.position;
+  const edge=[],n=geo.parameters.points.length;
+  for(let i=0;i<n;i++)edge.push(new T.Vector2(p.getX(i),p.getY(i)));
+  for(let i=p.count-2;i>p.count-n;i--)edge.push(new T.Vector2(p.getX(i),p.getY(i)));
+  return new T.ShapeGeometry(new T.Shape(edge));
+ });
+}
+export function burgerMeat(parent,serial,split=false) {
  const root=node(parent),spin=node(root),grind=node(spin);
  const u={uCrust:{value:new T.Vector2()},uSurface:{value:new T.Vector2()},uGrate:{value:new T.Vector2()},
   uFat:{value:0},uDry:{value:0},uGround:{value:serial*.618},uRender:{value:0},uGrind:{value:6}};
@@ -325,7 +336,7 @@ export function burgerMeat(parent,serial) {
     normal=normalize(max(1e-11,abs(orientation))*normal-sign(orientation)*(dFdx(textureH)*across+dFdy(textureH)*along));
   `);
  };
- const geo=mesh(grind,pattyGeometry(),m);
+ const geo=mesh(grind,pattyGeometry(split),m);
  const dots=[0x1e1715,0xf4ebdb].map((col,j)=>scatter(spin,cached('salt-grains',()=>new T.OctahedronGeometry(1,0)),col,84,(i,d)=>{
   const a=i*2.39+j*3.2,r=.904*Math.sqrt(roll(i*164+67+j));
   d.position.set(Math.cos(a)*r,.54+roll(i*16)*.026,Math.sin(a)*r);
@@ -343,7 +354,7 @@ export function burgerMeat(parent,serial) {
     const turn=p.face===1;
     dots.forEach((o,j)=>{
       o.count=Math.min(84,(j?p.salt:p.pepper)*28);
-      o.rotation.x=turn?pi:0;o.visible=!!o.count;
+      o.rotation.x=turn?pi:0;o.visible=!split&&!!o.count;
     });
     u.uCrust.value.fromArray(p.brown);u.uSurface.value.fromArray(p.skin);
     u.uGrate.value.fromArray(p.marks??(p.grill?p.brown:[0,0]));u.uFat.value=p.fat;u.uDry.value=1-p.water;
@@ -358,7 +369,7 @@ export function burgerMeat(parent,serial) {
      onion=ingredient({type:'onion'});onion.scale.set(.85,.71,.9);toppings.add(onion);
     }
     if(onion)onion.visible=p.onions;
-    toppings.position.y=h-.006;toppings.visible=toss>=.85;
+    toppings.position.y=h-.006;toppings.visible=!split&&toss>=.85;
     root.userData.height=h+(p.cheese?.017:0)+(p.onions?.019:0);
   },
   free(){detach(root);m.dispose()}

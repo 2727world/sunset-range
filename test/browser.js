@@ -51,6 +51,12 @@ try{
  await click('lift');await click('close');await click('deliver');
  await page.locator('.grade').waitFor();
  assert.equal((await slot()).today.scores.length,1);
+ const receipt=await slot();
+ await click('slice');await page.locator('.cut-spec').waitFor();
+ await page.mouse.move(650,375);await page.mouse.down();
+ await page.mouse.move(530,415,{steps:4});await page.mouse.up();
+ await click('closeSlice');await page.locator('.grade').waitFor();
+ assert.deepEqual(await slot(),receipt,'Viewing the section must never sell the same dish again');
  await click('next');await click('pause');await click('main');
  console.log('Desktop WebGL, care, cooking, explicit probe, reload and serving passed');
  const mobile=await open(true);

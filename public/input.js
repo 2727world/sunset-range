@@ -47,6 +47,7 @@ export function bindInput(app){
    e.preventDefault();
    if(e.repeat)return;
    if(app.overlay)dispatch('back');
+   else if(app.scene==='slice')dispatch('closeSlice');
    else if(app.scene==='brush')dispatch('stopBrush');
    else if(app.scene==='counter'&&app.station.inspect>=0)dispatch('backZoom');
    else if(app.mode==='net'&&['judged','counter'].includes(app.scene))dispatch('end');
@@ -110,7 +111,8 @@ export function bindInput(app){
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.x=e.clientX;drag.y=e.clientY;drag.move+=Math.abs(dx)+Math.abs(dy);
   const sens=app.prefs.sensitivity*(e.pointerType==='touch'?1.42:1);
-  if(app.scene==='field')app.world.look(dx*sens,dy*sens);
+  if(app.scene==='slice')app.stage.board.drag(dx*sens,dy*sens);
+  else if(app.scene==='field')app.world.look(dx*sens,dy*sens);
   else if(app.scene==='counter'&&app.station.inspect>=0)app.stage.bench.angle-=dx*.009;
   else if(onMeat(drag)&&!drag.pressed&&drag.move>=11){
    clearTimeout(drag.timer);
@@ -170,7 +172,7 @@ export function bindInput(app){
   app.time=performance.now();app.audio.muteAmbience();app.resetKeys();clearGrip();
   if(document.hidden&&app.mode==='play'){
    app.store(true);
-   if(!app.overlay&&!['report','guest'].includes(app.scene))app.open('pause');
+   if(!app.overlay&&!['report','guest','slice'].includes(app.scene))app.open('pause');
   }
  });
  window.addEventListener('pagehide',()=>{app.store();app.disconnect()});

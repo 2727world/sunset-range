@@ -7,7 +7,7 @@ import {Sound} from './audio.js';
 import {home,guide,loading,pause,settings,accountBox} from './ui/home.js';
 import {fieldScreen,updateField,mapPanel,agenda,brushScreen} from './ui/field.js';
 import {panel,ranchState,ranchInput,ranchCommand,report,refreshGrind} from './ui/ranch.js';
-import {counter,review,counterFrame,kitchenState,firstStation,kitchenCommand} from './ui/counter.js';
+import {counter,review,cutScreen,counterFrame,kitchenState,firstStation,kitchenCommand} from './ui/counter.js';
 import {meet,lobby,waiting,results} from './ui/session.js';
 import {esc,set,tip,dialog,button as b} from './ui/kit.js';
 import {bindInput} from './input.js';
@@ -39,7 +39,7 @@ class RangeApp{
  get world(){return this.stage?.world}
  get game(){return this.mode==='net'?this.net?.game:this.s}
  get live(){return this.mode==='play'||this.mode==='net'}
- get paused(){return this.mode==='play'&&(!!this.overlay||this.s?.review||this.s?.state==='report'||this.s?.awaitGuest)}
+ get paused(){return this.mode==='play'&&(this.scene==='slice'||!!this.overlay||this.s?.review||this.s?.state==='report'||this.s?.awaitGuest)}
  setPrefs(){
   document.documentElement.classList.toggle('calm',!this.prefs.motion);
   document.documentElement.classList.toggle('touch',this.prefs.touch==='on'||this.prefs.touch==='auto'&&compact());
@@ -148,7 +148,7 @@ class RangeApp{
   this.fatalText='请确认浏览器已开启 WebGL 2 和硬件加速，并检查网络连接。切换省电画质后可以重试。';this.open('fatal');
  }
  home(){
-  this.world?.care.close();
+  this.world?.care.close();this.stage?.board?.clear();this.sample=null;
   if(this.mode==='play')this.store(true);
   this.disconnect();this.audio.muteAmbience();this.clearModal();this.mode='home';
   this.resetKeys();this.draw();
@@ -224,6 +224,9 @@ class RangeApp{
      right:down('KeyD')+down('ArrowRight')-down('KeyA')-down('ArrowLeft')+this.stick.x,
      run:down('ShiftLeft')||down('ShiftRight')||Math.hypot(this.stick.x,this.stick.y)>.92,brake:down('Space')}:{};
    move.act=Math.max(0,(this.motionTime-now)/710);
+   if(this.scene==='slice'){
+    this.stage.cut(dt);this.tune(raw);return;
+   }
    if(this.scene==='counter'){
     this.stage.cook(s,dt,this.station);
     if(now>=this.nextUI)counterFrame(s,this.stage.bench,this.net);
@@ -257,6 +260,14 @@ class RangeApp{
    }
    this.frames=null;
   }
+ }
+ showSample(parts,index=0,tasting=false){
+  if(!parts?.length||this.mode!=='play')return;
+  this.sample={parts,index,tasting};
+  this.resetKeys();this.scene='slice';this.showStage(true);
+  this.audio.muteAmbience();
+  $('hud').innerHTML=cutScreen(parts[index],index,parts.length,tasting);
+  this.stage.showCut(parts[index]);this.time=performance.now();
  }
  startBrush(){
    const cow=this.world.cows.get(this.ranch.cow);
@@ -322,6 +333,7 @@ class RangeApp{
   }
   if(!this.s||this.mode!=='play')return;
   const s=this.s,begin=s.state,fromKitchen=!!s.k;
+  const sample=begin==='tasting'&&a.op==='deliver'?s.k.stack.filter(x=>x.type==='meat'):null;
   const err=action(s,a);
   if(err){this.toast(err,true);return}
   this.motionTime=performance.now()+710;
@@ -337,7 +349,7 @@ class RangeApp{
    this.clearModal();
   }
   if(a.op==='cow'&&a.tag==='all')success=s.log[0]?.text;
-  if(a.op==='deliver'&&begin==='tasting')success=s.log[0]?.text;
+  if(sample)success='试煎结果已记入日志';
   if(success)this.toast(success);
   if(s.state==='open'&&['open','next'].includes(a.op)&&s.ticket)s.awaitGuest=true;
   else if(!s.ticket)s.awaitGuest=false;
@@ -347,6 +359,7 @@ class RangeApp{
     if(fromKitchen||s.k)this.stage.bench.reset();
     if(s.state==='ranch')this.world.travel(begin==='tasting'?'cook':'herd');
     this.draw();this.store(true);
+    if(sample)this.showSample(sample,0,true);
   }else if(s.k){
     if(a.op==='lift')this.station.tab='items';
     if(a.op==='drop')this.station.tab='tools';
@@ -416,6 +429,14 @@ class RangeApp{
   if(op==='ready'){
    const ready=this.net.players[this.net.seat]?.ready;
    this.connection?.send({op:'ready',value:!ready});return;
+  }
+  if(op==='slice'&&this.scene==='guest'&&this.s?.review)return this.showSample(this.s.served?.stack.filter(x=>x.type==='meat'));
+  if(this.scene==='slice'&&this.sample){
+   const {parts,index,tasting}=this.sample;
+   if(op==='nextSlice')return this.showSample(parts,(index+1)%parts.length,tasting);
+   if(op==='closeSlice'){
+    this.stage.board.clear();this.sample=null;this.draw();return;
+   }
   }
   if(op==='stopBrush')return this.stopBrush();
   if(op==='closePanel'){this.clearModal();return}

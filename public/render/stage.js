@@ -1,3 +1,4 @@
+import {SampleBoard} from './slice.js';
 import {ServiceCounter} from './pass.js';
 import {Range,newRenderer,environment} from './world.js';
 import {loadWorld} from './assets.js';
@@ -93,6 +94,16 @@ export class Stage{
     focus=3.69;
   }
   this.film.render(w.scene,cam,{focus,bloom:.164,off:this.prefs.quality!=='high'});
+ }
+ showCut(patty){
+  this.board??=new SampleBoard(this.env);
+  this.board.place(patty,this.prefs.motion);
+  this.lastTarget='cut';this.resize();
+ }
+ cut(dt){
+  const focus=this.board.step(dt,this.aspect);
+  this.renderer.toneMappingExposure=1.01;
+  this.film.render(this.board.scene,this.board.camera,{focus,bloom:.09,strength:.74,off:this.prefs.quality!=='high'});
  }
  cook(s,dt,u){
   const bench=this.bench;

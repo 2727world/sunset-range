@@ -45,3 +45,40 @@
  .pass-review>.sheet .grade{margin-bottom:5px}
  .pass-review .dish-origin{padding:8px 10px}
 }
+.view-cut{flex-shrink:0;white-space:nowrap}
+.cut-board{position:absolute;inset:0;background:linear-gradient(#100b08aa,transparent 32%,transparent 67%,#180b03a8)}
+.cut-title{position:absolute;left:max(4vw,var(--left));top:var(--top);text-shadow:0 2px 4px #180c06}
+.cut-title small{font:400 .95rem/2 var(--mono);color:#ffbc73;letter-spacing:.13em}
+.cut-title h2{font-size:clamp(1.35rem,2.45vw,2.51rem);line-height:1.23}
+.cut-title span{font-size:.66em;font-weight:500}
+.cut-title p{margin-top:6px}
+.cut-board>.btn{position:absolute;right:var(--right);top:var(--top)}
+.cut-rack{display:grid;place-items:center;position:absolute;inset:auto var(--right) var(--bottom) var(--left);gap:10px}
+.cut-rack p{font-size:.92rem;text-shadow:0 1px 4px black,0 0 12px black}
+.cut-rack p .ic{margin-right:4px}
+.cut-spec{display:flex;align-items:center;justify-content:center;gap:2px;border-radius:12px;background:#152520ed;border:1px solid #f8cd8e5e;box-shadow:0 7px 33px #1d0f0747;padding:14px 0;max-width:100%}
+.cut-spec>.metric{padding:0 26px;background:none;border:none;text-align:center}
+.cut-spec>.metric+.metric{border-left:1px solid #ffebb138;border-radius:0}
+.cut-spec>.metric small{color:#edbf8b;white-space:nowrap}
+.cut-spec>.metric b{font:500 1.14rem var(--mono),var(--ch);color:var(--cream);margin-top:2px;white-space:nowrap}
+@media(max-width:760px),(max-height:520px){
+ .cut-title small{font-size:.75rem;letter-spacing:.07em}
+ .cut-title p{font-size:.85rem}
+ .cut-rack{gap:6px}
+ .cut-spec{padding:8px 0;gap:0}
+ .cut-spec>.metric{padding:0 clamp(6px,2.1vw,16px)}
+ .cut-spec>.metric b{font-size:.94rem}
+ .cut-rack p{font-size:.83rem}
+ .cut-board>.btn{font-size:.87rem;padding-inline:10px}
+ .view-cut{padding-inline:10px}
+}
+@media(max-width:360px){
+ .cut-spec>.metric b{font-size:.79rem}
+ .cut-title{max-width:57vw}
+ .cut-title small{font-size:.63rem}
+}
+@media(max-height:520px){
+ .cut-title small,.cut-rack p{display:none}
+ .cut-rack{grid-auto-flow:column;justify-content:center}
+ .cut-title p{margin-top:0}
+}

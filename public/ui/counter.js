@@ -149,7 +149,7 @@ export function review(s,net){
   (net?kv('本单对战积分','+'+(pts||0))+kv('当前比分','<span id="reviewScore">'+net.players[net.seat].score+' ∶ '+(net.players[1-net.seat]?.score??0)+'</span>'):
   kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv('实收',money(r.earned),'positive'))+
   kv('等餐用时',duration(r.seconds))+(r.unsafe?tip('中心温度未达到门店的食品安全要求。下次可以插入探针，用读数复核。','Thermometer'):''),
-  {cls:!net&&v?'small pass-review':'small',dismiss:null,foot:net&&last?'<span id="duelWait">已交付两桌 · 等待对手</span>'+b('end','退出','DoorOpen'):b('next',next,'ArrowRight','prime full')});
+  {cls:!net&&v?'small pass-review':'small',dismiss:null,foot:net&&last?'<span id="duelWait">已交付两桌 · 等待对手</span>'+b('end','退出','DoorOpen'):((!net&&s.served?.stack.some(x=>x.type==='meat'))?b('slice','看切面','Search','view-cut'):'')+b('next',next,'ArrowRight','prime full')});
 }
 export function counterFrame(s,bench,net){
  if(!s.k)return;
@@ -237,4 +237,18 @@ export function benchClick(app,slot,double){
  else if(slot===5){
   if(s.k.fryer)kitchenCommand(app,'takeSide');else kitchenCommand(app,'category','side');
  }
+}
+
+export function cutScreen(p,n,total,tasting){
+ const facts=breeds[p.breed].name+'　·　'+styles[p.style].name+'　·　'+p.g+' g';
+ return `<div class="cut-board">
+  <div class="cut-title"><small>SUNSET RANGE　/　${tasting?'TASTING':'AFTER SERVICE'}</small>
+  <h2>${esc(p.name)} <span>· 肉饼切面</span></h2><p>${facts}</p></div>
+  ${b('closeSlice',tasting?'返回牧场':'返回评价','ArrowLeft','glass')}
+  <div class="cut-rack">
+   <p>${ico('Rotate3d',18)} 拖动画面查看焦壳和切面</p>
+   <div class="cut-spec">${metric('含脂',p.fat+'%')}${metric('绞盘',p.grind+' mm')}${metric('翻面',p.flips+' 次')}${metric('两面接触时间',p.contact.map(t=>t.toFixed(1)).join(' / ')+' s')}</div>
+   ${total>1?b('nextSlice','第 '+(n+1)+' / '+total+' 块　换一块','ArrowRight','glass'):''}
+  </div>
+ </div>`;
 }
