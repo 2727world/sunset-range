@@ -11,7 +11,7 @@ export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const near=(v,site)=>Math.hypot(v.x-site.x,v.z-site.z)<=site.r;
 export const forage=c=>c.fed?1.2:c.age<6?3.3:6.2;
-export const trailWords=new Set(['turnout','lead','whistle','waitHerd','roundUp','splitHerd','stable','abandonTrail']);
+export const trailWords=new Set(['turnout','lead','whistle','waitHerd','roundUp','splitHerd','stayCow','stable','abandonTrail']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 function start(s,seats){
@@ -28,7 +28,7 @@ function start(s,seats){
    const a=i*2.39996,rad=1.24+1.91*Math.sqrt(i/cows.length);
    return {id:c.id,leader:seats[i%seats.length],x:Math.sin(a)*rad,z:6.7+Math.cos(a)*rad,
     angle:Math.PI,speed:0,graze:0,sip:c.water>=90?1:0,plot:-1,ate:false,drank:c.water>=90,missed:false,
-    waiting:false,field:-1,walk:0,drinking:false,munch:false};
+    waiting:false,parked:false,field:-1,walk:0,drinking:false,munch:false};
   }),used:[0,0],called:0};
  return '';
 }
@@ -73,13 +73,22 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    rider.tx=a.x;rider.tz=a.z;rider.pace=Number(a.run===true);rider.rest=false;
    return '';
   }
+  case 'stayCow':{
+   const v=p.herd.find(v=>v.id===a.tag);
+   if(!v)return '没有找到这头牛';
+   if(v.leader!==seat)return '这头牛现在由另一位伙伴带领';
+   if(v.missed)return '它掉队了，先吹短哨召回';
+   v.parked=!v.parked;v.waiting=v.parked||rider.rest;
+   if(v.parked)v.speed=0;
+   return '';
+  }
   case 'splitHerd':{
    const team=p.riders.flatMap((r,i)=>r?[i]:[]);
    if(team.length<2||p.herd.length<2)return '至少需要两位领队、两头牛才能分队';
    if(p.herd.every((v,j)=>v.leader===team[j%team.length]))return '大家已经分好队了';
    // Re-assignment changes ownership only. Eating, drinking and pasture use are never reset.
    p.herd.forEach((v,j)=>{
-    v.leader=team[j%team.length];v.missed=false;v.waiting=false;
+    v.leader=team[j%team.length];v.missed=v.waiting=v.parked=false;
    });
    for(const id of team){
     const r=p.riders[id];r.rest=false;r.call=p.time;
@@ -94,7 +103,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
     for(const v of p.herd)v.leader=seat;
    }
    rider.call=p.time;rider.rest=false;p.called++;
-   for(const v of p.herd)if(v.leader===seat){v.missed=false;v.waiting=false}
+   for(const v of p.herd)if(v.leader===seat){v.missed=v.waiting=v.parked=false}
    return '';
   }
   case 'waitHerd':
@@ -107,7 +116,7 @@ export function releaseHerd(s,seat,backup){
  const p=s?.outing;if(!p||!p.riders[backup])return;
  p.riders[seat]=null;
  for(const v of p.herd)if(v.leader===seat){
-  v.leader=backup;v.missed=v.waiting=false;
+  v.leader=backup;v.missed=v.waiting=v.parked=false;
  }
 }
 function stride(v,dx,dz,max,dt){
@@ -156,8 +165,8 @@ function step(s,p,dt){
  for(let i=0;i<p.herd.length;i++){
   const v=p.herd[i],r=p.riders[v.leader],c=s.herd.find(c=>c.id===v.id);
   const to=Math.hypot(v.x-r.x,v.z-r.z),recall=p.time-r.call<6;
-  if(!recall&&to>8.9+c.trust*.046&&c.age<9)v.missed=true;
-  v.waiting=r.rest||v.missed;
+  if(!v.parked&&!recall&&to>8.9+c.trust*.046&&c.age<9)v.missed=true;
+  v.waiting=r.rest||v.missed||!!v.parked;
   // Staggered targets make room for the rest of a large herd at the water.
   const a=i*2.39996+.315,rad=1.21+1.94*Math.sqrt(i/p.herd.length);
   let dx=r.x+Math.sin(a)*rad-v.x,dz=r.z+Math.cos(a)*rad-v.z;
@@ -204,5 +213,5 @@ export function validOuting(s){
   p.herd.every(v=>within(v)&&Number.isInteger(v.leader)&&p.riders[v.leader]&&s.herd.some(c=>c.id===v.id)&&
     finite(v,['graze','sip','walk'])&&v.graze>=0&&v.graze<=1&&v.sip>=0&&v.sip<=1&&v.walk>=0&&
     ['waiting','missed','drinking','munch'].every(k=>typeof v[k]==='boolean')&&[-1,0,1].includes(v.field)&&[-1,0,1].includes(v.plot)&&
-    typeof v.drank==='boolean'&&typeof v.ate==='boolean'&&(!v.ate||v.field>=0));
+    (v.parked==null||typeof v.parked==='boolean')&&typeof v.drank==='boolean'&&typeof v.ate==='boolean'&&(!v.ate||v.field>=0));
 }

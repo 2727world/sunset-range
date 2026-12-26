@@ -90,6 +90,10 @@ function guard(s,a){
   if(op==='aging')return String(s.cuts.find(c=>c.id===a.id)?.aging);
   if(['stock','source','buy','chore','grind','upgrade','contract','sellCut'].includes(op))return [s.money,s.serial,s.nextTag,s.stock[a.id],s.feedStock,s.waterTank,s.barn,s.hygiene].join(',');
   if(op==='splitHerd'||op==='roundUp')return s.outing?.herd.map(v=>v.leader).join(',')??'';
+  if(op==='stayCow'){
+   const v=s.outing?.herd.find(v=>v.id===a.tag);
+   return [v?.leader,!!v?.parked].join('/');
+  }
   if(op==='waitHerd')return String(s.outing?.riders[a.seat]?.rest);
   return '';
  }

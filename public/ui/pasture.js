@@ -74,8 +74,8 @@ export function trailScreen(s,net,close){
   <div class="trail-tools">${host?b('abandonTrail','收队','DoorOpen','glass') : ''}
   ${ib('trailView','Camera','切换跟随与全景 · V','glass')+ib('guide','BookOpen','放牧说明 · H','glass')+
    (net?ib('team','Users','协作与分工','glass'):ib('pause','Menu','暂停','glass'))}</div>
-  <div class="trail-pins">${loc.map(([id,p])=>`<button id="trPin-${id}" data-c="way/${id}">${ico(stations[id],15)}${p.title}</button>`).join('')}
-  ${s.outing.herd.map(v=>`<div id="trOx${v.id}" class="trail-cow"><b></b><i></i></div>`).join('')}
+  <div class="trail-pins">${loc.map(([id,p])=>`<button class="pin" id="trPin-${id}" data-c="way/${id}">${ico(stations[id],15)}${p.title}</button>`).join('')}
+  ${s.outing.herd.map(v=>`<button type="button" id="trOx${v.id}" data-c="stayCow/${v.id}" class="trail-cow" title="单独停留或跟上"><b></b><i></i></button>`).join('')}
   ${s.outing.riders.map((r,i)=>r?`<span id="trLeader${i}" style="--tone:${colors[i]}">${i===seat?'我':esc(net?.players[i]?.name||'领队')}</span>`:'').join('')}</div>
   <div class="trail-dock">
    <div id="trAdvice" class="glass" role="status"></div>
@@ -98,6 +98,11 @@ function suggest(s,seat){
   if(canSplit(p))return ['splitHerd','队友正在领牛，点「分队」可重新分工'];
   return ['','牛比领队少，点「集群」可接手带牛'];
  }
+ const held=mine.filter(v=>v.parked);
+ if(held.length){
+  const first=s.herd.find(c=>c.id===held[0].id).name;
+  return ['whistle',(held.length===1?first:held.length+' 头牛')+' 在原地等候，再点牛跟上或吹哨集齐'];
+ }
  if(me.rest)return ['waitHerd','牛群停下了，点「跟上」或选个目的地'];
  const east=s.grass[0],west=s.grass[1],stock=Math.min(...mine.filter(v=>!v.ate).map(v=>forage(s.herd.find(c=>c.id===v.id))));
  const food=r.ate<r.total,water=r.drank<r.total;
@@ -105,7 +110,7 @@ function suggest(s,seat){
  if(food&&!out){
   if((at('west')&&west>=stock)||(at('east')&&east>=stock)){
    const eating=mine.filter(v=>v.munch&&!v.ate).length;
-   return ['',eating?eating+' 头正在吃草，等它们吃完再走':'在草场中央停留，等牛群靠近'];
+   return ['',eating?eating+' 头吃草中　·　点牛可让它单独留在这里':'在草场中央停留，等牛群靠近'];
   }
   if(at('spring')&&water)return ['','先等牛群饮足，再带它们去吃草'];
   const recommend=west>=r.need&&s.weather!=='heat'?'west':east>=stock?'east':'west';
@@ -165,12 +170,12 @@ export function trailFrame(s,stage,net,close){
  for(const v of [...p.herd].sort((a,b)=>Number(b.missed)-Number(a.missed))){
   const label=el('trOx'+v.id),cow=stage.cows.get(v.id);
   if(!label||!cow)continue;
-  const c=s.herd.find(c=>c.id===v.id),moving=v.speed>.31,progress=v.drinking?v.sip:v.munch?v.graze:0;
+  const c=s.herd.find(c=>c.id===v.id),progress=v.drinking?v.sip:v.munch?v.graze:0;
   const active=v.drinking||v.munch&&!v.ate;
-  const word=v.missed?'掉队！':v.drinking?'饮水':active?'吃草':v.ate&&v.drank?'✓':v.ate?'饱':v.drank?'饮足':'';
-  label.hidden=(!close&&!net&&!word&&!moving)||!place(label,v.x,cow.ox.scale.y*1.7+.16,v.z,word?32:21);
+  const word=v.missed?'掉队！':v.parked?(active?v.drinking?'留·饮水':'留·吃草':'停留'):v.drinking?'饮水':active?'吃草':v.ate&&v.drank?'✓':v.ate?'饱':v.drank?'饮足':'';
+  label.hidden=(!close&&!word&&p.herd.length>6)||!place(label,v.x,cow.ox.scale.y*1.7+.16,v.z,word?32:21);
   if(label.hidden)continue;
-  label.classList.toggle('lost',v.missed);label.style.setProperty('--tone',colors[v.leader]);
+  label.classList.toggle('lost',v.missed);label.classList.toggle('parked',!!v.parked);label.style.setProperty('--tone',colors[v.leader]);
   const str=(close||v.missed||!active&&p.herd.length<=6?c.name+' ':'')+word;
   const tag=label.firstElementChild;
   if(tag.textContent!==str)tag.textContent=str;
@@ -204,6 +209,14 @@ export function trailClick(app,op,id){
    }
   }
   app.holding=false;return app.do({op:'lead',x,z});
+ }
+ if(op==='stayCow'){
+  const tag=Number(id),v=s.outing.herd.find(c=>c.id===tag);
+  if(!v)return;
+  if(v.leader!==(app.net?.seat||0))return app.toast(app.net.players[v.leader].name+' 正在带这头牛');
+  if(v.missed)return app.toast('它掉队了，先吹短哨召回');
+  if(s.outing.riders[v.leader].rest)return app.toast('队伍停下了，先点「跟上」再单独留牛');
+  return app.do({op,tag});
  }
  if(op==='trailView'){app.closeTrail=!app.closeTrail;return}
  if(op==='abandonTrail')return app.confirm('提前收队？','牛群会被带回，已经吃掉的草不会恢复。未吃饱、喝足的牛可在围场补给。',()=>app.do({op}),'结束放牧');

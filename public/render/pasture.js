@@ -264,6 +264,16 @@ export class Pasture{
    this.riders.push(human);
   }
  }
+ pickCow(x,y){
+  this.ray.setFromCamera({x,y},this.camera);
+  let id=null,best=Infinity;
+  for(const [tag,cow] of this.cows){
+   // Use the visible animal, never the much larger plane casting its shadow.
+   const hit=this.ray.intersectObject(cow.ox,true).find(q=>q.object.visible&&q.object!==cow.shadow);
+   if(hit&&hit.distance<best){best=hit.distance;id=tag}
+  }
+  return id;
+ }
  point(x,y){
   this.ray.setFromCamera({x,y},this.camera);
   const p=this.ray.ray.intersectPlane(base,new T.Vector3());if(!p)return;

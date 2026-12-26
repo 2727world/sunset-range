@@ -29,10 +29,11 @@
 #trCounts b.ok{color:#aaffbb}
 .trail-tools{top:var(--top);right:var(--right)}
 .trail-pins>*{transform:translate(-50%,-100%);white-space:nowrap;display:flex;align-items:center;gap:5px;text-shadow:0 1px 3px #25180fc4}
-.trail-pins button{background:#172220c2;color:#fcf2db;font-size:.82rem;padding:6px 11px;border:1px solid #ffedc68c;border-radius:15px}
-.trail-pins button.now,.trail-screen .btn.now{background:#ffd993;color:#30200d;box-shadow:0 1px 12px #d699365c;border-color:#ffe3b4;text-shadow:none}
+.trail-pins .pin{background:#172220c2;color:#fcf2db;font-size:.82rem;padding:6px 11px;border:1px solid #ffedc68c;border-radius:15px}
+.trail-pins .pin.now,.trail-screen .btn.now{background:#ffd993;color:#30200d;box-shadow:0 1px 12px #d699365c;border-color:#ffe3b4;text-shadow:none}
 .trail-pins>span{background:var(--tone);border-radius:5px;padding:2px 9px;color:#271608;text-shadow:none;font-size:12px;font-weight:bold;max-width:112px;overflow:hidden}
-.trail-cow{background:#19180fc7;font-size:11px;min-width:38px;display:flex;justify-content:center;color:var(--tone);padding:3px 7px;border-radius:6px;border-bottom:2px solid var(--tone)}
+.trail-pins .trail-cow{background:#19180fc7;font-size:11px;min-width:38px;display:flex;justify-content:center;color:var(--tone);padding:3px 7px;border-radius:6px;border-bottom:2px solid var(--tone)}
+.trail-cow.parked{background:#67532a;color:#fff6db;outline:1px solid #f6da93}
 .trail-cow.lost{color:white;background:#aa391d}
 .trail-cow i{position:absolute;left:0;bottom:-5px;height:4px;border-radius:2px;background:#9df5bf}
 .trail-dock{bottom:var(--bottom);left:var(--left);right:var(--right);display:grid;justify-items:center;gap:11px}
@@ -46,7 +47,7 @@
 .trail-actions .prime,.trail-actions .glass{border-color:#ffefcc72}
 .trail-actions .btn.prime{background:#17473f}
 .trail-screen #stick{bottom:calc(var(--bottom) + 136px)}
-.trail-dock .btn:not(.now):hover,.trail-pins button:hover{background:#344941;color:#ffefca}
+.trail-dock .btn:not(.now):hover,.trail-pins .pin:hover{background:#344941;color:#ffefca}
 @media(max-width:1035px){
  .trail-row{gap:7px}
  .trail-zones .btn,.trail-actions .btn{padding:6px 9px;font-size:.85rem;gap:4px}
@@ -79,7 +80,7 @@
  .trail-tools{max-width:47%;flex-wrap:wrap;justify-content:flex-end}
  #trAdvice{font-size:.84rem;padding:7px 9px}
  .trail-dock{gap:6px}
- .trail-pins button{font-size:11px;padding:4px 6px}
+ .trail-pins .pin{font-size:11px;padding:4px 6px}
  .trail-pins button .ic{display:none}
  .h-step{gap:6px}
  .husbandry{padding:10px}
@@ -95,7 +96,7 @@
  .trail-dock{gap:4px}
  #trAdvice{font-size:12px;padding:4px 9px}
  .trail-screen #stick{bottom:calc(var(--bottom) + 44px)}
- .trail-pins button{padding:4px 8px;font-size:11px}
+ .trail-pins .pin{padding:4px 8px;font-size:11px}
 }
 @media(max-height:500px) and (max-width:622px){
  .trail-row{gap:4px;flex-wrap:wrap;justify-content:center}

@@ -356,6 +356,9 @@ class RangeApp{
   const err=action(s,a);
   if(err){this.toast(err,true);return}
   if(a.op==='lead')return;
+  if(a.op==='stayCow'){
+   this.audio.fx('click');this.store(true);return;
+  }
   if(['whistle','waitHerd','roundUp'].includes(a.op)){this.audio.fx(a.op);return}
   if(['turnout','stable','abandonTrail'].includes(a.op)){
    this.clearModal();this.hintUntil=0;this.closeTrail=false;

@@ -140,3 +140,16 @@ test('the leader at each meal and drink gets credit once, even after gathering a
  assert.deepEqual(m.result.members.map(p=>p.work.trail),score());
  assert(isView(view(m,2)));perform(m,0,'morning');assert.deepEqual(score(),[0,0,0,0]);
 });
+
+test('only the current leader can toggle a specific animal and handoff clears a hold',()=>{
+ const m=begin();perform(m,0,'turnout');
+ assert(doIt(m,1,'stayCow',{tag:101}));
+ const hold=payload(m,0,'stayCow',{tag:101});
+ assert.equal(command(m,0,hold),'');
+ assert(command(m,0,hold));
+ assert(m.game.outing.herd[0].parked);
+ perform(m,3,'roundUp');assert(!m.game.outing.herd[0].parked);
+ perform(m,3,'stayCow',{tag:101});leave(m,3);
+ assert(!m.game.outing.herd[0].parked);
+ assert.equal(m.game.outing.herd[0].leader,0);assert(isView(view(m,1)));
+});

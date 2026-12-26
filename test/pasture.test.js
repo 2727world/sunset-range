@@ -79,3 +79,19 @@ test('personal imports return companions’ animals without losing grazing progr
  lead(r,'east');lead(r,'spring');lead(r,'gate');assert.equal(action(r,{op:'stable'}),'');
  assert(r.today.pasture.full);assert.equal(r.today.fed,4);
 });
+
+test('hold one animal in clover, feed the rest elsewhere, reload and whistle to water',()=>{
+ let s=createSave();start(s);lead(s,'west',0,5.8);
+ const c=s.outing.herd[0],x=c.x,z=c.z;
+ assert.equal(action(s,{op:'stayCow',tag:c.id}),'');
+ s=readSave(JSON.stringify(s));
+ lead(s,'east',0,19);
+ const held=s.outing.herd[0];
+ assert(held.parked&&held.waiting&&!held.missed);
+ assert.equal(held.x,x);assert.equal(held.z,z);assert.equal(held.field,1);
+ assert(s.outing.herd.slice(1).some(o=>o.field===0));
+ lead(s,'spring',0,18);assert.equal(herdReport(s).drank,3);
+ assert.equal(action(s,{op:'whistle'}),'');tick(s,16);
+ assert.equal(herdReport(s).drank,4);assert(!held.parked);
+ lead(s,'gate');assert.equal(action(s,{op:'stable'}),'');assert(s.today.pasture.full);
+});

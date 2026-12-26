@@ -195,6 +195,8 @@ export function bindInput(app){
    const slot=app.stage.bench.hit(nx,ny),now=performance.now();
    benchClick(app,slot,slot===prevSlot&&now-prevHit<310);prevHit=now;prevSlot=slot;
   }else if(app.scene==='pasture'){
+   const tag=app.stage.meadow?.pickCow(nx,ny);
+   if(tag)return dispatch('stayCow/'+tag);
    const point=app.stage.meadow?.point(nx,ny);
    if(point){app.holding=false;app.do({op:'lead',...point})}
   }else if(app.scene==='field'){
