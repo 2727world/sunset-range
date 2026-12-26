@@ -137,17 +137,18 @@ export function counter(s,u,net){
  </section>`;
 }
 export function review(s,net){
- const r=s.review;
+ const r=s.review,v=r.trace;
  const guest=people[r.person],last=s.today.scores.length>=s.today.orders;
  const pts=net?.players[net.seat]?.results?.at(-1)?.points;
  const next=net&&last?'等待对手':last?'打烊结账':'接待下一桌';
  return dialog(guest.name+' · '+(r.accepted?'用餐结束':'未成交'),'TABLE '+String(s.today.scores.length).padStart(2,'0')+' · '+guest.job,
   '<div class="grade">'+starRow(r.stars)+'<span>'+r.score+' <small>/ 100</small></span></div>'+
   '<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
+  (!net&&v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm</small></div>':'')+
   (net?kv('本单对战积分','+'+(pts||0))+kv('当前比分',net.players[net.seat].score+' ∶ '+(net.players[1-net.seat]?.score??0)):
   kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv('实收',money(r.earned),'positive'))+
   kv('等餐用时',duration(r.seconds))+(r.unsafe?tip('中心温度未达到门店的食品安全要求。下次可以插入探针，用读数复核。','Thermometer'):''),
-  {cls:'small',dismiss:null,foot:net&&last?'<span id="duelWait">已交付两桌 · 等待对手</span>'+b('end','退出','DoorOpen'):b('next',next,'ArrowRight','prime full')});
+  {cls:!net&&v?'small pass-review':'small',dismiss:null,foot:net&&last?'<span id="duelWait">已交付两桌 · 等待对手</span>'+b('end','退出','DoorOpen'):b('next',next,'ArrowRight','prime full')});
 }
 export function counterFrame(s,bench,net){
  if(!s.k)return;

@@ -1,4 +1,4 @@
-import {breeds,cuts,styles,pantry,labels,rations,upgrades,weatherTable,clock,dateOf,one,clamp,sum,costOf} from '../core/catalog.js';
+import {breeds,cuts,styles,pantry,labels,people,rations,upgrades,weatherTable,clock,dateOf,one,clamp,sum,costOf} from '../core/catalog.js';
 import {phase,metrics,feedCost,capacity,marketPrice,foreignCost,yieldGrams,newLot,validateRecipe} from '../core/herd.js';
 import {chores,volume,guests,seasonGoal,currentEvent} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,ico,dialog,title,row,tip,stat,metric,money,kv,field,opt,tabs,groupNames,starRow,set} from './kit.js';
@@ -155,7 +155,8 @@ function book(s,u){
  let body;
  if(u.book==='goals')body=seasonGoal(s).map(m=>row(m[0],m[1],m[4]?ico('CheckCheck',21):Math.min(m[2],m[3])+' / '+m[3],'Trophy')).join('');
  else if(u.book==='log')body=s.log.map(log=>row(esc(log.text),'第 '+log.day+' 天 · '+log.time)).join('')||tip('巡栏、采购、绞肉或开门营业后，这里会记录最近的工作。');
- else if(u.book==='voices')body=s.reviews.map(r=>row('第 '+r.day+' 天　'+starRow(r.stars),esc(r.notes.join(' ')),money(r.earned))).join('')||tip('今晚开张后，就能在这里看到顾客的评价。');
+ else if(u.book==='voices')body=s.reviews.map(r=>row('第 '+r.day+' 天 · '+people[r.person].name+'　'+starRow(r.stars),
+  (r.trace?esc(r.trace.name)+' / '+styles[r.trace.style].name+' / '+esc(r.trace.source)+'<br>':'')+esc(r.notes.join(' ')),money(r.earned))).join('')||tip('今晚开张后，就能在这里看到顾客的评价。');
  else body=nums(metric('余额',money(s.money)),metric('名气',Math.round(s.rep)),metric('垫款',money(s.debt)))+
   title('今日收支')+kv('开门前余额',money(s.today.start))+kv('当前净变动',money(s.money-s.today.start))+
   title('历日账本')+(s.records.slice(0,14).map(v=>kv('第 '+v.day+' 天　·　成交 '+v.good+' 桌',money(v.balance),v.balance>=0?'positive':'negative')).join('')||'<small>还未结束第一晚营业。</small>')+
@@ -191,7 +192,7 @@ export function panel(s,u){
     job('pump',s)+tip('让风车提水装满水罐。热浪天耗水更多，添置浮球饮水槽后可每日自动补水。','Droplets')+
     bar(b('all/water','给全群补水','Droplets','prime'),jump('herd','查看牛群','Fence'));break;
   case 'barn':content=nums(metric('料仓',s.feedStock+' 份'),metric('牛舍清洁',Math.round(s.barn)),metric('栏位',s.herd.length+' / '+capacity(s)))+
-    job('muck',s)+job('hay',s)+title('围场草量')+stats(stat('西围场',s.grass[0]),stat('东围场',s.grass[1]))+
+    job('muck',s)+job('hay',s)+title('围场草量')+stats(stat('东围场',s.grass[0]),stat('西围场',s.grass[1]))+
     tip('放牧前可以把牛换到另一块围场。喂草、混饲和谷饲消耗的鲜草量不同，草地会在夜间生长。','Leaf')+
     bar(jump('herd','管理牛群','Fence'),b('market/buy','购买小牛','Plus'));break;
   case 'house':content=nums(metric('体力',Math.round(100-s.fatigue)),metric('饱腹',Math.round(s.hunger)),metric('现金',money(s.money)))+

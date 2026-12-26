@@ -78,7 +78,7 @@ export function command(m,seat,raw){
  if(!kitchenOps.has(raw.op))return '比赛只允许厨房操作';
  if(raw.op==='next'){
   if(!p.s.review)return '正在处理当前订单';
-  p.s.review=null;
+  p.s.review=null;p.s.served=null;
   p.s.ticket=structuredClone(m.tickets[p.results.length]);
   p.s.ticket.time=p.s.k.time;
  }else{

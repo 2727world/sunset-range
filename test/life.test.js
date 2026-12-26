@@ -63,3 +63,21 @@ test('invalid save structures cannot replace a working ranch or crash the ledger
  }
  assert(validSave(s));
 });
+
+test('counter retains the exact burger and sides across reload without charging twice',async()=>{
+ const {readSave}=await import('../public/core/save.js');
+ let s=createSave(5);act(s,'open');
+ for(let i=0;i<3;i++){
+   cook(s);const dish=structuredClone({stack:s.k.stack,sides:s.k.sides});
+   const meat=dish.stack.filter(p=>p.type==='meat');
+   const source=s.lots.find(l=>l.id===meat[0].lot);
+   act(s,'deliver');const cash=s.money;
+   s=readSave(JSON.stringify(s));
+   assert.deepEqual(s.served,dish);assert.equal(s.k.stack.length,0);
+   assert.equal(s.review.trace.name,source.name);assert.equal(s.review.trace.source,source.source);
+   assert.equal(s.review.trace.grams,meat.reduce((n,p)=>n+p.g,0));
+   assert(action(s,{op:'deliver'}));assert.equal(s.money,cash);
+   act(s,'next');assert.equal(s.served,null);
+ }
+ assert(s.reviews.every(r=>r.trace&&!r.stack));
+});

@@ -33,3 +33,15 @@
 .scrim{pointer-events:auto}
 #hud .scrim>.sheet{pointer-events:auto}
 #hud:has(.arrival){pointer-events:auto}
+
+.scrim.pass-review{justify-content:flex-end;padding-right:max(var(--right),4vw);background:linear-gradient(90deg,transparent 48%,#160f0b75);backdrop-filter:none}
+.pass-review>.sheet{width:min(378px,40vw)}
+.dish-origin{padding:11px 13px;background:#f1debc;border-radius:7px;margin-bottom:10px}
+.dish-origin b,.dish-origin small{display:block;line-height:1.65}
+.dish-origin small{margin-top:2px;color:#735235}
+@media(max-aspect-ratio:1/1){
+ .scrim.pass-review{justify-content:center;align-items:flex-end;padding-right:var(--right);background:linear-gradient(0deg,#1d100f9c,transparent 68%)}
+ .pass-review>.sheet{width:min(96vw,480px);max-height:48dvh}
+ .pass-review>.sheet .grade{margin-bottom:5px}
+ .pass-review .dish-origin{padding:8px 10px}
+}

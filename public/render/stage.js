@@ -1,3 +1,4 @@
+import {ServiceCounter} from './pass.js';
 import {Range,newRenderer,environment} from './world.js';
 import {loadWorld} from './assets.js';
 import {Film} from './film.js';
@@ -14,6 +15,7 @@ export class Stage{
   if(!this.world&&!onlyKitchen){
    const assets=await loadWorld(f=>progress('正在搭建牧场',12+f*48));
    this.world=new Range(this.renderer,this.env,assets);
+   this.pass=new ServiceCounter(this.world.scene);
   }
   if(!this.bench){progress('正在预热铁板',73);this.bench=new Kitchen(this.env)}
   this.quality();
@@ -44,6 +46,10 @@ export class Stage{
   this.lastTarget='world';
   const w=this.world,cam=w.camera;
   w.step(s,dt,motion);
+  const served=s.review&&s.served;
+  this.pass.update(served,dt,this.prefs.motion);
+  const fov=served?47:63;
+  if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
   let focus=0;
   if(w.care.cow){focus=w.care.camera(w,dt,this.aspect)}
   else if(panel==='herd'&&innerWidth>740){
@@ -61,6 +67,24 @@ export class Stage{
     if(motion.act)cow.rig.Head.rotation.x+=.4*motion.act;
     focus=dist*.86;
    }
+  }else if(served){
+    const portrait=this.aspect<=1;
+    const bias=Math.atan(.435*this.aspect*.319);
+    cam.position.set(.025,portrait?1.496:1.413,portrait?-2.72:-2.052);
+    cam.rotation.set(portrait?-.212:.003,Math.PI-(portrait?0:bias),0,'YXZ');
+    cam.updateMatrixWorld();w.player.root.visible=false;
+    focus=portrait?1.75:1.025;
+    w.renderer.toneMappingExposure=1.01;
+    w.lights.hidden[2].intensity*=.34;
+    const g=w.guests[0];
+    if(g){
+     const t=this.pass.time;
+     g.root.position.z=.021;
+     const beat=Math.sin(Math.min(t,1.46)*Math.PI*2.7)*Math.exp(-.96*t);
+     g.rig.Face.rotation.x=.13+(this.prefs.motion&&s.review.accepted?.21*beat:0);
+     g.rig.Face.rotation.y=this.prefs.motion&&!s.review.accepted?.48*beat:.02;
+     g.rig.ElbowL.rotation.x=-.64;g.rig.ElbowR.rotation.x=-.53;
+    }
   }else if(s.awaitGuest||s.review){
     const portrait=this.aspect<1;
     cam.position.set(-.15,portrait?1.65:1.57,-2.33);

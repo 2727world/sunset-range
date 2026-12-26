@@ -95,7 +95,7 @@ function brio(parent,type,top=true,brown=0){
     vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
     vec3 aa=cross(dy,normal),bb=cross(normal,dx);
     float dir=dot(dx,aa);
-    float h=.005*malt+.00042*bubble+.00047*grain-.00073*crack;
+    float h=.0032*malt+.00025*bubble+.00024*grain-.00049*crack;
     normal=normalize(max(1e-11,abs(dir))*normal-sign(dir)*(dFdx(h)*aa+dFdy(h)*bb));
    `);
  };
@@ -193,7 +193,7 @@ function tomato(parent,pickle=false){
    }
   }
  }
- return pickle?.058:.058;
+ return pickle?.045:.046;
 }
 function strips(parent,type){
  if(type==='bacon'){
@@ -206,7 +206,7 @@ function strips(parent,type){
     const m=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.363});
     const o=mesh(parent,g,m,0,.01*j,(j-1)*.124);o.rotation.y=-.18+j*.083;
    }
-   return .047;
+   return .036;
  }
  for(let i=0;i<(type==='slaw'?19:7);i++){
   const r=Math.sqrt(roll(i*11))* .183,a=i*2.39;
@@ -214,7 +214,7 @@ function strips(parent,type){
     {avocado:0xa8bd44,mushroom:0xb98349,slaw:i%2?0xbcd574:0xeedebb,grilled:0xad5f22}[type]||0xb55321,12);
   o.rotation.y=a+1.34;
  }
- return .052;
+ return .032;
 }
 const sauces={mustard:0xffb400,ketchup:0xbc2715,mayo:0xfff5da,ranch:0xfaf1c5,bbq:0x70260e,chili:0xc12a11,honey:0xf1a837,garlic:0xf2bb6a,houseSauce:0xf47735};
 function sauce(parent,type,light){
@@ -224,7 +224,7 @@ function sauce(parent,type,light){
    points.push([Math.cos(a)*r,.013+.008*Math.sin(a*4),Math.sin(a)*r]);
  }
  cable(parent,points,light?.014:.022,mat(sauces[type],.223),96,8);
- return .03;
+ return .02;
 }
 export function ingredient(item,melt=0){
  const id=item.type;
@@ -250,7 +250,8 @@ export function ingredient(item,melt=0){
    }
    h=.058;
  }else h=strips(root,id);
- root.userData.height=h||.05;
+ // Compress soft layers slightly under the weight of the bun.
+ root.userData.height=section(id)==='veg'?Math.max(.016,(h||.05)-.007):(h||.05);
  prefabs.set(key,root);
  return root.clone();
 }
@@ -320,7 +321,7 @@ export function burgerMeat(parent,serial) {
     vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
     vec3 across=cross(dy,normal),along=cross(normal,dx);
     float orientation=dot(dx,across);
-    float textureH=.0035*base+.0009*minced+.00023*bits;
+    float textureH=.0024*base+.00048*minced+.00011*bits;
     normal=normalize(max(1e-11,abs(orientation))*normal-sign(orientation)*(dFdx(textureH)*across+dFdy(textureH)*along));
   `);
  };
@@ -358,7 +359,7 @@ export function burgerMeat(parent,serial) {
     }
     if(onion)onion.visible=p.onions;
     toppings.position.y=h-.006;toppings.visible=toss>=.85;
-    root.userData.height=h+(p.cheese?.027:0)+(p.onions?.019:0);
+    root.userData.height=h+(p.cheese?.017:0)+(p.onions?.019:0);
   },
   free(){detach(root);m.dispose()}
  };

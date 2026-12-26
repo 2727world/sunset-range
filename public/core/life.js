@@ -196,7 +196,7 @@ export function ranchAction(s,a) {
  return '';
 }
 export function nextGuest(s) {
-  s.review=null;
+  s.review=null;s.served=null;
   if(s.state!=='open')return;
   if(s.today.scores.length>=s.today.orders||s.minute>=1380){finishService(s);return}
   s.ticket=newTicket({...s,lots:readyStock(s)},s.today.scores.length);
@@ -204,6 +204,15 @@ export function nextGuest(s) {
  }
 export function settle(s,r){
  const t=s.ticket;
+ // Keep the actual food on the service counter for this one review.
+ // clearServed swaps out the arrays, so the dish cannot be edited or sold twice.
+ s.served=r.lot?{stack:s.k.stack,sides:s.k.sides}:null;
+ if(r.lot){
+   const meat=s.k.stack.filter(x=>x.type==='meat');
+   const source=s.lots.find(l=>l.id===r.lot);
+   r.trace={name:meat[0].name,breed:meat[0].breed,source:source?.source||r.lot,style:r.style,
+    count:meat.length,grams:sum(meat.map(p=>p.g)),fat:meat[0].fat,age:source?.age??0,grind:meat[0].grind};
+ }
  s.review=r;s.ticket=null;
  s.reviews.unshift({...r});s.reviews.length=Math.min(s.reviews.length,24);
  s.today.scores.push(r.score);s.today.income+=r.earned;s.today.tips+=r.tip;
@@ -245,7 +254,7 @@ export function finishService(s){
  const k=s.k;
  s.today.items+=k.spent;s.today.waste+=k.waste+sum(k.pans.map(p=>p?.g||0))+sum(k.stack.map(x=>x.g||0));
  s.hygiene=clamp(s.hygiene-k.grease*.09);
- s.k=null;s.ticket=null;s.review=null;
+ s.k=null;s.ticket=null;s.review=null;s.served=null;
  if(s.state==='tasting'){s.state='ranch';return}
  endDay(s,false);
 }
