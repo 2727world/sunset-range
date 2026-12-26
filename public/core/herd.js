@@ -1,0 +1,230 @@
+import {breeds,cuts,formulas,weatherTable,rations,clamp,one,roll,idName,has,sum,dateOf,pick} from './catalog.js';
+
+const cutList=Object.values(cuts);
+export const weatherAt=(day,seed=321)=>{
+  if(day===1)return 'clear';
+  const season=dateOf(day).season;
+  return pick({春:['rain','clear','wind','clear','rain','clear'],夏:['heat','clear','heat','wind','clear','rain'],
+    秋:['wind','rain','clear','clear','frost','clear'],冬:['frost','clear','frost','wind','rain','frost']}[season],day*29+seed);
+};
+export function makeAnimal(id,breed,name,age=7,kg=217,sex='F',base=null) {
+  const b=breeds[breed];
+  return {id,breed,name,age,kg,sex,genes:base??Math.round(clamp(b.marble+roll(id*19+age)*12-6,35,100)),
+    water:43,food:49,calm:66,health:89,clean:67,trust:30,fat:one(clamp(5+age*.72,5,26)),grass:38,
+    feed:'hay',fed:false,vet:false,brushed:false,pregnant:0,field:0,walked:false,history:[],parent:null};
+}
+export const phase=c=>c.age<5?'幼犊':c.age<12?'生长':c.age<17||c.kg<440?'育肥':'成牛';
+export const capacity=s=>s.owns.field?16:8;
+export function metrics(c) {
+  const condition=(c.health*2+c.clean+c.calm+Math.min(100,c.food*1.24)+Math.min(100,c.water*1.2))/6;
+  const marble=clamp(c.genes*.48+c.fat*1.3+condition*.16-(c.kg<390?13:0));
+  const flavor=clamp(34+c.age*1.04+c.grass*.18+c.health*.18+c.calm*.09);
+  const tender=clamp(33+marble*.27+c.calm*.21+condition*.21-Math.max(0,c.age-25)*1.25);
+  const juice=clamp(27+marble*.47+condition*.18+c.water*.13);
+  const quality=clamp((marble+flavor+tender+juice+condition)/5);
+  return Object.fromEntries(Object.entries({condition,marble,flavor,tender,juice,quality}).map(([k,x])=>[k,Math.round(x)]));
+}
+export function ranchStart(){
+  const herd=[makeAnimal(101,'angus','黑莓',20,527),makeAnimal(102,'hereford','雪线',18,492,'M'),makeAnimal(103,'aka','胡桃',12,366),makeAnimal(104,'charolais','奶糖',3,118)];
+  herd[0].pregnant=2;
+  herd[1].field=herd[3].field=1;
+  return {herd,nextTag:105,grass:[85,72],barn:76,feedStock:38,waterTank:10,record:[],shipments:[],cuts:[],lots:[],serial:11,recipes:structuredClone(formulas),feature:null};
+}
+export function feedCost(c,r){
+  return Math.ceil(r.units*(c.age<6?.5:1));
+}
+export function tend(s,c,action,val) {
+  if(!c) return '未找到这头牛';
+  const w=weatherTable[s.weather];
+  switch(action) {
+    case 'feed': {
+      if(!has(rations,val))return '日粮没有登记';
+      if(c.fed)return '今天已经喂过';
+      const r=rations[val],amount=feedCost(c,r),grass=r.grass*(c.age<6?2.4:5);
+      if(s.feedStock<amount)return '料仓不足，可以采购或放牧';
+      if(s.grass[c.field]<grass)return '这一片牧草不够，试着换到另一块围场';
+      if((c.feed==='pasture'||c.feed==='hay')&&val==='grain')c.calm=clamp(c.calm-14);
+      s.feedStock-=amount;
+      s.grass[c.field]=one(s.grass[c.field]-grass);
+      c.food=clamp(c.food+57);c.fed=true;c.feed=val;
+      c.trust=clamp(c.trust+4);
+      break;
+    }
+    case 'water':
+      if(c.water>89)return '水量充足';
+      if(!s.waterTank)return '水罐空了，请先到风车井补水';
+      c.water=100;s.waterTank--;break;
+    case 'groom':
+      if(c.brushed)return '今天刷过毛了';
+      c.clean=100;c.calm=clamp(c.calm+13);c.trust=clamp(c.trust+12);c.brushed=true;break;
+    case 'walk':
+      if(c.walked)return '今天已经散过步';
+      c.walked=true;c.calm=clamp(c.calm+15);c.trust=clamp(c.trust+6);c.food=clamp(c.food-6);break;
+    case 'gate': c.field=1-c.field;break;
+    case 'vet':
+      if(c.vet)return '兽医今天已来过';
+      if(s.money<24)return '出诊费需要 $24';
+      s.money-=24;c.vet=true;c.health=clamp(c.health+27);break;
+    case 'mate':
+      if(c.sex!=='F'||c.age<17||c.kg<410||c.pregnant)return '需要未孕成年母牛';
+      if(c.health<72||c.calm<50)return '等它的健康和心情恢复再预约';
+      if(s.herd.length+s.herd.filter(v=>v.pregnant).length>=capacity(s))return '没有空余犊牛栏';
+      if(s.money<48)return '预约需要 $48';
+      if(!has(breeds,val))return '请选择种源';
+      s.money-=48;c.pregnant=84;c.sire=val;break;
+    case 'rename': {
+      const n=idName(val,8);
+      if(!n)return '请填写名字';
+      c.name=n;break;
+    }
+    default:return '未登记的照料动作';
+  }
+  return '';
+}
+export const marketPrice=(s,type)=>Math.round(breeds[type].cost*(.92+roll(s.seed+s.day*37+breeds[type].cost)*.16));
+export function purchase(s,breed) {
+  if(!has(breeds,breed))return '没有这种牛';
+  const price=marketPrice(s,breed);
+  if(s.herd.length+s.herd.filter(c=>c.pregnant).length>=capacity(s))return '预留产犊位后，围场已满';
+  if(s.money<price)return '购牛款不足';
+  s.money-=price;
+  const id=s.nextTag++;
+  const calf=makeAnimal(id,breed,'小牛 '+id,7,213+Math.round(roll(id)*47),id%3?'F':'M');
+  calf.water=75;calf.food=69;
+  s.herd.push(calf);return '';
+}
+export function nightHerd(s,logs) {
+  const w=weatherTable[s.weather],born=[];
+  for (const c of s.herd) {
+    const b=breeds[c.breed],r=rations[c.feed],kid=c.age<6;
+    const weatherStress=s.weather==='heat'?Math.max(0,100-b.heat)*.4*(s.owns.awning?.18:1):s.weather==='frost'?(c.breed==='highland'?0:8):0;
+    const poor=c.food<36||c.water<30;
+    const crowd=Math.max(0,s.herd.filter(a=>a.field===c.field).length-capacity(s)*.55);
+    c.calm=one(clamp(c.calm+(c.brushed?4:-2)+(c.walked?3:0)+c.trust*.035-2*crowd-weatherStress-(poor?14:0)));
+    c.clean=one(clamp(c.clean-10-(100-s.barn)*.09-(w.id==='rain'?10:0)));
+    const risk=(100-c.clean)*.0015+(100-s.barn)*.001+weatherStress*.004;
+    const ill=!c.vet&&roll(s.seed+c.id*991+s.day*41)<risk;
+    c.health=one(clamp(c.health+(poor?-12:2.5)-(ill?15:0)-(c.calm<22?6:0)-(c.clean<28?4:0),7,100));
+    if(ill||c.health<40)logs.push(c.name+' 身体不适，可以预约兽医。');
+    const gain=b.gain*r.growth*(kid?.81:1)*(c.kg>570?.28:1)*(c.health/100)*(.7+c.calm*.003);
+    c.kg=one(clamp(c.kg+(poor?-1.6:gain*3.2)+(c.walked?-.2:0),45,790));
+    c.age=Math.round((c.age+3/28)*100)/100;
+    c.grass=one(clamp(c.grass*.91+Math.min(1,r.grass)*9));
+    c.fat=one(clamp(c.fat+(poor?-.7:(r.growth-.7)*.85+c.genes*.0015-(c.walked?.15:0)),3,36));
+    c.trust=one(clamp(c.trust-(poor?8:1)));
+    c.history.push([s.day,c.kg,metrics(c).quality]);c.history=c.history.slice(-14);
+    if(c.pregnant&&!--c.pregnant){
+      const sire=c.sire||'angus',id=s.nextTag++;
+      const calf=makeAnimal(id,roll(id)<.5?c.breed:sire,'小牛 '+id,0,37+Math.round(roll(id*2)*7),roll(id*3)<.55?'F':'M',
+        Math.round(clamp((c.genes+breeds[sire].marble)*.5+roll(id)*6-3)));
+      calf.parent=c.name+' × '+breeds[sire].name;born.push(calf);
+      logs.push(c.name+' 产下一头小牛，耳标 '+id+'。');
+    }
+    c.food=one(clamp(c.food-47));c.water=one(clamp(c.water-47*w.water));
+    c.brushed=c.vet=c.fed=c.walked=false;
+    if(s.owns.pump)c.water=100;
+  }
+  s.herd.push(...born);
+  s.barn=one(clamp(s.barn-s.herd.length*2.7));
+  s.grass=s.grass.map(x=>one(clamp(x+w.growth*(s.owns.field?11:7))));
+  if(s.owns.silo)for(const c of s.herd)tend(s,c,'feed',c.feed);
+}
+export const yieldGrams=c=>Math.floor(c.kg*1000*.39/100)*100;
+export function processCow(s,c,plan) {
+  if(!c||!s.herd.includes(c))return '牛只已转出';
+  if(phase(c)!=='成牛'||c.pregnant||c.health<65||c.vet)return '须选择健康、未孕、当天未就诊且达到出栏标准的成牛';
+  if(s.herd.length<=1)return '保留至少一头牛继续经营';
+  if(!['whole','butcher','prime'].includes(plan))return '请选择供应合同';
+  if(s.money<62)return '加工和冷运需要 $62';
+  const quality=metrics(c),grams=yieldGrams(c),frac={whole:1,butcher:.2,prime:.08}[plan];
+  const keep=Math.floor(grams*frac/100)*100;
+  const income=Math.round((grams-keep)/1000*(1.8+quality.quality*.024));
+  const shipment={arrival:s.day+2,id:'F'+s.serial++,breed:c.breed,source:'自养 · '+c.name+' #'+c.id,own:true,grams:keep,income,...quality};
+  s.money-=62;s.shipments.push(shipment);
+  s.herd.splice(s.herd.indexOf(c),1);
+  s.record.unshift({day:s.day,tag:c.id,kg:c.kg,...shipment});s.record.length=Math.min(s.record.length,25);
+  return '';
+}
+export function cutBatch(info,day) {
+  const dist=[36,20,12,15,12,5],parts=dist.map(percent=>Math.floor(info.grams*percent/100));
+  parts[0]+=info.grams-sum(parts);
+  return {...info,parts,arrived:day,fresh:12,age:0,aging:false};
+}
+export const foreignCost=(s,breed)=>Math.round(marketPrice(s,breed)*.083);
+export function orderBeef(s,breed) {
+  if (!has(breeds,breed))return '请选择肉源';
+  if(s.shipments.length+s.cuts.length>=18)return '冷库预订已满';
+  const b=breeds[breed],cost=foreignCost(s,breed);
+  if(s.money<cost)return '余额不足';
+  const merit=Math.round((b.marble+75)/2+roll(s.serial+22)*5-3);
+  s.money-=cost;s.shipments.push({arrival:s.day+1,id:'T'+s.serial++,breed,own:false,source:b.origin,
+    grams:2400,income:0,marble:b.marble,quality:merit,flavor:74+Math.round(roll(s.serial)*15),juice:merit,tender:merit});
+  return '';
+}
+export function newLot(batch,recipe,grams,id,day){
+  const fat=clamp(sum(recipe.mix.map((x,i)=>x*cutList[i].fat))/100+(batch.marble-72)*.14,4,55);
+  const quality=clamp(batch.quality+Math.min(batch.age*.88,9)-Math.max(0,batch.age-12)*1.7);
+  return {id,grams,day,fresh:2,breed:batch.breed,source:batch.source,batch:batch.id,
+    name:recipe.name,own:batch.own,fat:one(fat),quality:Math.round(quality),grind:recipe.grind,mix:recipe.mix.slice(),
+    flavor:one(clamp(batch.flavor+recipe.mix[1]*.085+batch.age*.8)),tender:one(clamp(batch.tender+(6-recipe.grind)*1.2+batch.age*.5)),
+    juice:one(clamp(batch.juice+(fat-20)*.62)),age:batch.age};
+}
+export function startMeat(s) {
+  const a=cutBatch({id:'F07',breed:'angus',own:true,source:'自养 · 西坡 #097',grams:10800,income:0,marble:81,flavor:84,tender:80,quality:83,juice:82},-3);
+  a.age=4;
+  const b=cutBatch({id:'T09',breed:'shorthorn',own:false,source:breeds.shorthorn.origin,grams:4800,income:0,marble:63,flavor:88,tender:74,quality:77,juice:76},-1);
+  b.age=2;s.cuts.push(a,b);
+  for(const [batch,idx,g] of [[a,0,1200],[b,1,800]]){
+    const r=structuredClone(formulas[idx]);r.name=idx?'潘帕斯':'牧场招牌';
+    grind(s,batch.id,r,g);
+  }
+}
+export function validateRecipe(r){
+  if(!r||!Array.isArray(r.mix)||r.mix.length!==6||!r.mix.every(x=>Number.isInteger(x)&&x>=0&&x<=100)||sum(r.mix)!==100)return '六个部位的占比需合计 100%';
+  if(![3,4,5,6,7,8,9,10].includes(r.grind))return '绞盘孔径应为 3–10 毫米';
+  if(!idName(r.name))return '请给配方起名';
+  if(r.mix[5]>18)return '独立牛脂比例上限为 18%';
+  return '';
+}
+export function grind(s,batchId,r,grams) {
+  const err=validateRecipe(r);if(err)return err;
+  const b=s.cuts.find(x=>x.id===batchId);
+  if(!b||b.fresh<=(s.owns.cold?-6:0))return '找不到这一批原料';
+  if(!Number.isInteger(grams)||grams%100||grams<100||grams>3000)return '请选择 100 至 3000 克，按百克递增';
+  const take=r.mix.map(x=>x*grams/100);
+  const idx=take.findIndex((x,i)=>x>b.parts[i]);
+  if(idx>=0)return cutList[idx].name+' 还缺 '+(take[idx]-b.parts[idx])+' 克';
+  if(s.lots.length>=14)return '分装格已满，先处理旧肉馅';
+  b.parts=b.parts.map((n,i)=>n-take[i]);
+  const lot=newLot(b,{...r,name:idName(r.name)},grams,'G'+s.serial++,s.day);
+  s.lots.push(lot);
+  if(!sum(b.parts))s.cuts=s.cuts.filter(x=>x!==b);
+  if(!s.feature)s.feature=lot.id;return '';
+}
+export function storeRecipe(s,r) {
+  const err=validateRecipe(r);if(err)return err;
+  const name=idName(r.name);
+  if(s.recipes.some(x=>x.name===name))return '配方名称已使用';
+  if(s.recipes.length>=16)return '配方本已满';
+  s.recipes.push({name,grind:r.grind,mix:r.mix.slice()});return '';
+}
+export function nightCold(s,logs){
+  const loss=s.weather==='rain'&&!s.owns.solar&&s.day%4===0?2:0;
+  if(loss)logs.push('暴雨停电，冷链缩短两天。');
+  for(const b of s.cuts){
+    if(b.aging){b.age++;b.parts=b.parts.map(x=>Math.floor(x*.984))}
+    b.fresh-=1+loss;
+  }
+  for(const b of s.lots)b.fresh-=1+loss;
+  const limit=s.owns.cold?-6:0;
+  const waste=sum(s.cuts.filter(b=>b.fresh<=limit).map(b=>sum(b.parts)))+sum(s.lots.filter(l=>l.fresh<=0).map(l=>l.grams));
+  if(waste)logs.push('已废弃过期原料 '+one(waste/1000)+' kg。');
+  s.cuts=s.cuts.filter(b=>b.fresh>limit&&sum(b.parts)>0);
+  s.lots=s.lots.filter(l=>l.fresh>0&&l.grams>0);
+  if(!s.lots.some(b=>b.id===s.feature))s.feature=s.lots[0]?.id??null;
+  for(const ship of s.shipments.filter(x=>x.arrival<=s.day+1)){
+    s.money+=ship.income;s.cuts.push(cutBatch(ship,s.day+1));
+    logs.push(ship.source+' 到货 '+one(ship.grams/1000)+' kg'+(ship.income?'，分销收入 $'+ship.income:'')+'。');
+  }
+  s.shipments=s.shipments.filter(x=>x.arrival>s.day+1);
+}
