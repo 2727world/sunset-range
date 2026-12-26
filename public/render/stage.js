@@ -1,0 +1,81 @@
+import {Range,newRenderer,environment} from './world.js';
+import {loadWorld} from './assets.js';
+import {Film} from './film.js';
+import {Kitchen} from './kitchen.js';
+
+export class Stage{
+ constructor(canvas,prefs){
+  this.canvas=canvas;this.holder=canvas.parentNode;this.prefs=prefs;
+  this.renderer=newRenderer(canvas,prefs.quality);
+  this.env=environment(this.renderer);this.film=new Film(this.renderer);
+  this.aspect=1;this.factor=1;this.lastTarget=null;
+ }
+ async load(progress,onlyKitchen=false){
+  if(!this.world&&!onlyKitchen){
+   const assets=await loadWorld(f=>progress('正在搭建牧场',12+f*48));
+   this.world=new Range(this.renderer,this.env,assets);
+  }
+  if(!this.bench){progress('正在预热铁板',73);this.bench=new Kitchen(this.env)}
+  this.quality();
+  progress('正在整理工作台',93);
+ }
+ quality(){
+  this.renderer.shadowMap.enabled=this.prefs.quality!=='low';
+  this.renderer.shadowMap.needsUpdate=true;
+  if(this.world)this.world.lights.sun.shadow.needsUpdate=true;
+  this.factor=1;this.resize();
+ }
+ resize(){
+  const target=document.getElementById('lineView'),box=target?.getBoundingClientRect();
+  const w=box?.width||innerWidth,h=box?.height||innerHeight;
+  Object.assign(this.holder.style,{left:(box?.left||0)+'px',top:(box?.top||0)+'px',width:w+'px',height:h+'px'});
+  const mode=this.prefs.quality;
+  const dpr=Math.min(mode==='low'?1:mode==='high'?2:1.4,devicePixelRatio);
+  const budget=mode==='high'?2680000:mode==='low'?650000:1330000;
+  const size=Math.min(dpr,Math.sqrt(budget/Math.max(1,w*h)))*this.factor;
+  const width=Math.max(1,Math.round(w*size)),height=Math.max(1,Math.round(h*size));
+  if(width!==this.canvas.width||height!==this.canvas.height)this.renderer.setSize(width,height,false);
+  this.aspect=w/h;
+  if(this.world){
+   this.world.camera.aspect=this.aspect;this.world.camera.updateProjectionMatrix();
+  }
+ }
+ ranch(s,dt,motion,panel,cowId){
+  this.lastTarget='world';
+  const w=this.world,cam=w.camera;
+  w.step(s,dt,motion);
+  let focus=0;
+  if(panel==='herd'&&innerWidth>740){
+   const cow=w.cows.get(cowId);
+   if(cow){
+    const {ox}=cow,p=ox.position;
+    const size=ox.scale.y,a=.61;
+    const dist=3.34*size;
+    cam.position.set(p.x+dist*Math.sin(a),1.485*size,p.z+dist*Math.cos(a));
+    const bias=Math.atan(.59*this.aspect*Math.min(.79,508/innerWidth));
+    cam.rotation.set(-.155,a-bias,0,'YXZ');
+    cam.updateMatrixWorld();w.player.root.visible=false;
+    ox.rotation.y+=Math.sin(.18-ox.rotation.y)*Math.min(1,dt*4.1);
+    cow.update(w.clock,0,false,true);
+    if(motion.act)cow.rig.Head.rotation.x+=.4*motion.act;
+    focus=dist*.86;
+   }
+  }else if(s.awaitGuest||s.review){
+    const portrait=this.aspect<1;
+    cam.position.set(-.15,portrait?1.65:1.57,-2.33);
+    cam.rotation.set(portrait?-.38:-.09,Math.PI-(portrait?-.035:Math.atan(.574*this.aspect*.32)),0,'YXZ');
+    cam.updateMatrixWorld();w.player.root.visible=false;
+    focus=3.69;
+  }
+  this.film.render(w.scene,cam,{focus,bloom:.164,off:this.prefs.quality!=='high'});
+ }
+ cook(s,dt,u){
+  const bench=this.bench;
+  if(this.lastTarget!=='kitchen'){bench.camReady=false;this.lastTarget='kitchen'}
+  this.renderer.toneMappingExposure=1;
+  if(bench.inspect!==u.inspect){bench.angle=u.inspect===4?.105:0;bench.inspect=u.inspect;if(!this.prefs.motion)bench.camReady=false}
+  bench.step(s.k,dt,this.aspect,u.i);
+  const inspect=u.inspect===4;
+  this.film.render(bench.scene,bench.camera,{bloom:.117,focus:inspect?1.72:0,strength:1.15,off:this.prefs.quality!=='high'});
+ }
+}
