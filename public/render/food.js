@@ -382,15 +382,7 @@ export function serving(kind,browning=0){
  if(prefabs.has(key))return prefabs.get(key).clone();
  const g=node();
  const color=straw.clone().lerp(gold,Math.min(n/10,1)).lerp(burnt,clamp((n-10)/12,0,1));
- if(kind==='fries'){
-  for(let j=0;j<27;j++){
-    const size=.029+roll(j*13)*.015;
-    const a=roll(j*157+51)*pi*2;
-    const f=box(g,Math.sin(a)*.136,.038+.013*Math.floor(j/3),Math.cos(a)*.166,size,size,.233+.12*roll(j*22+3),
-     mat(color.clone().multiplyScalar(.81+.3*roll(j*6)).getHex(),.34),.007);
-    f.rotation.set(.46*roll(j*17),a+pi/3,.76*j);
-  }
- }else if(kind==='rings'){
+ if(kind==='rings'){
   for(let i=0;i<10;i++){
     const a=i*2.4;
     const o=rim(g,Math.sin(a)*.142,.038+.016*i,Math.cos(a)*.157,.11,.029,mat(color.getHex(),.46),26);
@@ -407,12 +399,6 @@ export function serving(kind,browning=0){
  }else if(kind==='salad'){
    disc(g,0,.025,0,.248,.051,0xd7d7c8);
    leaf(g,7);tomato(g);
- }else{
-   const red=kind==='cola';
-   lathe(g,[[0,.11],[.02,.115],[.352,.148],[.36,.14]],red?0xaa3021:0xe4a519);
-   disc(g,0,.195,0,.142,.095,0xf9eaca);
-   disc(g,0,.364,0,.156,.032,0xf6eee5);rim(g,0,.382,0,.13,.008,0xe2d5bc);
-   disc(g,.03,.45,0,.014,.184,red?0xe93828:0x2b9867).rotation.z=-.2;
  }
  prefabs.set(key,g);return g.clone();
 }

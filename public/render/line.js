@@ -1,5 +1,6 @@
+import {fryPot} from './frypot.js';
 import * as T from 'three';
-import {mat,node,mesh,box,oval,disc,rim,cable,lathe,ingredient,tinyTexture} from './food.js';
+import {mat,node,mesh,box,oval,disc,rim,lathe,ingredient,tinyTexture} from './food.js';
 import {tex,canvasMap,batchStatic,glow} from './assets.js';
 import {roll,clamp} from '../core/catalog.js';
 import {commonGLSL} from './valley.js';
@@ -167,16 +168,12 @@ export function hotLine(scene) {
  grate(fixed,-1,.681,.855,.813,18,pan,true,-.02);
  rail(fixed,-1,.681,.893,.874,-.043,steel);
  // Oil bath with removable basket
- box(fixed,1,-.129,.68,.932,.155,.928,aluminum,.045);
- box(fixed,1,-.063,.68,.795,.05,.828,black,.032);
- box(fixed,1,-.042,.68,.758,.029,.781,mat(0x824719,.155,.33),.012);
+ box(fixed,1,-.18,.68,.932,.098,.928,aluminum,.045);
+ box(fixed,1,-.128,.68,.795,.036,.828,black,.032);
+ box(fixed,1,-.108,.68,.772,.021,.789,mat(0x824719,.155,.33),.012);
  rail(fixed,1,.68,.817,.828,-.025,shine);
- grate(fixed,1,.68,.746,.735,14,brass,false,-.031);
- grate(fixed,1,.68,.746,.735,14,brass,true,-.034);
- for(const q of [-1,1]){
-   cable(fixed,[[1+q*.096,0,1.016],[1+q*.1,.08,1.123],[1+q*.066,.116,1.252],[1+q*.039,.096,1.586]],.012,steel);
- }
- box(fixed,1,.105,1.418,.159,.081,.391,red,.027);
+ const vat=node(scene,1,-.179,.694);vat.scale.set(.555,.516,.595);
+ const pot=fryPot(vat);
  // Serving board and paper
  box(fixed,0,-.09,.738,.986,.139,1.081,wood(0xffd19a),.033);
  for(let i=0;i<7;i++)box(fixed,-.425+.14*i,-.023,.739,.002,.007,1.01,0x64361f);
@@ -207,5 +204,5 @@ export function hotLine(scene) {
  }
  box(fixed,0,-.183,1.462,6.2,.088,.291,wood(),.025);
  batchStatic(fixed,{all:true});
- return {coals,dials};
+ return {coals,dials,pot};
 }

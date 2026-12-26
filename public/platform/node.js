@@ -1,5 +1,6 @@
 import {read,write,validSave} from '../core/save.js';
-import {isView} from '../core/duel.js';
+import {roomId,intent} from '../core/coop.js';
+import {applySample,applyEvent} from '../core/sync.js';
 function credential(){
  const key=read('credential');
  if(typeof key==='string'&&/^[a-f0-9]{64}$/.test(key))return key;
@@ -51,23 +52,41 @@ export function platform(){
   history:()=>api('history'),
   async join({create,code,name},events){
    const u=new URL('./play',location.href);u.protocol=u.protocol==='https:'?'wss:':'ws:';
-   const ws=new WebSocket(u);
-   let quit=false,connected=false,reason='房间连接中断，请重新进入';
-   const timer=setTimeout(()=>{if(!connected)ws.close()},12000);
-   ws.addEventListener('open',()=>ws.send(JSON.stringify({kind:'join',create,code,token,name})));
-   ws.addEventListener('message',e=>{
-    let msg;try{msg=JSON.parse(e.data)}catch{return}
-    if(quit)return;
-    if(msg.kind==='frame'&&isView(msg.view)){
-     connected=true;clearTimeout(timer);events.frame(msg.view,msg.code);
-    }else if(msg.kind==='error'){
-     reason=msg.message;events.error(msg.message);
-    }
-   });
-   ws.addEventListener('close',()=>{clearTimeout(timer);if(!quit)events.closed(reason)});
+   const resume=roomId()+roomId()+roomId();
+   let ws,quit=false,seen=null,timer,retry,since=0,order=0,reason='房间连接中断，请重新进入';
+   const send=data=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data))};
+   function connect(){
+    ws=new WebSocket(u);
+    timer=setTimeout(()=>ws.close(),seen?2500:12000);
+    ws.addEventListener('open',()=>send({kind:'join',create:!seen&&create,code,token,name,resume,reconnect:!!seen}));
+    ws.addEventListener('message',e=>{
+     let msg;try{msg=JSON.parse(e.data)}catch{return}
+     if(quit)return;
+     if(msg.kind==='frame'||msg.kind==='sample'){
+      const latest=msg.kind==='sample'?applySample(seen,msg.data):applyEvent(seen,msg);
+      if(!latest){
+       if(msg.kind==='frame'&&msg.t==='sync'&&msg.view?.seq===seen?.seq){clearTimeout(timer);since=0}
+       else if(msg.kind==='frame'&&msg.t!=='sync')send({kind:'sync'});
+       return;
+      }
+      code=msg.code||code;seen=latest;clearTimeout(timer);since=0;events.frame(latest,code);
+     }else if(msg.kind==='error'){
+      reason=msg.message;events.error(msg.message);
+     }
+    });
+    ws.addEventListener('close',e=>{
+     clearTimeout(timer);if(quit)return;
+     if(seen&&e.code!==4000){
+      if(!since){since=Date.now();events.error('连接中断，正在恢复协作席位…')}
+      if(Date.now()-since<11200){retry=setTimeout(connect,640);return}
+     }
+     quit=true;events.closed(e.code===4000?reason:'连接已断开，请重新进入房间');
+    });
+   }
+   connect();
    return {
-     send(action){if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({kind:'act',action}))},
-     leave(){quit=true;clearTimeout(timer);ws.close()}
+     send(a){if(!quit&&seen&&!since)send({kind:'act',index:++order,action:intent(seen,a)})},
+     leave(){quit=true;clearTimeout(timer);clearTimeout(retry);send({kind:'leave'});ws.close()}
    };
   }
  };

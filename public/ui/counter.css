@@ -14,12 +14,11 @@
 .sign{font:normal 1.15rem/1 var(--display);color:#ffe7bf;letter-spacing:.025em}
 .sign i{font:normal 16px var(--ch);color:#ff9945}
 .courses{padding-left:17px;border-left:1px solid #fff1d442;font-size:.91rem;color:#ffedc9}
-.service .kclock,.versus,.register{color:#ffe4b2;display:inline-flex;align-items:center;gap:8px;font:400 1rem var(--mono)}
-.service .kclock b,.versus b{font-weight:normal}
+.service .kclock,.register{color:#ffe4b2;display:inline-flex;align-items:center;gap:8px;font:400 1rem var(--mono)}
+.service .kclock b{font-weight:normal}
 .service .btn{padding:0;min-height:34px;height:35px}
 .service .end{padding:4px 10px}
 .service .flex+.btn~.btn{margin-left:-10px}
-#versusScore{font-size:1.11rem;color:#fffcdf}
 .check,.controls{pointer-events:auto;background:#20231f;position:relative;isolation:isolate}
 .check{grid-area:receipt;padding:var(--g);box-shadow:3px 0 15px #0c0a062e}
 .stub{
@@ -113,7 +112,6 @@
 .baskets .btn.solo{width:29px;height:29px}
 .baskets .btn.solo .ic{width:16px;height:16px}
 .baskets .btn.prime{min-height:33px;margin-left:auto}
-.opponent{position:absolute;top:13px;left:13px;padding:8px 11px;background:#0f1915da;border-radius:6px;font-size:.84rem}
 .bill{grid-area:bill;background:#142b24;border-top:1px solid #ffffff33;padding:8px 12px;justify-content:space-around}
 .pile{font-size:.85rem;color:#fadaaa}
 .pile .btn{gap:3px;padding:5px}
@@ -192,7 +190,6 @@
  .service .flex+.btn~.btn{margin-left:-5px}
  .pad-labels span{font-size:11px;padding:3px 8px}
  .heat{padding:7px 0}
- .opponent{font-size:11px;padding:6px 8px;max-width:58%}
 }
 @media(max-width:690px) and (orientation:portrait), (max-aspect-ratio:3/4) and (max-width:900px){
  .counter{

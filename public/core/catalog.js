@@ -49,7 +49,7 @@ export const pantry={
   cheese:{american:'美式芝士',cheddar:'切达',swiss:'瑞士芝士',blue:'蓝纹',jack:'胡椒杰克',gouda:'高达',mozz:'莫扎里拉'},
   veg:{lettuce:'生菜',tomato:'番茄',pickle:'酸黄瓜',onion:'紫洋葱',grilled:'焦糖洋葱',pepper:'墨西哥椒',bacon:'培根',egg:'煎蛋',avocado:'牛油果',mushroom:'蘑菇',slaw:'卷心菜丝'},
   sauce:{mustard:'黄芥末',ketchup:'番茄酱',mayo:'蛋黄酱',ranch:'牧场酱',bbq:'烧烤酱',chili:'烟熏辣酱',honey:'蜂蜜芥末',garlic:'蒜香酱',houseSauce:'自制酱'},
-  side:{fries:'薯条',rings:'洋葱圈',salad:'沙拉',cola:'冰可乐',lemon:'柠檬汽水',corn:'烤玉米'}
+  side:{fries:'薯条',rings:'洋葱圈',salad:'沙拉',cola:'可乐',lemon:'柠檬汽水',orange:'橙子汽水',tea:'红茶',corn:'玉米脆棒'}
 };
 export const labels={...Object.assign({},...Object.values(pantry)),salt:'海盐',black:'黑胡椒',meat:'肉饼'};
 export const section=id=>Object.keys(pantry).find(k=>has(pantry[k],id));
@@ -70,8 +70,8 @@ export const weatherTable=names([
   ['rain','阵雨',12,1.35,.72,.76],['heat','热浪',37,.53,1.57,.9],['frost','霜冻',-2,.24,.85,.92]
 ].map(([id,name,temp,growth,water,demand])=>({id,name,temp,growth,water,demand})));
 export const rations=names([
-  ['pasture','鲜草放牧',.78,0,1.5,'风味鲜明，消耗牧草'],
-  ['hay','优质干草',.94,1,1,'日常维持，缓解牧场压力'],
+  ['pasture','割草饲喂',.78,0,1.5,'割取本栏鲜草，风味鲜明'],
+  ['hay','优质干草',.94,1,1,'不消耗鲜草，适合轮休草场'],
   ['mix','草谷混饲',1.12,2,.6,'平衡增重和油花'],
   ['grain','谷物育肥',1.2,3,.2,'油花潜力高，突然换料会增加压力']
 ].map(([id,name,growth,units,grass,info])=>({id,name,growth,units,grass,info})));

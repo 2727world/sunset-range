@@ -12,7 +12,7 @@ export function home(save,prefs,account) {
    </div>
    <div class="choices">
     ${b('start','<span>'+start+'</span>'+ico('ArrowRight',23),'','cta new')}
-    ${b('duel','双人对决','Swords','cta two')}
+    ${b('coop','多人协作','Users','cta two')}
    </div>
    <div class="subnav">${b('guide','经营手册','BookOpen','clear')}<em></em>${b('settings','游戏设置','Settings2','clear')}</div>
   </div>
@@ -41,11 +41,20 @@ const guides={
  start:()=>`
   <h3>天亮巡栏，日落开店</h3>
   <p>你接手了一座有四头牛的牧场，以及公路边的老餐厅。餐厅傍晚五点开门，晚上十一点停止接新客。第一天冷库已经备好两款肉馅。</p>
-  ${row('01　围场照料','靠近围栏按 E，选日粮、喂水。可以整群照料，也可以单独刷毛、散步。','','Wheat')}
+  ${row('01　围场照料','打开围场，先巡栏。带牛去草场吃草、溪边饮水，回到木门清点。留栏的牛需要补饲补水。','','Wheat')}
+  ${row('多人协作','发房间码给伙伴，选分工，2 至 4 人全部准备后出发。共享牧场、库存和收入，个人存档单独保留。点伙伴图标即可打招呼、换岗或离开。房主决定开店、换桌和换日。','','Users')}
   ${row('02　肉馅配方','在绞肉台选择批次和六个部位的比例，调整绞盘。绞肉只能保存两天。','','Beef')}
   ${row('03　准备营业','打开餐厅，选择主推肉馅和价格，按「开门营业」直接到傍晚。想先练手可以试煎。','','Store')}
   ${row('04　交付与结算','按小票选食材，自己掌握火候。复盘客人的评价，打烊后查账，安排第二天。','','Receipt')}
   ${tip('手头紧时，去油泵装车，驶向公路交叉口再循箭头送货。进入收货圈后制动停车。','Truck')}`,
+ trail:()=>`
+  <h3>牵牛放牧</h3>
+  <p>在围场巡检后点「牵牛放牧」。每头牛都有名字，记得留意幼犊。未满三个月、身体虚弱和当天刚就诊的牛留栏休息。</p>
+  ${row('1　选一块草场','点西坡苜蓿或东坡牧草，也可以直接点地面。东坡吃得快，西坡更添风味。停在草地上，等牛低头吃饱。点牛身或名字让它留下，再点让它跟上。草不够可分批换场，吹短哨把留下的牛一起叫回来。','','Leaf')}
+  ${row('2　溪边饮水','把牛带到浅滩，等「饮足」数追上总数。水少时进食慢，热天也可先去喝水。','','Droplets')}
+  ${row('3　收拢牛群','按住 Shift 跑得太快，小牛可能掉队。短哨召回自己带的牛，停队让它们原地等候。协作时点「集群」接手全群，点「分队」重新分给在场的伙伴。','','Volume2')}
+  ${row('4　木门归栏','把牛带回木门，等入栏数齐了再清点。全群吃饱喝足，信任和心情都会改善。提前收队会少拿奖励，当天不能重来。','','Fence')}
+  ${tip('方向键或摇杆带队。1 / 2 选草场，3 去溪边，4 回木门，空格吹哨，Q 停队，E 清点，V 切换全景或跟随。','Joystick')}`,
  ranch:()=>`
   <h3>牛肉风味从围场开始</h3>
   <p>每头牛都有自己的血统、月龄、油花潜力和健康记录。小牛需要时间长大。母牛怀孕会占用一个空栏，开局的黑莓即将产犊。</p>
@@ -61,6 +70,8 @@ const guides={
   ${row('铁板与炭烤','点烤位或按 1 / 2 / 3 切换。左右铁板共用火力，炭烤独立。旋钮有余热，关火不会立即降温。')}
   ${row('直接操铲','在全景中按住肉饼压煎，向上划翻面，拖到空烤位换炉或拖到装配盘上。Shift ＋ 1 / 2 / 3 也能移到空烤位。炭烤纹会留在接触过烤网的那一面。')}
   ${row('观察与测量','观察边缘、蒸汽和焦色，听油脂声。翻面才能看到贴锅那面。使用探针读取中心温度，温度计只短时显示读数。')}
+  ${row('炸炉','先看小票上的切法和盐量。选好油温再装篮，按空格或上下拖动下锅和提篮，左右抖散。观察气泡和颜色，提起沥油后还可复炸。调味后装盒。')}
+  ${row('饮料机','选杯型、口味和冰量。空杯可以左右滑动换口味。按住手柄或空格出饮，松开停流。等泡沫消退，按住「慢速补杯」或 Shift ＋ 空格补到红线，再封杯装盘。换工位不会停止铁板和油锅加热。')}
   ${row('配料与交付','下肉后可以同时摆盘或做配餐。把肉移到面包上，按小票加菜、挤酱、盖面包再出餐。撤回一层可把肉移回空烤位。')}
   ${tip('模拟绞肉以中心达到 71.1 °C 为最低食安条件。游戏没有自动翻面、熟度条和出锅提醒。试煎也会消耗原料。试吃后可以转动切开的肉饼。出餐后点「看切面」可逐块回看。','Thermometer')}
   ${title('肉饼工艺')}${Object.values(styles).map(v=>row(v.name+' · '+v.g+' g',v.info)).join('')}`,
@@ -68,11 +79,11 @@ const guides={
   ${title('牧场')}
   ${[['步行 / 转向','W A S D · 拖动画面'],['奔跑 / 驾车制动','Shift / 空格'],['交互 / 上下车','E'],['第一 / 第三人称','V'],['地图 / 手册','M / H'],['退出面板 / 暂停','Esc']].map(([a,k])=>kv(a,k)).join('')}
   ${title('厨房')}
-  ${[['切换烤位','1 · 2 · 3'],['下肉 / 翻面','F'],['压肉 / 加盖','P / L'],['探针 / 装盘','T / R'],['加盐 / 黑胡椒','S / B'],['检查当前烤位 / 汉堡','Q / V'],['撤回一层 / 盖面包','Z / C'],['交付','Enter']].map(([a,k])=>kv(a,k)).join('')}
-  ${tip('手机可直接点击操作，左侧摇杆移动，右侧拖动视角。双人对决不中途暂停，切换页面会继续计时。','Joystick')}`
+  ${[['切换烤位','1 · 2 · 3'],['下肉 / 翻面','F'],['压肉 / 加盖','P / L'],['探针 / 装盘','T / R'],['加盐 / 黑胡椒','S / B'],['检查当前烤位 / 汉堡','Q / V'],['撤回一层 / 盖面包','Z / C'],['交付','Enter'],['炸篮升降 / 按住出饮','空格'],['慢速补杯','Shift ＋ 空格'],['伙伴与分工','G']].map(([a,k])=>kv(a,k)).join('')}
+  ${tip('手机可直接点击操作，左侧摇杆移动，右侧拖动视角。多人协作中菜单不会暂停游戏，切换页面后也会继续计时。','Joystick')}`
 };
 export function guide(key='start'){
- return dialog('经营手册','RANGE HANDBOOK',tabs({start:'第一天',ranch:'养牛与供应',grill:'煎烤与装盘',keys:'操作'},key,'manual')+'<div class="prose">'+guides[key]()+'</div>',{cls:'medium',icon:'BookOpen',foot:b('back','合上手册','Check','prime full')});
+ return dialog('经营手册','RANGE HANDBOOK',tabs({start:'第一天',trail:'放牧',ranch:'养牛',grill:'厨房',keys:'操作'},key,'manual')+'<div class="prose">'+guides[key]()+'</div>',{cls:'medium',icon:'BookOpen',foot:b('back','合上手册','Check','prime full')});
 }
 export function accountBox(platform,save,status){
  const a=platform.info;
@@ -88,7 +99,7 @@ export function accountBox(platform,save,status){
   row(name,net?peer:a.error?'连接不可用':'正在连接…',!net?b('retry','重连','RefreshCcw'):local?'':linked?b('logout','退出','LogOut'):b('login','登录','LogIn','prime'),'UserRound')+
   title('此浏览器')+row(record,status||'自动保留最近一次经营进度',b('export','导出','Download','',!save),'HardDrive')+
   '<div class="bar">'+b('import','从文件恢复','Upload')+b('restart','新建牧场','RotateCcw','danger',!save)+'</div>'+
-  title(label)+tip(local?'同一浏览器使用独立存档密钥。清除站点数据前，请导出备份。':linked?'登录后可以手动上传或恢复云端的经营进度。':'游客可以联机对战，进度仅保留在此浏览器。登录 VibeHub 可使用云存档。','Cloud')+
+  title(label)+tip(local?'同一浏览器使用独立存档密钥。清除站点数据前，请导出备份。':linked?'登录后可以手动上传或恢复云端的经营进度。':'游客可以联机协作，进度仅保留在此浏览器。登录 VibeHub 可使用云存档。','Cloud')+
   '<div class="bar">'+b('sendSave','上传进度','Upload','',!save||!linked)+b('loadSave','读取'+label,'Download','',!linked)+'</div>'+
   '<input id="saveFile" type="file" accept=".json,application/json" hidden>',{cls:'medium'});
 }

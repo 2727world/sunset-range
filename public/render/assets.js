@@ -4,8 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {breeds,clamp,roll} from '../core/catalog.js';
 
 const models={},images={},clones=new Map();
-// A duel loads only the procedural kitchen. Defer GLB and meshopt until
-// a scene with the ranch, animal rigs or the truck is actually requested.
+// Defer GLB and meshopt until the player actually enters the 3D world.
 let loader;
 function modelLoader(){
  return loader??=Promise.all([
@@ -131,7 +130,7 @@ export function loadModel(key) {
 }
 export async function loadWorld(progress) {
  const assets=['ranch','diner','cattle','truck','rancher'];let count=0;
- // Stream the foreground alongside the models, never for kitchen-only duels.
+ // Stream the foreground alongside the models.
  for(const key of ['grass_ground','dirt','dirt_n','gravel_road'])tex(key);
  await Promise.all(assets.map(async k=>{await loadModel(k);progress?.(++count/5)}));
  return Object.fromEntries(await Promise.all(assets.map(async k=>[k,await models[k]])));

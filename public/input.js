@@ -1,6 +1,7 @@
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide'};
+const trailCodes={Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
 const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFire',KeyP:'press',KeyL:'lid',KeyT:'probe',KeyR:'lift',
  KeyS:'season/salt',KeyB:'season/black',KeyQ:'inspect',KeyV:'burger',KeyZ:'undo',KeyC:'close',Enter:'deliver',KeyH:'guide'};
 const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
@@ -15,6 +16,7 @@ export function bindInput(app){
  function clearGrip(){
   if(drag?.timer)clearTimeout(drag.timer);
   if(app.stage?.bench)app.stage.bench.grip=null;
+  if(app.stage?.side)app.stage.side.drag=null;
   drag=null;
  }
  function onMeat(grip){
@@ -29,6 +31,30 @@ export function bindInput(app){
  }
  function active(){return app.mode==='play'&&!app.overlay||app.mode==='net'&&!app.overlay}
  const wake=()=>app.audio.unlock();
+ let pour=null;
+ const pull=(id,light=false)=>{
+   const cup=app.game?.k?.cup;
+   if(pour||!cup||cup.running||!active()||app.scene!=='counter'||app.station.bay!=='drink')return;
+   pour={id,serial:cup.serial};
+   app.do({op:'pour',value:true,light,serial:cup.serial});
+ };
+ app.releasePour=()=>{
+   if(!pour)return;
+   const {serial}=pour;pour=null;
+   const c=app.game?.k?.cup;
+   if(!app.game?.review&&c?.serial===serial&&(app.net||c.running))app.do({op:'pour',value:false,serial});
+ };
+ // Capture on the stable game root: a teammate may change the order panel
+ // (and replace its buttons) while the player is still holding the lever.
+ document.addEventListener('pointerdown',e=>{
+   const btn=e.target.closest('[data-c="pourHandle"],[data-c="topUp"]');
+   if(!active()||e.button!==0||!btn||btn.disabled)return;
+   e.preventDefault();root.setPointerCapture(e.pointerId);pull(e.pointerId,btn.dataset.c==='topUp');
+ });
+ for(const type of ['pointerup','pointercancel','lostpointercapture']){
+   document.addEventListener(type,e=>{if(pour?.id===e.pointerId)app.releasePour()});
+ }
+
  document.addEventListener('pointerdown',wake,{passive:true});
  document.addEventListener('click',e=>{
   const target=e.target.closest('[data-c]');
@@ -49,9 +75,9 @@ export function bindInput(app){
    if(app.overlay)dispatch('back');
    else if(app.scene==='slice')dispatch('closeSlice');
    else if(app.scene==='brush')dispatch('stopBrush');
+   else if(app.scene==='counter'&&app.station.bay)dispatch('bay/grill');
    else if(app.scene==='counter'&&app.station.inspect>=0)dispatch('backZoom');
-   else if(app.mode==='net'&&['judged','counter'].includes(app.scene))dispatch('end');
-   else if(app.mode==='net')dispatch('leave');
+   else if(app.mode==='net')dispatch(app.net?.phase==='playing'?'team':'leave');
    else if(app.mode==='play'&&app.scene!=='report')dispatch('pause');
    return;
   }
@@ -64,24 +90,38 @@ export function bindInput(app){
    return;
   }
   if(e.code==='Enter'&&e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))return;
+  if(app.scene==='counter'&&app.station.bay){
+   if(e.code==='KeyH'||e.code==='KeyG'&&app.net){
+     e.preventDefault();
+     if(!e.repeat)dispatch(e.code==='KeyH'?'guide':'team');
+     return;
+   }
+   if(['Space','Enter'].includes(e.code)&&!(e.code==='Enter'&&e.target.tagName==='BUTTON')){
+     e.preventDefault();
+     if(e.repeat)return;
+     if(app.station.bay==='drink')pull(e.code,e.shiftKey);
+     else if(app.game.k.fryer)dispatch(app.game.k.fryer.down?'raise':'lower');
+   }
+   return;
+  }
   app.keys.add(e.code);
   if(e.repeat)return;
   let cmd;
   if(app.scene==='field')cmd=fieldKeys[e.code];
+  if(app.scene==='pasture')cmd=trailCodes[e.code];
   if(app.scene==='counter'&&e.shiftKey&&/^Digit[123]$/.test(e.code)){
    e.preventDefault();transfer(app.station.i,Number(e.code.at(-1))-1);return;
   }
   if(app.scene==='counter')cmd=kitchenKeys[e.code];
-  if(app.mode==='net'&&cmd==='guide')cmd=null;
+  if(app.net&&e.code==='KeyG')cmd='team';
   if(e.code==='Enter'){
-    if(app.scene==='guest')cmd=app.s.review?'next':'accept';
-    if(app.scene==='report')cmd='morning';
-    if(app.scene==='judged'&&!app.net.players[app.net.seat].done)cmd='next';
+    if(app.scene==='guest'&&!app.net?.seat)cmd=app.game.review?'next':'accept';
+    if(app.scene==='report'&&!app.net?.seat)cmd='morning';
   }
   if(cmd||['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space'].includes(e.code))e.preventDefault();
   if(cmd)dispatch(cmd);
  });
- document.addEventListener('keyup',e=>app.keys.delete(e.code));
+ document.addEventListener('keyup',e=>{app.keys.delete(e.code);if(pour?.id===e.code)app.releasePour()});
  // Do not let a fast spatula swipe turn into a browser fling. A fling can
  // swallow the next tap on the plating controls. Pointer events drive the game.
  canvas.addEventListener('touchstart',e=>{
@@ -91,6 +131,21 @@ export function bindInput(app){
   if(!active()||drag||e.button!==0)return;
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,move:0};
+  if(app.scene==='counter'&&app.station.bay){
+   const side=app.stage.side,c=app.game.k.cup,f=app.game.k.fryer;
+   const hit=side?.hit(...at(e));
+   drag.bay=app.station.bay;drag.hit=hit;
+   drag.ticket=app.game.ticket?.id;
+   if(drag.bay==='fry'){
+    drag.serial=f?.serial;drag.down=f?.down;return;
+   }
+   drag.serial=c?.serial;
+   if(c?.type===hit&&hit){
+    if(!c.running&&!c.liquid&&side.touchCup(...at(e)))drag.slide=true;
+    else{drag.handle=true;pull(e.pointerId,e.shiftKey)}
+   }
+   return;
+  }
   if(app.scene==='counter'&&app.station.inspect<0){
    const slot=app.stage.bench.hit(...at(e)),p=app.game.k.pans[slot];
    if(!p)return;
@@ -110,6 +165,15 @@ export function bindInput(app){
   if(!active()||!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.x=e.clientX;drag.y=e.clientY;drag.move+=Math.abs(dx)+Math.abs(dy);
+  if(drag.bay){
+   const side=app.stage?.side;
+   if(!side||!drag.hit||app.scene!=='counter'||drag.bay!==app.station.bay||drag.ticket!==app.game.ticket?.id)return;
+   if(drag.bay==='fry'&&drag.hit==='basket'){
+    const range=Math.max(46,canvas.clientHeight*.149);
+    side.drag={serial:drag.serial,x:clamp((drag.x-drag.x0)/range,-1,1),y:clamp((drag.y-drag.y0)/range,-1,1)};
+   }else if(drag.slide)side.drag={serial:drag.serial,slide:side.slide(...at(e))};
+   return;
+  }
   const sens=app.prefs.sensitivity*(e.pointerType==='touch'?1.42:1);
   if(app.scene==='slice')app.stage.board.drag(dx*sens,dy*sens);
   else if(app.scene==='field')app.world.look(dx*sens,dy*sens);
@@ -125,6 +189,28 @@ export function bindInput(app){
  canvas.addEventListener('pointerup',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const grip=drag,click=grip.move<9;clearGrip();
+  if(grip.handle)return;
+  if(grip.bay){
+   if(!active()||grip.bay!==app.station.bay||app.scene!=='counter'||!grip.hit)return;
+   if(grip.ticket!==app.game.ticket?.id)return;
+   const f=app.game.k.fryer,c=app.game.k.cup;
+   if(grip.bay==='drink'&&grip.serial===c?.serial){
+    if(grip.slide&&!click){
+     const id=app.stage.side.flavourAt(...at(e));
+     if(c&&id!==c.type)dispatch('flavour/'+id);
+    }else if(click&&grip.hit!==c?.type)dispatch('flavour/'+grip.hit);
+   }
+   if(grip.bay==='fry'&&grip.serial===f?.serial){
+    if(grip.hit!=='basket'){if(click)dispatch(grip.hit);return}
+    if(!f){if(click)dispatch('loadFry');return}
+    if(f.down!==grip.down)return;
+    const dy=e.clientY-grip.y0,dx=e.clientX-grip.x0;
+    if(click)dispatch(f.down?'raise':'lower');
+    else if(Math.abs(dy)>22&&Math.abs(dy)>Math.abs(dx))dispatch(dy>0?'lower':'raise');
+    else if(Math.abs(dx)>23||grip.move>48)dispatch('shake');
+   }
+   return;
+  }
   if(grip.pressed)return;
   if(!click&&onMeat(grip)){
    const i=grip.slot,to=app.stage.bench.hit(...at(e));
@@ -142,6 +228,11 @@ export function bindInput(app){
   if(app.scene==='counter'){
    const slot=app.stage.bench.hit(nx,ny),now=performance.now();
    benchClick(app,slot,slot===prevSlot&&now-prevHit<310);prevHit=now;prevSlot=slot;
+  }else if(app.scene==='pasture'){
+   const tag=app.stage.meadow?.pickCow(nx,ny);
+   if(tag)return dispatch('stayCow/'+tag);
+   const point=app.stage.meadow?.point(nx,ny);
+   if(point){app.holding=false;app.do({op:'lead',...point})}
   }else if(app.scene==='field'){
    const near=app.world.near();
    if(near&&Math.hypot(nx,ny)<.21)dispatch('interact');
@@ -167,14 +258,14 @@ export function bindInput(app){
   if(stick&&stick.id===e.pointerId){stick=null;app.resetKeys()}
  });
  window.addEventListener('resize',()=>{app.setPrefs();app.stage?.resize();app.redrawStage=true});
- window.addEventListener('blur',()=>{app.resetKeys();clearGrip();stick=null;});
+ window.addEventListener('blur',()=>{app.releasePour();app.resetKeys();clearGrip();stick=null;});
  document.addEventListener('visibilitychange',()=>{
-  app.time=performance.now();app.audio.muteAmbience();app.resetKeys();clearGrip();
+  app.releasePour();app.time=performance.now();app.audio.muteAmbience();app.resetKeys();clearGrip();
   if(document.hidden&&app.mode==='play'){
    app.store(true);
    if(!app.overlay&&!['report','guest','slice'].includes(app.scene))app.open('pause');
   }
  });
- window.addEventListener('pagehide',()=>{app.store();app.disconnect()});
+ window.addEventListener('pagehide',()=>{app.releasePour();app.store();app.disconnect()});
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();app.store();app.problem(new Error('WebGL context lost'))});
 }

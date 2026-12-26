@@ -1,0 +1,79 @@
+import {view,isView} from './coop.js';
+import {scalarTree} from './save.js';
+
+// Reliable events advance revision. Each disposable sample is self-contained
+// relative to its revision and can be applied without earlier samples.
+const motionKeys=['minute','hunger','fatigue'];
+const panKeys=['seconds','contact','brown','skin','marks','core','peak','oil','melt','smoke','water'];
+const cowKeys=['food','water','calm','fed','feed'];
+const oxKeys=['x','z','speed','angle','graze','sip','walk','waiting','missed','munch','drinking','ate','drank','field','plot'];
+const riderKeys=['x','z','tx','tz','speed','angle','pace','rest'];
+const access=(o,keys)=>o?keys.map(k=>o[k]??null):null;
+function merge(o,keys,values){
+ if(!o||!values||!Array.isArray(values)||values.length!==keys.length)throw Error('incomplete snapshot');
+ const copy={...o};
+ keys.forEach((k,i)=>{copy[k]=values[i]});
+ return copy;
+}
+const zip=(list,keys,vals)=>list.map((v,i)=>v?merge(v,keys,vals[i]):null);
+export function sample(m){
+ const {seq,revision,game:s,tap}=m;
+ const msg={seq,revision,countdown:m.countdown,tap};
+ if(!s)return msg;
+ msg.time=access(s,motionKeys);
+ const k=s.k,p=s.outing;
+ if(k){
+  msg.cook={time:k.time,grease:k.grease,plates:k.plates,oil:k.oil,fryer:k.fryer,cup:k.cup,toast:k.toast,probe:k.probe??null};
+  msg.hobs=k.pans.map(v=>access(v,panKeys));
+  msg.plate=k.stack.map(v=>v.type==='meat'?access(v,panKeys):null);
+ }else if(p){
+  msg.trip={trail:m.players.map(p=>p?.work.trail??null),time:p.time,used:p.used,fed:s.today.fed,grass:s.grass,herd:p.herd.map(v=>access(v,oxKeys)),
+   farm:s.herd.map(c=>access(c,cowKeys)),riders:p.riders.map(v=>access(v,riderKeys))};
+ }else if(s.state==='ranch')msg.poses=m.players.map(p=>p?.pose??null);
+ return msg;
+}
+export function applySample(prev,msg){
+ try{
+  if(!prev||!msg||msg.seq<=prev.seq||prev.revision!==msg.revision||!scalarTree(msg))return;
+  const v={...prev,seq:msg.seq,countdown:msg.countdown,tap:msg.tap};
+  if(v.game){
+   const s=v.game=merge(v.game,motionKeys,msg.time);
+   const k=s.k,p=s.outing,d=msg.trip;
+   if(k){
+    const {time,grease,plates,oil,fryer,cup,toast,probe}=msg.cook;
+    s.k={...k,time,grease,plates,oil,fryer,cup,toast,probe,
+     pans:zip(k.pans,panKeys,msg.hobs),
+     stack:k.stack.map((v,i)=>v.type==='meat'?merge(v,panKeys,msg.plate[i]):v)};
+   }else if(p){
+    v.players=v.players.map((q,i)=>q?{...q,work:{...q.work,trail:d.trail[i]}}:null);
+    s.grass=d.grass;s.today={...s.today,fed:d.fed};
+    s.herd=zip(s.herd,cowKeys,d.farm);
+    s.outing={...p,time:d.time,used:d.used,herd:zip(p.herd,oxKeys,d.herd),riders:zip(p.riders,riderKeys,d.riders)};
+   }else if(s.state==='ranch')v.players=v.players.map((p,i)=>p?{...p,pose:msg.poses[i]}:null);
+  }
+  if(isView(v))return v;
+ }catch{}
+}
+// Station changes normally need just the new kitchen and ingredient counts.
+// A gap or a changed order requires a full reliable sync from the authority.
+export function event(m,i,lastRevision){
+ const v=view(m,i),s=m.game;
+ if(lastRevision!==m.revision-1||m.barrier===m.revision||!s?.ticket||s.review)return {t:'sync',view:v};
+ const {seq,revision,players,call,tap}=v;
+ return {t:'station',seq,revision,players,call,tap,day:s.day,ticket:s.ticket.id,
+  changed:{k:s.k,stock:s.stock,lots:s.lots,minute:s.minute,hunger:s.hunger,fatigue:s.fatigue}};
+}
+export function applyEvent(prev,msg){
+ try{
+  if(msg?.t==='sync'){
+   const v=msg.view;
+   if((!prev||v.seq>prev.seq&&prev.seat===v.seat)&&isView(v))return v;
+  }else if(msg?.t==='station'&&prev&&msg.revision===prev.revision+1&&msg.seq>prev.seq&&
+   prev.game?.day===msg.day&&prev.game?.ticket?.id===msg.ticket&&Number.isInteger(msg.ticket)){
+   const {seq,revision,players,call,tap}=msg;
+   const {k,stock,lots,minute,hunger,fatigue}=msg.changed;
+   const v={...prev,seq,revision,players,call,tap,game:{...prev.game,k,stock,lots,minute,hunger,fatigue}};
+   if(isView(v))return v;
+  }
+ }catch{}
+}

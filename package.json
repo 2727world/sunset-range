@@ -1,6 +1,6 @@
 {
   "name": "sunset-range",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "暮野牧场 · Sunset Range — 牧场与夜间汉堡店模拟",
   "private": true,
   "type": "module",
@@ -15,6 +15,7 @@
     "dev": "node --watch server/index.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "test:browser": "node test/browser.js",
+    "test:crew": "node test/crew.js",
     "db:inspect": "node server/inspect.js",
     "build:all": "npm run build && npm run build:local",
     "prestart": "npm run build:local",

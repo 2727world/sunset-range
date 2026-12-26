@@ -1,3 +1,5 @@
+import {Pasture} from './pasture.js';
+import {SideBench} from './sidebench.js';
 import {SampleBoard} from './slice.js';
 import {ServiceCounter} from './pass.js';
 import {Range,newRenderer,environment} from './world.js';
@@ -71,10 +73,13 @@ export class Stage{
   }else if(served){
     const portrait=this.aspect<=1;
     const bias=Math.atan(.435*this.aspect*.319);
-    cam.position.set(.025,portrait?1.496:1.413,portrait?-2.72:-2.052);
-    cam.rotation.set(portrait?-.212:.003,Math.PI-(portrait?0:bias),0,'YXZ');
+    const extra=served.sides.length;
+    const distance=portrait?Math.max(1.474,(extra?1.046:.77)/this.aspect):
+     extra?Math.max(.944,1.65/this.aspect):.804;
+    cam.position.set(.025,portrait?1.496:1.421,-1.248-distance);
+    cam.rotation.set(portrait?-.14-.106/distance:.003,Math.PI-(portrait?0:bias),0,'YXZ');
     cam.updateMatrixWorld();w.player.root.visible=false;
-    focus=portrait?1.75:1.025;
+    focus=distance+.19;
     w.renderer.toneMappingExposure=1.01;
     w.lights.hidden[2].intensity*=.34;
     const g=w.guests[0];
@@ -95,6 +100,15 @@ export class Stage{
   }
   this.film.render(w.scene,cam,{focus,bloom:.164,off:this.prefs.quality!=='high'});
  }
+ pasture(s,dt,seat,close){
+  this.meadow??=new Pasture(this.world.assets,this.env);
+  if(this.lastTarget!=='pasture')this.meadow.ready=false;
+  this.lastTarget='pasture';
+  const m=this.meadow;
+  m.step(s,dt,this.aspect,seat,close,this.prefs.motion);
+  this.renderer.toneMappingExposure=.98;
+  this.film.render(m.scene,m.camera,{bloom:.116,off:this.prefs.quality!=='high'});
+ }
  showCut(patty){
   this.board??=new SampleBoard(this.env);
   this.board.place(patty,this.prefs.motion);
@@ -106,6 +120,13 @@ export class Stage{
   this.film.render(this.board.scene,this.board.camera,{focus,bloom:.09,strength:.74,off:this.prefs.quality!=='high'});
  }
  cook(s,dt,u){
+  if(u.bay){
+   this.side??=new SideBench(this.env);
+   this.lastTarget=u.bay;this.renderer.toneMappingExposure=.995;
+   this.side.step(s.k,u,dt,this.aspect,this.prefs.motion);
+   this.film.render(this.side.scene,this.side.camera,{bloom:.086,off:this.prefs.quality!=='high'});
+   return;
+  }
   const bench=this.bench;
   if(this.lastTarget!=='kitchen'){bench.camReady=false;this.lastTarget='kitchen'}
   this.renderer.toneMappingExposure=1;

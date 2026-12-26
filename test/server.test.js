@@ -9,6 +9,9 @@ import {join} from 'node:path';
 import {startServer} from '../server/index.js';
 import {createSave,action} from '../public/core/life.js';
 import {readSave,validSave} from '../public/core/save.js';
+import {intent,roomId} from '../public/core/coop.js';
+import {applyEvent,applySample} from '../public/core/sync.js';
+import {openDatabase} from '../server/database.js';
 import {cook} from './recipe.js';
 const identity=()=>randomBytes(32).toString('base64url');
 const auth=token=>({Authorization:'Bearer '+token,'Content-Type':'application/json'});
@@ -62,32 +65,89 @@ function listener(app,token=identity()){
    }
   }};
 }
-test('Two real WS clients get one decision, matching clocks and a durable result',async t=>{
+function participant(app,token,resume=roomId()+roomId()+roomId()){
+ const c=listener(app,token);let v,order=0;
+ return {...c,resume,
+  get v(){return v},
+  async join(name,code,reconnect=false){
+   await once(c.socket,'open');
+   c.send({kind:'join',token:c.token,name,code,create:!code,reconnect,resume});
+   const msg=await c.next();v=applyEvent(null,msg);assert(v,msg.message);return msg.code;
+  },
+  perform(a,index=++order){c.send({kind:'act',index,action:intent(v,a)})},
+  async until(fn){
+   await c.next(msg=>{
+    const next=msg.kind==='sample'?applySample(v,msg.data):applyEvent(v,msg);
+    if(next)v=next;
+    return !!fn(v,msg);
+   });
+   return v;
+  }
+ };
+}
+test('Four WebSockets share one farm, resume a dropped seat, and store a single daily receipt',async t=>{
  const app=await startServer({file:':memory:',port:0});
  t.after(()=>app.close());
- const a=listener(app),b=listener(app);
- await Promise.all([a,b].map(c=>once(c.socket,'open')));
- a.send({kind:'join',token:a.token,name:'左',create:true});
- const {code}=await a.next();
+ const a=participant(app),code=await a.join('主厨');
  assert.equal(code.length,6);
- b.send({kind:'join',token:b.token,name:'右',code});
- assert.equal((await b.next()).view.seat,1);
- for(const c of [a,b])c.send({kind:'act',action:{op:'ready',value:true}});
- const pair=await Promise.all([a,b].map(c=>c.next(m=>m.view?.phase==='playing')));
- assert.deepEqual(pair[0].view.game.ticket,pair[1].view.game.ticket);
- a.send({kind:'act',action:{op:'score',value:777}});
- assert.equal((await a.next(m=>m.kind==='error')).kind,'error');
- b.send({kind:'act',action:{op:'add',id:'sesame'}});
- const frame=await a.next(m=>m.view?.players[1]?.layers>0);
- assert.equal(frame.view.game.k.stack.length,0);
- b.socket.close();
- const result=await a.next(m=>m.view?.phase==='finished');
- assert.equal(result.view.result.winner,0);
- let history=[];
- for(let i=0;i<12&&!history.length;i++){
-  history=await (await fetch(app.url+'/api/history',{headers:auth(a.token)})).json();
-  if(!history.length)await new Promise(r=>setTimeout(r,80));
+ const b=participant(app);await b.join('炸炉',code);
+ let c=participant(app);await c.join('饮料',code);
+ const d=participant(app);await d.join('装配',code);
+ const full=participant(app);await assert.rejects(full.join('多余',code),/房间已满/);
+ const clients=[a,b,c,d];
+ for(const client of clients)client.perform({op:'ready',value:true});
+ const start=await Promise.all(clients.map(c=>c.until(v=>v.phase==='playing')));
+ assert.deepEqual(start.map(v=>v.seat),[0,1,2,3]);
+ assert.equal(start[1].game.state,'ranch');
+ b.perform({op:'cow',tag:101,task:'check'});
+ await a.until(v=>v.game.herd[0].checked);
+ a.perform({op:'open'});
+ await Promise.all(clients.map(c=>c.until(v=>v.game.k)));
+ const {style,lot}=a.v.game.ticket;
+ b.perform({op:'side',id:'fries'});c.perform({op:'side',id:'cola'});d.perform({op:'add',id:'sesame'});
+ a.perform({op:'drop',i:1,style,lot});
+ await Promise.all(clients.map(c=>c.until(v=>{
+  const k=v.game.k;return k.stack.length===1&&k.pans[1]&&k.cup&&k.fryer;
+ })));
+ b.perform({op:'lower'});c.perform({op:'pour',value:true});
+ await a.until(v=>v.game.k.cup.liquid>.012&&v.game.k.fryer.seconds>0);
+ c.socket.terminate();await once(c.socket,'close');
+ const impostor=participant(app,c.token);await assert.rejects(impostor.join('假冒',code,true),/另一台设备/);
+ c=clients[2]=participant(app,c.token,c.resume);await c.join('饮料',code,true);
+ assert.equal(c.v.seat,2);assert(!c.v.game.k.cup.running);
+ const earlier=a.v.game.k.time;
+ a.perform({op:'flip',i:1},51);a.perform({op:'flip',i:1},51);
+ await c.until(v=>v.game.k.pans[1].flips===1&&v.game.k.time>earlier);
+ assert.equal(c.v.game.stock.fries,7);
+ c.perform({op:'score',value:777});
+ assert.equal((await c.next(m=>m.kind==='error')).kind,'error');
+ a.perform({op:'end'},52);
+ await Promise.all(clients.map(c=>c.until(v=>v.game?.state==='report')));
+ for(const c of clients)assert.deepEqual(c.v.result,a.v.result);
+ const history=async token=>(await fetch(app.url+'/api/history',{headers:auth(token)})).json();
+ let log=[];
+ for(let i=0;i<15&&!log.length;i++){
+  log=await history(a.token);
+  if(!log.length)await new Promise(r=>setTimeout(r,75));
  }
- assert.equal(history.length,1);assert.equal(history[0].outcome,'获胜');
- a.socket.close();
+ assert.equal(log.length,1);assert.equal(log[0].crew,4);assert.equal(log[0].day,1);assert.equal(log[0].orders,1);
+ for(const q of clients){
+  assert.deepEqual(await history(q.token),log);
+  const save=await (await fetch(app.url+'/api/save',{headers:auth(q.token)})).json();
+  assert.equal(save.revision,0);
+ }
+ assert.deepEqual(await history(identity()),[]);
+ d.send({kind:'leave'});await a.until(v=>!v.players[3]);
+ a.perform({op:'morning'},53);await b.until(v=>v.game.state==='ranch'&&v.game.day===2);
+ assert.equal((await history(a.token)).length,1);
+ const leaving=once(b.socket,'close');a.send({kind:'leave'});await leaving;
+ assert.equal((await b.next(m=>m.kind==='error')).message,'房主已解散牧场，个人存档未受影响');
+});
+test('daily receipt is idempotent across duplicate writes and only associated players can read it',async t=>{
+ const db=await openDatabase({file:':memory:'});t.after(()=>db.close());
+ const ids=[identity(),null,identity(),null],key=identity(),r={day:8,orders:5,good:4,score:87,income:136,balance:78,seconds:214.6,members:[{},{}]};
+ assert.equal(await db.record(key,ids,r),true);
+ assert.equal(await db.record(key,ids,r),false);
+ assert.equal((await db.results(ids[2]))[0].income,136);assert.equal((await db.results(ids[0])).length,1);
+ assert.deepEqual(await db.results(identity()),[]);assert((await db.stats()).teamDays>=1);
 });

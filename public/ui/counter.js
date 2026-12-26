@@ -1,6 +1,9 @@
+import {teamStrip,teamButton} from './session.js';
 import {breeds,styles,people,traits,pantry,labels,section,clock,sum} from '../core/catalog.js';
 import {displayProbe} from '../core/fire.js';
 import {ico,button as b,iconBtn as ib,esc,set,dialog,title,row,tip,kv,metric,starRow,money,opt,tabs,groupNames,groupIcons,duration} from './kit.js';
+import {preference,isDrink,hotSides} from '../core/sides.js';
+import {sideBoard,sideFrame,bayActions,chooseBay,shortcutBay} from './sidebench.js';
 const entries=Object.entries;
 const bar=(...a)=>'<div class="bar">'+a.join('')+'</div>';
 const tabsOf={bun:'面包',veg:'夹层',cheese:'芝士',sauce:'酱料',side:'配餐'};
@@ -9,11 +12,11 @@ const itemColor={
  american:'#f49623',cheddar:'#ffb421',swiss:'#f0d694',blue:'#a9bfa4',jack:'#eaa665',gouda:'#f7be5a',mozz:'#fff7d7',
  lettuce:'#82ae4b',tomato:'#ca321c',pickle:'#68842c',onion:'#ad4a83',grilled:'#8f421f',pepper:'#338036',bacon:'#a43421',egg:'#fff6ec',
  avocado:'#a6bd4b',mushroom:'#93603f',slaw:'#b5c867',mustard:'#eba91d',ketchup:'#be2414',mayo:'#fff5cb',ranch:'#f1ecb7',bbq:'#703421',
- chili:'#b4391c',honey:'#e89c12',garlic:'#ffdb8a',houseSauce:'#c46b2a',fries:'#f4aa29',rings:'#ce7628',salad:'#86aa44',cola:'#6b2620',lemon:'#e7bd2b',corn:'#e2a92b'
+ chili:'#b4391c',honey:'#e89c12',garlic:'#ffdb8a',houseSauce:'#c46b2a',fries:'#f4aa29',rings:'#ce7628',salad:'#86aa44',orange:'#e06c1c',tea:'#773d27',cola:'#6b2620',lemon:'#e7bd2b',corn:'#e2a92b'
 };
 const dot=id=>'<i class="sample" style="--sample:'+itemColor[id]+'"></i>';
 export function kitchenState(){
- return {i:0,lot:null,style:'house',category:'bun',light:false,tab:'order',key:'',toast:false,cheese:'hot',inspect:-1};
+ return {i:0,bay:null,cut:'classic',flavour:'cola',size:'regular',fryType:'fries',lot:null,style:'house',category:'bun',light:false,tab:'order',key:'',toast:false,cheese:'hot',inspect:-1};
 }
 export function firstStation(s,u){
  const k=s.k;
@@ -43,7 +46,7 @@ function receipt(s,u){
   ${t.surprise?'':ask(t.bun,({light:' · 微烤',dark:' · 烤脆'}[t.toast]||''))+
     (t.cheese?ask(t.cheese,'',t.patties):'<small>不加芝士</small>')+
     t.veg.map(id=>ask(id)).join('')+t.sauces.map(id=>ask(id,t.amount==='light'?' · 少量':'')).join('')}
-  ${t.sides.length?'<small class="dashed">配餐</small>'+t.sides.map(id=>ask(id)).join(''):''}
+  ${t.sides.length?'<small class="dashed">配餐</small>'+t.sides.map(id=>ask(id,preference(t,id)?' · '+preference(t,id):'')).join(''):''}
   </div>
   <div class="check-foot">${ico('Clock',16)} 已等待 <b id="waited"></b><span class="flex"></span>${b('refuse','谢绝','','clear tiny')}</div>
  </div>`;
@@ -95,8 +98,7 @@ function toppings(s,u){
   '<div class="supply-list">'+options+'</div></div>';
 }
 function basket(k){
- return '<div class="baskets">'+(k.toast?'<div><span>烘架 · '+labels[k.toast.type]+'</span>'+b('takeToast','取面包','ArrowUpFromLine','tiny prime')+ib('binToast','Trash2','丢弃面包','tiny clear')+'</div>':'')+
- (k.fryer?'<div><span>边炉 · '+labels[k.fryer.type]+'</span>'+b('takeSide','捞起','ArrowUpFromLine','tiny prime')+ib('binSide','Trash2','丢弃配餐','tiny clear')+'</div>':'')+'</div>';
+ return '<div class="baskets">'+(k.toast?'<div><span>烘架 · '+labels[k.toast.type]+'</span>'+b('takeToast','取面包','ArrowUpFromLine','tiny prime')+ib('binToast','Trash2','丢弃面包','tiny clear')+'</div>':'')+'</div>';
 }
 function finishButtons(s){
  const k=s.k,top=k.stack.at(-1)?.type==='top',tasting=s.state==='tasting',meat=k.stack.some(x=>x.type==='meat');
@@ -108,23 +110,24 @@ function finishButtons(s){
 }
 
 export function counter(s,u,net){
+ if(u.bay)return sideBoard(s,u,net);
  const k=s.k;
- const head=net?'<span class="versus">'+ico('Swords',19)+' <b id="remaining"></b> <span id="versusScore"></span></span>':
-  '<span class="kclock">'+ico('Clock',18)+' <b id="dinnerTime">'+clock(s.minute)+'</b></span><span class="register">'+money(s.money)+'</span>';
+ const head=  '<span class="kclock">'+ico('Clock',18)+' <b id="dinnerTime">'+clock(s.minute)+'</b></span><span class="register">'+money(s.money)+'</span>';
  return `<section id="counter" class="counter tab-${u.tab} ${u.inspect>=0?'zoomed':''}">
   <header class="service">
    <span class="sign">SUNSET <i>★</i> RANGE</span>
-   <span class="courses">${s.state==='tasting'?'试煎':net?'双人对决':'第 '+s.day+' 天'}${s.ticket?'　'+(s.ticket.id+1)+' / '+s.today.orders+' 桌':''}</span>
+   <span class="courses">${s.state==='tasting'?'试煎':net?'协作第 '+s.day+' 天':'第 '+s.day+' 天'}${s.ticket?'　'+(s.ticket.id+1)+' / '+s.today.orders+' 桌':''}</span>
    ${head}<span class="flex"></span>
-   ${!net?ib('guide','BookOpen','厨房手册','clear manual')+ib('pause','Pause','暂停','clear'):''}
+   ${ib('guide','BookOpen','厨房手册','clear manual')+(net?teamButton(net):ib('pause','Pause','暂停','clear'))}
    ${b('end',net?'退出':s.state==='tasting'?'返回':'打烊','DoorOpen','clear end')}
   </header>
   <div id="lineView">
+   ${u.inspect<0?shortcutBay(k):''}
    <div class="zoom-tools">${u.inspect>=0?b('backZoom','回到全景','ZoomOut','glass'):
    ib('inspect','ZoomIn','近看烤位 · Q','glass')+ib('burger','Sandwich','近看汉堡 · V','glass')}</div>
    <div id="probeDisplay" hidden>${ico('Thermometer',16)} <b id="probeText"></b></div>
-   ${net?'<div class="opponent" id="other"></div>':''}
-   ${u.inspect<0?'<div class="pad-labels"><span data-pad="3">烘架</span><span data-pad="4">装配盘</span><span data-pad="5">边炉</span></div>':''}
+   <div id="crewBar">${net&&u.inspect<0?teamStrip(net):''}</div>
+   ${u.inspect<0?'<div class="pad-labels"><span data-pad="3">烘架</span><span data-pad="4">装配盘</span><span data-pad="5">炸炉</span></div>':''}
    <div class="instruments">${basket(k)}</div>
   </div>
   <nav class="mobile-tabs">${tabs({order:'小票',tools:'煎台',items:'配菜',plate:'装配盘'},u.tab,'workTab')}</nav>
@@ -140,19 +143,21 @@ export function counter(s,u,net){
 export function review(s,net){
  const r=s.review,v=r.trace;
  const guest=people[r.person],last=s.today.scores.length>=s.today.orders;
- const pts=net?.players[net.seat]?.results?.at(-1)?.points;
- const next=net&&last?'等待对手':last?'打烊结账':'接待下一桌';
+ const next=last?'打烊结账':'接待下一桌';
  return dialog(guest.name+' · '+(r.accepted?'用餐结束':'未成交'),'TABLE '+String(s.today.scores.length).padStart(2,'0')+' · '+guest.job,
   '<div class="grade">'+starRow(r.stars)+'<span>'+r.score+' <small>/ 100</small></span></div>'+
   '<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
-  (!net&&v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm</small></div>':'')+
-  (net?kv('本单对战积分','+'+(pts||0))+kv('当前比分','<span id="reviewScore">'+net.players[net.seat].score+' ∶ '+(net.players[1-net.seat]?.score??0)+'</span>'):
-  kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv('实收',money(r.earned),'positive'))+
+  (r.sideNotes?.length?'<div class="side-feedback">'+r.sideNotes.map(esc).join('<br>')+'</div>':'')+
+  (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm</small></div>':'')+
+  kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv(net?'团队实收':'实收',money(r.earned),'positive')+
   kv('等餐用时',duration(r.seconds))+(r.unsafe?tip('中心温度未达到门店的食品安全要求。下次可以插入探针，用读数复核。','Thermometer'):''),
-  {cls:!net&&v?'small pass-review':'small',dismiss:null,foot:net&&last?'<span id="duelWait">已交付两桌 · 等待对手</span>'+b('end','退出','DoorOpen'):((!net&&s.served?.stack.some(x=>x.type==='meat'))?b('slice','看切面','Search','view-cut'):'')+b('next',next,'ArrowRight','prime full')});
+  {cls:v?'small pass-review':'small',dismiss:null,foot:
+   (net?ib('team','Users','协作与分工'):s.served?.stack.some(x=>x.type==='meat')?b('slice','看切面','Search','view-cut'):'')+
+   b('next',net?.seat?'等待房主'+next:next,'ArrowRight','prime full',!!net?.seat)});
 }
 export function counterFrame(s,bench,net){
  if(!s.k)return;
+ if(document.querySelector('.bay'))return sideFrame(s,net);
  if(s.ticket)set('waited',duration(s.k.time-s.ticket.time));
  set('dinnerTime',clock(s.minute));
  const probe=displayProbe(s.k),el=document.getElementById('probeDisplay');
@@ -168,17 +173,11 @@ export function counterFrame(s,bench,net){
   const [x,y]=bench.spot(+pad.dataset.pad);
   pad.style.left=x+'%';pad.style.top=Math.min(96,y+15)+'%';
  }
- if(net){
-  const me=net.players[net.seat],opp=net.players[1-net.seat];
-  set('remaining',duration(net.left));
-  set('versusScore',me.score+' ∶ '+(opp?.score??0));
-  set('other',opp?opp.name+'　'+(opp.done?'已完成':'出餐 '+opp.results.length+'/2 · 煎制 '+opp.pans+' · 叠层 '+opp.layers):'对手已离开');
-  set('duelWait','等待对手 · '+duration(net.left));
- }
 }
 const simple=new Set(['drop','discard','flip','press','lid','probe','lift','season','clear','close','undo','takeToast','binToast','takeSide','binSide','deliver','refuse','next','end']);
 export function kitchenCommand(app,op,id){
  const {game:s,station:u}=app,k=s.k,i=u.i;
+ if(op==='bay'||u.bay&&op!=='end')return bayActions(app,op,id);
  const doIt=(op,props={})=>app.do({op,i,...props});
  const t=s.ticket,p=k.pans[i];
  const moveTab=key=>{u.tab=key};
@@ -203,20 +202,24 @@ export function kitchenCommand(app,op,id){
    return doIt(toast?'toast':'add',{id});
   }
   if(cat==='side'){
-    if(quick&&k.fryer?.type===id)return doIt('takeSide');
+    if(isDrink(id))return chooseBay(app,'drink',id);
+    if(hotSides.includes(id))return chooseBay(app,'fry',id);
     return doIt('side',{id});
   }
   if(cat==='cheese'&&(quick?!!p:u.cheese==='hot'))return doIt('season',{id});
   return doIt('add',{id,light:quick?t.amount==='light':u.light});
  }else if(op==='removeSide'){
-  if(k.fryer)return app.toast('边炉正在使用，先把配餐取出',true);
-  return doIt('binSide');
+  return doIt('removeSide',{i:k.sides.length-1});
  }else if(op==='probeStack')return doIt('probe',{i:-1});
  else if(op==='quickFire')return kitchenCommand(app,p?'flip':'drop');
  else if(simple.has(op)){
   const go=()=>doIt(op,{id,lot:u.lot,style:u.style});
-  if(op==='end')return app.confirm(app.net?'退出对决':s.state==='tasting'?'结束试煎':'提前打烊',
-    app.net?'中途离开会结束本场比赛。':'未出餐的食材不会退回库存。',go);
+  if(op==='end'&&app.net)return app.click('quitRoom');
+  if(op==='end')return app.confirm(s.state==='tasting'?'结束试煎':'提前打烊','未出餐的食材不会退回库存。',go);
+  if(op==='deliver'&&app.net&&t){
+   const missing=t.sides.filter(id=>!k.sides.some(it=>it.type===id));
+   if(missing.length)return app.confirm('还有配餐没做好','托盘还缺'+missing.map(id=>labels[id]).join('、')+'。可以等队友做好后再出餐。',()=>doIt('deliver',{partial:true}),'仍然出餐');
+  }
   if(op==='refuse')return app.confirm('谢绝本桌','本单记作未成交，装配盘中的食材将被清空。',go);
   if(op==='clear')return app.confirm('清空装配盘','当前盘中的汉堡与配餐将被丢弃。',go);
   if(op==='discard')return app.confirm('丢弃肉饼','移除选中烤位的肉饼，肉馅不会退回库存。',go);
@@ -235,7 +238,7 @@ export function benchClick(app,slot,double){
   else {u.toast=true;kitchenCommand(app,'category','bun')}
  }else if(slot===4)kitchenCommand(app,'burger');
  else if(slot===5){
-  if(s.k.fryer)kitchenCommand(app,'takeSide');else kitchenCommand(app,'category','side');
+  chooseBay(app,'fry');
  }
 }
 

@@ -177,8 +177,9 @@ function forest(scene) {
  };
  scene.add(m);
 }
+export function horizon(scene){ridges(scene);forest(scene)}
 export function landscape(scene,U){
- ridges(scene);forest(scene);
+ horizon(scene);
  // Tapered grass geometry, gusts anchored at the root of each blade.
  const v=[],cs=[],uv=[],indices=[];
  let count=0;

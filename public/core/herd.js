@@ -35,12 +35,19 @@ export function feedCost(c,r){
 }
 export function tend(s,c,action,val) {
   if(!c) return '未找到这头牛';
-  const w=weatherTable[s.weather];
   switch(action) {
+    case 'check':{
+      if(c.checked)return '今天已经巡检过这头牛';
+      c.checked=true;c.trust=clamp(c.trust+2);return '';
+    }
     case 'feed': {
       if(!has(rations,val))return '日粮没有登记';
       if(c.fed)return '今天已经喂过';
-      const r=rations[val],amount=feedCost(c,r),grass=r.grass*(c.age<6?2.4:5);
+      if(c.age<3){
+        if(s.feedStock<1)return '料仓不足，幼犊需要一份代乳料';
+        s.feedStock--;c.fed=true;c.feed='hay';c.food=100;c.trust=clamp(c.trust+7);return '';
+      }
+      const r=rations[val],amount=feedCost(c,r),grass=val==='hay'?0:r.grass*(c.age<6?2.4:5);
       if(s.feedStock<amount)return '料仓不足，可以采购或放牧';
       if(s.grass[c.field]<grass)return '这一片牧草不够，试着换到另一块围场';
       if((c.feed==='pasture'||c.feed==='hay')&&val==='grain')c.calm=clamp(c.calm-14);
@@ -103,7 +110,7 @@ export function nightHerd(s,logs) {
     const crowd=Math.max(0,s.herd.filter(a=>a.field===c.field).length-capacity(s)*.55);
     c.calm=one(clamp(c.calm+(c.brushed?4:-2)+(c.walked?3:0)+c.trust*.035-2*crowd-weatherStress-(poor?14:0)));
     c.clean=one(clamp(c.clean-10-(100-s.barn)*.09-(w.id==='rain'?10:0)));
-    const risk=(100-c.clean)*.0015+(100-s.barn)*.001+weatherStress*.004;
+    const risk=((100-c.clean)*.0015+(100-s.barn)*.001+weatherStress*.004)*(c.checked?.61:1);
     const ill=!c.vet&&roll(s.seed+c.id*991+s.day*41)<risk;
     c.health=one(clamp(c.health+(poor?-12:2.5)-(ill?15:0)-(c.calm<22?6:0)-(c.clean<28?4:0),7,100));
     if(ill||c.health<40)logs.push(c.name+' 身体不适，可以预约兽医。');
@@ -122,7 +129,7 @@ export function nightHerd(s,logs) {
       logs.push(c.name+' 产下一头小牛，耳标 '+id+'。');
     }
     c.food=one(clamp(c.food-47));c.water=one(clamp(c.water-47*w.water));
-    c.brushed=c.vet=c.fed=c.walked=false;
+    c.checked=c.grazed=c.brushed=c.vet=c.fed=c.walked=false;
     if(s.owns.pump)c.water=100;
   }
   s.herd.push(...born);

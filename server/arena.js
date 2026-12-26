@@ -1,7 +1,8 @@
 import {WebSocketServer,WebSocket} from 'ws';
 import {randomUUID} from 'node:crypto';
 import {playerId} from './database.js';
-import {newContest,enter,command,advance,view,roomId,validCode,leave} from '../public/core/duel.js';
+import {newRoom,seats,enter,command,advance,view,roomId,validCode,leave,continuous} from '../public/core/coop.js';
+import {sample,event} from '../public/core/sync.js';
 
 function send(ws,msg,reliable=true){
  if(ws?.readyState!==WebSocket.OPEN)return;
@@ -13,6 +14,7 @@ function reject(ws,message,close=false){
  send(ws,{kind:'error',message});
  if(close)ws.close(4000,'denied');
 }
+const slots=()=>Array(seats).fill(null);
 export function openArena(server,db,allowed){
  const wss=new WebSocketServer({noServer:true,maxPayload:1536,clientTracking:true,perMessageDeflate:false});
  const rooms=new Map(),writes=new Set();
@@ -26,44 +28,66 @@ export function openArena(server,db,allowed){
  function publish(r,force=false){
   const m=r.match;
   if(r.published===m.seq&&!force)return;
-  const edge=m.phase!==r.lastPhase;
-  r.published=m.seq;r.lastPhase=m.phase;
-  if(m.result&&r.persisted!==m.round&&r.ids.every(Boolean)){
-    r.persisted=m.round;
-    const write=db.record(r.key+'-'+m.round,[...r.ids],m.result)
-     .catch(e=>console.error('Result storage failed',e.code||e.name)).finally(()=>writes.delete(write));
+  r.published=m.seq;
+  if(m.result&&r.persisted!==m.result.day){
+    r.persisted=m.result.day;
+    const write=db.record(r.key+'-'+r.persisted,[...r.ids],m.result)
+     .catch(e=>console.error('Receipt storage failed',e.code||e.name)).finally(()=>writes.delete(write));
     writes.add(write);
   }
+  let snap;
   for(const [seat,ws] of r.clients.entries()){
    if(!ws)continue;
-   send(ws,{kind:'frame',code:r.code,view:view(m,seat)},force||edge);
+   if(force||ws.revision!==m.revision){
+    send(ws,{kind:'frame',code:r.code,...event(m,seat,force?-1:ws.revision)});
+    ws.revision=m.revision;
+   }else{
+    snap??={kind:'sample',data:sample(m)};send(ws,snap,false);
+   }
   }
+ }
+ function remove(r,i){
+  if(!rooms.has(r.code)||!r.ids[i])return;
+  r.expires[i]=null;r.keys[i]=null;r.clients[i]=null;r.ids[i]=null;
+  leave(r.match,i);
+  if(i===0){
+   rooms.delete(r.code);
+   for(const ws of r.clients)if(ws){
+    ws.room=null;reject(ws,'房主已解散牧场，个人存档未受影响',true);
+   }
+  }else publish(r,true);
  }
  function join(ws,msg){
   const id=playerId(msg.token);
   if(!id)return reject(ws,'本机身份无效，请刷新后重试',true);
+  const key=typeof msg.resume==='string'&&/^[A-HJ-NP-Z2-9]{18}$/.test(msg.resume)?msg.resume:null;
   let r;
   if(msg.create===true){
    if(rooms.size>=60)return reject(ws,'房间已满',true);
    let code=roomId();while(rooms.has(code))code=roomId();
-   r={key:randomUUID(),code,match:newContest(),clients:[null,null],ids:[null,null],last:performance.now()};
+   r={key:randomUUID(),code,match:newRoom(),clients:slots(),keys:slots(),ids:slots(),expires:slots(),last:performance.now()};
    rooms.set(code,r);
   }else if(validCode(msg.code))r=rooms.get(msg.code);
   if(!r)return reject(ws,'未找到房间，请检查六位房间码',true);
-  if(r.ids.includes(id))return reject(ws,'请用另一台设备或另一份浏览器档案加入',true);
-  const seat=r.clients.indexOf(null);
-  const error=enter(r.match,seat,msg.name);
-  if(error)return reject(ws,error,true);
-  ws.seat=seat;ws.room=r;r.clients[seat]=ws;r.ids[seat]=id;r.last=performance.now();
+  let seat=r.ids.indexOf(id);
+  if(seat>=0){
+   if(!key||r.keys[seat]!==key||r.clients[seat])return reject(ws,'请用另一台设备或另一份浏览器档案加入',true);
+  }else{
+   if(msg.reconnect)return reject(ws,'席位已释放，请重新建房',true);
+   seat=r.ids.indexOf(null);
+   const error=enter(r.match,seat,msg.name);
+   if(error){if(msg.create===true)rooms.delete(r.code);return reject(ws,error,true)}
+  }
+  ws.seat=seat;ws.room=r;ws.index=0;r.clients[seat]=ws;r.ids[seat]=id;r.keys[seat]=key;r.expires[seat]=null;r.last=performance.now();
   publish(r,true);
  }
  wss.on('connection',ws=>{
-  ws.alive=true;ws.born=Date.now();ws.quota=38;ws.stamp=performance.now();
+  ws.alive=true;ws.born=Date.now();ws.quota=48;ws.stamp=performance.now();
   ws.on('pong',()=>{ws.alive=true});
   ws.on('error',()=>{});
   ws.on('message',(data,binary)=>{
    const now=performance.now();
-   ws.quota=Math.min(38,ws.quota+(now-ws.stamp)*.024);ws.stamp=now;
+   ws.quota=Math.min(48,ws.quota+(now-ws.stamp)*.03);ws.stamp=now;
    if(--ws.quota<0||binary)return reject(ws,'操作过于频繁或格式错误',true);
    let msg;
    try{msg=JSON.parse(data.toString('utf8'))}catch{return reject(ws,'消息无法识别',true)}
@@ -71,30 +95,41 @@ export function openArena(server,db,allowed){
     if(msg?.kind!=='join')return reject(ws,'请先进入房间',true);
     return join(ws,msg);
    }
-   if(msg?.kind!=='act')return;
-   const r=ws.room;r.last=now;
+   const r=ws.room;
+   if(msg?.kind==='leave'){ws.room=null;remove(r,ws.seat);ws.close();return}
+   if(msg?.kind==='sync'){
+    send(ws,{kind:'frame',code:r.code,t:'sync',view:view(r.match,ws.seat)});return;
+   }
+   if(msg?.kind!=='act'||!Number.isSafeInteger(msg.index)||msg.index<=ws.index)return;
+   ws.index=msg.index;
    const error=command(r.match,ws.seat,msg.action);
    if(error)return reject(ws,error);
-   publish(r,true);
+   if(msg.action.op!=='pose')r.last=now;
+   if(!continuous(msg.action))publish(r);
   });
   ws.on('close',()=>{
-   const r=ws.room;
-   if(stopping||!r)return;
-   const seat=ws.seat;
-   if(r.clients[seat]!==ws)return;
-   r.clients[seat]=null;ws.room=null;
-   leave(r.match,seat);
-   publish(r,true);
-   r.ids[seat]=null;
-   if(!r.clients.some(Boolean))rooms.delete(r.code);
+   const r=ws.room;if(stopping||!r)return;
+   const i=ws.seat;
+   if(r.clients[i]!==ws)return;
+   r.clients[i]=null;ws.room=null;
+   if(r.keys[i]){
+    r.expires[i]=performance.now()+12000;
+    if(r.match.tap===i&&r.match.game?.k?.cup){r.match.game.k.cup.running=false;r.match.tap=null}
+   }else remove(r,i);
   });
  });
  let last=performance.now();
  const clock=setInterval(()=>{
   const now=performance.now(),seconds=(now-last)*.001;last=now;
   for(const r of rooms.values()){
+    for(let i=0;i<seats;i++)if(r.expires[i]&&r.expires[i]<=now)remove(r,i);
+    if(!rooms.has(r.code))continue;
+    if(now-r.last>20*60000){
+     const host=r.clients[0];if(host){host.room=null;reject(host,'长时间没有操作，房间已关闭',true)}
+     remove(r,0);continue;
+    }
+    if(r.match.phase==='countdown'&&r.expires.some(Boolean))continue;
     advance(r.match,Math.min(5,seconds));publish(r);
-    if(now-r.last>20*60000)for(const c of r.clients)c?.close(4001,'idle');
   }
  },50);
  const heartbeat=setInterval(()=>{

@@ -1,14 +1,16 @@
+import {trailClick,trailScreen,trailFrame,trailKeys} from './ui/pasture.js';
 import {createSave,action,tick} from './core/life.js';
 import {clamp,idName,clock} from './core/catalog.js';
-import {read,write,readSave,validSave,MAX_BYTES} from './core/save.js';
-import {validCode,isView} from './core/duel.js';
+import {read,write,readSave,resumeSave,validSave,MAX_BYTES} from './core/save.js';
+import {validCode} from './core/coop.js';
+import {sendPose,crewNames,receiveTeam} from './ui/team.js';
 import {platform} from '#platform';
 import {Sound} from './audio.js';
 import {home,guide,loading,pause,settings,accountBox} from './ui/home.js';
-import {fieldScreen,updateField,mapPanel,agenda,brushScreen} from './ui/field.js';
+import {fieldScreen,updateField,mapPanel,updateGoal,brushScreen} from './ui/field.js';
 import {panel,ranchState,ranchInput,ranchCommand,report,refreshGrind} from './ui/ranch.js';
 import {counter,review,cutScreen,counterFrame,kitchenState,firstStation,kitchenCommand} from './ui/counter.js';
-import {meet,lobby,waiting,results} from './ui/session.js';
+import {meet,lobby,waiting,teamBoard} from './ui/session.js';
 import {esc,set,tip,dialog,button as b} from './ui/kit.js';
 import {bindInput} from './input.js';
 
@@ -26,10 +28,10 @@ class RangeApp{
   this.mode='home';this.scene='home';this.s=null;this.prefs={...defaults,...read('prefs',{})};
   this.path=[];this.ranch=ranchState();this.station=kitchenState();
   this.keys=new Set();this.stick={x:0,y:0};this.motionTime=0;
-  this.duelName=read('nickname')||defaultName();this.net=null;this.matchKey=0;this.history=read('history',[]);
+  this.crewName=read('nickname')||defaultName();this.net=null;this.matchKey=0;this.history=read('crewHistory',[]);
   this.platform=platform();this.audio=new Sound(this.prefs.sound);
   this.stage=null;this.savedText='';this.time=performance.now();this.nextUI=0;this.nextSave=0;
-  const local=read('slot');
+  const local=resumeSave(read('slot'));
   if(validSave(local))this.s=local;
   this.setPrefs();this.draw();bindInput(this);
   if(local&&!this.s)this.toast('本机存档不兼容，可从备份文件恢复',true);
@@ -61,7 +63,7 @@ class RangeApp{
   this.toastTimer=setTimeout(()=>el.className='',warn?3500:2350);
  }
  open(key){
-  this.resetKeys();
+  this.releasePour?.();this.resetKeys();
   if(this.overlay!==key)this.path.push(key);
   this.redraw();
  }
@@ -77,13 +79,14 @@ class RangeApp{
   const target=$('overlay'),which=this.overlay;
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
-  if(which==='ranch')html=panel(this.s,this.ranch);
-  if(which==='map')html=mapPanel(this.s,this.world);
+  if(which==='team'&&this.net)html=teamBoard(this.net);
+  if(which==='ranch')html=panel(this.game,this.ranch,this.net);
+  if(which==='map')html=mapPanel(this.game,this.world);
   if(which==='pause')html=pause(this.s);
   if(which==='guide')html=guide(this.chapter);
   if(which==='settings')html=settings(this.prefs);
   if(which==='account')html=accountBox(this.platform,this.s,this.savedText);
-  if(which==='lobby')html=lobby(this.platform,this.duelName,this.history);
+  if(which==='lobby')html=lobby(this.platform,this.crewName,this.history);
   if(which==='confirm'){
    const q=this.question;
    html=dialog(esc(q.title),'SUNSET RANGE',tip(esc(q.message),'AlertTriangle'),{cls:'small',dismiss:'back',foot:b('back','取消')+b('confirmed',esc(q.cta),'Check','prime')});
@@ -93,13 +96,13 @@ class RangeApp{
   const next=target.querySelector('.sheet-body');
   if(next)next.scrollTop=scroll;
   if(which==='ranch'){
-   if(this.ranch.page==='prep')refreshGrind(this.s,this.ranch);
+   if(this.ranch.page==='prep')refreshGrind(this.game,this.ranch);
    const tags=target.querySelector('.tags'),active=tags?.querySelector('.selected');
    if(active)tags.scrollLeft=active.offsetLeft-tags.clientWidth/2;
   }
  }
  resetKeys(){
-  this.keys.clear();this.stick.x=this.stick.y=0;
+  this.keys.clear();this.stick.x=this.stick.y=0;this.holding=false;
   const knob=document.querySelector('#stick i');if(knob)knob.style.transform='';
  }
  store(server=false){
@@ -135,7 +138,7 @@ class RangeApp{
    if(fresh||!this.s)this.s=createSave();
    this.ranch=ranchState();this.station=kitchenState();this.net=null;
    this.mode='play';this.nextSave=performance.now()+9000;
-   this.world.view=read('view',1)===3?3:1;
+   this.world.team(null,0,false);this.world.view=read('view',1)===3?3:1;
    this.world.travel(this.s.k?'cook':'herd');
    if(this.s.today.route)this.world.resumeHaul(this.s.today.route);
    this.hintUntil=performance.now()+11500;
@@ -148,7 +151,7 @@ class RangeApp{
   this.fatalText='请确认浏览器已开启 WebGL 2 和硬件加速，并检查网络连接。切换省电画质后可以重试。';this.open('fatal');
  }
  home(){
-  this.world?.care.close();this.stage?.board?.clear();this.sample=null;
+  this.releasePour?.();this.world?.care.close();this.stage?.board?.clear();this.sample=null;
   if(this.mode==='play')this.store(true);
   this.disconnect();this.audio.muteAmbience();this.clearModal();this.mode='home';
   this.resetKeys();this.draw();
@@ -165,28 +168,27 @@ class RangeApp{
   if(this.mode==='net'){
    if(!this.net||this.net.phase!=='playing'){
     this.scene='room';this.showStage(false);this.audio.muteAmbience();
-    hud.innerHTML=this.net?.phase==='finished'?results(this.net):waiting(this.net,this.code);return;
+    hud.innerHTML=waiting(this.net,this.code);return;
    }
   }
   if(!s)return;
   if(s.state==='report'){
    this.scene='report';this.showStage(false);this.audio.muteAmbience();
-   hud.innerHTML=report(s);return;
+   hud.innerHTML=report(s,this.net);return;
   }
-  if(s.k&&!s.review&&!s.awaitGuest){
+  if(s.outing){
+    this.scene='pasture';this.showStage(true);this.holding=false;
+    hud.innerHTML=trailScreen(s,this.net,this.closeTrail);
+  }else if(s.k&&!s.review&&!s.awaitGuest){
     this.scene='counter';this.showStage(true,true);
     firstStation(s,this.station);this.drawCounter(false);
   }else if(s.review||s.awaitGuest){
-    if(this.net){
-      this.scene='judged';this.showStage(false);hud.innerHTML=review(s,this.net);
-    }else{
-      this.scene='guest';this.showStage(true);
-      this.world.travel('cook');hud.innerHTML=s.review?review(s,null):meet(s);
-    }
+    this.scene='guest';this.showStage(true);
+    this.world.travel('cook');hud.innerHTML=s.review?review(s,this.net):meet(s);
   }else{
     this.scene='field';this.showStage(true);
-    hud.innerHTML=fieldScreen(s,this.world,this.prefs);
-    this.goalId=agenda(s)[0];updateField(s,this.world);
+    hud.innerHTML=fieldScreen(s,this.world,this.prefs,this.net);
+    updateField(s,this.world);
     if(this.hintUntil<performance.now())$('introHint').hidden=true;
   }
   this.stage?.resize();
@@ -206,7 +208,7 @@ class RangeApp{
   if(!this.live||!this.stage||document.hidden)return;
   try{
    const s=this.game;
-   if(!s||this.scene==='room'||this.scene==='report'||this.scene==='judged')return;
+   if(!s||this.scene==='room'||this.scene==='report')return;
    const dt=Math.min(.08,raw),world=this.world;
    if(this.mode==='play'&&!this.paused&&this.scene!=='brush'){
     const prior=!!s.review;tick(s,Math.min(raw,.35));
@@ -218,31 +220,39 @@ class RangeApp{
      this.audio.muteAmbience();
      if(!this.redrawStage)return;
    }
-   const moving=!this.paused&&this.scene==='field';
+   const moving=!this.paused&&!this.overlay&&['field','pasture'].includes(this.scene);
    const down=c=>Number(this.keys.has(c));
    const move=moving?{forward:down('KeyW')+down('ArrowUp')-down('KeyS')-down('ArrowDown')-this.stick.y,
      right:down('KeyD')+down('ArrowRight')-down('KeyA')-down('ArrowLeft')+this.stick.x,
      run:down('ShiftLeft')||down('ShiftRight')||Math.hypot(this.stick.x,this.stick.y)>.92,brake:down('Space')}:{};
+   move.shared=!!this.net;
    move.act=Math.max(0,(this.motionTime-now)/710);
    if(this.scene==='slice'){
     this.stage.cut(dt);this.tune(raw);return;
    }
-   if(this.scene==='counter'){
+   if(this.scene==='pasture'){
+    if(moving)trailKeys(this,move,now);
+    this.stage.pasture(s,dt,this.net?.seat||0,this.closeTrail);
+    if(now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail);
+   }else if(this.scene==='counter'){
     this.stage.cook(s,dt,this.station);
     if(now>=this.nextUI)counterFrame(s,this.stage.bench,this.net);
    }else{
     if(s.today.route&&this.paused)return;
+    if(this.net)world.team(this.net,dt,this.scene==='field'&&!this.overlay);
     this.stage.ranch(s,dt,move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow);
     if(s.today.route){
      if(world.routeEvent==='turn'){this.toast(s.today.route.east?'向左沿公路行驶，在东边货站停下':'向右沿公路行驶，在西边货站停下');this.audio.fx('bell')}
      if(world.routeEvent==='park'){this.do({op:'finishHaul'});return}
     }
     if(now>=this.nextUI&&this.scene==='field'){
-      if(this.goalId!==agenda(s)[0])this.draw();
+      updateGoal(s);
       updateField(s,world,!this.overlay);
+      if(this.net)crewNames(world,this.net);
       if($('introHint'))$('introHint').hidden=now>this.hintUntil||world.driving||!!this.overlay;
     }
    }
+   if(this.net)sendPose(this,move,now);
    this.redrawStage=false;
    if(now>=this.nextUI)this.nextUI=now+59;
    if(!still)this.audio.frame(s,world,dt,move.forward||move.right?(move.run?2:1):0);
@@ -291,12 +301,14 @@ class RangeApp{
    if(done){
     this.do({op:'cow',task:'brush',tag:this.ranch.cow},'刷毛完成，亲手护理增加了信任与心情');
     this.audio.fx('groom');
+    if(this.net)this.draw();
    }else this.draw();
    this.open('ranch');
  }
  go(id,stay=false){
   this.clearModal();this.hintUntil=0;
   if(id==='truck'){
+   if(this.net)return this.go('gas');
    const t=this.world.truck,w=this.world;
    w.driving=false;w.speed=0;
    const x=t.rotation.y;
@@ -307,7 +319,7 @@ class RangeApp{
   this.ranch.page=id;this.open('ranch');
  }
  interact(){
-  const r=this.s.today.route;
+  const r=this.game.today.route;
   if(r){
    if(r.step&&Math.hypot((r.east?44:-49)-r.x,23-r.z)<5.1){this.world.speed=0;return}
    return this.confirm('取消送货吗？','货物将退回，无法获得本次报酬。',()=>this.do({op:'abortHaul'},'已退回货物'),'结束委托');
@@ -315,6 +327,7 @@ class RangeApp{
   const key=this.world.near();
   if(!key)return this.open('map');
   if(key==='truck'){
+   if(this.net)return this.go('gas');
    const err=this.world.ride();
    if(err)this.toast(err,true);else this.audio.fx('truck');
    return;
@@ -328,14 +341,33 @@ class RangeApp{
  }
  do(a,success=''){
   if(this.mode==='net'){
-    if(a.op==='end')return this.home();
-    this.connection?.send(a);this.audio.fx(a.op);return;
+    if(a.op==='lift')this.station.tab='items';
+    if(a.op==='drop')this.station.tab='tools';
+    if(a.op==='cow'&&a.task==='rename')this.ranch.animal='detail';
+    if(a.op==='contract'||a.op==='buy')this.ranch.animal='care';
+    this.connection?.send(a);
+    if(!['lead','whistle','roundUp','splitHerd','turnout','stable'].includes(a.op))this.audio.fx(a.task||a.op);
+    return;
   }
   if(!this.s||this.mode!=='play')return;
   const s=this.s,begin=s.state,fromKitchen=!!s.k;
   const sample=begin==='tasting'&&a.op==='deliver'?s.k.stack.filter(x=>x.type==='meat'):null;
   const err=action(s,a);
   if(err){this.toast(err,true);return}
+  if(a.op==='lead')return;
+  if(a.op==='stayCow'){
+   this.audio.fx('click');this.store(true);return;
+  }
+  if(['whistle','waitHerd','roundUp'].includes(a.op)){this.audio.fx(a.op);return}
+  if(['turnout','stable','abandonTrail'].includes(a.op)){
+   this.clearModal();this.hintUntil=0;this.closeTrail=false;
+   this.audio.fx(a.op);this.draw();this.store(true);
+   if(!s.outing){
+    this.go('herd');
+    if(s.today.pasture)this.toast(s.log[0]?.text||'牛群已归栏');
+   }
+   return;
+  }
   this.motionTime=performance.now()+710;
   this.audio.fx(a.task||a.id&&a.op==='chore'&&a.id||a.op);
   if(a.op==='startHaul'){
@@ -361,6 +393,7 @@ class RangeApp{
     this.draw();this.store(true);
     if(sample)this.showSample(sample,0,true);
   }else if(s.k){
+    if(a.op==='takeSide'||a.op==='cap'){this.toast('已放到配餐托盘');this.audio.fx('bell')}
     if(a.op==='lift')this.station.tab='items';
     if(a.op==='drop')this.station.tab='tools';
     this.drawCounter();this.store();
@@ -384,12 +417,21 @@ class RangeApp{
   if(op==='start')return this.start();
   if(op==='main'||op==='leave')return this.home();
   if(op==='reload')return location.reload();
-  if(op==='pause'){this.store();return this.open('pause')}
+  if(op==='pause'){if(this.net)return this.open('team');this.store();return this.open('pause')}
+  if(op==='team'&&this.net)return this.open('team');
+  if(op==='role'&&this.net)return this.connection?.send({op,id});
+  if(op==='call'&&this.net){if(this.overlay==='team')this.back();return this.connection?.send({op,id:+id})}
+  if(op==='earlyEnd'&&this.net)return this.confirm('一起打烊？','结束今晚所有订单，给大家结算日报。',()=>this.do({op:'end'}),'打烊结账');
+  if(op==='quitRoom'&&this.net){
+   const host=this.net.seat===0;
+   return this.confirm(host?'解散协作牧场？':'离开协作牧场？',host?'所有伙伴都会退出，未结算的进度将丢失。单人存档不受影响。':'其他伙伴仍可继续。离开后本场不能再次加入。',()=>this.home(),host?'解散房间':'离开');
+  }
+  if(this.mode==='net'&&op==='account')return this.open('team');
   if(op==='accept'){
     this.s.awaitGuest=false;this.station=kitchenState();this.draw();this.store(true);return;
   }
   if(op==='guide'||op==='manual'){
-   this.chapter=op==='manual'?id:this.scene==='counter'?'grill':'start';return this.open('guide');
+   this.chapter=op==='manual'?id:this.scene==='counter'?'grill':this.scene==='pasture'?'trail':'start';return this.open('guide');
   }
   if(op==='settings'||op==='account')return this.open(op);
   if(op==='sound'||op==='quality'||op==='motion'||op==='control'){
@@ -410,7 +452,7 @@ class RangeApp{
   }
   if(op==='retry')return this.connect();
   if(['login','logout','export','import','restart','sendSave','loadSave'].includes(op))return this.accountAction(op);
-  if(op==='duel'){
+  if(op==='coop'){
    this.open('lobby');
    if(this.platform.history&&this.platform.info.ready){
     try{
@@ -430,7 +472,7 @@ class RangeApp{
    const ready=this.net.players[this.net.seat]?.ready;
    this.connection?.send({op:'ready',value:!ready});return;
   }
-  if(op==='slice'&&this.scene==='guest'&&this.s?.review)return this.showSample(this.s.served?.stack.filter(x=>x.type==='meat'));
+  if(op==='slice'&&this.mode==='play'&&this.scene==='guest'&&this.s?.review)return this.showSample(this.s.served?.stack.filter(x=>x.type==='meat'));
   if(this.scene==='slice'&&this.sample){
    const {parts,index,tasting}=this.sample;
    if(op==='nextSlice')return this.showSample(parts,(index+1)%parts.length,tasting);
@@ -438,6 +480,7 @@ class RangeApp{
     this.stage.board.clear();this.sample=null;this.draw();return;
    }
   }
+  if(this.scene==='pasture')return trailClick(this,op,id);
   if(op==='stopBrush')return this.stopBrush();
   if(op==='closePanel'){this.clearModal();return}
   if(this.mode==='play'&&this.s.today.route&&['go','map','cowSelect'].includes(op))return this.toast('送货途中，按 E 可以取消委托');
@@ -445,7 +488,7 @@ class RangeApp{
   if(op==='interact')return this.interact();
   if(op==='view')return this.toggleView();
   if(op==='brake'){this.world.speed=0;return}
-  if(this.scene==='counter'||this.scene==='guest'||this.scene==='judged')return kitchenCommand(this,op,id);
+  if(this.scene==='counter'||this.scene==='guest')return kitchenCommand(this,op,id);
   if(this.live)return ranchCommand(this,op,id);
  }
  accountAction(cmd){
@@ -485,65 +528,32 @@ class RangeApp{
  input(el){
   if(el.id==='saveFile')return this.importFile(el.files[0]);
   if(el.id==='sensitivity'){this.prefs.sensitivity=Number(el.value);set('senseNum',this.prefs.sensitivity.toFixed(1));this.setPrefs()}
-  if(el.id==='playerName')this.duelName=el.value;
+  if(el.id==='playerName')this.crewName=el.value;
   if(el.id==='roomCode')el.value=el.value.toUpperCase().trim();
   if(el.id==='lot'||el.id==='style'){this.station[el.id]=el.value;this.drawCounter();return}
-  if(this.overlay==='ranch'&&ranchInput(this.s,this.ranch,el)==='reload')this.redraw(true);
+  if(this.overlay==='ranch'&&ranchInput(this.game,this.ranch,el)==='reload')this.redraw(true);
  }
 
  disconnect(){
   this.matchKey++;
-  this.connection?.leave();this.connection=null;this.net=null;this.code=null;this.signature='';this.lastResult=null;
+  this.connection?.leave();this.connection=null;this.net=null;this.code=null;this.lastResult=null;
  }
  async join(create){
   const code=$('roomCode')?.value?.toUpperCase().trim();
   if(!create&&!validCode(code))return this.toast('请输入正确的六位房间码',true);
-  this.duelName=idName($('playerName')?.value,12)||defaultName();write('nickname',this.duelName);
+  this.crewName=idName($('playerName')?.value,12)||defaultName();write('nickname',this.crewName);
   this.disconnect();const key=this.matchKey;
-  try{await this.ensureStage(true)}catch(e){this.problem(e);return}
+  try{await this.ensureStage();this.world.care.close();this.ranch=ranchState();this.station=kitchenState();this.world.travel('herd')}catch(e){this.problem(e);return}
   if(this.matchKey!==key)return;
   this.mode='net';this.draw();
   try{
-   const connection=await this.platform.join({create,code,name:this.duelName},{
-     frame:(view,id)=>{if(this.matchKey===key)this.networkFrame(view,id)},
-     closed:why=>{if(key===this.matchKey){this.home();this.toast(why||'对战已结束',true)}},
+   const connection=await this.platform.join({create,code,name:this.crewName},{
+     frame:(view,id)=>{if(this.matchKey===key)receiveTeam(this,view,id)},
+     closed:why=>{if(key===this.matchKey){this.home();this.toast(why||'本次协作已结束',true)}},
      error:msg=>{if(key===this.matchKey)this.toast(msg,true)}
    });
    if(this.matchKey!==key)connection.leave();else this.connection=connection;
   }catch(e){if(key===this.matchKey){this.home();this.toast(note(e,'房间连接失败，请重试'),true)}}
  }
- networkFrame(v,code){
-  if(!isView(v)||v.seq<=(this.net?.seq??-1))return;
-  const prev=this.net,s=v.game;this.net=v;this.code=code;
-  const edge=prev?.phase!==v.phase||prev?.round!==v.round;
-  const order=prev?.game?.ticket?.id!==s?.ticket?.id;
-  if(edge||order){
-   this.clearModal();this.station=kitchenState();this.stage.bench.reset();
-   if(v.phase==='playing'&&s?.ticket){firstStation(s,this.station);this.audio.fx('bell')}
-  }
-  if(v.phase==='finished'&&v.result&&this.lastResult!==v.round){
-   this.lastResult=v.round;
-   const r=v.result,i=v.seat;
-   if(this.platform.info.kind==='vibe'){
-    this.history.unshift({mine:r.points[i],theirs:r.points[1-i],outcome:r.winner<0?'平局':r.winner===i?'获胜':'落败',time:Date.now()});
-    this.history=this.history.slice(0,15);write('history',this.history);
-   }
-  }
-  if(v.phase!=='playing'){
-   if(edge||v.phase!=='countdown'||Math.ceil(prev.countdown)!==Math.ceil(v.countdown))this.draw();
-   return;
-  }
-  const k=s.k;
-  const sig=JSON.stringify([s.ticket?.id,s.review?.score,k.sequence,k.pans.map(p=>p?[p.serial,p.face,p.pressed,p.lid,p.salt,p.pepper,p.onions,p.cheese]:0),
-    k.stack.length,k.sides.length,k.heat,k.coal,k.toast?.type,k.fryer?.type,k.waste]);
-  if(edge||order||!!s.review!==!!prev?.game?.review){this.draw()}
-  else if(sig!==this.signature&&this.scene==='counter'){this.drawCounter()}
-  if(this.scene==='judged'){
-   set('reviewScore',v.players[v.seat].score+' ∶ '+(v.players[1-v.seat]?.score??0));
-   set('duelWait','等待对手 · '+durationText(v.left));
-  }
-  this.signature=sig;
- }
 }
-function durationText(n){return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')}
 const app=new RangeApp();

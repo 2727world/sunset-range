@@ -1,3 +1,4 @@
+import {trailCommand,trailTick,trailWords} from './pasture.js';
 import {startHaul,endHaul} from './route.js';
 import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf} from './catalog.js';
 import {ranchStart,tend,purchase,processCow,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
@@ -61,6 +62,7 @@ export function drive(s,dist) {
 }
 export const seasonGoal=s=>[
  ['第一桌','送出一份顾客接受的汉堡',s.totals.guests,1],
+ ['牧场领队','全群吃饱喝足，亲自清点归栏',s.totals.outings||0,1],
  ['自家招牌','卖出 8 份自养牛肉汉堡',s.totals.own,8],
  ['牧场主','培养出一头综合品质 88 以上的牛',Math.max(0,...s.herd.map(c=>metrics(c).quality),...s.record.map(c=>c.quality)),88],
  ['值得绕路','收获 15 次五星评价',s.totals.stars,15],
@@ -70,7 +72,7 @@ export const seasonGoal=s=>[
 ].map(([name,goal,value,limit])=>({name,goal,value,limit,got:s.badges.includes(name)||value>=limit}));
 function log(s,text){s.log.unshift({day:s.day,time:wholeHour(s),text});s.log=s.log.slice(0,32)}
 function cowAction(s,a){
- const animals=a.tag==='all'&&['feed','water','groom','walk'].includes(a.task)?s.herd:s.herd.filter(c=>c.id===a.tag);
+ const animals=a.tag==='all'&&['feed','water','groom','walk','check'].includes(a.task)?s.herd:s.herd.filter(c=>c.id===a.tag);
  let err='请选择耳标',count=0;
  for (const c of animals){
    const e=tend(s,c,a.task,a.value);
@@ -79,11 +81,11 @@ function cowAction(s,a){
    count++;
  }
  if(!count)return err;
- work(s,({gate:3,water:4,groom:9,brush:9,walk:13,feed:8,vet:30,mate:25,rename:0}[a.task]??6)*count,1.55);
+ work(s,({check:6,gate:3,water:4,groom:9,brush:9,walk:13,feed:8,vet:30,mate:25,rename:0}[a.task]??6)*count,1.55);
  if(a.tag==='all')log(s,'本次照料 '+count+' / '+animals.length+' 头。');
  return '';
 }
-export function ranchAction(s,a) {
+export function ranchAction(s,a,seat=0,seats=[0]) {
  if(!a||typeof a.op!=='string')return '请选择动作';
  if(s.state!=='ranch')return '营业期间无法离开厨房';
  if(s.today.route){
@@ -92,6 +94,17 @@ export function ranchAction(s,a) {
    const cash=s.money,err=endHaul(s);
    if(!err){work(s,35,1.1);log(s,'亲自送货，收到 $'+(s.money-cash))}
    return err;
+ }
+ if(s.outing||trailWords.has(a.op)){
+   const error=trailCommand(s,a,seat,seats);
+   if(error)return error;
+   const day=s.today.pasture;
+   if(day&&!s.outing){
+     if(day.full)s.totals.outings=(s.totals.outings||0)+1;
+     work(s,day.abort?38:18,1.12);
+     log(s,(day.abort?'提前收队':'清点归栏')+' · 采食 '+day.ate+'/'+day.count+' 头，饮足 '+day.drank+' 头。'+(day.full?'全群信任与心情提升。':''));
+   }
+   return '';
  }
  if(s.minute>=1440&&!['sleep','closeDay'].includes(a.op))return '已经午夜，回屋休息吧';
  const id=a.id;
@@ -284,6 +297,8 @@ function endDay(s,auto) {
    s.barn=100;s.hygiene=86;s.dishes=0;
  }
  if(!auto&&s.herd.some(c=>!c.fed||c.water<40))logs.push('有牛没有吃饱或喝足水，明天记得巡栏。');
+ const day=s.today.pasture;
+ if(day)logs.push('放牧 · '+day.ate+' 头采食，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');
  const fees=auto?0:7+Math.ceil(s.herd.length*.85)-(s.owns.solar?4:0);
  s.money-=fees;
  nightHerd(s,logs);nightCold(s,logs);
@@ -304,13 +319,13 @@ function endDay(s,auto) {
  s.hunger=clamp(Math.max(42,s.hunger-13));s.hygiene=clamp(s.hygiene+16);
  s.state='report';s.minute=390;s.menu=[];resetDay(s);
 }
-export function action(s,a) {
+export function action(s,a,seat=0,seats=[0]) {
  if(!a||typeof a.op!=='string')return '操作缺失';
  if(s.state==='report'){
   if(a.op!=='morning')return '先读完日报';
   s.summary=null;s.state='ranch';return '';
  }
- if(s.state==='ranch')return ranchAction(s,a);
+ if(s.state==='ranch')return ranchAction(s,a,seat,seats);
  if(a.op==='end'){if(s.ticket)abandonTicket(s);finishService(s);return ''}
  if(a.op==='next'&&s.review){nextGuest(s);return ''}
  if(s.review)return '请先阅读客人的反馈';
@@ -320,7 +335,11 @@ export function action(s,a) {
 }
 export function tick(s,dt) {
  if(!Number.isFinite(dt)||dt<=0)return;
- if(s.state==='ranch'){work(s,dt*.95,.3);return}
+ if(s.state==='ranch'){
+  if(s.outing){trailTick(s,dt);work(s,dt*1.38,.83)}
+  else work(s,dt*.95,.3);
+  return;
+ }
  if(!s.k||s.review)return;
  heatStep(s.k,dt);work(s,dt*.73,1.12);
  if(s.ticket&&(s.k.time-s.ticket.time>s.ticket.patience||s.minute>=1440))abandonTicket(s);

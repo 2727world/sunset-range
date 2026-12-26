@@ -53,7 +53,7 @@ jobs:
       - run: npm ci
       - name: Pin the public key of this ephemeral MySQL container
         run: docker exec ${{ job.services.database.id }} cat /var/lib/mysql/public_key.pem > "$RUNNER_TEMP/mysql-public.pem"
-      - name: Verify saves, restart, optimistic concurrency and duel records against MySQL
+      - name: Verify saves, restart, optimistic concurrency and shared receipts against MySQL
         run: node --test test/server.test.js
         env:
           MYSQL_SERVER_PUBLIC_KEY: ${{ runner.temp }}/mysql-public.pem

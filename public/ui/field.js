@@ -1,3 +1,6 @@
+import {teamStrip,teamButton} from './session.js';
+import {needsCare} from './pasture.js';
+import {availableCow} from '../core/pasture.js';
 import {distance,targetOf} from '../core/route.js';
 import {clock,dateOf,weatherTable,breeds} from '../core/catalog.js';
 import {currentEvent,volume} from '../core/life.js';
@@ -12,26 +15,45 @@ const locations={
 const go=(id,cls='',description='',name='')=>b('go/'+id,'<span>'+(name||locations[id][0])+(description?'<small>'+description+'</small>':'')+'</span>',locations[id][1],cls);
 export function agenda(s){
  if(s.today.route)return ['truck','运送干草','前往乡道货站'];
- const n=s.herd.length,fed=s.herd.filter(c=>c.fed).length,watered=s.herd.filter(c=>c.water>=83).length;
+ const n=s.herd.length,fed=s.herd.filter(c=>c.fed).length,watered=s.herd.filter(c=>c.water>=90).length;
  if(s.minute>=1380)return ['house','今天该收工了','回木屋休息，查看今日账单'];
  if(s.minute>=1020&&volume(s)&&s.hygiene>=20&&s.dishes<=11)return ['start','餐厅营业时间','今晚的菜单已经可以开门'];
+ const checked=s.herd.filter(c=>c.checked).length;
+ if(checked<n)return ['herd','早晨巡栏',checked+' / '+n+' 头已检查　·　点开查看今天的流程'];
+ if(!s.today.pasture&&s.minute<=1230&&s.herd.some(availableCow)&&(fed<n||watered<n))return ['herd','带牛群去放牧','选草场 → 溪边饮水 → 木门归栏'];
+ const infant=s.herd.find(c=>c.age<3&&!c.fed);
+ if(infant)return ['herd','给牛犊喂奶',infant.name+' 在栏里等你喂代乳料'];
  if(fed<n)return ['herd','给牛群喂食',fed+' / '+n+'　今天已喂食'];
  if(watered<n&&!s.waterTank)return ['water','去风车井打水','水罐已空'];
  if(watered<n)return ['herd','给牛群补水',watered+' / '+n+'　饮水充足'];
+ const care=s.herd.find(needsCare);
+ if(care)return ['herd','归栏护理',care.name+(care.health<60&&!care.vet?' 健康偏低，预约兽医':' 被毛较脏，去刷毛')];
+ if(s.barn<43)return ['barn','清扫牛舍','打扫干净，降低晚间患病风险'];
  if(s.hygiene<32||s.dishes>9||s.condition<12)return ['sink','整理厨房','洗手、清洗餐具和养护炉具'];
  if(volume(s)<580)return [s.cuts.length?'prep':'cold',s.cuts.length?'准备新鲜绞肉':'采购原料','可售肉馅 '+volume(s)+' g'];
  return ['start','准备晚间营业','食材已备好，可以直接到傍晚'];
 }
-export function fieldScreen(s,world,prefs){
+// A teammate's actions can change the objective during a walk. Keep the
+// joystick and held keys alive by only updating this button's contents.
+export function updateGoal(s){
+ const button=document.querySelector('.field-screen .goal');if(!button)return;
+ const [place,name,desc]=agenda(s),cmd='go/'+place;
+ if(button.dataset.c!==cmd){
+  button.dataset.c=cmd;button.firstElementChild.innerHTML=ico(locations[place][1],20);
+ }
+ set('goalTitle',name);set('goalDetail',desc);
+}
+export function fieldScreen(s,world,prefs,net){
  const w=weatherTable[s.weather],date=dateOf(s.day);
  const [place,objective,desc]=agenda(s);
  return `<section class="field-screen ${s.today.route?'on-route':''}">
   <div class="skyline">
    <div class="clockbox glass"><div class="sunclock">${ico(weatherIcons[s.weather],25)}<b id="time">${clock(s.minute)}</b></div><i></i><div><b>第 ${s.day} 天 · ${date.season}</b><small>${w.name}　${w.temp}°C</small></div></div>
    <div class="sky-right"><button class="wallet glass" data-c="go/office">${ico('Wallet',19)}<span id="cash">${money(s.money)}</span><i></i>${ico('Star',16)}<b id="rep">${Math.round(s.rep)}</b></button>
-    ${ib('guide','BookOpen','经营手册 · H','glass help')}${ib('pause','Menu','暂停 · Esc','glass')}</div>
+    ${ib('guide','BookOpen','经营手册 · H','glass help')}${net?teamButton(net):ib('pause','Menu','暂停 · Esc','glass')}</div>
   </div>
-  <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b>${objective}</b><small>${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
+  <div id="crewBar">${net?teamStrip(net):''}</div><div id="partnerTags"></div>
+  <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
   ${s.today.route?'<button class="haul glass" data-c="interact"><span id="turn">'+ico('ArrowRight',26)+'</span><span><b id="waypoint"></b><small id="metres"></small></span></button>':''}
   <div id="markers"></div><div id="reticle"></div><div id="context"></div>
   <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}</div>
@@ -78,7 +100,7 @@ export function updateField(s,world,markers=true){
   const v=world.project(p.x,p.y+1.67*cow.ox.scale.y,p.z);
   if(!v||v.x<.055||v.x>.945||v.y<.12||v.y>.8)continue;
   const c=cow.c;
-  items.push({x:v.x,y:v.y,d,id,text:esc(c.name),ok:c.fed&&c.water>82,sub:breeds[c.breed].name});
+  items.push({x:v.x,y:v.y,d,id,text:esc(c.name),ok:c.fed&&c.water>=90,sub:breeds[c.breed].name});
  }
  const seen=new Set(),placed=[];
  for(const it of items.sort((a,b)=>a.d-b.d)){

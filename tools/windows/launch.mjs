@@ -12,7 +12,7 @@ try{
   const db=await openDatabase(storage);
   try{
    const s=await db.stats();
-   console.table({'经营档案':s.saves,'最长经营日数':s.longest,'联机对战':s.duels,'两人最高总分':s.highestCombinedPoints});
+   console.table({'经营档案':s.saves,'最长经营日数':s.longest,'协作日报':s.teamDays,'最高团队均分':s.bestService});
   }finally{await db.close()}
  }else{
   const app=await startServer({...storage,port:4250,host:'127.0.0.1'});
