@@ -146,7 +146,7 @@ export function review(s,net){
   '<div class="grade">'+starRow(r.stars)+'<span>'+r.score+' <small>/ 100</small></span></div>'+
   '<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
   (!net&&v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm</small></div>':'')+
-  (net?kv('本单对战积分','+'+(pts||0))+kv('当前比分',net.players[net.seat].score+' ∶ '+(net.players[1-net.seat]?.score??0)):
+  (net?kv('本单对战积分','+'+(pts||0))+kv('当前比分','<span id="reviewScore">'+net.players[net.seat].score+' ∶ '+(net.players[1-net.seat]?.score??0)+'</span>'):
   kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv('实收',money(r.earned),'positive'))+
   kv('等餐用时',duration(r.seconds))+(r.unsafe?tip('中心温度未达到门店的食品安全要求。下次可以插入探针，用读数复核。','Thermometer'):''),
   {cls:!net&&v?'small pass-review':'small',dismiss:null,foot:net&&last?'<span id="duelWait">已交付两桌 · 等待对手</span>'+b('end','退出','DoorOpen'):b('next',next,'ArrowRight','prime full')});

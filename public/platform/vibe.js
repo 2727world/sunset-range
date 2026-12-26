@@ -139,11 +139,22 @@ export async function joinTable(vibe,{create,code,name},events){
    if(msg.t==='sync'||msg.t==='snap')receive(msg.view);
   }
  });
+ // The SDK probes standby relays even during a healthy peer connection.
+ // Diagnose the route to the actual player before interrupting a timed order.
+ let lastWarning=-Infinity;
+ const warnRoute=message=>{
+  if(!remote||performance.now()-lastWarning<8000)return;
+  lastWarning=performance.now();events.error(message);
+ };
  room.onPeer(({type,id})=>{
   if(stopped)return;
   if(type==='join'){if(!host)hello();else if(remote===id)publish(true)}
-  if(type==='reconnecting')events.error('正在恢复对战连接…');
-  if(type==='error')events.error('连接不稳定，正在检查房间');
+  if(type==='reconnecting'&&id===remote)warnRoute('正在恢复对战连接…');
+  if(type==='error'&&remote){
+   const path=room.networkStats?.().targets?.[remote]?.path;
+   const open=room.peers?.().some(p=>p.id===remote&&p.open&&!p.reconnecting);
+   if(!open&&path!=='direct'&&path!=='relay')warnRoute('暂时无法连接对手，正在检查房间');
+  }
   if(type==='leave'&&id===remote){if(host)guestLeft();else lost('房主已离开，本次对决结束')}
  });
  room.onHostChange(({previousHostId,hostId,isHost})=>{

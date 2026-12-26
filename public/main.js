@@ -518,6 +518,7 @@ class RangeApp{
   if(edge||order||!!s.review!==!!prev?.game?.review){this.draw()}
   else if(sig!==this.signature&&this.scene==='counter'){this.drawCounter()}
   if(this.scene==='judged'){
+   set('reviewScore',v.players[v.seat].score+' ∶ '+(v.players[1-v.seat]?.score??0));
    set('duelWait','等待对手 · '+durationText(v.left));
   }
   this.signature=sig;

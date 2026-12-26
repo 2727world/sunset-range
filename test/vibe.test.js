@@ -68,3 +68,25 @@ test('room authority changes terminate the peer session exactly once',async()=>{
  assert.equal(t.closed.length,1);assert.match(t.closed[0],/房主/);
  b.leave();a.leave();
 });
+test('a failed standby relay must not disturb healthy play, a missing opponent route must warn',async()=>{
+ const t=transport(),a=await t.join(0);
+ const peer=t.links[0];
+ const event={type:'error',reason:'route diagnostic'};
+ peer.peer(event);
+ const b=await t.join(1);
+ try{
+  for(const path of ['direct','relay']){
+   peer.networkStats=()=>({targets:{1:{path}}});
+   peer.peer(event);
+  }
+  peer.networkStats=()=>({targets:{1:{path:'unavailable'}}});
+  peer.peers=()=>[{id:'1',open:true,reconnecting:false}];
+  peer.peer(event);
+  peer.peer({type:'reconnecting',id:'irrelevant'});
+  assert.deepEqual(t.errors,[]);
+  peer.peers=()=>[];
+  peer.peer(event);peer.peer(event);
+  assert.equal(t.errors.length,1);
+  assert.match(t.errors[0],/对手/);
+ }finally{b.leave();a.leave()}
+});
