@@ -12,7 +12,7 @@ export function home(save,prefs,account) {
    </div>
    <div class="choices">
     ${b('start','<span>'+start+'</span>'+ico('ArrowRight',23),'','cta new')}
-    ${b('duel','双人对决','Swords','cta two')}
+    ${b('coop','多人协作','Users','cta two')}
    </div>
    <div class="subnav">${b('guide','经营手册','BookOpen','clear')}<em></em>${b('settings','游戏设置','Settings2','clear')}</div>
   </div>
@@ -42,6 +42,7 @@ const guides={
   <h3>天亮巡栏，日落开店</h3>
   <p>你接手了一座有四头牛的牧场，以及公路边的老餐厅。餐厅傍晚五点开门，晚上十一点停止接新客。第一天冷库已经备好两款肉馅。</p>
   ${row('01　围场照料','打开围场，先巡栏。带牛去草场吃草、溪边饮水，回到木门清点。留栏的牛需要补饲补水。','','Wheat')}
+  ${row('多人协作','发房间码给伙伴，选分工，2 至 4 人全部准备后出发。共享牧场、库存和收入，个人存档单独保留。点伙伴图标即可打招呼、换岗或离开。房主决定开店、换桌和换日。','','Users')}
   ${row('02　肉馅配方','在绞肉台选择批次和六个部位的比例，调整绞盘。绞肉只能保存两天。','','Beef')}
   ${row('03　准备营业','打开餐厅，选择主推肉馅和价格，按「开门营业」直接到傍晚。想先练手可以试煎。','','Store')}
   ${row('04　交付与结算','按小票选食材，自己掌握火候。复盘客人的评价，打烊后查账，安排第二天。','','Receipt')}
@@ -79,7 +80,7 @@ const guides={
   ${[['步行 / 转向','W A S D · 拖动画面'],['奔跑 / 驾车制动','Shift / 空格'],['交互 / 上下车','E'],['第一 / 第三人称','V'],['地图 / 手册','M / H'],['退出面板 / 暂停','Esc']].map(([a,k])=>kv(a,k)).join('')}
   ${title('厨房')}
   ${[['切换烤位','1 · 2 · 3'],['下肉 / 翻面','F'],['压肉 / 加盖','P / L'],['探针 / 装盘','T / R'],['加盐 / 黑胡椒','S / B'],['检查当前烤位 / 汉堡','Q / V'],['撤回一层 / 盖面包','Z / C'],['交付','Enter']].map(([a,k])=>kv(a,k)).join('')}
-  ${tip('手机可直接点击操作，左侧摇杆移动，右侧拖动视角。双人对决不中途暂停，切换页面会继续计时。','Joystick')}`
+  ${tip('手机可直接点击操作，左侧摇杆移动，右侧拖动视角。多人协作中菜单不会暂停游戏，切换页面后也会继续计时。','Joystick')}`
 };
 export function guide(key='start'){
  return dialog('经营手册','RANGE HANDBOOK',tabs({start:'第一天',trail:'放牧',ranch:'养牛',grill:'厨房',keys:'操作'},key,'manual')+'<div class="prose">'+guides[key]()+'</div>',{cls:'medium',icon:'BookOpen',foot:b('back','合上手册','Check','prime full')});
@@ -98,7 +99,7 @@ export function accountBox(platform,save,status){
   row(name,net?peer:a.error?'连接不可用':'正在连接…',!net?b('retry','重连','RefreshCcw'):local?'':linked?b('logout','退出','LogOut'):b('login','登录','LogIn','prime'),'UserRound')+
   title('此浏览器')+row(record,status||'自动保留最近一次经营进度',b('export','导出','Download','',!save),'HardDrive')+
   '<div class="bar">'+b('import','从文件恢复','Upload')+b('restart','新建牧场','RotateCcw','danger',!save)+'</div>'+
-  title(label)+tip(local?'同一浏览器使用独立存档密钥。清除站点数据前，请导出备份。':linked?'登录后可以手动上传或恢复云端的经营进度。':'游客可以联机对战，进度仅保留在此浏览器。登录 VibeHub 可使用云存档。','Cloud')+
+  title(label)+tip(local?'同一浏览器使用独立存档密钥。清除站点数据前，请导出备份。':linked?'登录后可以手动上传或恢复云端的经营进度。':'游客可以联机协作，进度仅保留在此浏览器。登录 VibeHub 可使用云存档。','Cloud')+
   '<div class="bar">'+b('sendSave','上传进度','Upload','',!save||!linked)+b('loadSave','读取'+label,'Download','',!linked)+'</div>'+
   '<input id="saveFile" type="file" accept=".json,application/json" hidden>',{cls:'medium'});
 }

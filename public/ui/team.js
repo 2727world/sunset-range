@@ -1,0 +1,154 @@
+import {calls} from '../core/coop.js';
+import {hotSides,isDrink} from '../core/sides.js';
+import {kitchenState,firstStation} from './counter.js';
+import {ranchState} from './ranch.js';
+import {teamStrip} from './session.js';
+import {colors} from './pasture.js';
+import {write} from '../core/save.js';
+import {set} from './kit.js';
+
+export const sceneOf=v=>{
+ if(!v)return '';
+ if(v.phase!=='playing')return v.phase;
+ const s=v.game;
+ return [s.day,s.state,s.outing?'pasture':s.review?'guest':s.k?'counter':'field',s.today.scores.length].join('/');
+};
+function stationSignature(k,u){
+ const tray=k.sides.map(v=>v.serial);
+ const fry=k.fryer,drink=k.cup;
+ const active=[!!k.pans[0],!!k.pans[1],!!k.pans[2],!!k.toast,!!fry?.down,!!drink];
+ if(u.bay==='fry')return JSON.stringify([active,tray,k.oil.set,fry?.serial,fry?.turns,fry?.salt]);
+ if(u.bay==='drink')return JSON.stringify([active,tray,drink?.serial,drink?.ice,drink?.running]);
+ return JSON.stringify([active,tray,k.stack.map(v=>v.serial),k.pans.map(v=>v&&
+  [v.serial,v.flips,v.lid,v.salt,v.pepper,v.pressed,v.cheese,v.onions]),k.heat,k.coal,
+  k.toast?.type,fry?.serial,drink?.serial,k.waste,k.sequence]);
+}
+function prepareStation(app,s,role){
+ const u=app.station=kitchenState(),t=s.ticket;
+ if(!t)return;
+ firstStation(s,u);
+ u.lot=t.lot;u.style=t.style;
+ const side=t.sides.find(id=>role==='fry'?hotSides.includes(id):role==='drink'?isDrink(id):false);
+ if(side){
+  u.bay=role;
+  if(role==='drink')u.flavour=side;else u.fryType=side;
+ }
+ if(role==='plate'){u.tab='order';u.cheese='cold'}
+}
+function showCrew(v){
+ const bar=document.getElementById('crewBar');
+ if(bar&&!document.querySelector('.counter.zoomed'))bar.innerHTML=teamStrip(v);
+ set('crewLabel',v.players.filter(Boolean).length+' 人协作');
+}
+export function crewNames(world,net){
+ const box=document.getElementById('partnerTags');if(!box)return;
+ for(let i=0;i<4;i++){
+  let label=document.getElementById('peer'+i);
+  const p=world.partners.get(i),person=net.players[i],at=p&&world.project(p.x,p.y+2.06,p.z);
+  if(!person||!at||at.y<.15||at.y>.81||at.x<.05||at.x>.95){label?.remove();continue}
+  if(!label){
+   label=document.createElement('span');label.id='peer'+i;label.className='peer-tag';box.append(label);
+   label.style.color=colors[i];label.textContent=person.name;
+  }
+  label.style.left=at.x*100+'%';label.style.top=at.y*100+'%';
+ }
+}
+// Pose is cosmetic. Navigation and the camera stay local, while inventory,
+// time, cooking and the pasture are always owned by the room authority.
+export function sendPose(app,move,now){
+ const v=app.net,w=app.world;
+ if(!v||v.phase!=='playing'||!app.connection)return;
+ const p=v.players[v.seat];
+ const spot=app.scene==='field'?(app.overlay==='ranch'?app.ranch.page:'field'):
+  app.scene==='pasture'?'trail':app.scene==='counter'?app.station.bay||(app.station.tab==='items'||app.station.tab==='plate'?'plate':'grill'):null;
+ if(spot&&p.spot!==spot&&(!app.lastSpot||app.lastSpot.key!==spot||now-app.lastSpot.sent>2100)){
+  app.lastSpot={key:spot,sent:now};app.connection.send({op:'spot',id:spot});
+ }else if(spot===p.spot)app.lastSpot=null;
+ if(app.scene!=='field'||now<(app.nextPose||0))return;
+ const r=w.player.root.rotation.y;
+ const values=[w.person.x,w.person.z,Math.atan2(Math.sin(r),Math.cos(r)),move.right||move.forward?(move.run?1.38:.9):0].map(x=>Math.round(x*1000)/1000);
+ app.nextPose=now+90;
+ if(!p.pose||p.pose.some((x,i)=>x!==values[i])||now-(app.sentPose||0)>1500){
+  app.sentPose=now;app.connection.send({op:'pose',value:values});
+ }
+}
+function startField(app,v){
+ const w=app.world;
+ w.team(v,0,false);w.travel('herd');
+ const [x,z]=[[-14.4,2.52],[-15.98,.8],[-14.3,-.61],[-17.27,2.34]][v.seat];
+ w.person.x=x;w.person.z=z;w.positionCamera(0);
+ app.hintUntil=performance.now()+7100;app.ranch=ranchState();
+}
+function history(app,v){
+ const r=v.result;
+ if(!r||app.lastResult===r.day)return;
+ app.lastResult=r.day;
+ if(app.platform.info.kind!=='vibe')return;
+ const {day,orders,good,income,balance,score,seconds}=r;
+ app.history=[{time:Date.now(),day,orders,good,income,balance,score,seconds,crew:r.members.length},...app.history].slice(0,15);
+ write('crewHistory',app.history);
+}
+function farmChanged(a,b){
+ return !a||a.money!==b.money||a.minute!==b.minute||a.feature!==b.feature||
+  ['herd','stock','lots','cuts','menu','recipes','owns','shipments'].some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
+}
+function refreshPanel(app){
+ // Preserve the name field, sliders and selection while a teammate changes inventory.
+ const input=document.activeElement;
+ const keep=input?.closest('#overlay')&&input.id&&['INPUT','SELECT'].includes(input.tagName)?
+  {id:input.id,value:input.value,from:input.selectionStart,to:input.selectionEnd}:null;
+ app.redraw(true);
+ if(keep){
+  const el=document.getElementById(keep.id);
+  if(!el)return;
+  el.focus({preventScroll:true});
+  if(keep.id==='cowName'||keep.id==='recipeName')el.value=keep.value;
+  if(keep.from!=null&&el.setSelectionRange)el.setSelectionRange(keep.from,keep.to);
+ }
+}
+export function receiveTeam(app,v,code){
+ if(!v||v.seq<=(app.net?.seq??-1))return;
+ const prev=app.net,s=v.game,edge=sceneOf(prev)!==sceneOf(v);
+ const change=prev?.revision!==v.revision;
+ app.net=v;app.code=code;
+ if(v.phase!=='playing'){
+  if(edge||change||Math.ceil(prev.countdown)!==Math.ceil(v.countdown))app.draw();
+  return;
+ }
+ if(v.call&&prev?.call?.seq!==v.call.seq){
+  app.toast(v.call.name+'　·　'+calls[v.call.id]);app.audio.fx('bell');
+ }
+ if(change&&prev?.phase==='playing'){
+  for(const [i,p] of prev.players.entries())if(p&&!v.players[i])app.toast(p.name+' 离开了，其他人可继续经营');
+ }
+ if(edge){
+  app.clearModal();app.resetKeys();app.world.care.close();
+  app.closeTrail=false;app.lastSpot=null;app.nextPose=0;
+  if(s.state==='ranch'&&!s.outing){
+   startField(app,v);
+   if(prev?.game?.outing&&s.today.pasture){
+    app.audio.fx('stable');app.toast(s.log[0]?.text||'已归栏');
+   }
+  }else if(s.ticket){
+   app.stage.bench.reset();prepareStation(app,s,v.players[v.seat].role);app.audio.fx('bell');
+  }else if(s.outing)app.audio.fx('turnout');
+  else if(s.k)app.releasePour?.();
+  history(app,v);app.draw();
+  if(prev?.game?.outing&&!s.outing)app.go('herd');
+  return;
+ }
+ if(change&&app.overlay==='team')app.redraw(true);
+ if(change)showCrew(v);
+ if(app.scene==='counter'){
+  const u=app.station;
+  if(stationSignature(prev.game.k,u)!==stationSignature(s.k,u))app.drawCounter();
+ }else if(app.scene==='field'&&change&&farmChanged(prev.game,s)){
+  if(!s.herd.some(c=>c.id===app.ranch.cow))app.ranch.cow=s.herd[0].id;
+  if(app.overlay==='ranch')refreshPanel(app);
+  if(!app.overlay)app.draw();
+ }else if(app.scene==='brush'&&change&&!s.herd.some(c=>c.id===app.ranch.cow&&!c.brushed)){
+  app.world.care.close();app.draw();app.toast('队友已照料这头牛');
+ }else if(app.scene==='pasture'&&change){
+  if(prev.game.outing.called!==s.outing.called)app.audio.fx('whistle');
+ }
+}

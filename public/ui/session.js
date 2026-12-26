@@ -1,7 +1,8 @@
-import {roomId,ORDERS,ROUND_SECONDS} from '../core/duel.js';
+import {assignments,calls,spots} from '../core/coop.js';
+import {colors} from './pasture.js';
 import {ingredientList} from '../core/kitchen.js';
 import {people,styles,breeds,traits} from '../core/catalog.js';
-import {button as b,iconBtn as ib,esc,dialog,title,tip,row,metric,kv,ico,money,duration,field} from './kit.js';
+import {button as b,iconBtn as ib,esc,dialog,title,tip,row,metric,kv,ico,money,duration,field,tabs} from './kit.js';
 
 export function meet(s) {
  const t=s.ticket,g=people[t.person];
@@ -18,39 +19,62 @@ export function meet(s) {
    ${ib('pause','Pause','暂停','glass arrivalPause')}
  </aside>`;
 }
+const roleIcon={grill:'Flame',fry:'CookingPot',drink:'CupSoda',plate:'HandPlatter'};
+const staff=v=>v.players.filter(Boolean).length;
+const codeBlock=code=>`<div class="match-code"><small>邀请朋友输入房间码</small><div><strong>${esc(code)}</strong>${ib('copy','Copy','复制房间码','clear')}</div></div>`;
+function teamList(net,waiting=false){
+ return '<div class="staff">'+net.players.map((p,i)=>{
+  if(!p)return waiting?'<div class="seat free">'+ico('UserRound',18)+'<span>等待加入</span></div>':'';
+  const me=net.seat===i,role=assignments[p.role],status=waiting?p.ready?'已准备':'待准备':spots[p.spot];
+  return `<div class="seat ${me?'my':''}"><i style="background:${colors[i]}">${ico(roleIcon[p.role],19)}</i>
+  <div><b>${esc(p.name)}${me?' · 我':''}</b><small>${i===0?'房主 · ':''}${role}</small></div>
+  <span class="${p.ready||!waiting?'done':''}">${status}</span></div>`;
+ }).join('')+'</div>';
+}
+const roles=net=>title('晚市分工','开店后可自由换岗')+tabs(assignments,net.players[net.seat].role,'role');
 export function lobby(platform,name,history){
  const network=platform.info;
- const guest=network.user?.isGuest;
- const status=network.ready?(network.kind==='node'?'独立服务器 · '+network.db:guest?'游客已连接':'平台连接正常'):'等待连接';
- return dialog('双人煎台对决','GRILL DUEL · 1 VS 1',
-   tip('两位厨师同时开灶，'+duration(ROUND_SECONDS)+' 内各做 '+ORDERS+' 份相同订单。成交得口味分，前 90 秒交付每单最多加 10 分。退餐不得分。','Swords')+
-   field('比赛昵称','<input type="text" id="playerName" value="'+esc(name)+'" maxlength="12" placeholder="你的昵称" autocomplete="off">')+
-   '<div class="room-create">'+b('create','创建双人房间','Plus','prime full',!network.ready)+'</div>'+
-   title('加入朋友的房间')+
-   '<div class="join-code"><input id="roomCode" maxlength="6" placeholder="六位房间码" aria-label="房间码" spellcheck="false" autocomplete="off" autocapitalize="characters">'+b('join','加入','ArrowRight','',!network.ready)+'</div>'+
-   row(status,'单人牧场的资金和库存不会用于对决。',network.ready?'':b('retry','重试','RefreshCcw'),'Cloud')+
-   (history?.length?title('近期战绩')+history.slice(0,5).map(r=>kv(esc(r.outcome)+'　'+new Date(r.time).toLocaleDateString('zh-CN'),r.mine+' ∶ '+r.theirs)).join(''):''),
-   {cls:'medium',icon:'Swords'});
+ const status=network.ready?(network.kind==='node'?'独立服务器 · '+network.db:network.user?.isGuest?'游客已连接':'平台连接正常'):'等待连接';
+ return dialog('多人协作牧场','CO-OP　/　2 – 4 PLAYERS',
+  '<div class="room-invite"><b>一起放牧，合开一家汉堡店</b><p>白天分头照顾牛群，晚上分配煎台、炸炉、饮料和装盘。大家做同一张单，收入归到同一本账。</p></div>'+
+  field('你的昵称','<input type="text" id="playerName" value="'+esc(name)+'" maxlength="12" placeholder="在店里怎么称呼你" autocomplete="off">')+
+  '<div class="room-create">'+b('create','创建协作房间','Plus','prime full',!network.ready)+'</div>'+
+  title('加入朋友的牧场')+
+  '<div class="join-code"><input id="roomCode" maxlength="6" placeholder="六位房间码" aria-label="房间码" spellcheck="false" autocomplete="off" autocapitalize="characters">'+b('join','加入','ArrowRight','',!network.ready)+'</div>'+
+  row(status,'房间使用一份新牧场，和单人存档分开。房主离开后解散。',network.ready?'':b('retry','重试','RefreshCcw'),'Cloud')+
+  (history?.length?title('近期协作日报')+history.slice(0,5).map(r=>kv(new Date(r.time).toLocaleDateString('zh-CN')+' · '+r.crew+' 人',r.good+'/'+r.orders+' 桌　'+money(r.income)+'　'+r.score+' 分')).join(''):''),
+  {cls:'medium crew-lobby',icon:'Users'});
 }
 export function waiting(net,code){
- const me=net?.players[net.seat],other=net?.players[1-net.seat];
- const progress=net?.phase==='countdown';
- let body=net?`<div class="match-code"><small>将房间码发给朋友</small><div><strong>${esc(code)}</strong>${ib('copy','Copy','复制房间码','clear')}</div></div>
- ${row(esc(me.name)+' · 你',me.ready||progress?'准备就绪':'待准备',ico(me.ready||progress?'CheckCircle2':'Clock'),'ChefHat')}
- ${row(other?esc(other.name):'等待对手加入',other?(other.ready||progress?'准备就绪':'待准备'):'在另一台设备输入房间码',ico(other?.ready||progress?'CheckCircle2':'Clock'),'ChefHat')}
- ${progress?'<h2 class="countdown">'+Math.max(1,Math.ceil(net.countdown))+'</h2>':tip('双方准备后开始倒计时。对局中不能暂停，离开房间将结束比赛。')}`:tip('正在连接房间，首次进入需要载入厨房。','LoaderCircle');
- return dialog('双人煎台对决','GRILL DUEL · ROOM',body,{cls:'small',dismiss:null,foot:
-  b('leave','离开','DoorOpen')+(me&&!progress?b('ready',me.ready?'取消准备':'准备','Check','prime'):'' )});
+ const me=net?.players[net.seat],progress=net?.phase==='countdown';
+ const total=net?staff(net):0;
+ const body=net?codeBlock(code)+title('今天的伙伴　'+total+' / 4',total<2?'再邀请至少一位朋友':'全员准备后出发')+
+  teamList(net,true)+(progress?'<h2 class="countdown">'+Math.max(1,Math.ceil(net.countdown))+'</h2>':
+   roles(net)+tip('至少两个人才能出发。等朋友都到齐再点准备，开工后不再接收新成员。','Users')):
+  tip('正在进入牧场…','LoaderCircle');
+ return dialog('协作房间','SUNSET RANGE　/　FARM CREW',body,{cls:'medium crew-room',icon:'Fence',dismiss:null,foot:
+  b('leave',me&&net.seat===0?'解散房间':'离开','DoorOpen')+(me&&!progress?b('ready',me.ready?'取消准备':'准备','Check','prime'):'')});
 }
-export function results(net){
- const result=net.result,me=net.players[net.seat],other=net.players[1-net.seat],i=net.seat;
- const outcome=result.winner<0?'平局':result.winner===i?'你赢了':'对手获胜';
- const msg={time:'限时结束',served:'双方均已交付',leave:'对手中途离开'}[result.cause];
- return dialog(outcome,'GRILL DUEL · RESULTS',
- '<div class="numbers">'+metric(esc(result.names[i])+' · 你',result.points[i]+' 分',result.completed[i]+' 桌')+
-  metric(esc(result.names[1-i]),result.points[1-i]+' 分',result.completed[1-i]+' 桌')+'</div>'+
-  tip(msg+' · 对决用时 '+duration(result.seconds),'Swords')+
-  title('你的订单')+(me.results.map((r,n)=>kv('第 '+(n+1)+' 桌 · '+(r.accepted?'成交':'未成交')+' / '+duration(r.seconds),r.points+' 分')).join('')||'<small>本轮未交付订单。</small>')+
-  (other?row(esc(other.name),other.ready?'想再来一局':'正在查看结果',ico(other.ready?'Check':'Clock')):''),
-  {cls:'small',dismiss:null,icon:'Trophy',foot:b('leave','返回菜单','Home')+(other?b('ready',me.ready?'取消准备':'再来一局','RefreshCcw','prime'):'')});
+export function teamBoard(net){
+ const host=net.seat===0,s=net.game;
+ return dialog('伙伴与分工','SUNSET RANGE　/　'+staff(net)+' PEOPLE',
+  teamList(net)+roles(net)+title('招呼队友','点一下发送给所有人')+
+  '<div class="calls">'+calls.map((msg,i)=>b('call/'+i,msg,'','tiny')).join('')+'</div>'+
+  (net.call?tip('<b>'+esc(net.call.name)+'</b>　'+calls[net.call.id],'Volume2'):'')+
+  tip('大家共享库存和现金。房主负责开店、清点、接下一桌和换日。房间不会因打开菜单暂停。')+
+  '<div class="bar">'+b('guide','经营手册','BookOpen','slim')+b('settings','设置','Settings2','slim')+
+  (host&&s.k&&!s.review?b('earlyEnd','打烊','Store','slim'):'')+'</div>',
+  {cls:'medium',icon:'Users',foot:b('quitRoom',host?'解散牧场':'离开牧场','LogOut','danger')+b('back','继续协作','ArrowRight','prime')});
+}
+export function contributions(net){
+ const r=net.result;if(!r)return '';
+ return title('今日分工','共 '+r.members.length+' 人 · '+duration(r.seconds))+
+   '<div class="contrib">'+r.members.map(p=>`<div><i style="background:${colors[p.seat]}"></i><b>${esc(p.name)}${p.seat===net.seat?' · 我':''}</b><small>照料 ${p.work.care}　煎肉 ${p.work.grill}　配餐 ${p.work.sides}　合盖 ${p.work.plated}</small></div>`).join('')+'</div>';
+}
+export function teamButton(net){
+ return b('team','<span id="crewLabel">'+staff(net)+' 人协作</span>','Users','clear crew-button',false,'查看队友和分工');
+}
+export function teamStrip(net){
+ return `<button class="crew-strip glass" data-c="team" aria-label="查看队友和分工">${net.players.map((p,i)=>p&&i!==net.seat?
+  `<span><i style="background:${colors[i]}"></i><b>${esc(p.name)}</b> ${spots[p.spot]}</span>`:'').join('')}</button>`;
 }

@@ -176,7 +176,17 @@ export function trailKeys(app,move,now){
 export function trailClick(app,op,id){
  const s=app.game;
  if(op==='way'&&Object.hasOwn(grounds,id)){
-  const {x,z}=grounds[id];app.holding=false;return app.do({op:'lead',x,z});
+  let {x,z}=grounds[id];
+  if(app.net){
+   const team=s.outing.riders.flatMap((v,i)=>v?[i]:[]),i=team.indexOf(app.net.seat);
+   const a=i*Math.PI*2/team.length+.215;
+   if(team.length>1){
+    // Spread the leaders that choose the same destination without moving
+    // the target outside the grazing or drinking radius.
+    x+=.73*Math.cos(a);z+=.86*Math.sin(a);
+   }
+  }
+  app.holding=false;return app.do({op:'lead',x,z});
  }
  if(op==='trailView'){app.closeTrail=!app.closeTrail;return}
  if(op==='abandonTrail')return app.confirm('提前收队？','牛群会被带回，已经吃掉的草不会恢复。未吃饱、喝足的牛可在围场补给。',()=>app.do({op}),'结束放牧');

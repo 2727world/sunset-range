@@ -1,3 +1,4 @@
+import {teamStrip,teamButton} from './session.js';
 import {breeds,styles,people,traits,pantry,labels,section,clock,sum} from '../core/catalog.js';
 import {displayProbe} from '../core/fire.js';
 import {ico,button as b,iconBtn as ib,esc,set,dialog,title,row,tip,kv,metric,starRow,money,opt,tabs,groupNames,groupIcons,duration} from './kit.js';
@@ -111,14 +112,13 @@ function finishButtons(s){
 export function counter(s,u,net){
  if(u.bay)return sideBoard(s,u,net);
  const k=s.k;
- const head=net?'<span class="versus">'+ico('Swords',19)+' <b id="remaining"></b> <span id="versusScore"></span></span>':
-  '<span class="kclock">'+ico('Clock',18)+' <b id="dinnerTime">'+clock(s.minute)+'</b></span><span class="register">'+money(s.money)+'</span>';
+ const head=  '<span class="kclock">'+ico('Clock',18)+' <b id="dinnerTime">'+clock(s.minute)+'</b></span><span class="register">'+money(s.money)+'</span>';
  return `<section id="counter" class="counter tab-${u.tab} ${u.inspect>=0?'zoomed':''}">
   <header class="service">
    <span class="sign">SUNSET <i>★</i> RANGE</span>
-   <span class="courses">${s.state==='tasting'?'试煎':net?'双人对决':'第 '+s.day+' 天'}${s.ticket?'　'+(s.ticket.id+1)+' / '+s.today.orders+' 桌':''}</span>
+   <span class="courses">${s.state==='tasting'?'试煎':net?'协作第 '+s.day+' 天':'第 '+s.day+' 天'}${s.ticket?'　'+(s.ticket.id+1)+' / '+s.today.orders+' 桌':''}</span>
    ${head}<span class="flex"></span>
-   ${!net?ib('guide','BookOpen','厨房手册','clear manual')+ib('pause','Pause','暂停','clear'):''}
+   ${ib('guide','BookOpen','厨房手册','clear manual')+(net?teamButton(net):ib('pause','Pause','暂停','clear'))}
    ${b('end',net?'退出':s.state==='tasting'?'返回':'打烊','DoorOpen','clear end')}
   </header>
   <div id="lineView">
@@ -126,7 +126,7 @@ export function counter(s,u,net){
    <div class="zoom-tools">${u.inspect>=0?b('backZoom','回到全景','ZoomOut','glass'):
    ib('inspect','ZoomIn','近看烤位 · Q','glass')+ib('burger','Sandwich','近看汉堡 · V','glass')}</div>
    <div id="probeDisplay" hidden>${ico('Thermometer',16)} <b id="probeText"></b></div>
-   ${net?'<div class="opponent" id="other"></div>':''}
+   <div id="crewBar">${net&&u.inspect<0?teamStrip(net):''}</div>
    ${u.inspect<0?'<div class="pad-labels"><span data-pad="3">烘架</span><span data-pad="4">装配盘</span><span data-pad="5">炸炉</span></div>':''}
    <div class="instruments">${basket(k)}</div>
   </div>
@@ -143,17 +143,17 @@ export function counter(s,u,net){
 export function review(s,net){
  const r=s.review,v=r.trace;
  const guest=people[r.person],last=s.today.scores.length>=s.today.orders;
- const pts=net?.players[net.seat]?.results?.at(-1)?.points;
- const next=net&&last?'等待对手':last?'打烊结账':'接待下一桌';
+ const next=last?'打烊结账':'接待下一桌';
  return dialog(guest.name+' · '+(r.accepted?'用餐结束':'未成交'),'TABLE '+String(s.today.scores.length).padStart(2,'0')+' · '+guest.job,
   '<div class="grade">'+starRow(r.stars)+'<span>'+r.score+' <small>/ 100</small></span></div>'+
   '<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
   (r.sideNotes?.length?'<div class="side-feedback">'+r.sideNotes.map(esc).join('<br>')+'</div>':'')+
-  (!net&&v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm</small></div>':'')+
-  (net?kv('本单对战积分','+'+(pts||0))+kv('当前比分','<span id="reviewScore">'+net.players[net.seat].score+' ∶ '+(net.players[1-net.seat]?.score??0)+'</span>'):
-  kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv('实收',money(r.earned),'positive'))+
+  (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm</small></div>':'')+
+  kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv(net?'团队实收':'实收',money(r.earned),'positive')+
   kv('等餐用时',duration(r.seconds))+(r.unsafe?tip('中心温度未达到门店的食品安全要求。下次可以插入探针，用读数复核。','Thermometer'):''),
-  {cls:!net&&v?'small pass-review':'small',dismiss:null,foot:net&&last?'<span id="duelWait">已交付两桌 · 等待对手</span>'+b('end','退出','DoorOpen'):((!net&&s.served?.stack.some(x=>x.type==='meat'))?b('slice','看切面','Search','view-cut'):'')+b('next',next,'ArrowRight','prime full')});
+  {cls:v?'small pass-review':'small',dismiss:null,foot:
+   (net?ib('team','Users','协作与分工'):s.served?.stack.some(x=>x.type==='meat')?b('slice','看切面','Search','view-cut'):'')+
+   b('next',net?.seat?'等待房主'+next:next,'ArrowRight','prime full',!!net?.seat)});
 }
 export function counterFrame(s,bench,net){
  if(!s.k)return;
@@ -172,13 +172,6 @@ export function counterFrame(s,bench,net){
  for(const pad of document.querySelectorAll('[data-pad]')){
   const [x,y]=bench.spot(+pad.dataset.pad);
   pad.style.left=x+'%';pad.style.top=Math.min(96,y+15)+'%';
- }
- if(net){
-  const me=net.players[net.seat],opp=net.players[1-net.seat];
-  set('remaining',duration(net.left));
-  set('versusScore',me.score+' ∶ '+(opp?.score??0));
-  set('other',opp?opp.name+'　'+(opp.done?'已完成':'出餐 '+opp.results.length+'/2 · 煎制 '+opp.pans+' · 叠层 '+opp.layers):'对手已离开');
-  set('duelWait','等待对手 · '+duration(net.left));
  }
 }
 const simple=new Set(['drop','discard','flip','press','lid','probe','lift','season','clear','close','undo','takeToast','binToast','takeSide','binSide','deliver','refuse','next','end']);
@@ -221,8 +214,12 @@ export function kitchenCommand(app,op,id){
  else if(op==='quickFire')return kitchenCommand(app,p?'flip':'drop');
  else if(simple.has(op)){
   const go=()=>doIt(op,{id,lot:u.lot,style:u.style});
-  if(op==='end')return app.confirm(app.net?'退出对决':s.state==='tasting'?'结束试煎':'提前打烊',
-    app.net?'中途离开会结束本场比赛。':'未出餐的食材不会退回库存。',go);
+  if(op==='end'&&app.net)return app.click('quitRoom');
+  if(op==='end')return app.confirm(s.state==='tasting'?'结束试煎':'提前打烊','未出餐的食材不会退回库存。',go);
+  if(op==='deliver'&&app.net&&t){
+   const missing=t.sides.filter(id=>!k.sides.some(it=>it.type===id));
+   if(missing.length)return app.confirm('还有配餐没做好','托盘还缺'+missing.map(id=>labels[id]).join('、')+'。可以等队友做好后再出餐。',()=>doIt('deliver',{partial:true}),'仍然出餐');
+  }
   if(op==='refuse')return app.confirm('谢绝本桌','本单记作未成交，装配盘中的食材将被清空。',go);
   if(op==='clear')return app.confirm('清空装配盘','当前盘中的汉堡与配餐将被丢弃。',go);
   if(op==='discard')return app.confirm('丢弃肉饼','移除选中烤位的肉饼，肉馅不会退回库存。',go);

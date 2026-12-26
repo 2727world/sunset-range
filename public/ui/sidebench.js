@@ -103,6 +103,8 @@ export function sideFrame(s,net){
  const lever=document.querySelector('.bay .tap');
  if(lever){
   lever.classList.toggle('flowing',!!c?.running);
+  lever.disabled=!!(c?.running&&net&&net.tap!==net.seat);
+  if(lever.disabled)set('glassStatus','队友正在接饮料');
   lever.setAttribute('aria-pressed',String(!!c?.running));
  }
  const pans=k.pans.flatMap((p,i)=>p?[(i+1)+' 号 · '+duration(p.seconds)]:[]);

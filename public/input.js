@@ -41,7 +41,7 @@ export function bindInput(app){
    if(!pour)return;
    const {serial}=pour;pour=null;
    const c=app.game?.k?.cup;
-   if(c?.serial===serial&&(app.net||c.running))app.do({op:'pour',value:false,serial});
+   if(!app.game?.review&&c?.serial===serial&&(app.net||c.running))app.do({op:'pour',value:false,serial});
  };
  // Capture on the stable game root: a teammate may change the order panel
  // (and replace its buttons) while the player is still holding the lever.
@@ -75,8 +75,7 @@ export function bindInput(app){
    else if(app.scene==='brush')dispatch('stopBrush');
    else if(app.scene==='counter'&&app.station.bay)dispatch('bay/grill');
    else if(app.scene==='counter'&&app.station.inspect>=0)dispatch('backZoom');
-   else if(app.mode==='net'&&['judged','counter'].includes(app.scene))dispatch('end');
-   else if(app.mode==='net')dispatch('leave');
+   else if(app.mode==='net')dispatch(app.net?.phase==='playing'?'team':'leave');
    else if(app.mode==='play'&&app.scene!=='report')dispatch('pause');
    return;
   }
@@ -107,11 +106,10 @@ export function bindInput(app){
    e.preventDefault();transfer(app.station.i,Number(e.code.at(-1))-1);return;
   }
   if(app.scene==='counter')cmd=kitchenKeys[e.code];
-  if(app.mode==='net'&&cmd==='guide')cmd=null;
+  if(app.net&&e.code==='KeyG')cmd='team';
   if(e.code==='Enter'){
-    if(app.scene==='guest')cmd=app.s.review?'next':'accept';
-    if(app.scene==='report')cmd='morning';
-    if(app.scene==='judged'&&!app.net.players[app.net.seat].done)cmd='next';
+    if(app.scene==='guest'&&!app.net?.seat)cmd=app.game.review?'next':'accept';
+    if(app.scene==='report'&&!app.net?.seat)cmd='morning';
   }
   if(cmd||['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space'].includes(e.code))e.preventDefault();
   if(cmd)dispatch(cmd);

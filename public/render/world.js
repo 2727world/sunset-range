@@ -126,6 +126,7 @@ export class Range {
    this.scene.traverse(obj=>{if(obj.isMesh&&obj.material.userData?.glow)this.glowing.add(obj.material)});
    this.lights=sunRig(this.scene);
    this.player=makeHuman(assets.rancher,0,true);this.scene.add(this.player.root);
+   this.people=[this.player];this.partners=new Map();
    this.truck=assets.truck.clone();this.scene.add(this.truck);this.truck.position.set(6.77,.01,9.34);this.truck.rotation.y=-1.12;
    blob(this.truck,0,.016,0,3.98,7.42,.88);
    this.haul=buildHaul(this.scene,this.truck);this.haul.update(null,0);
@@ -253,6 +254,28 @@ export class Range {
    this.atm.m.position.copy(here);
    this.renderer.toneMappingExposure=interior?1.32:1.04+.135*dusk;
  }
+ team(net,dt,field){
+   const local=net?.seat??0;
+   this.partners.clear();
+   for(let i=0;i<4;i++){
+    const p=net?.players[i],pose=field&&p?.pose;
+    if((pose||i===local)&&!this.people[i]){
+     const avatar=this.people[i]=makeHuman(this.assets.rancher,i,true);this.scene.add(avatar.root);
+    }
+    const h=this.people[i];if(!h)continue;
+    if(i===local){this.player=h;continue}
+    const root=h.root;
+    if(!pose){root.visible=false;continue}
+    const [x,z,angle,speed]=pose;
+    const dest=new T.Vector3(x,height(x,z),z);
+    const t=!root.visible||root.position.distanceTo(dest)>4?1:1-Math.exp(-dt*15);
+    root.position.lerp(dest,t);
+    root.visible=root.position.distanceTo(this.person)>.73;
+    const a=angle-root.rotation.y;root.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*t;
+    h.update(this.clock,speed,p.spot==='herd'?.58:0);
+    if(root.visible)this.partners.set(i,root.position);
+   }
+ }
  step(s,dt,move={},animate=true){
    this.clock+=dt;const t=this.clock;
    const f=(move.forward||0),r=(move.right||0),running=move.run&&s.fatigue<88&&s.hunger>10;
@@ -286,7 +309,7 @@ export class Range {
     if(valid(pos.x,pos.z+dz))pos.z+=dz;
     pos.y=height(pos.x,pos.z);
     this.player.root.rotation.y=PI+angle;walk=running?1.37:.9;
-    if(running) s.fatigue=clamp(s.fatigue+dt*.31);
+    if(running&&!move.shared) s.fatigue=clamp(s.fatigue+dt*.31);
    }
    this.haul.update(s.today.route,t);
    if(s.today.route&&this.driving)this.routeEvent=haulStep(s,truck.position.x,truck.position.z,truck.rotation.y,this.speed,dt);
