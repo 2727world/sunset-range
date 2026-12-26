@@ -1,0 +1,266 @@
+import {has,names,people,styles,pantry,labels,section,costOf,clamp,pick,roll,sum,one} from './catalog.js';
+import {meat,addPatty,press,turn,meatFlaws,taste} from './fire.js';
+
+const keys=Object.keys;
+export function stockRoom(n=12) {
+ return Object.fromEntries(Object.values(pantry).flatMap(g=>keys(g).map(id=>[id,n])));
+}
+export function newTicket(s,number,batch=false) {
+ const n=s.seed+s.day*251+number*1877;
+ const first=s.day===1;
+ const stock=s.stock;
+ const options=group=>keys(pantry[group]).filter(k=>stock[k]>0);
+ const choose=(group,k,alt)=>options(group).includes(alt)?alt:pick(options(group),n+k);
+ const available=s.lots.filter(l=>l.grams>=90&&l.fresh>0);
+ const featured=available.find(l=>l.id===s.feature);
+ const lot=(number===0||number%3===2?featured:null)||pick(available,n+1);
+ if(!lot||!options('bun').length)return null;
+ const person=first?['sam','jo','tom','mae','ray','lyn'][number]||'ida':pick(keys(people),n+5);
+ const choice=first?[['house','sesame','american',['pickle'],['mustard'],[],1],
+    ['smash','potato','cheddar',['lettuce','tomato'],['ketchup'],['fries'],1],
+    ['house','brioche','american',['bacon','grilled'],['bbq'],['cola'],2],
+    ['fire','sesame','jack',['onion','pepper'],['ranch'],['rings'],1]][number]:null;
+ const usual=s.regulars?.[person];
+ const repeat=!batch&&!first&&usual?.last&&roll(n+54)<.32&&styles[usual.last.style].g*usual.last.patties<=lot.grams&&
+  [usual.last.bun,...usual.last.veg,...usual.last.sauces,...usual.last.sides,...(usual.last.cheese?[usual.last.cheese]:[])].every(id=>stock[id]>=2);
+ const list=keys(styles).filter(id=>styles[id].g<=lot.grams&&(id!=='stuff'||stock.cheddar>0));
+ const preferred=choice?.[0]??(person==='mae'?'fire':null);
+ const style=list.includes(preferred)?preferred:pick(list,n+2);
+ const patties=styles[style].g*2<=lot.grams?(choice?.[6]??(roll(n+3)<.3?2:1)):1;
+ const distinct=(group,count,k)=>{
+  const xs=options(group);
+  return Array.from({length:Math.min(xs.length,count)},(_,i)=>xs.splice(Math.floor(roll(n+k+i)*xs.length),1)[0]);
+ };
+ const veg=(choice?.[3]??distinct('veg',1+Math.floor(roll(n+12)*3),14)).filter(x=>stock[x]);
+ const sauces=(choice?.[4]??distinct('sauce',1+Number(roll(n+25)>.83),20)).filter(x=>stock[x]);
+ const sides=(choice?.[5]??distinct('side',Number(roll(n+77)>.22)+Number(roll(n+93)>.8),23)).filter(x=>stock[x]);
+ const cheeses=options('cheese').filter(x=>stock[x]>=patties+(x==='cheddar'&&style==='stuff'?patties:0));
+ const cheese=choice&&cheeses.includes(choice[2])?choice[2]:roll(n+8)<.13?null:pick(cheeses,n+8)||null;
+ const bun=choose('bun',6,style==='melt'?'rye':choice?.[1]);
+ const custom={style,patties,bun,cheese,veg,sauces,sides,toast:bun==='wrap'?'none':first?'any':pick(['any','light','dark','any'],n+47),amount:!first&&roll(n+89)<.27?'light':'normal'};
+ const q=repeat?structuredClone(usual.last):custom;
+ const surprise=!first&&person==='ben'&&!repeat;
+ const price=Math.round((10+q.patties*styles[q.style].g*.042+q.sides.length*3.5+q.veg.length*.5+Math.max(lot.quality-70,0)*.18)*(s.price??1));
+ return {...q,id:number,person,lot:lot.id,lotName:lot.name,breed:lot.breed,own:lot.own,price:price+(s.rep>80?2:0),
+  time:s.k.time,repeat:Boolean(repeat),surprise,patience:Math.round((first&&number===0?420:175+q.sides.length*32+q.patties*24)*(person==='ray'?.79:1)/(s.price??1))};
+}
+export function remember(t){
+ const {style,patties,bun,cheese,veg,sauces,sides,toast,amount}=t;
+ return {style,patties,bun,cheese,veg,sauces,sides,toast,amount};
+}
+export const maxLayers=24;
+function used(s,id) {
+ if(!has(s.stock,id)||s.stock[id]<1)return false;
+ s.stock[id]--;s.k.spent=one(s.k.spent+costOf(id));return true;
+}
+function onStack(k,item){
+ k.stack.push(item);k.history.push(item.serial);return '';
+}
+function lift(s,i) {
+ const k=s.k,p=k.pans[i];
+ if(!p)return '烤位空着';
+ if(k.stack.length>=maxLayers-1)return '盘子已经满了';
+ if(!k.stack.some(x=>section(x.type)==='bun'))return '先在盘中放一只面包';
+ if(k.stack.some(x=>x.type==='top'))return '上盖已经放好';
+ p.lid=false;p.removed=k.time;k.pans[i]=null;
+ if(k.probe?.serial===p.serial)k.probe.index=-1;
+ return onStack(k,p);
+}
+function plate(k,id,data={}){
+ if(k.stack.length>=maxLayers-1&&id!=='top')return '盘子已经满了';
+ if(k.stack.some(x=>x.type==='top'))return '先揭开面包盖';
+ return onStack(k,{type:id,serial:++k.sequence,...data});
+}
+export function operate(s,a) {
+ const k=s.k;
+ if(!k||!a||typeof a.op!=='string')return '工位尚未开放';
+ const i=Number.isInteger(a.i)&&a.i>=0&&a.i<3?a.i:-1;
+ const p=k.pans[i],id=a.id;
+ const group=section(id);
+ const top=k.stack.at(-1)?.type==='top';
+ const full=k.stack.length>=maxLayers-1;
+ const bun=k.stack.some(v=>section(v.type)==='bun');
+ switch(a.op){
+  case 'heat':
+    if(!Number.isInteger(a.value)||a.value<0||a.value>5)return '火力旋钮只设 0 至 5 挡';
+    k[a.grill?'coal':'heat']=a.value;break;
+  case 'drop': {
+    if(i<0||p)return '烤位被占用';
+    if(!has(styles,a.style))return '未选择做法';
+    const l=s.lots.find(l=>l.id===a.lot);
+    if(!l||l.fresh<=0)return '此批次不可用';
+    const g=styles[a.style].g;
+    if(l.grams<g)return '这一批绞肉不够一份';
+    if(a.style==='stuff'&&!used(s,'cheddar'))return '夹心缺少切达';
+    l.grams-=g;k.spent=one(k.spent+g*.018);
+    addPatty(k,i,meat(l,a.style,++k.sequence));break;
+  }
+  case 'flip':
+    if(!p)return '烤位空着';
+    turn(p);break;
+  case 'press':
+    if(!p||!press(p))return '不能重复压肉，加盖时请先取盖';
+    break;
+  case 'lid':
+    if(!p)return '烤位空着';
+    p.lid=!p.lid;break;
+  case 'probe': {
+    const m=p||(a.i===-1?k.stack.findLast(x=>x.type==='meat'):null);
+    if(!m)return '探针没有接触到肉饼';
+    k.probe={serial:m.serial,index:i,start:k.time,until:k.time+5};break;
+  }
+  case 'lift':return lift(s,i);
+  case 'season':
+    if(!p||p.lid)return '请在未加盖的烤位操作';
+    if(id==='salt'||id==='black'){
+      const key=id==='salt'?'salt':'pepper';p[key]=Math.min(5,p[key]+1);
+    }else if(id==='onion'){
+      if(p.onions)return '洋葱已经加好';
+      if(!used(s,id))return '洋葱售罄';p.onions=true;
+    }else if(group==='cheese'){
+      if(p.cheese)return '肉饼上已经铺了芝士';
+      if(!used(s,id))return '这款芝士已用完';
+      p.cheese=id;
+    }else return '调料不在料盒中';
+    break;
+  case 'discard':
+    if(!p)return '烤位空着';
+    k.waste+=p.g;k.pans[i]=null;break;
+  case 'toast':
+    if(group!=='bun'||id==='wrap')return '请选择可烤的面包';
+    if(k.toast)return '烘面包架已占用';
+    if(!used(s,id))return '没有这种面包了';
+    k.toast={type:id,seconds:0,brown:0};break;
+  case 'takeToast':
+    if(!k.toast)return '烘面包架空着';
+    if(bun||k.stack.length)return '盘子上已有面包';
+    plate(k,k.toast.type,{brown:k.toast.brown});k.toast=null;break;
+  case 'binToast':
+    if(!k.toast)return '架子上没有面包';
+    k.toast=null;break;
+  case 'add': {
+    if(!group||group==='side')return '请选择夹层';
+    if(top||full)return '先揭开面包盖或腾出空间';
+    if(group==='bun'&&bun)return '盘中已有面包';
+    if(group!=='bun'&&!bun)return '请先放上面包底';
+    if(!used(s,id))return '这种食材售罄了';
+    return plate(k,id,{brown:0,amount:group==='sauce'&&a.light?'light':'normal'});
+  }
+  case 'close':
+    if(top||!bun)return '没有可盖的面包';
+    if(!k.stack.some(x=>x.type==='meat'))return '还没有放肉饼';
+    return plate(k,'top',{bun:k.stack[0].type});
+  case 'undo': {
+    if(!k.stack.length)return '装配盘是空的';
+    const layer=k.stack.at(-1);
+    if(layer.type==='meat'){
+      const slot=k.pans.findIndex(p=>!p);
+      if(slot<0)return '没有空位回锅';
+      k.pans[slot]=layer;layer.removed=null;
+      if(k.probe?.serial===layer.serial)k.probe.index=slot;
+    }else if(layer.type!=='top'){
+      if(section(layer.type)==='bun'&&layer.brown>0){
+        if(k.toast)return '烘架已占用';
+        k.toast={type:layer.type,brown:layer.brown,seconds:0};
+      }else{
+        s.stock[layer.type]++;k.spent=one(k.spent-costOf(layer.type));
+      }
+    }
+    k.history.pop();k.stack.pop();break;
+  }
+  case 'clear':
+    k.waste+=sum(k.stack.map(x=>x.g||0));k.stack=[];k.history=[];k.sides=[];break;
+  case 'side':
+    if(group!=='side')return '请选择配餐';
+    if(k.sides.length>=5)return '配餐托盘已满';
+    if(['fries','rings','corn'].includes(id)){
+      if(k.fryer)return '边炉正在使用';
+      if(!used(s,id))return '这种配餐已用完';
+      k.fryer={type:id,seconds:0,crust:0};break;
+    }
+    if(!used(s,id))return '这种配餐已用完';
+    k.sides.push({type:id,served:k.time,crust:.87});break;
+  case 'takeSide':
+    if(!k.fryer)return '边炉是空的';
+    if(k.sides.length>=5)return '配餐托盘已满';
+    k.sides.push({...k.fryer,served:k.time});k.fryer=null;break;
+  case 'binSide':
+    if(k.fryer)k.fryer=null;else k.sides.pop();break;
+  default:return '无效的厨房操作';
+ }
+ return '';
+}
+export function ingredientList(t){
+ if(t.surprise)return ['交给店主决定',...t.sides.map(i=>labels[i])];
+ return [labels[t.bun]+({light:' · 微烤',dark:' · 烤脆'}[t.toast]||''),
+  t.cheese?labels[t.cheese]+(t.patties>1?' × '+t.patties:''):'不加芝士',
+  ...t.veg,...t.sauces.map(id=>labels[id]+(t.amount==='light'?' · 少量':'')),...t.sides].map(i=>labels[i]||i);
+}
+function mismatches(need,got) {
+ const extra=[...got],missing=[];
+ for (const id of need){
+  const j=extra.indexOf(id);
+  if(j<0)missing.push(id);else extra.splice(j,1);
+ }
+ return {missing,extra};
+}
+export function judge(s) {
+ const k=s.k,t=s.ticket;
+ if(!t)return {error:'还没接到订单'};
+ const items=k.stack;
+ if(items.at(-1)?.type!=='top')return {error:'盖上面包后才能上餐'};
+ const ps=items.filter(x=>x.type==='meat');
+ if(!ps.length)return {error:'盘子里缺少肉饼'};
+ const guest=people[t.person],notes=[],flags=ps.map(meatFlaws);
+ const unsafe=flags.some(f=>f.unsafe),time=k.time-t.time;
+ let deduction=0;
+ const mark=(n,text)=>{deduction+=n;if(text&&!notes.includes(text))notes.push(text)};
+ let cooked=sum(ps.map(x=>taste(x,guest.trait)))/ps.length;
+ if(unsafe)mark(100,'中心加热不足，餐品退回');
+ else {
+   if(flags.some(f=>f.burnt))mark(4,'表面发苦了');
+   if(flags.some(f=>f.dry))mark(1,'肉汁有些少');
+   if(flags.some(f=>f.raw))mark(3,'有一面没有煎出香气');
+   if(flags.some(f=>f.cold))mark(2,'送来时已经凉了');
+   if(flags.some(f=>f.press))mark(2,'我想要压出薄边的肉饼');
+   if(ps.some(p=>p.salt>1))mark(3,'盐放得多了');
+   if(ps.some(p=>p.style==='okla'&&!p.onions))mark(1,'少了和肉一起压煎的洋葱');
+   if(ps.some(p=>p.style==='fire'&&!p.grill))mark(1,'没吃到炭火的味道');
+ }
+ const bread=items[0];
+ if(bread.brown>1.5)mark(12,'面包烤焦了');
+ if(!t.surprise){
+   if(ps.some(p=>p.lot!==t.lot))mark(16,'用的牛肉和点的不一样');
+   if(ps.some(p=>p.style!==t.style))mark(11,'肉饼做法不对');
+   if(ps.length!==t.patties)mark(16,'肉饼数量不对');
+   if(bread.type!==t.bun)mark(8,'面包选错了');
+   if((t.toast==='light'&&(bread.brown<.08||bread.brown>.82))||(t.toast==='dark'&&bread.brown<.66))mark(6,'面包烘烤程度不合口味');
+   const got=items.filter(p=>['cheese','veg','sauce'].includes(section(p.type))).map(p=>p.type);
+   got.push(...ps.map(p=>p.cheese).filter(Boolean));
+   const need=[...t.veg,...t.sauces,...(t.cheese?Array(t.patties).fill(t.cheese):[])];
+   const diff=mismatches(need,got);
+   if(diff.missing.length)mark(diff.missing.length*(guest.trait==='feel'?10:7),'少了'+diff.missing.map(x=>labels[x]).join('、'));
+   if(diff.extra.length)mark(diff.extra.length*5,'多放了'+diff.extra.map(x=>labels[x]).join('、'));
+   if(items.some(x=>section(x.type)==='sauce'&&x.amount!==t.amount))mark(5,'酱量不合口味');
+   if(t.cheese&&ps.some(p=>p.cheese&&p.melt<.18))mark(2,'芝士还没化开');
+ }
+ const diff=mismatches(t.sides,k.sides.map(x=>x.type));
+ if(diff.missing.length)mark(11*diff.missing.length,'缺少'+diff.missing.map(id=>labels[id]).join('、'));
+ if(diff.extra.length)mark(3*diff.extra.length,'多了一份配餐');
+ if(k.sides.some(x=>x.crust<.45||x.crust>1.55))mark(7,'配餐的火候不合适');
+ if(k.sides.some(x=>k.time-x.served>85))mark(4,'配餐放太久了');
+ if(time>t.patience*.7)mark(Math.min(22,Math.ceil((time/t.patience-.7)*32)),'等得有点久');
+ if((s.hygiene??100)<35)mark(9,'台面上全是油');
+ if((s.fatigue??0)>88)mark(4,'摆盘太仓促了');
+ if(guest.trait==='source'&&ps.every(p=>p.own))cooked+=2;
+ const score=Math.round(clamp(cooked-deduction));
+ const accepted=!unsafe&&score>=44,stars=unsafe?1:Math.max(1,Math.min(5,Math.floor((score+8)/20)+1));
+ const base=accepted?t.price:0;
+ const tip=accepted&&score>=76?Math.round((score-70)*.19*(time<t.patience*.45?1.35:1)):0;
+ const positives=guest.trait==='bark'?'边缘脆得像薯片，下次还要这份。':guest.trait==='juice'?'轻轻一咬就能尝到肉汁。':guest.trait==='source'?'能尝出这批牛肉的香气，值得绕路来吃。':'肉香和配菜刚好，下回我还来。';
+ return {person:t.person,score,stars,tip,base,earned:base+tip,accepted,unsafe,notes:notes.length?notes:[score>=80?positives:'有点普通，期待下次的新配方。'],
+   seconds:one(time),lot:ps[0].lot,style:ps[0].style,own:ps.every(p=>p.own),day:s.day};
+}
+export function clearServed(k){
+ k.stack=[];k.history=[];k.sides=[];k.probe=null;
+}
