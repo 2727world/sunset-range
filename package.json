@@ -24,7 +24,9 @@
     "@fontsource/anton": "^6.0.0",
     "@fontsource/bevan": "^6.0.0",
     "@fontsource/dm-mono": "^6.0.0",
+    "@fontsource/noto-sans-sc": "^6.0.0",
     "@fontsource/rye": "^6.0.0",
+    "esbuild": "^0.28.2",
     "playwright": "1.65.2"
   }
 }
