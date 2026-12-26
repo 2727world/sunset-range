@@ -168,7 +168,7 @@ export function trailKeys(app,move,now){
   if(app.holding&&app.nextLead>now)return;
   app.holding=true;app.nextLead=now+92;
   const inc=(move.run?1.65:.93)/Math.max(.62,n);
-  app.do({op:'lead',x:clamp(r.x+dx*inc,-13.5,13.5),z:clamp(r.z+dz*inc,-10.9,10.9),run:!!move.run});
+  app.do({op:'lead',move:true,x:clamp(r.x+dx*inc,-13.5,13.5),z:clamp(r.z+dz*inc,-10.9,10.9),run:!!move.run});
  }else if(app.holding){
   app.holding=false;app.do({op:'lead',x:r.x,z:r.z});
  }

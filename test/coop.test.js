@@ -1,0 +1,117 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {newRoom,enter,leave,command,advance,view,intent,validCode,roomId,isView} from '../public/core/coop.js';
+import {applyEvent,applySample,event,sample} from '../public/core/sync.js';
+import {herdReport,grounds} from '../public/core/pasture.js';
+import {cook} from './recipe.js';
+const payload=(m,i,op,v={})=>intent(view(m,i),{op,...v});
+const doIt=(m,i,op,v={})=>command(m,i,payload(m,i,op,v));
+function perform(...args){assert.equal(doIt(...args),'',args[2])}
+const json=v=>JSON.parse(JSON.stringify(v));
+function begin(n=4,seed=42){
+ const m=newRoom(seed);
+ for(let i=0;i<n;i++)assert.equal(enter(m,i,'伙伴'+i),'');
+ assert(enter(m,0,'Another'));
+ for(let i=0;i<n;i++){
+  assert.equal(m.phase,'lobby');perform(m,i,'ready',{value:true});
+ }
+ assert.equal(m.phase,'countdown');assert(enter(m,n,'Late'));
+ assert(command(m,1,{op:'refuse'}));advance(m,3);
+ assert.equal(m.phase,'playing');return m;
+}
+test('2–4 players prepare one farm, complete three combo tickets and share one daily receipt',()=>{
+ for(let seed=0;seed<24;seed++){
+  const n=seed%3+2,m=begin(n,seed),s=m.game;
+  for(let i=0;i<n;i++)perform(m,i,'cow',{tag:101+i,task:'check'});
+  assert(doIt(m,1,'open'));assert(doIt(m,1,'sleep'));assert(doIt(m,1,'end'));
+  for(const op of ['practice','startHaul','score','setMoney','teleport','__proto__'])assert(doIt(m,0,op));
+  perform(m,0,'open');assert.deepEqual(s.ticket.sides,['fries','cola']);
+  let cash=0;
+  for(let j=0;j<3;j++){
+   assert.equal(s.ticket.id,j);assert.equal(view(m,0).game,view(m,n-1).game);
+   cook(s,a=>{
+    const who=(['add','close'].includes(a.op)?3:['side','lower','raise','takeSide','sprinkle','shake'].includes(a.op)?1:['cap','pour','ice'].includes(a.op)?2:0)%n;
+    return command(m,who,intent(view(m,who),a));
+   },dt=>advance(m,dt));
+   const stale=payload(m,0,'deliver');
+   perform(m,n-1,'deliver');assert(s.review.accepted);cash+=s.review.earned;
+   assert(command(m,0,stale));assert.equal(s.today.income,cash);assert(isView(view(m,1)));
+   perform(m,0,'next');assert(command(m,0,stale));
+  }
+  assert.equal(s.state,'report');assert.equal(m.result.good,3);assert.equal(m.result.income,cash);
+  assert.equal(m.result.members.length,n);assert.equal(m.result.members.reduce((a,b)=>a+b.work.grill,0),4);
+  assert(m.result.members.every(p=>Object.values(p.work).some(Boolean)));
+  assert(isView(json(view(m,n-1))));
+  const balance=s.money;assert(doIt(m,n-1,'morning'));perform(m,0,'morning');
+  assert.equal(s.state,'ranch');assert.equal(s.day,2);assert.equal(m.result,null);
+  assert.equal(s.money,balance);assert.equal(s.herd[0].pregnant,1);
+ }
+});
+test('independent stations can change concurrently, duplicate flips, charges and old cups cannot',()=>{
+ const m=begin(),s=m.game;
+ perform(m,0,'open');const {lot,style}=s.ticket;
+ const orders=[payload(m,0,'drop',{lot,style,i:0}),payload(m,1,'side',{id:'fries'}),payload(m,2,'side',{id:'cola'}),payload(m,3,'add',{id:'sesame'})];
+ for(let i=0;i<4;i++)assert.equal(command(m,i,orders[i]),'');
+ assert(command(m,1,orders[1]));assert(command(m,3,orders[3]));assert.equal(s.stock.fries,7);
+ const flip=payload(m,1,'flip',{i:0});
+ const start=payload(m,2,'pour',{value:true}),release=payload(m,2,'pour',{value:false});
+ perform(m,1,'lower');perform(m,0,'flip',{i:0});assert(command(m,1,flip));assert.equal(s.k.pans[0].flips,1);
+ assert.equal(command(m,2,start),'');assert(doIt(m,3,'pour',{value:false}));
+ advance(m,1.97);assert(s.k.fryer.seconds>1.9);assert(s.k.cup.running);
+ assert.equal(command(m,2,release),'');perform(m,2,'cap');perform(m,2,'side',{id:'tea'});
+ assert(command(m,2,start));assert(!s.k.cup.running);
+ perform(m,2,'pour',{value:true});leave(m,2);assert(!s.k.cup.running);assert(!m.players[2]);assert(isView(view(m,3)));
+ assert.equal(m.phase,'playing');assert(doIt(m,0,'deliver'));assert(s.ticket);
+ advance(m,470);assert(s.review&&!s.review.accepted);assert.equal(s.today.scores.length,1);
+ perform(m,0,'next');assert(command(m,0,flip));assert.equal(s.ticket.id,1);
+});
+test('lost member hands off their cows, host leaving closes the table, countdown loss cancels ready',()=>{
+ const m=begin(3);perform(m,0,'turnout');
+ const lead=(i,k)=>perform(m,i,'lead',{x:grounds[k].x,z:grounds[k].z});
+ lead(0,'east');lead(1,'west');lead(2,'spring');advance(m,18);
+ assert.equal(herdReport(m.game).ate,3);assert.equal(herdReport(m.game).drank,1);
+ leave(m,2);assert.equal(herdReport(m.game,0).total,3);
+ assert(doIt(m,1,'abandonTrail'));perform(m,0,'roundUp');lead(0,'east');advance(m,19);
+ lead(0,'spring');advance(m,16);lead(0,'gate');advance(m,14);
+ perform(m,0,'stable');assert(m.game.today.pasture.full);
+ leave(m,0);assert.equal(m.phase,'closed');assert(!m.result);
+ const q=newRoom();enter(q,0,'F');enter(q,1,'R');for(const i of [0,1])perform(q,i,'ready',{value:true});
+ leave(q,1);assert.equal(q.phase,'lobby');assert(!q.players[0].ready);
+});
+test('full sync, station events and independent samples survive packet loss, malformed or reordered frames',()=>{
+ const m=begin();let v=json(view(m,3));
+ const pulse=seconds=>{
+  advance(m,seconds);const out=json(sample(m));
+  assert(Buffer.byteLength(JSON.stringify(out))<4096);
+  const next=applySample(v,out);assert(next);
+  assert.equal(applySample(next,out),undefined);
+  assert.deepEqual(json(next.game),json(m.game));v=next;
+ };
+ const reliable=(i,op,opts)=>{
+  perform(m,i,op,opts);const msg=json(event(m,3,v.revision));
+  const next=applyEvent(v,msg);assert(next,op);
+  assert.deepEqual(next.game,json(m.game));v=next;
+ };
+ pulse(1);reliable(2,'turnout');const early=json(sample(m));
+ perform(m,3,'lead',{x:1,z:-6});advance(m,2);advance(m,5);pulse(8);
+ assert.equal(applySample(v,early),undefined);
+ reliable(0,'abandonTrail');reliable(0,'open');const {style,lot}=m.game.ticket;
+ reliable(0,'drop',{style,lot,i:1});reliable(1,'side',{id:'fries'});reliable(1,'lower');
+ reliable(2,'side',{id:'tea'});reliable(2,'pour',{value:true});pulse(.67);
+ reliable(2,'pour',{value:false});reliable(3,'add',{id:'sesame'});pulse(8);
+ reliable(0,'flip',{i:1});pulse(9);reliable(0,'lift',{i:1});pulse(3);
+ const broken=json(sample(m));broken.seq+=1;broken.plate=null;
+ assert.equal(applySample(v,broken),undefined);
+ const lost=structuredClone(v);reliable(2,'cap');reliable(3,'close');
+ assert.equal(applySample(lost,json(sample(m))),undefined);assert.equal(event(m,3,lost.revision).t,'sync');
+ for(const change of [
+  f=>{f.players[1].name={}},f=>{f.game.ticket.person='missing'},
+  f=>{f.game.k.pans=['bad',null,null]},f=>{f.game.k.stack=null},f=>{f.players[1].pose=[1,2,3]},
+  f=>{f.game.ticket.lot='<invalid>'},f=>{f.phase='finished'},
+  f=>{f.game.today.orders=-1},f=>{f.game.lots[0].fat=Infinity}
+ ]){
+  const copy=structuredClone(v);change(copy);assert.equal(isView(copy),false);
+ }
+ for(let i=0;i<150;i++)assert.ok(validCode(roomId()));
+ for(const id of ['123456','<HTML>','FOOBAR','A'.repeat(45),''])assert.equal(validCode(id),false);
+});

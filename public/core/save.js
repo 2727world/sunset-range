@@ -63,11 +63,6 @@ const validLots=lots=>list(lots,14)&&lots.every(b=>has(breeds,b.breed)&&str(b.na
  numbers(b,['fresh','grams','fat','quality','flavor','tender','juice','age'])&&num(b.grind,3,10));
 const validStock=stock=>record(stock)&&Object.values(pantry).every(g=>Object.keys(g).every(key=>Number.isInteger(stock[key])&&num(stock[key],0,100)));
 const validTicket=q=>order(q)&&has(people,q.person)&&has(breeds,q.breed)&&str(q.lot,24)&&str(q.lotName,24)&&numbers(q,['id','price','time','patience']);
-export function validDuelKitchen(g){
- return record(g)&&g.state==='open'&&num(g.minute)&&validKitchen(g.k)&&validStock(g.stock)&&validLots(g.lots)&&
-  list(g.today?.scores,2)&&g.today.orders===2&&(g.review?review(g.review):validTicket(g.ticket));
-
-}
 export function validSave(s){
  try{
   const r=s?.today?.route;
