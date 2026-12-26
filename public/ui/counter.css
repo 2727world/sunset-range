@@ -258,3 +258,6 @@
  .finish{gap:4px}
  .finish .btn:not(.solo) .ic{display:none}
 }
+
+.hand-tools{display:block;margin-top:7px;line-height:1.4;color:#d4bf99;font-size:.77rem;text-align:center}
+@media(max-height:450px){.hand-tools{display:none}}

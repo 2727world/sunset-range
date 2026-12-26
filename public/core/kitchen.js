@@ -1,5 +1,5 @@
 import {has,names,people,styles,pantry,labels,section,costOf,clamp,pick,roll,sum,one} from './catalog.js';
-import {meat,addPatty,press,turn,meatFlaws,taste} from './fire.js';
+import {meat,addPatty,press,turn,meatFlaws,taste,slide,charFlavor} from './fire.js';
 
 const keys=Object.keys;
 export function stockRoom(n=12) {
@@ -109,6 +109,7 @@ export function operate(s,a) {
     l.grams-=g;k.spent=one(k.spent+g*.018);
     addPatty(k,i,meat(l,a.style,++k.sequence));break;
   }
+  case 'transfer':return slide(k,i,a.to);
   case 'flip':
     if(!p)return '烤位空着';
     turn(p);break;
@@ -239,7 +240,7 @@ export function judge(s) {
    if(flags.some(f=>f.press))mark(2,'我想要压出薄边的肉饼');
    if(ps.some(p=>p.salt>1))mark(3,'盐放得多了');
    if(ps.some(p=>p.style==='okla'&&!p.onions))mark(1,'少了和肉一起压煎的洋葱');
-   if(ps.some(p=>p.style==='fire'&&!p.grill))mark(1,'没吃到炭火的味道');
+   if(ps.some(p=>p.style==='fire'&&!charFlavor(p)))mark(1,'没吃到炭火的味道');
  }
  const bread=items[0];
  if(bread.brown>1.5)mark(12,'面包烤焦了');

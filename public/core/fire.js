@@ -10,7 +10,7 @@ export function meat(lot,style,serial) {
   return {serial,type:'meat',style,g:recipe.g,mm:recipe.mm,lot:lot.id,name:lot.name,breed:lot.breed,fat:lot.fat,own:lot.own,
     quality:lot.quality,juice:lot.juice,grind:lot.grind,tender:lot.tender,flavor:lot.flavor,seconds:0,skin:[5,5],brown:[0,0],contact:[0,0],
     core:5,peak:5,water:1,oil:0,face:0,flips:0,pressed:false,onions:false,cheese:null,melt:0,smoke:0,lid:false,
-    salt:0,pepper:0,grill:false,removed:null};
+    salt:0,pepper:0,grill:false,marks:[0,0],removed:null};
 }
 const targets=[22,122,165,198,241,295];
 export function addPatty(k,i,p) {
@@ -19,6 +19,23 @@ export function addPatty(k,i,p) {
   const debt=(k.upgraded?.6:1)*p.g*.13;
   k.plates[i]=Math.max(10,k.plates[i]-debt);
   if(i!==2)k.plates[1-i]=Math.max(10,k.plates[1-i]-debt*.48);
+}
+export function charFlavor(p){
+ // Earlier saves predate per-side grate marks. Preserve their cooked state.
+ return p.marks?Math.max(...p.marks)>.105:p.grill;
+}
+export function slide(k,from,to){
+ const p=k.pans[from];
+ if(!p||!Number.isInteger(to)||to<0||to>=3||from===to)return '请选择另一个烤位';
+ if(k.pans[to])return '目标烤位已占用';
+ if(p.lid)return '先揭盖再移动肉饼';
+ k.pans[from]=null;k.pans[to]=p;
+ p.marks??=p.grill?p.brown.slice():[0,0];p.grill=to===2;
+ // Moving warm beef transfers less heat than a fresh cold patty.
+ const drop=Math.max(0,k.plates[to]-p.skin[p.face])*.00047*p.g*(k.upgraded?.6:1);
+ k.plates[to]=Math.max(10,k.plates[to]-drop);
+ if(k.probe?.serial===p.serial)k.probe.index=to;
+ return '';
 }
 export function press(p){
   if(p.pressed||p.removed!=null||p.lid)return false;
@@ -49,7 +66,9 @@ function integrate(p,temp,dt,rest=false) {
     incoming+=centerFlux;
     if(!rest){
       const finish=Math.max(0,(old-112)/60);
-      p.brown[j]=clamp(p.brown[j]+dt*Math.pow(finish,1.48)*.165*(p.pressed?1.35:1)*(p.onions?1.08:1),0,3);
+      const rise=dt*Math.pow(finish,1.48)*.165*(p.pressed?1.35:1)*(p.onions?1.08:1);
+      p.brown[j]=clamp(p.brown[j]+rise,0,3);
+      if(contact&&p.grill&&p.marks)p.marks[j]=clamp(p.marks[j]+rise,0,3);
     }
     p.water=clamp(p.water-dt*drying*(contact?.007:.0038)*thin**.53,0,1);
   }
@@ -111,6 +130,6 @@ export function taste(p,guest='feel') {
   -Math.max(0,78-p.juice)*.12-Math.max(0,80-p.flavor)*.12-Math.max(0,74-p.tender)*.1
   -Math.max(0,Math.abs(p.grind-(p.pressed?4:7))-2)*1.7-(flaws.cold?13:0)
   -(flaws.press?17:0)-(p.style==='okla'&&!p.onions?13:0)
-  -(p.style==='fire'&&!p.grill?12:0)+(p.grill&&guest==='smoke'?4:0)
+  -(p.style==='fire'&&!charFlavor(p)?12:0)+(charFlavor(p)&&guest==='smoke'?4:0)
   -Math.abs(1-p.salt)*4-Math.max(0,p.pepper-2)*5);
 }

@@ -284,7 +284,7 @@ export function detach(group){
 }
 export function burgerMeat(parent,serial) {
  const root=node(parent),spin=node(root),grind=node(spin);
- const u={uCrust:{value:new T.Vector2()},uSurface:{value:new T.Vector2()},uGrate:{value:0},
+ const u={uCrust:{value:new T.Vector2()},uSurface:{value:new T.Vector2()},uGrate:{value:new T.Vector2()},
   uFat:{value:0},uDry:{value:0},uGround:{value:serial*.618},uRender:{value:0},uGrind:{value:6}};
  const m=new T.MeshStandardMaterial({roughness:.54});
  m.onBeforeCompile=shader=>{
@@ -292,8 +292,8 @@ export function burgerMeat(parent,serial) {
   shader.vertexShader='varying vec3 vCut;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCut=position;');
   shader.fragmentShader=commonGLSL+`
     varying vec3 vCut;
-    uniform vec2 uCrust,uSurface;
-    uniform float uGrate,uFat,uDry,uGround,uRender,uGrind;
+    uniform vec2 uCrust,uSurface,uGrate;
+    uniform float uFat,uDry,uGround,uRender,uGrind;
   `+shader.fragmentShader.replace('#include <color_fragment>',`
     vec2 st=vCut.xz+uGround+vec2(vCut.y*.31,vCut.y*.75);
     vec2 strand=st*vec2(88.,147.)/uGrind;
@@ -305,7 +305,7 @@ export function burgerMeat(parent,serial) {
     float temp=mix(uSurface.x,uSurface.y,upper);
     float sear=mix(uCrust.x,uCrust.y,upper);
     float stripe=smoothstep(.47,.93,cos((vCut.x*.82+vCut.z*.044)*31.+minced*.51));
-    float charred=sear*(.55+base*.91+(stripe*1.65-.31)*uGrate);
+    float charred=sear*(.55+base*.91)+(stripe*1.65-.31)*mix(uGrate.x,uGrate.y,upper);
     float cook=smoothstep(38.,93.,temp+15.*(base-.5)+uDry*55.+sear*103.);
     vec3 meat=mix(vec3(.356,.018,.019),vec3(.162,.056,.027),cook);
     meat=mix(meat,vec3(.535,.324,.221),fat*(.85-.51*cook));
@@ -346,7 +346,7 @@ export function burgerMeat(parent,serial) {
       o.rotation.x=turn?pi:0;o.visible=!!o.count;
     });
     u.uCrust.value.fromArray(p.brown);u.uSurface.value.fromArray(p.skin);
-    u.uGrate.value=Number(p.grill);u.uFat.value=p.fat;u.uDry.value=1-p.water;
+    u.uGrate.value.fromArray(p.marks??(p.grill?p.brown:[0,0]));u.uFat.value=p.fat;u.uDry.value=1-p.water;
     u.uRender.value=p.oil;u.uGrind.value=p.grind;
     const key=p.cheese+'-'+Math.round(p.melt*6);
     if(key!==cheeseKey) {

@@ -29,7 +29,7 @@ function order(q){
   list(q.sauces,4)&&q.sauces.every(id=>has(pantry.sauce,id))&&list(q.veg,6)&&q.veg.every(id=>has(pantry.veg,id));
 }
 const beef=p=>p?.type==='meat'&&has(styles,p.style)&&nums(p.skin,2)&&nums(p.brown,2)&&nums(p.contact,2)&&
- [0,1].includes(p.face)&&num(p.mm,1,32)&&num(p.grind,3,10)&&num(p.water,0,1)&&num(p.core)&&num(p.peak)&&num(p.oil)&&
+ (!p.marks||nums(p.marks,2))&&[0,1].includes(p.face)&&num(p.mm,1,32)&&num(p.grind,3,10)&&num(p.water,0,1)&&num(p.core)&&num(p.peak)&&num(p.oil)&&
  numbers(p,['serial','g','fat','quality','juice','tender','flavor','seconds','flips','salt','pepper','melt','smoke'])&&
  has(breeds,p.breed)&&str(p.lot,24)&&str(p.name,24)&&(!p.cheese||has(pantry.cheese,p.cheese));
 function validDish(d){

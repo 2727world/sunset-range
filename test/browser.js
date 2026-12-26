@@ -40,6 +40,9 @@ try{
  assert.equal(pan.salt,1);assert.equal(pan.face,1);
  assert(await page.locator('#probeDisplay').isHidden());
  await click('probe');await page.locator('#probeDisplay').waitFor();
+ await page.keyboard.press('Shift+3');
+ assert.equal((await slot()).k.probe.index,2);
+ await page.keyboard.press('Shift+1');
  await click('pause');await click('main');
  await page.reload({waitUntil:'networkidle'});
  assert.match(await cmd('start').innerText(),/继续经营/);
@@ -55,7 +58,25 @@ try{
  await mobile.click('start');await b.locator('.field-screen').waitFor();
  await mobile.click('go/start');await mobile.click('open');await mobile.click('confirmed');await mobile.click('accept');
  await mobile.click('quick/sesame');await mobile.click('selectOrder');await mobile.click('drop');
- await mobile.click('flip');await mobile.click('lift');await mobile.click('close');
+ // Dispatch touch at the actual WebGL viewport. Do not press HUD buttons.
+ const cd=await b.context().newCDPSession(b);
+ const rect=await b.locator('#view').boundingBox();
+ const pointer=(type,u,v)=>cd.send('Input.dispatchTouchEvent',{type,touchPoints:u===undefined?[]:[
+  {x:rect.x+u*rect.width,y:rect.y+v*rect.height,id:1}
+ ]});
+ const swipe=async(x,y,u,v)=>{
+  await pointer('touchStart',x,y);
+  if(u===undefined)await b.waitForTimeout(650);
+  else for(let i=1;i<=6;i++)await pointer('touchMove',x+(u-x)*i/6,y+(v-y)*i/6);
+  await pointer('touchEnd');
+ };
+ await b.waitForFunction(()=>document.querySelector('[data-pad="4"]')?.style.left);
+ await swipe(.23,.35);assert((await mobile.slot()).k.pans[0].pressed);
+ await swipe(.23,.35,.23,.16);assert.equal((await mobile.slot()).k.pans[0].face,1);
+ await swipe(.23,.35,.76,.35);assert((await mobile.slot()).k.pans[2].grill);
+ await swipe(.76,.35,.50,.68);assert.equal((await mobile.slot()).k.stack.at(-1).type,'meat');
+ await mobile.click('close');
+ await b.waitForFunction(()=>JSON.parse(localStorage.getItem('sunset.v1.slot')).k.stack.at(-1).type==='top',{},{timeout:4000});
  assert.equal((await mobile.slot()).k.stack.at(-1).type,'top');
  await b.setViewportSize({width:844,height:390});
  await mobile.cmd('deliver').waitFor();

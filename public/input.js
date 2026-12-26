@@ -7,7 +7,26 @@ const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
 export function bindInput(app){
  const dispatch=cmd=>app.click(cmd).catch(e=>{console.error(e);app.toast('这次操作没有完成，请重试',true)});
  const root=document.getElementById('game'),canvas=document.getElementById('view');
- let drag,stick,prevHit=0;
+ let drag,stick,prevHit=0,prevSlot=-1;
+ const at=e=>{
+  const r=canvas.getBoundingClientRect();
+  return [2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height];
+ };
+ function clearGrip(){
+  if(drag?.timer)clearTimeout(drag.timer);
+  if(app.stage?.bench)app.stage.bench.grip=null;
+  drag=null;
+ }
+ function onMeat(grip){
+  return grip?.serial&&active()&&app.scene==='counter'&&app.station.inspect<0&&
+   app.game?.k?.pans[grip.slot]?.serial===grip.serial&&app.game.ticket?.id===grip.ticket;
+ }
+ function transfer(i,to){
+  const k=app.game.k;
+  if(!k.pans[i])return app.toast('先选中一块肉饼',true);
+  if(!k.pans[to]&&!k.pans[i].lid)app.station.i=to;
+  app.do({op:'transfer',i,to});
+ }
  function active(){return app.mode==='play'&&!app.overlay||app.mode==='net'&&!app.overlay}
  const wake=()=>app.audio.unlock();
  document.addEventListener('pointerdown',wake,{passive:true});
@@ -48,6 +67,9 @@ export function bindInput(app){
   if(e.repeat)return;
   let cmd;
   if(app.scene==='field')cmd=fieldKeys[e.code];
+  if(app.scene==='counter'&&e.shiftKey&&/^Digit[123]$/.test(e.code)){
+   e.preventDefault();transfer(app.station.i,Number(e.code.at(-1))-1);return;
+  }
   if(app.scene==='counter')cmd=kitchenKeys[e.code];
   if(app.mode==='net'&&cmd==='guide')cmd=null;
   if(e.code==='Enter'){
@@ -59,10 +81,24 @@ export function bindInput(app){
   if(cmd)dispatch(cmd);
  });
  document.addEventListener('keyup',e=>app.keys.delete(e.code));
+ // Do not let a fast spatula swipe turn into a browser fling. A fling can
+ // swallow the next tap on the plating controls. Pointer events drive the game.
+ canvas.addEventListener('touchstart',e=>{
+  if(e.cancelable&&active()&&app.scene==='counter')e.preventDefault();
+ },{passive:false});
  canvas.addEventListener('pointerdown',e=>{
   if(!active()||drag||e.button!==0)return;
   canvas.setPointerCapture(e.pointerId);
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,move:0};
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,move:0};
+  if(app.scene==='counter'&&app.station.inspect<0){
+   const slot=app.stage.bench.hit(...at(e)),p=app.game.k.pans[slot];
+   if(!p)return;
+   const grip=Object.assign(drag,{slot,serial:p.serial,ticket:app.game.ticket?.id});
+   if(!p.pressed&&!p.lid)grip.timer=setTimeout(()=>{
+    if(drag!==grip||grip.move>=11||!onMeat(grip))return;
+    grip.pressed=true;app.station.i=slot;app.do({op:'press',i:slot});
+   },480);
+  }
  });
  canvas.addEventListener('pointermove',e=>{
   if(app.scene==='brush'&&active()){
@@ -76,23 +112,42 @@ export function bindInput(app){
   const sens=app.prefs.sensitivity*(e.pointerType==='touch'?1.42:1);
   if(app.scene==='field')app.world.look(dx*sens,dy*sens);
   else if(app.scene==='counter'&&app.station.inspect>=0)app.stage.bench.angle-=dx*.009;
+  else if(onMeat(drag)&&!drag.pressed&&drag.move>=11){
+   clearTimeout(drag.timer);
+   const bench=app.stage.bench;
+   const slot=bench.hit(...at(e));
+   bench.grip={i:drag.slot,serial:drag.serial,dx:clamp((drag.x-drag.x0)/132,-1,1),
+    dy:clamp((drag.y-drag.y0)/132,-1,1),to:slot};
+  }
  });
  canvas.addEventListener('pointerup',e=>{
   if(!drag||e.pointerId!==drag.id)return;
-  const click=drag.move<7;drag=null;
+  const grip=drag,click=grip.move<9;clearGrip();
+  if(grip.pressed)return;
+  if(!click&&onMeat(grip)){
+   const i=grip.slot,to=app.stage.bench.hit(...at(e));
+   const dx=e.clientX-grip.x0,dy=e.clientY-grip.y0;
+   app.station.i=i;
+   if(to===4)return app.do({op:'lift',i});
+   if(dy< -Math.max(22,canvas.clientHeight*.055)&&-dy>Math.abs(dx)*.91)return app.do({op:'flip',i});
+   if(to>=0&&to<3&&to!==i)return transfer(i,to);
+   return;
+  }
   if(app.scene==='brush'){app.world.care.last=null;return}
   if(!click||!active())return;
   const r=canvas.getBoundingClientRect();
   const nx=2*(e.clientX-r.left)/r.width-1,ny=1-2*(e.clientY-r.top)/r.height;
   if(app.scene==='counter'){
    const slot=app.stage.bench.hit(nx,ny),now=performance.now();
-   benchClick(app,slot,now-prevHit<310);prevHit=now;
+   benchClick(app,slot,slot===prevSlot&&now-prevHit<310);prevHit=now;prevSlot=slot;
   }else if(app.scene==='field'){
    const near=app.world.near();
    if(near&&Math.hypot(nx,ny)<.21)dispatch('interact');
   }
  });
- canvas.addEventListener('pointercancel',()=>drag=null);
+ for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{
+  if(drag?.id===e.pointerId)clearGrip();
+ });
  function moveStick(e){
   if(!stick||stick.id!==e.pointerId)return;
   const x=e.clientX-stick.x,y=e.clientY-stick.y,d=Math.max(32,Math.hypot(x,y));
@@ -110,9 +165,9 @@ export function bindInput(app){
   if(stick&&stick.id===e.pointerId){stick=null;app.resetKeys()}
  });
  window.addEventListener('resize',()=>{app.setPrefs();app.stage?.resize();app.redrawStage=true});
- window.addEventListener('blur',()=>{app.resetKeys();drag=null;stick=null});
+ window.addEventListener('blur',()=>{app.resetKeys();clearGrip();stick=null;});
  document.addEventListener('visibilitychange',()=>{
-  app.time=performance.now();app.audio.muteAmbience();app.resetKeys();
+  app.time=performance.now();app.audio.muteAmbience();app.resetKeys();clearGrip();
   if(document.hidden&&app.mode==='play'){
    app.store(true);
    if(!app.overlay&&!['report','guest'].includes(app.scene))app.open('pause');

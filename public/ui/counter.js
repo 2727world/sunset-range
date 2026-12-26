@@ -78,7 +78,8 @@ function tools(s,u){
   '<div class="meat-details">'+esc(p.lot)+' · '+p.g+'g · 盐 '+p.salt+' · 胡椒 '+p.pepper+(p.cheese?' · '+labels[p.cheese]:'')+'</div>'+
   bar(b('flip','翻面','FlipVertical2','hot'),b('lift','装盘','HandPlatter','prime'))+
   bar(b('press',p.pressed?'已压':'压肉','ArrowDownToLine','',p.pressed||p.lid),b('lid',p.lid?'揭盖':'加盖','CookingPot'),b('probe','测温','Thermometer'))+
-  bar(b('season/salt','海盐'),b('season/black','黑胡椒'),b('season/onion','洋葱丝','',p.onions?'selected':'',p.onions)):
+  bar(b('season/salt','海盐'),b('season/black','黑胡椒'),b('season/onion','洋葱丝','',p.onions?'selected':'',p.onions))+
+  (u.inspect<0?'<small class="hand-tools">长按压肉 · 上划翻面 · 拖至空烤位或装配盘</small>':''):
   '<div class="choose-meat"><label><span>牛肉</span><select id="lot">'+lots+'</select></label>'+
   '<label><span>做法</span><select id="style">'+recipes+'</select></label>'+
   '<small>'+style.info+'</small></div>'+

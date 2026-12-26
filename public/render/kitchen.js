@@ -154,7 +154,7 @@ export class Kitchen {
  reset(){
   for(const m of this.patties.values())m.free();
   for(const m of this.layers.values())detach(m);
-  this.patties.clear();this.layers.clear();
+  this.patties.clear();this.layers.clear();this.grip=null;
   this.inspect=-1;this.angle=0;this.camReady=false;
  }
  step(k,dt,aspect,selected=0){
@@ -206,6 +206,14 @@ export class Kitchen {
    const p=k.pans[i];this.lids[i].visible=!!p?.lid;
    this.stains[i].visible=!!p;this.steam[i](now,p);
    if(p)burger(p,...pads[i],i);
+  }
+  const grip=this.grip;
+  if(grip&&k.pans[grip.i]?.serial===grip.serial&&this.inspect===-1){
+   const [x,y,z]=pads[grip.i];
+   this.tools.visible=true;
+   this.tools.position.set(x+grip.dx*.126,y+.02-Math.min(0,grip.dy)*.087,z+grip.dy*.11);
+   this.tools.rotation.set(-.13,-grip.dx*.44,.19*grip.dx);
+   if(grip.to>=0&&grip.to<3&&!k.pans[grip.to])this.slotMarks[grip.to].visible=true;
   }
   this.steam[5](now,k.fryer,true);
   if(k.toast)layer('toast',k.toast,...pads[3],1.161);

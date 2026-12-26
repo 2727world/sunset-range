@@ -81,3 +81,17 @@ test('undo keeps the original toast and charcoal grate rather than refunding coo
  run('takeToast');run('drop',{style:'fire',lot:s.ticket.lot});run('lift');run('undo');
  assert(k.pans[2].grill);assert.equal(k.pans[0],null);
 });
+
+test('moving a patty between griddle and grill preserves both faces and the probe',()=>{
+ const s=fixture(),k=s.k;
+ const run=(op,i,to)=>operate(s,{op,i,to,style:'fire',lot:s.ticket.lot});
+ assert.equal(run('drop',2),'');const grams=s.lots[0].grams;
+ heatStep(k,9);run('probe',2);const p=k.pans[2],mark=p.marks[0],core=p.core;
+ assert(mark>0);assert.equal(p.marks[1],0);assert(run('transfer',2,8));assert(run('transfer',2,2));
+ run('lid',2);assert(run('transfer',2,1));run('lid',2);assert.equal(run('transfer',2,1),'');
+ assert.equal(k.pans[2],null);assert.equal(k.pans[1],p);assert(!p.grill);
+ assert.equal(p.core,core);assert.equal(k.probe.index,1);
+ run('flip',1);heatStep(k,8);
+ assert.deepEqual(p.marks,[mark,0]);assert(p.brown[1]>0);assert.equal(s.lots[0].grams,grams);
+ run('drop',0);assert(run('transfer',1,0));assert.equal(k.pans[1],p);
+});

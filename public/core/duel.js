@@ -5,7 +5,7 @@ import {idName,one,clamp} from './catalog.js';
 
 // The same rules run inside the independent server and in the VibeHub room host.
 export const ROUND_SECONDS=240,ORDERS=2;
-const kitchenOps=new Set(['heat','drop','flip','press','lid','probe','lift','season','discard','toast','takeToast',
+const kitchenOps=new Set(['heat','drop','transfer','flip','press','lid','probe','lift','season','discard','toast','takeToast',
  'binToast','add','close','undo','clear','side','takeSide','binSide','deliver','refuse','next']);
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>alphabet[n%alphabet.length]).join('');
@@ -82,7 +82,7 @@ export function command(m,seat,raw){
   p.s.ticket=structuredClone(m.tickets[p.results.length]);
   p.s.ticket.time=p.s.k.time;
  }else{
-  const a={op:raw.op,i:raw.i,grill:raw.grill===true,light:raw.light===true,value:raw.value};
+  const a={op:raw.op,i:raw.i,to:raw.to,grill:raw.grill===true,light:raw.light===true,value:raw.value};
   for(const k of ['id','style','lot'])if(typeof raw[k]==='string'&&raw[k].length<=40)a[k]=raw[k];
   const error=action(p.s,a);if(error)return error;
   score(m,p);
