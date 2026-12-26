@@ -15,12 +15,13 @@
     "dev": "node --watch server/index.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "test:browser": "node test/browser.js",
-    "db:inspect": "node server/inspect.js"
+    "db:inspect": "node server/inspect.js",
+    "build:all": "npm run build && npm run build:local",
+    "prestart": "npm run build:local",
+    "predev": "npm run build:local"
   },
   "dependencies": {
-    "lucide": "^1.96.0",
     "mysql2": "3.27.0",
-    "three": "0.180.0",
     "ws": "^8.23.1"
   },
   "devDependencies": {
@@ -33,7 +34,9 @@
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
     "esbuild": "^0.28.2",
+    "lucide": "^1.96.0",
     "meshoptimizer": "^1.3.0",
-    "playwright": "1.65.2"
+    "playwright": "1.65.2",
+    "three": "0.180.0"
   }
 }

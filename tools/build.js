@@ -7,7 +7,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const path=(...s)=>resolve(root,...s);
 const local=process.argv.includes('--local');
 const out=path(local?'exports/site':'dist');
-if(!process.version.match(/^v(2[2-9]|[3-9]\d)\./))throw Error('Use Node 22.13+');
+// Only the independent server requires Node 22.13+ for SQLite.
 await mkdir(out,{recursive:true});
 if(await realpath(out)!==join(await realpath(root),local?'exports/site':'dist'))throw Error('Unexpected build directory');
 const entry=local?'node':'vibe';

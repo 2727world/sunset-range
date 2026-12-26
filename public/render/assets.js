@@ -1,11 +1,18 @@
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {breeds,clamp,roll} from '../core/catalog.js';
 
 const models={},images={},resources=[],clones=new Map();
-const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+// A duel loads only the procedural kitchen. Defer GLB and meshopt until
+// a scene with the ranch, animal rigs or the truck is actually requested.
+let loader;
+function modelLoader(){
+ return loader??=Promise.all([
+   import('three/addons/loaders/GLTFLoader.js'),
+   import('three/addons/libs/meshopt_decoder.module.js')
+ ]).then(([{GLTFLoader},{MeshoptDecoder}])=>new GLTFLoader().setMeshoptDecoder(MeshoptDecoder))
+   .catch(error=>{loader=null;throw error});
+}
 const maps=new Set(['weathered_brown_planks','oak_wood_planks','wood_table','wood_plank_wall','red_brick','grass_ground','gravel_road',
  'dirt','asphalt_01','leather_red_02','dirty_concrete','rock_wall_02','brown_leather','metal_plate','worn_planks','box_profile_metal_sheet','fabric_leather_01']);
 const textured=new Set(['weathered_brown_planks','wood_table','red_brick','grass_ground','dirty_concrete','rock_wall_02',
@@ -94,7 +101,7 @@ function hairMap(){
  t.wrapS=t.wrapT=T.RepeatWrapping;images.hair=t;return t;
 }
 export function loadModel(key) {
- return models[key]??=loader.loadAsync('./models/'+key+'.glb').then(g=>{
+ return models[key]??=modelLoader().then(reader=>reader.loadAsync('./models/'+key+'.glb')).then(g=>{
    g.scene.traverse(m=>{
     if(!m.isMesh)return;
     decorate(m.material);
