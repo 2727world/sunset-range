@@ -15,6 +15,9 @@ const bundle=await build({
   absWorkingDir:root,entryPoints:{game:'public/main.js',look:'public/style.css'},
   alias:{'#platform':path('public/platform/'+entry+'.js')},
   entryNames:'[name]-[hash]',chunkNames:'piece-[hash]',outdir:out,write:false,
+  // VibeHub may serve a module from a content-addressed response URL.
+  // Resolve every static and dynamic import against index.html at this release.
+  publicPath:local?'':'range-modules/',
   metafile:true,assetNames:'[name]',target:['es2022'],splitting:true,format:'esm',bundle:true,
   external:['./fonts/*','./posters/*','./materials/*','./models/*'],
   minify:true,legalComments:'none',charset:'utf8',logLevel:'warning'
@@ -23,9 +26,17 @@ const modules=Object.keys(bundle.metafile.inputs);
 if(modules.some(id=>id.endsWith('/platform/'+(local?'vibe':'node')+'.js')||id.startsWith('server/')))throw Error('Mixed transports');
 const keep=new Set();
 let html=await readFile(path('public/index.html'),'utf8');
-html=html.replace('<!--platform-->',local?'':'<script async src="https://gamesvibe.app/sdk/v3/vibehub.js"></script>');
+html=html.replace('<!--platform-->',local?'':'<script type="importmap">{"imports":{"range-modules/":"./"}}</script>\n<script async src="https://gamesvibe.app/sdk/v3/vibehub.js"></script>');
 for(const f of bundle.outputFiles){
- const name=basename(f.path);keep.add(name);
+ const name=basename(f.path);
+ if(!local&&name.startsWith('look-')){
+  // A cached stylesheet can change base URL too. Keep font & poster URLs
+  // relative to the document, with no knowledge of the release id or host.
+  if(/<\/style/i.test(f.text))throw Error('Invalid stylesheet');
+  html=html.replace('<link rel="stylesheet" href="./%CSS%">',()=>'<style>'+f.text+'</style>');
+  continue;
+ }
+ keep.add(name);
  if(name.startsWith('game-'))html=html.replace('%APP%',name);
  if(name.startsWith('look-'))html=html.replace('%CSS%',name);
  await writeFile(f.path,f.contents);
