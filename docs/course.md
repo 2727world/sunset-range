@@ -82,3 +82,5 @@ npm run db:inspect
 - `npm test` 验证网格解码、畜养、冷链、配方、热传导、存档、服务器和多人协作状态。涉及数据库的测试请使用默认的隔离临时库或专用测试库。
 - `npm run build:all` 编译两种版本。安装 Chromium 后，`node test/release.js` 会在临时地址测试静态资源重定向和刷新，`npm run test:browser` 验证独立版桌面、触控与真实 WebSocket。
 - [服务器测试](../test/server.test.js) 检查重启、并发更新冲突、四个真实 WebSocket、重连和日结持久化。[平台契约测试](../test/vibe.test.js) 在内存中复现乱序消息与房主迁移。公网验收另需在正式试玩页用独立会话实际进房，核对订单、收入和日报。
+
+想自动重演一整晚，可先构建独立版，在支持硬件 WebGL 的电脑运行 `npm run test:crew`。它使用独立的临时数据库和四个浏览器环境，其中一个模拟手机。脚本按屏幕上的订单实际操作，完成分队、归栏、烹制三桌、核对四端评价与单次结账、换日及离场。在 `test-results/crew/` 查看实机截图。该演示需要同时渲染四个窗口，默认的 CI 只运行两个浏览器环境以及四个 WebSocket 的协议测试。
