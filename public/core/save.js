@@ -1,3 +1,4 @@
+import {validOuting} from './pasture.js';
 import {cuts,sizes,hotSides,isDrink,upgradeKitchen} from './sides.js';
 import {isSave} from './life.js';
 import {breeds,weatherTable,styles,people,pantry,rations,has,section} from './catalog.js';
@@ -19,7 +20,9 @@ export function scalarTree(x,depth=0){
 const numbers=(o,keys)=>record(o)&&keys.every(k=>num(o[k]));
 const strings=(xs,n=128)=>list(xs,n)&&xs.every(x=>str(x,500));
 const logEntry=entry=>record(entry)&&num(entry.day)&&str(entry.time)&&str(entry.text,500);
-const numericDay=d=>numbers(d,['start','fed','made','income','tips','good','lost','km','orders','house','waste','items'])&&
+const validTrip=p=>!p||numbers(p,['count','ate','drank','seconds','bonus'])&&nums(p.used,2)&&
+ typeof p.abort==='boolean'&&typeof p.full==='boolean';
+const numericDay=d=>validTrip(d?.pasture)&&numbers(d,['start','fed','made','income','tips','good','lost','km','orders','house','waste','items'])&&
  list(d.scores,10)&&d.scores.every(x=>num(x,0,100))&&num(d.orders,0,10);
 const integer=(x,min,max)=>Number.isInteger(x)&&num(x,min,max);
 const validExtras=extras=>extras===undefined||record(extras)&&Object.entries(extras).every(([id,q])=>record(q)&&(
@@ -69,13 +72,13 @@ export function validSave(s){
  try{
   const r=s?.today?.route;
   if(r&&(!record(r)||![0,1].includes(r.step)||typeof r.east!=='boolean'||!num(r.x,-63,63)||!num(r.z,-30,36)||!num(r.angle)||!num(r.elapsed,0)||s.state!=='ranch'))return false;
-  return isSave(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
+  return isSave(s)&&validOuting(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
    list(s.record,25)&&s.record.every(r=>numbers(r,['quality','arrival']))&&strings(s.badges,12)&&strings(s.menu,15)&&
    record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.house||r.last&&str(r.blend,24)&&has(breeds,r.breed)&&r.recipe)&&(!r.recipe||!validateRecipe(r.recipe))&&(!r.last||order(r.last)))&&
-   record(s.owns)&&numericDay(s.today)&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
+   record(s.owns)&&numericDay(s.today)&&(s.totals?.outings==null||num(s.totals.outings,0))&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
    new Set(s.herd.map(c=>c.id)).size===s.herd.length&&s.herd.length+s.herd.filter(c=>c.pregnant).length<=16&&
    s.herd.every(c=>has(breeds,c.breed)&&str(c.name,16)&&num(c.kg,25,850)&&num(c.age,0)&&Number.isSafeInteger(c.id)&&num(c.id,1)&&list(c.history,14)&&c.history.every(h=>nums(h,3))&&
      numbers(c,['genes','grass','pregnant'])&&(!c.sire||has(breeds,c.sire))&&['F','M'].includes(c.sex)&&

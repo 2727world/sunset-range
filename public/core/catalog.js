@@ -70,8 +70,8 @@ export const weatherTable=names([
   ['rain','阵雨',12,1.35,.72,.76],['heat','热浪',37,.53,1.57,.9],['frost','霜冻',-2,.24,.85,.92]
 ].map(([id,name,temp,growth,water,demand])=>({id,name,temp,growth,water,demand})));
 export const rations=names([
-  ['pasture','鲜草放牧',.78,0,1.5,'风味鲜明，消耗牧草'],
-  ['hay','优质干草',.94,1,1,'日常维持，缓解牧场压力'],
+  ['pasture','割草饲喂',.78,0,1.5,'割取本栏鲜草，风味鲜明'],
+  ['hay','优质干草',.94,1,1,'不消耗鲜草，适合轮休草场'],
   ['mix','草谷混饲',1.12,2,.6,'平衡增重和油花'],
   ['grain','谷物育肥',1.2,3,.2,'油花潜力高，突然换料会增加压力']
 ].map(([id,name,growth,units,grass,info])=>({id,name,growth,units,grass,info})));

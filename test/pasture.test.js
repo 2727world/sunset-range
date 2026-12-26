@@ -1,0 +1,71 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createSave,action,tick} from '../public/core/life.js';
+import {grounds,herdReport,releaseHerd} from '../public/core/pasture.js';
+import {validSave,readSave} from '../public/core/save.js';
+import {makeAnimal,metrics} from '../public/core/herd.js';
+
+const start=(s,crew=[0])=>assert.equal(action(s,{op:'turnout'},0,crew),'');
+function lead(s,where,seat=0,dt=16){
+ const {x,z}=grounds[where];assert.equal(action(s,{op:'lead',x,z},seat),'');
+ tick(s,dt);assert(validSave(s));
+}
+test('the loop consumes real grass and water, saves mid-journey and earns a single daily return',()=>{
+ let s=createSave();const baseline=s.herd.map(c=>metrics(c).flavor);
+ start(s);assert(action(s,{op:'open'}));assert(action(s,{op:'stable'}));
+ lead(s,'west');assert.equal(herdReport(s).ate,4);
+ assert(s.grass[1]<72&&s.grass[0]===85);assert(action(s,{op:'stable'}));
+ s=readSave(JSON.stringify(s));lead(s,'spring');lead(s,'gate');
+ assert.equal(action(s,{op:'stable'}),'');assert(s.today.pasture.full);
+ assert(s.herd.every((c,i)=>c.fed&&c.water===100&&c.trust>30&&c.walked&&metrics(c).flavor>baseline[i]));
+ assert.equal(s.waterTank,10);assert.equal(s.feedStock,38);
+ assert(action(s,{op:'stable'}));assert(action(s,{op:'turnout'}));assert.equal(s.totals.outings,1);
+ const g=s.grass[1];action(s,{op:'sleep'});assert(validSave(s));assert(s.grass[1]>g);
+ assert(s.summary.pasture.full);action(s,{op:'morning'});assert(!s.today.pasture);
+});
+test('a dry west pasture can be rotated. An interrupted outing never duplicates feed',()=>{
+ const s=createSave();s.grass[1]=1;start(s);lead(s,'west');assert(!herdReport(s).ate);
+ lead(s,'east');assert.equal(herdReport(s).ate,4);assert.equal(s.today.fed,4);
+ assert.equal(action(s,{op:'abandonTrail'}),'');assert(validSave(s));assert(!s.today.pasture.full);
+ assert(!s.totals.outings);assert(action(s,{op:'turnout'}));assert(action(s,{op:'cow',tag:'all',task:'feed',value:'mix'}));
+});
+test('four herders may split the herd, leave safely, gather with a whistle and finish the route',()=>{
+ const s=createSave();start(s,[0,1,2,3]);
+ for(let i=0;i<4;i++)assert.equal(herdReport(s,i).total,1);
+ lead(s,'west',0,0);lead(s,'east',1,0);lead(s,'spring',2,17);
+ assert.equal(herdReport(s).ate,2);assert.equal(herdReport(s).drank,1);
+ releaseHerd(s,2,0);assert(!s.outing.riders[2]);assert(validSave(s));
+ assert.equal(action(s,{op:'roundUp'},0),'');lead(s,'east',0,19);lead(s,'spring',0,17);lead(s,'gate');
+ assert.equal(action(s,{op:'stable'}),'');assert(s.today.pasture.full);
+});
+test('young calves, sick cows, milk feeding, checkup and saved movement validation',()=>{
+ const s=createSave();s.herd.push(makeAnimal(105,'brahman','小角',.7,43));s.nextTag++;
+ s.herd[1].health=39;start(s);assert.equal(herdReport(s).total,3);
+ assert(action(s,{op:'lead',x:700,z:-8}));
+ const empty=structuredClone(s);empty.outing.riders[1]=empty.outing.riders[0];empty.outing.riders[0]=null;
+ empty.outing.herd.forEach(v=>v.leader=1);assert(!validSave(empty));
+ const bad=structuredClone(s);bad.outing.herd[1].leader=3;assert(!validSave(bad));
+ bad.outing.herd[1].leader=0;bad.outing.herd[1].x=700;assert(!validSave(bad));
+ action(s,{op:'abandonTrail'});assert(!s.today.pasture);
+ assert.equal(action(s,{op:'cow',tag:'all',task:'check'}),'');
+ assert(action(s,{op:'cow',tag:'all',task:'check'}));
+ assert.equal(action(s,{op:'cow',tag:105,task:'feed',value:'mix'}),'');
+ assert.equal(s.feedStock,37);assert.equal(s.herd.at(-1).food,100);
+});
+test('full herd can always reach water and return to the gate in a rainstorm',()=>{
+ const s=createSave();s.weather='rain';s.owns.field=true;s.herd[0].pregnant=0;
+ while(s.herd.length<16)s.herd.push(makeAnimal(s.nextTag++,'angus','牧牛'));
+ start(s);lead(s,'east',0,22);lead(s,'west',0,22);lead(s,'spring',0,24);
+ action(s,{op:'whistle'});lead(s,'gate',0,20);
+ assert.equal(herdReport(s).inside,16);assert.equal(action(s,{op:'stable'}),'');assert(s.today.pasture.full);
+});
+test('running in the rain can lose a calf. The whistle recovers it even at the boundary',()=>{
+ const s=createSave();s.weather='rain';start(s);
+ action(s,{op:'lead',x:13.45,z:-10.8,run:true});tick(s,6);
+ assert.equal(herdReport(s).lost,1);
+ assert.equal(action(s,{op:'whistle'}),'');assert(action(s,{op:'whistle'}));
+ tick(s,12);assert.equal(herdReport(s).lost,0);assert.equal(herdReport(s).walking,0);
+ assert(s.outing.herd.every(v=>Math.hypot(13.45-v.x,-10.8-v.z)<4));
+ assert.equal(action(s,{op:'waitHerd'}),'');assert(s.outing.riders[0].rest);
+ lead(s,'east');assert.equal(herdReport(s).ate,4);
+});
