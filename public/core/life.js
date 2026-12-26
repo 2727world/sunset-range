@@ -1,3 +1,4 @@
+import {startHaul,endHaul} from './route.js';
 import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf} from './catalog.js';
 import {ranchStart,tend,purchase,processCow,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
 import {makeKitchen,heatStep} from './fire.js';
@@ -12,7 +13,7 @@ export const chores={
  food:['做一份员工餐',5,20,'补足饱腹感'],
  nap:['小睡一小时',0,60,'恢复精力'],
  gas:['给皮卡加油',18,16,'油箱加至 60 升'],
- job:['替邻居送一车干草',0,90,'每日一次，报酬 $58'],
+ job:['快速结算干草委托',0,90,'每日一次，报酬 $58'],
  supplies:['送一箱新鲜配料',48,20,'面包、芝士、蔬菜、酱料和配餐各补 5 份'],
  long:['把牧场托管一周',0,0,'支付 $112，连续七天自动照料，餐厅歇业。生鲜仍会过期']
 };
@@ -80,9 +81,17 @@ function cowAction(s,a){
 export function ranchAction(s,a) {
  if(!a||typeof a.op!=='string')return '请选择动作';
  if(s.state!=='ranch')return '营业期间无法离开厨房';
+ if(s.today.route){
+   if(a.op==='abortHaul'){s.today.route=null;return ''}
+   if(a.op!=='finishHaul')return '先完成或取消送货委托';
+   const cash=s.money,err=endHaul(s);
+   if(!err){work(s,35,1.1);log(s,'亲自送货，收到 $'+(s.money-cash))}
+   return err;
+ }
  if(s.minute>=1440&&!['sleep','closeDay'].includes(a.op))return '已经午夜，回屋休息吧';
  const id=a.id;
  switch(a.op){
+  case 'startHaul':return startHaul(s);
   case 'cow':return cowAction(s,a);
   case 'chore':{
     if(!has(chores,id))return '没有这项工作';

@@ -188,3 +188,14 @@
 }
 
 #hud:has(+ #overlay .ranch-panel) .field-screen{visibility:hidden}
+
+.field-screen.on-route .shortcuts,.field-screen.on-route .goal,.field-screen.on-route .needs{display:none}
+.field-screen.on-route .field-bottom{justify-content:flex-end}
+.haul.glass{position:absolute;top:calc(var(--top) + 6px);left:50%;transform:translateX(-50%);gap:14px;padding:11px 19px;min-width:204px;text-align:left}
+#turn{color:var(--gold);display:inline-flex}
+#metres{color:#f2ca8d}
+.on-route .driver{padding:7px 11px;left:var(--left);right:auto;top:auto;bottom:var(--bottom);transform:none}
+.on-route #context{bottom:var(--bottom)}
+.driver .btn{margin-left:5px}.on-route #introHint{display:none}
+@media(max-width:840px){.haul.glass{top:calc(var(--top) + 64px);min-width:auto;font-size:13px;padding:8px 16px}.on-route #context{bottom:calc(var(--bottom) + 64px)}}
+@media(max-height:500px){.haul.glass{top:var(--top);min-width:auto;font-size:12px;padding:6px 11px}.on-route .wallet{display:none}}

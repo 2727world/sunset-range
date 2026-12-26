@@ -32,6 +32,8 @@ function validKitchen(k){
 }
 export function validSave(s){
  try{
+  const r=s?.today?.route;
+  if(r&&(!record(r)||![0,1].includes(r.step)||typeof r.east!=='boolean'||!num(r.x,-63,63)||!num(r.z,-30,36)||!num(r.angle)||!num(r.elapsed,0)||s.state!=='ranch'))return false;
   return isSave(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&list(s.reviews,24)&&list(s.records,35)&&list(s.record,25)&&list(s.badges,12)&&list(s.menu,15)&&

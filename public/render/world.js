@@ -1,10 +1,13 @@
 import * as T from 'three';
+import {buildHaul} from './haul.js';
+import {haulStep} from '../core/route.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {sky,earth,landscape,precipitation} from './valley.js';
 import {makeCow,makeHuman,loadWorld,blob,glow,tex} from './assets.js';
 import {clamp,roll,people} from '../core/catalog.js';
 
 const PI=Math.PI;
+const positionOnLane=t=>t.rotation.y-(Math.round((t.rotation.y-PI/2)/PI)*PI+PI/2);
 export const sites={
  barn:{label:'牛舍',at:[-22,-7],spot:[-21.7,-4.3],yaw:.06,target:1.54,reach:4.7},
  herd:{label:'围场',at:[-17.51,.38],spot:[-14.4,2.52],yaw:.76,target:1.57,reach:5.9},
@@ -29,6 +32,7 @@ const walls=[
  [-34.09,-24,-5.91,-5.68],[-20,-9.71,-5.91,-5.68],[-9.93,-9.68,1.91,7.49],[-9.93,-9.68,-5.93,-.27],
  [-22.15,-21.87,1.7,7.47],[-22.15,-21.87,-5.9,-1.11],[-33.9,-29,-5,-1.89],
  [-32.96,-29.18,-16.39,-7.52],[-13.38,-10.11,-10.61,-7.59],
+ [40.2,47.8,26.94,31.97],[-52.8,-45.2,26.94,31.97],
  [-38,31,-18.2,-17.81],[-38.2,-37.81,-18.24,13.7],[29.79,30.22,-18.23,13.7],
  [-38,-29.97,13.39,13.64],[-26,-16,13.39,13.64],[10,20,13.39,13.64],[23,30,13.39,13.64],
  [11.29,14.02,-5.16,-4.81],[15.98,18.68,-5.16,-4.81],[11.42,11.78,-11,-4.91],[18.24,18.56,-11,-4.91],
@@ -109,11 +113,19 @@ export class Range {
    this.player=makeHuman(assets.rancher,0,true);this.scene.add(this.player.root);
    this.truck=assets.truck.clone();this.scene.add(this.truck);this.truck.position.set(6.77,.01,9.34);this.truck.rotation.y=-1.12;
    blob(this.truck,0,.016,0,3.98,7.42,.88);
+   this.haul=buildHaul(this.scene,this.truck);this.haul.update(null,0);
    this.wheels=['FL','FR','BL','BR'].map(n=>this.truck.getObjectByName('Wheel'+n));
    this.guests=[];this.cows=new Map();this.person=new T.Vector3();
    this.view=1;this.yaw=0;this.pitch=-.09;this.wheel=0;this.speed=0;this.driving=false;
    this.breathe=0;this.clock=0;this.target=new T.Vector3();this.screen=new T.Vector3();this.sunset=-1;this.quality='high';
    this.travel('herd');
+ }
+ resumeHaul(route){
+  const t=this.truck;
+  t.position.set(route.x,height(route.x,route.z),route.z);t.rotation.y=route.angle;
+  this.yaw=t.rotation.y+PI;this.pitch=-.17;
+  this.person.copy(t.position);this.driving=true;this.speed=0;this.view=3;
+  this.routeEvent='';this.positionCamera(0);
  }
  travel(key){
   const loc=sites[key];if(!loc)return;
@@ -231,7 +243,10 @@ export class Range {
    let walk=0;const pos=this.person,truck=this.truck;
    if(this.driving){
     this.speed=clamp(this.speed+dt*(s.fuel>0?f*7:0),-6,13)*Math.exp(-dt*(move.brake?7.3:f?.28:1.41));
-    const q=-r*Math.min(1.5,Math.abs(this.speed)*.24)*Math.sign(this.speed)*dt;
+    let q=-r*Math.min(1.59,Math.abs(this.speed)*.256)*Math.sign(this.speed)*dt;
+    if(!r&&Math.abs(positionOnLane(truck))<.32&&truck.position.z>16&&Math.abs(this.speed)>1){
+      q=-positionOnLane(truck)*Math.min(1,dt*6.4);
+    }
     const a=truck.rotation.y+q;
     const x=truck.position.x+Math.sin(a)*this.speed*dt,z=truck.position.z+Math.cos(a)*this.speed*dt;
     if(Math.abs(x)<63&&z<36&&z>-30&&![-1.65,0,1.65].some(n=>blocked(x+n*Math.sin(a),z+n*Math.cos(a),1.06))&&
@@ -257,6 +272,8 @@ export class Range {
     this.player.root.rotation.y=PI+angle;walk=running?1.37:.9;
     if(running) s.fatigue=clamp(s.fatigue+dt*.31);
    }
+   this.haul.update(s.today.route,t);
+   if(s.today.route&&this.driving)this.routeEvent=haulStep(s,truck.position.x,truck.position.z,truck.rotation.y,this.speed,dt);
    this.player.root.visible=!this.driving&&this.view===3;this.player.root.position.copy(pos);
    this.player.update(t,walk,move.act||0);
    this.rotor.rotation.z+=dt*(s.weather==='wind'?1.48:.42);
@@ -289,11 +306,11 @@ export class Range {
    cam.rotation.set(this.pitch,rot,0,'YXZ');
    if(this.view===1){
     cam.position.copy(pos);
-    cam.position.y+=this.driving?1.68:1.629+.024*walk*Math.sin(this.clock*12);
+    cam.position.y+=this.driving?1.771:1.629+.024*walk*Math.sin(this.clock*12);
     if(this.driving){
       const a=this.truck.rotation.y;
-      cam.position.x+=-.41*Math.cos(a)+.043*Math.sin(a);
-      cam.position.z+=.41*Math.sin(a)+.043*Math.cos(a);
+      cam.position.x+=-.41*Math.cos(a)-.063*Math.sin(a);
+      cam.position.z+=.41*Math.sin(a)-.063*Math.cos(a);
     }
    }else{
     const center=pos.clone();center.y+=this.driving?1.55:1.26;

@@ -125,7 +125,9 @@ function ridges(scene){
   for(let j=0;j<8;j++)for(let i=0;i<=n;i++){
     const a=i*Math.PI*2/n,t=j/7;
     const d=42+27*k+21*t+6*Math.sin(a*5+k)+roll(i%n+k*31+j*74)*2;
-    const h=points[i%n]*Math.pow(t,1.27)-1+roll(i%n+j*91+k*27)*.75;
+    const roadZ=Math.sin(a)*d;
+    const corridor=d<84?clamp((Math.abs(roadZ-23)-8)/12,0,1):1;
+    const h=(points[i%n]*Math.pow(t,1.27)+roll(i%n+j*91+k*27)*.75)*corridor-1;
     pos.push(-6+Math.cos(a)*d,h,Math.sin(a)*d);
     uv.push(i*.28+k,h*.24);
     const c=new T.Color(k===0?0x7b8652:k===1?0x746c64:0x777d87).multiplyScalar(.74+.58*t);
@@ -147,7 +149,7 @@ function forest(scene) {
  for(let i=1;i<1490;i++){
   const phi=roll(i*67)*6.283,d=31+roll(i*19)*66;
   let x=d*Math.sin(phi)-5,z=d*Math.cos(phi);
-  if(Math.abs(z-23)<5.7||(x<31&&x>-39&&z<16&&z>-19))continue;
+  if(Math.abs(z-23)<9.8||(x<31&&x>-39&&z<16&&z>-19))continue;
   if(i%9===0&&z>18)continue;
   const h=3.65+8.21*roll(i*179),w=h*(.185+.089*roll(i*49));
   const c=new T.Color().setHSL(.099+.19*roll(i*2),.24,.48+roll(i*127)*.38);
@@ -165,7 +167,15 @@ function forest(scene) {
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
  const m=new T.Mesh(g,new T.MeshLambertMaterial({map:tex('firs'),alphaTest:.34,vertexColors:true,side:T.DoubleSide}));
- m.material.color.multiplyScalar(2.41);scene.add(m);
+ m.material.color.multiplyScalar(2.41);
+ m.material.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
+    #include <alphatest_fragment>
+    float closeFade=smoothstep(1.7,4.7,length(vViewPosition));
+    if(fract(dot(gl_FragCoord.xy,vec2(.75488,.56984)))>closeFade)discard;
+   `);
+ };
+ scene.add(m);
 }
 export function landscape(scene,U){
  ridges(scene);forest(scene);

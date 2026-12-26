@@ -1,3 +1,4 @@
+import {distance,targetOf} from '../core/route.js';
 import {clock,dateOf,weatherTable,breeds} from '../core/catalog.js';
 import {currentEvent,volume} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,set,ico,dialog,tip,weatherIcons,money} from './kit.js';
@@ -10,6 +11,7 @@ const locations={
 };
 const go=(id,cls='',description='',name='')=>b('go/'+id,'<span>'+(name||locations[id][0])+(description?'<small>'+description+'</small>':'')+'</span>',locations[id][1],cls);
 export function agenda(s){
+ if(s.today.route)return ['truck','运送干草','前往乡道货站'];
  const n=s.herd.length,fed=s.herd.filter(c=>c.fed).length,watered=s.herd.filter(c=>c.water>=83).length;
  if(s.minute>=1380)return ['house','今天该收工了','回木屋休息，查看今日账单'];
  if(s.minute>=1020&&volume(s)&&s.hygiene>=20&&s.dishes<=11)return ['start','餐厅营业时间','今晚的菜单已经可以开门'];
@@ -23,17 +25,18 @@ export function agenda(s){
 export function fieldScreen(s,world,prefs){
  const w=weatherTable[s.weather],date=dateOf(s.day);
  const [place,objective,desc]=agenda(s);
- return `<section class="field-screen">
+ return `<section class="field-screen ${s.today.route?'on-route':''}">
   <div class="skyline">
    <div class="clockbox glass"><div class="sunclock">${ico(weatherIcons[s.weather],25)}<b id="time">${clock(s.minute)}</b></div><i></i><div><b>第 ${s.day} 天 · ${date.season}</b><small>${w.name}　${w.temp}°C</small></div></div>
    <div class="sky-right"><button class="wallet glass" data-c="go/office">${ico('Wallet',19)}<span id="cash">${money(s.money)}</span><i></i>${ico('Star',16)}<b id="rep">${Math.round(s.rep)}</b></button>
     ${ib('guide','BookOpen','经营手册 · H','glass help')}${ib('pause','Menu','暂停 · Esc','glass')}</div>
   </div>
   <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b>${objective}</b><small>${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
+  ${s.today.route?'<button class="haul glass" data-c="interact"><span id="turn">'+ico('ArrowRight',26)+'</span><span><b id="waypoint"></b><small id="metres"></small></span></button>':''}
   <div id="markers"></div><div id="reticle"></div><div id="context"></div>
-  <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L</div>
+  <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}</div>
   <div class="field-bottom">
-    <button class="needs glass" data-c="go/house"><span>${ico('Utensils',17)} <b id="hunger"></b></span><span>${ico('HeartPulse',17)} <b id="energy"></b></span><span>${ico('Droplets',17)} <b id="clean"></b></span></button>
+    <button class="needs glass" data-c="go/house"><span>${ico('Utensils',17)} <b title="饱腹" id="hunger"></b></span><span>${ico('HeartPulse',17)} <b title="体力" id="energy"></b></span><span>${ico('Droplets',17)} <b title="卫生" id="clean"></b></span></button>
     <div class="shortcuts glass">
      ${b('map','地图 <kbd>M</kbd>','Map','clear')}${go('herd','clear')}${go('prep','clear')}${go('start','dinner')}
     </div>
@@ -52,7 +55,16 @@ export function updateField(s,world,markers=true){
  const dash=document.getElementById('driving');dash.hidden=!driving;
  if(driving){set('fuel',s.fuel.toFixed(1));set('speed',Math.round(Math.abs(world.speed)*3.6))}
  const near=world.near(),c=s.herd.find(c=>'cow'+c.id===near);
- const task=driving?'停车下车':c?'照料 '+c.name:locations[near]?.[2]||'';
+ const mission=s.today.route;
+ if(mission){
+   const [x,z]=targetOf(mission);
+   const a=Math.atan2(x-mission.x,z-mission.z)-world.truck.rotation.y;
+   const n=document.getElementById('turn');
+   if(n)n.style.transform='rotate('+(-Math.PI/2-a)+'rad)';
+   set('waypoint',mission.step?(mission.east?'东边货站':'西边货站'):'驶向公路交叉口');
+   set('metres',Math.round(distance(mission))+' m　·　'+(mission.step&&distance(mission)<7?'制动停车':Math.floor(mission.elapsed)+' 秒'));
+ }
+ const task=mission?(mission.step&&distance(mission)<5.1?'制动交货':'取消送货'):driving?'停车下车':c?'照料 '+c.name:locations[near]?.[2]||'';
  if(box.dataset.text!==task){
   box.dataset.text=task;
   box.innerHTML=task?b('interact','<kbd>E</kbd><span>'+esc(task)+'</span>',null,'glass action'):'';

@@ -136,6 +136,7 @@ class RangeApp{
    this.mode='play';this.nextSave=performance.now()+9000;
    this.world.view=read('view',1)===3?3:1;
    this.world.travel(this.s.k?'cook':'herd');
+   if(this.s.today.route)this.world.resumeHaul(this.s.today.route);
    this.hintUntil=performance.now()+11500;
    this.time=performance.now();this.draw();this.store(true);
   }catch(e){this.problem(e)}
@@ -225,7 +226,12 @@ class RangeApp{
     this.stage.cook(s,dt,this.station);
     if(now>=this.nextUI)counterFrame(s,this.stage.bench,this.net);
    }else{
+    if(s.today.route&&this.paused)return;
     this.stage.ranch(s,dt,move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow);
+    if(s.today.route){
+     if(world.routeEvent==='turn'){this.toast(s.today.route.east?'向左沿公路行驶，在东边货站停下':'向右沿公路行驶，在西边货站停下');this.audio.fx('bell')}
+     if(world.routeEvent==='park'){this.do({op:'finishHaul'});return}
+    }
     if(now>=this.nextUI&&this.scene==='field'){
       if(this.goalId!==agenda(s)[0])this.draw();
       updateField(s,world,!this.overlay);
@@ -263,6 +269,11 @@ class RangeApp{
   this.ranch.page=id;this.open('ranch');
  }
  interact(){
+  const r=this.s.today.route;
+  if(r){
+   if(r.step&&Math.hypot((r.east?44:-49)-r.x,23-r.z)<5.1){this.world.speed=0;return}
+   return this.confirm('取消送货吗？','货物将退回，无法获得本次报酬。',()=>this.do({op:'abortHaul'},'已退回货物'),'结束委托');
+  }
   const key=this.world.near();
   if(!key)return this.open('map');
   if(key==='truck'){
@@ -288,6 +299,16 @@ class RangeApp{
   if(err){this.toast(err,true);return}
   this.motionTime=performance.now()+710;
   this.audio.fx(a.task||a.id&&a.op==='chore'&&a.id||a.op);
+  if(a.op==='startHaul'){
+   this.previousView=this.world.view;this.world.resumeHaul(s.today.route);
+   this.hintUntil=0;this.clearModal();this.toast('W 前进 · A / D 转向 · 空格制动 · E 取消');
+  }
+  if(a.op==='finishHaul'||a.op==='abortHaul'){
+   if(a.op==='finishHaul'){this.audio.fx('bell');success=s.log[0].text}
+   this.world.travel('gas');this.world.view=this.previousView||1;
+   this.world.truck.position.set(6.77,.01,9.34);this.world.truck.rotation.y=-1.12;
+   this.clearModal();
+  }
   if(a.op==='cow'&&a.tag==='all')success=s.log[0]?.text;
   if(a.op==='deliver'&&begin==='tasting')success=s.log[0]?.text;
   if(success)this.toast(success);
@@ -370,9 +391,11 @@ class RangeApp{
    this.connection?.send({op:'ready',value:!ready});return;
   }
   if(op==='closePanel'){this.clearModal();return}
+  if(this.mode==='play'&&this.s.today.route&&['go','map','cowSelect'].includes(op))return this.toast('送货途中，按 E 可以取消委托');
   if(op==='map'){this.clearModal();this.open('map');return}
   if(op==='interact')return this.interact();
   if(op==='view')return this.toggleView();
+  if(op==='brake'){this.world.speed=0;return}
   if(this.scene==='counter'||this.scene==='guest'||this.scene==='judged')return kitchenCommand(this,op,id);
   if(this.live)return ranchCommand(this,op,id);
  }
