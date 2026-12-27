@@ -52,6 +52,9 @@ export class Sound{
   if(!this.ctx||!this.enabled)return;
   const play=(...args)=>this.burst(...args);
   switch(id){
+   case 'chime':
+    for(const [f,d] of [[2123,0],[1918,.106],[2500,.245]])play(f,f*.986,.408,.054,'sine',d);
+    play(630,170,.326,.113,'noise');break;
    case 'bell':case 'deliver':case 'open':case 'next':
     for(const [n,h] of [[1,.125],[2.04,.055],[2.76,.026]])play(n*986,n*982,.98,h);
     play(4000,1800,.071,.18,'noise');break;

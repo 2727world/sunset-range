@@ -241,7 +241,10 @@ class RangeApp{
     if(s.today.route&&this.paused)return;
     if(this.net)world.team(this.net,dt,this.scene==='field'&&!this.overlay);
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
-    else this.stage.ranch(s,dt,move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow);
+    else{
+      this.stage.ranch(s,dt,move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow);
+      if(world.bell&&s.state==='ranch')this.audio.fx('chime');
+     }
     if(s.today.route){
      if(world.routeEvent==='turn'){this.toast(s.today.route.east?'向左沿公路行驶，在东边货站停下':'向右沿公路行驶，在西边货站停下');this.audio.fx('bell')}
      if(world.routeEvent==='park'){this.do({op:'finishHaul'});return}

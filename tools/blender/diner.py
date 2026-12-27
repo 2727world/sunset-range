@@ -261,4 +261,7 @@ for x in [-1.3,1.3]:
   box((x+sx,sy,z),(.72,.1,.057),'brass')
 for z in [3.014,2.826]:box((sx+.25,sy,z),(2.58,.134,.057),'neon')
 for off in [-.344,.344]:pipe((sx+1.218,sy,2.91+off),(sx+1.78,sy,2.91),.051,'neon')
+from storefront import entrance, front_details
+entrance()
+front_details()
 finish('diner')
