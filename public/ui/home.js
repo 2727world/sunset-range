@@ -33,7 +33,7 @@ export function settings(prefs){
   tip(({low:'降低渲染分辨率，关闭实时阴影和泛光，适合低功耗设备。',medium:'保留太阳光阴影，降低分辨率，关闭全屏泛光。',high:'开启动态阴影、接触阴影、色调映射和高光泛光。'})[prefs.quality],'Camera')+
   row('环境与操作音效','牧场风雨、脚步、引擎、煎肉和餐铃',b('sound',prefs.sound?'已开启':'已关闭',prefs.sound?'Volume2':'VolumeX',prefs.sound?'selected':''))+
   row('界面动效','关闭后缩短相机过渡',b('motion',prefs.motion?'标准':'减少','',''))+
-  row('移动控制','支持触屏摇杆与拖动转向',b('control',prefs.touch==='auto'?'自动':prefs.touch==='on'?'常显':'隐藏','Joystick'))+
+  row('移动控制','摇杆左右转身，镜头跟随人物',b('control',prefs.touch==='auto'?'自动':prefs.touch==='on'?'常显':'隐藏','Joystick'))+
   field('视角灵敏度　<span id="senseNum">'+prefs.sensitivity.toFixed(1)+'</span> ×','<input type="range" aria-label="视角灵敏度" id="sensitivity" min="0.4" max="2" step="0.1" value="'+prefs.sensitivity+'">')+
   row('画面显示','浏览器授权后可切换全屏',b('full','切换全屏','Maximize')),{cls:'medium',foot:b('back','完成','Check','prime full')});
 }
@@ -81,10 +81,10 @@ const guides={
   ${title('肉饼工艺')}${Object.values(styles).map(v=>row(v.name+' · '+v.g+' g',v.info)).join('')}`,
  keys:()=>`
   ${title('牧场')}
-  ${[['步行 / 转向','W A S D · 拖动画面'],['奔跑 / 驾车制动','Shift / 空格'],['交互 / 上下车','E'],['第一 / 第三人称','V'],['地图 / 手册','M / H'],['退出面板 / 暂停','Esc']].map(([a,k])=>kv(a,k)).join('')}
+  ${[['前后走 / 转身跟拍','W S / A D 或方向键'],['步行时横移','Q / R'],['抬头 / 低头 / 回正','PgUp / PgDn / Home'],['奔跑 / 驾车制动','Shift / 空格'],['交互 / 上下车','E'],['第一 / 第三人称','V'],['地图 / 手册','M / H'],['退出面板 / 暂停','Esc']].map(([a,k])=>kv(a,k)).join('')}
   ${title('厨房')}
   ${[['切换烤位','1 · 2 · 3'],['下肉 / 翻面','F'],['压肉 / 加盖','P / L'],['探针 / 装盘','T / R'],['加盐 / 黑胡椒','S / B'],['检查当前烤位 / 汉堡','Q / V'],['撤回一层 / 盖面包','Z / C'],['交付','Enter'],['炸篮升降 / 按住出饮','空格'],['慢速补杯','Shift ＋ 空格'],['伙伴与分工','G']].map(([a,k])=>kv(a,k)).join('')}
-  ${tip('手机可直接点击操作，左侧摇杆移动，右侧拖动视角。多人协作中菜单不会暂停游戏，切换页面后也会继续计时。','Joystick')}`
+  ${tip('摇杆上下走、左右转，镜头会跟随，拖动可微调。放牧全景按地图方向走，按 V 切到近景跟拍。多人协作中打开菜单仍会计时。','Joystick')}`
 };
 export function guide(key='start'){
  return dialog('经营手册','RANGE HANDBOOK',tabs({start:'第一天',trail:'放牧',ranch:'养牛',grill:'厨房',keys:'操作'},key,'manual')+'<div class="prose">'+guides[key]()+'</div>',{cls:'medium',icon:'BookOpen',foot:b('back','合上手册','Check','prime full')});

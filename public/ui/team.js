@@ -66,7 +66,7 @@ export function sendPose(app,move,now){
  }else if(spot===p.spot)app.lastSpot=null;
  if(app.scene!=='field'||now<(app.nextPose||0))return;
  const r=w.player.root.rotation.y;
- const values=[w.person.x,w.person.z,Math.atan2(Math.sin(r),Math.cos(r)),move.right||move.forward?(move.run?1.38:.9):0].map(x=>Math.round(x*1000)/1000);
+ const values=[w.person.x,w.person.z,Math.atan2(Math.sin(r),Math.cos(r)),w.walk||0].map(x=>Math.round(x*1000)/1000);
  app.nextPose=now+90;
  if(!p.pose||p.pose.some((x,i)=>x!==values[i])||now-(app.sentPose||0)>1500){
   app.sentPose=now;app.connection.send({op:'pose',value:values});

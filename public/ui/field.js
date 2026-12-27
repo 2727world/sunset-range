@@ -67,7 +67,7 @@ export function fieldScreen(s,world,prefs,net){
     ${b('view','<span id="pov">'+(world.view===1?'第一人称':'第三人称')+'</span> <kbd>V</kbd>','Camera','glass switch-view')}
   </div>
   <div id="stick" aria-label="移动摇杆"><i></i></div>
-  <div id="introHint" class="glass"><span class="key-help"><kbd>W A S D</kbd> 移动　拖动画面转向　<kbd>E</kbd> 交互</span><span class="pad-help">左侧摇杆移动 · 拖动空白处转向</span></div>
+  <div id="introHint" class="glass"><span class="key-help"><kbd>W S</kbd> 前后　<kbd>A D</kbd> 转身跟拍　<kbd>E</kbd> 交互</span><span class="pad-help">摇杆上下走动，左右转身 · 镜头自动跟随</span></div>
  </section>`;
 }
 export function updateField(s,world,markers=true){

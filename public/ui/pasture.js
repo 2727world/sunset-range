@@ -1,4 +1,5 @@
 import {grounds,herdReport,near,availableCow,forage} from '../core/pasture.js';
+import {steer} from '../core/steering.js';
 import {clamp,clock,weatherTable} from '../core/catalog.js';
 import {button as b,iconBtn as ib,esc,ico,set,tip,row} from './kit.js';
 export const colors=['#ffcb65','#8beddd','#ff9781','#d2bbff'];
@@ -202,16 +203,25 @@ export function trailFrame(s,stage,net,close){
   if(active)label.lastElementChild.style.width=progress*100+'%';
  }
 }
-export function trailKeys(app,move,now){
+export function trailKeys(app,move,now,dt){
  const seat=app.net?.seat||0,r=app.game.outing?.riders[seat];if(!r)return;
  const dx=move.right||0,dz=-move.forward||0,n=Math.hypot(dx,dz);
+ if(app.closeTrail&&n>.071){
+  const a=steer(app.holding&&app.trailAim!=null?app.trailAim:r.angle-Math.PI,{...move,side:0},dt);
+  app.trailAim=a.angle;
+  if(app.holding&&app.nextLead>now)return;
+  app.holding=true;app.nextLead=now+92;
+  const inc=move.run?1.65:.93;
+  app.do({op:'lead',value:a.angle,x:clamp(r.x+a.x*inc,-13.5,13.5),z:clamp(r.z+a.z*inc,-10.9,10.9),run:!!move.run});
+  return;
+ }
  if(n>.071){
   if(app.holding&&app.nextLead>now)return;
   app.holding=true;app.nextLead=now+92;
   const inc=(move.run?1.65:.93)/Math.max(.62,n);
   app.do({op:'lead',move:true,x:clamp(r.x+dx*inc,-13.5,13.5),z:clamp(r.z+dz*inc,-10.9,10.9),run:!!move.run});
  }else if(app.holding){
-  app.holding=false;app.do({op:'lead',x:r.x,z:r.z});
+  app.holding=false;app.do({op:'lead',x:r.x,z:r.z,value:app.closeTrail?app.trailAim:null});
  }
 }
 export function trailClick(app,op,id){
@@ -237,7 +247,10 @@ export function trailClick(app,op,id){
   if(s.outing.riders[v.leader].rest)return app.toast('队伍停下了，先点「跟上」再单独留牛');
   return app.do({op,tag});
  }
- if(op==='trailView'){app.closeTrail=!app.closeTrail;return}
+ if(op==='trailView'){
+  app.closeTrail=!app.closeTrail;app.trailAim=null;
+  app.toast(app.closeTrail?'近景跟拍 · 左右转身，上下前后走':'牧场全景 · 按地图方向移动');return;
+ }
  if(op==='abandonTrail')return app.confirm('提前收队？','牛群会被带回，已经吃掉的草不会恢复。未吃饱、喝足的牛可在围场补给。',()=>app.do({op}),'结束放牧');
  if(op==='stable'){
   if(app.net?.seat)return app.toast('全群回到木门后，由房主清点归栏');

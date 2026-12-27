@@ -1,4 +1,5 @@
 import {trailClick,trailScreen,trailFrame,trailKeys} from './ui/pasture.js';
+import {controls} from './core/steering.js';
 import {createSave,action,tick} from './core/life.js';
 import {clamp,idName,clock} from './core/catalog.js';
 import {read,write,readSave,resumeSave,validSave,MAX_BYTES} from './core/save.js';
@@ -221,17 +222,14 @@ class RangeApp{
      if(!this.redrawStage)return;
    }
    const moving=!this.paused&&!this.overlay&&['field','pasture'].includes(this.scene);
-   const down=c=>Number(this.keys.has(c));
-   const move=moving?{forward:down('KeyW')+down('ArrowUp')-down('KeyS')-down('ArrowDown')-this.stick.y,
-     right:down('KeyD')+down('ArrowRight')-down('KeyA')-down('ArrowLeft')+this.stick.x,
-     run:down('ShiftLeft')||down('ShiftRight')||Math.hypot(this.stick.x,this.stick.y)>.92,brake:down('Space')}:{};
+   const move=moving?controls(this.keys,this.stick):{};
    move.shared=!!this.net;
    move.act=Math.max(0,(this.motionTime-now)/710);
    if(this.scene==='slice'){
     this.stage.cut(dt);this.tune(raw);return;
    }
    if(this.scene==='pasture'){
-    if(moving)trailKeys(this,move,now);
+     if(moving)trailKeys(this,move,now,dt);
     this.stage.pasture(s,dt,this.net?.seat||0,this.closeTrail);
     if(now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail);
    }else if(this.scene==='counter'){
@@ -260,7 +258,7 @@ class RangeApp{
    if(this.net)sendPose(this,move,now);
    this.redrawStage=false;
    if(now>=this.nextUI)this.nextUI=now+59;
-   if(!still)this.audio.frame(s,world,dt,move.forward||move.right?(move.run?2:1):0);
+   if(!still)this.audio.frame(s,world,dt,moving&&(this.scene==='field'?world.walk:s.outing?.riders[this.net?.seat||0]?.speed)?(move.run?2:1):0);
    this.tune(raw);
   }catch(e){this.problem(e)}
  }
@@ -318,7 +316,7 @@ class RangeApp{
    w.driving=false;w.speed=0;
    const x=t.rotation.y;
    w.person.set(t.position.x-1.86*Math.cos(x),t.position.y,t.position.z+1.86*Math.sin(x));
-   w.yaw=x-Math.PI/2;w.pitch=-.12;this.toast('按 E 或点「驾驶皮卡」上车');return;
+   w.yaw=x-Math.PI/2;w.pitch=-.12;w.positionCamera(0);this.toast('按 E 或点「驾驶皮卡」上车');return;
   }
   if(!stay)this.world.travel(id);
   this.ranch.page=id;this.open('ranch');

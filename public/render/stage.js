@@ -51,7 +51,7 @@ export class Stage{
  ranch(s,dt,motion,panel,cowId){
   this.lastTarget='world';
   const w=this.world,cam=w.camera;
-  w.step(s,dt,motion);
+   w.step(s,dt,motion,this.prefs.motion);
   const served=s.review&&s.served;
   this.pass.update(served,dt,this.prefs.motion);
   const greeting=s.awaitGuest||s.review;

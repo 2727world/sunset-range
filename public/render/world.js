@@ -1,4 +1,5 @@
 import {growth} from './herd-detail.js';
+import {steer,wrapAngle,followAngle} from '../core/steering.js';
 import {Grooming,coat} from './care.js';
 import * as T from 'three';
 import {buildHaul} from './haul.js';
@@ -159,6 +160,7 @@ export class Range {
    this.wheels=['FL','FR','BL','BR'].map(n=>this.truck.getObjectByName('Wheel'+n));
    this.care=new Grooming(this.scene);this.guests=[];this.cows=new Map();this.person=new T.Vector3();
    this.view=1;this.yaw=0;this.pitch=-.09;this.wheel=0;this.speed=0;this.driving=false;
+   this.cameraYaw=0;this.arm=3.31;this.lookTime=0;this.walk=0;
    this.breathe=0;this.clock=0;this.target=new T.Vector3();this.screen=new T.Vector3();this.sunset=-1;this.quality='high';
    this.travel('herd');
  }
@@ -186,10 +188,10 @@ export class Range {
     }
     if(!exit)return '两侧没有下车空间';
     this.person.copy(exit);this.person.y=height(exit.x,exit.z);this.driving=false;this.speed=0;
-    this.yaw=t.rotation.y+PI;return '';
+    this.yaw=wrapAngle(t.rotation.y+PI);this.positionCamera(0);return '';
   }
   if(this.truck.position.distanceTo(this.person)>4.1)return '先走到皮卡旁边';
-  this.driving=true;this.yaw=this.truck.rotation.y+PI;this.pitch=-.09;this.speed=0;return '';
+  this.driving=true;this.yaw=wrapAngle(this.truck.rotation.y+PI);this.pitch=-.09;this.speed=0;this.lookTime=0;this.positionCamera(0);return '';
  }
  near(){
    if(this.driving)return 'truck';
@@ -200,7 +202,8 @@ export class Range {
    return vals.filter(v=>v[1]<=v[2]).sort((a,b)=>(a[1]+(a[0]==='herd'?1.4:0))-(b[1]+(b[0]==='herd'?1.4:0)))[0]?.[0]??null;
  }
  look(x,y){
-   this.yaw-=x*.0037;this.pitch=clamp(this.pitch-y*.0033,-1.36,1.08);
+   this.yaw=wrapAngle(this.yaw-x*.0037);this.pitch=clamp(this.pitch-y*.0033,-1.36,1.08);
+   this.cameraYaw=this.yaw;this.lookTime=.84;
  }
  syncHerd(s){
    const count=[0,0],sizes=[0,0];
@@ -319,6 +322,9 @@ export class Range {
    this.clock+=dt;const t=this.clock;
    const f=(move.forward||0),r=(move.right||0),running=move.run&&s.fatigue<88&&s.hunger>10;
    let walk=0;const pos=this.person,truck=this.truck;
+   this.lookTime=Math.max(0,this.lookTime-dt);
+   if(move.tilt)this.pitch=clamp(this.pitch+move.tilt*dt*1.25,-1.36,1.08);
+   if(move.center){this.pitch=-.09;this.lookTime=0}
    if(this.driving){
     this.speed=clamp(this.speed+dt*(s.fuel>0?f*7:0),-6,13)*Math.exp(-dt*(move.brake?7.3:f?.28:1.41));
     let q=-r*Math.min(1.59,Math.abs(this.speed)*.256)*Math.sign(this.speed)*dt;
@@ -335,25 +341,30 @@ export class Range {
     }else this.speed=0;
     this.wheels.forEach((w,i)=>{w.rotation.x-=this.speed*dt/.46;if(i<2)w.rotation.y=-r*.28});
     pos.copy(truck.position);
-   }else if(f||r){
-    const angle=this.yaw+Math.atan2(-r,f),rate=(running?5.72:3.21)*(s.hunger<18?.75:1)*dt;
-    const dx=-Math.sin(angle)*rate,dz=-Math.cos(angle)*rate;
+    if(!this.lookTime&&(move.center||Math.abs(this.speed)>.35))this.yaw=followAngle(this.yaw,truck.rotation.y+PI,dt,5.5);
+   }else{
+    const aim=steer(this.yaw,move,dt);
+    this.yaw=aim.angle;this.player.root.rotation.y=wrapAngle(PI+aim.angle);
+    const rate=(running?5.72:3.21)*(s.hunger<18?.75:1)*dt;
+    const dx=aim.x*rate,dz=aim.z*rate;
     const valid=(x,z)=>{
       if(x<-45||x>39||z<-26||z>33||blocked(x,z))return false;
       const p=truck.worldToLocal(new T.Vector3(x,0,z));
       if(Math.abs(p.x)<1.28&&Math.abs(p.z)<2.67)return false;
       return ![...this.cows.values()].some(c=>Math.hypot(x-c.ox.position.x,z-c.ox.position.z)<.71*c.ox.scale.y);
     };
-    if(valid(pos.x+dx,pos.z))pos.x+=dx;
-    if(valid(pos.x,pos.z+dz))pos.z+=dz;
+    const ox=pos.x,oz=pos.z;
+    if(dx&&valid(pos.x+dx,pos.z))pos.x+=dx;
+    if(dz&&valid(pos.x,pos.z+dz))pos.z+=dz;
     pos.y=height(pos.x,pos.z);
-    this.player.root.rotation.y=PI+angle;walk=running?1.37:.9;
-    if(running&&!move.shared) s.fatigue=clamp(s.fatigue+dt*.31);
+    const stride=rate?Math.hypot(pos.x-ox,pos.z-oz)/rate:0;
+    walk=stride*(running?1.37:.9);
+    if(running&&!move.shared) s.fatigue=clamp(s.fatigue+dt*.31*stride);
    }
    this.haul.update(s.today.route,t);
    if(s.today.route&&this.driving)this.routeEvent=haulStep(s,truck.position.x,truck.position.z,truck.rotation.y,this.speed,dt);
    this.player.root.visible=!this.driving&&this.view===3;this.player.root.position.copy(pos);
-   this.player.update(t,walk,move.act||0);
+   this.walk=walk;this.player.update(t,walk,move.act||0);
    this.rotor.rotation.z+=dt*(s.weather==='wind'?1.48:.42);
    this.syncHerd(s);this.syncPeople(s);
    for(const [id,c] of this.cows){
@@ -391,12 +402,12 @@ export class Range {
      if(!i)g.root.position.z=Math.max(-.176,1.98-age*1.59);
      g.update(t+i,!i&&g.root.position.z>-.17?.87:0,i?.56:0,!!i,i!==0||!s.review||s.review.accepted);
    });
-   this.positionCamera(walk);
+   this.positionCamera(animate?walk:0,animate?dt:0);
    this.light(s.minute,s.weather,t);
  }
- positionCamera(walk){
+ positionCamera(walk,dt=0){
    const pos=this.person,cam=this.camera;
-   const rot=this.yaw;
+   const rot=this.cameraYaw=dt&&this.view===3?followAngle(this.cameraYaw,this.yaw,dt,17):this.yaw;
    const forward=new T.Vector3(-Math.sin(rot),0,-Math.cos(rot));
    cam.rotation.set(this.pitch,rot,0,'YXZ');
    if(this.view===1){
@@ -414,7 +425,10 @@ export class Range {
       for(let t=.12;t<3.31;t+=.12){
         if(blocked(pos.x-forward.x*t,pos.z-forward.z*t,.136)){range=Math.max(.12,t-.147);break}
       }
-      if(range<.73){range=.02;center.y+=.39;this.player.root.visible=false}
+      // Pull in immediately at a wall, release the spring gently on exiting.
+      this.arm=dt&&range>this.arm?this.arm+(range-this.arm)*(1-Math.exp(-dt*9)):range;
+      range=this.arm;
+      if(range<.85){range=.02;center.y+=.39;this.player.root.visible=false}
     }
     const tilt=clamp(this.pitch-.155,-1.26,1.02);
     cam.position.copy(center).addScaledVector(forward,-range*Math.cos(tilt));
