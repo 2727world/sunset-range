@@ -8,7 +8,7 @@ export function makeKitchen(upgraded=false){
 }
 export function meat(lot,style,serial) {
   const recipe=styles[style];
-  return {serial,type:'meat',style,g:recipe.g,mm:recipe.mm,lot:lot.id,name:lot.name,breed:lot.breed,fat:lot.fat,own:lot.own,
+  return {serial,type:'meat',style,g:lot.form?.g??recipe.g,mm:lot.form?.mm??recipe.mm,grip:lot.form?.grip??null,lot:lot.id,name:lot.name,breed:lot.breed,fat:lot.fat,own:lot.own,
     quality:lot.quality,juice:lot.juice,grind:lot.grind,tender:lot.tender,flavor:lot.flavor,seconds:0,skin:[5,5],brown:[0,0],contact:[0,0],
     core:5,peak:5,water:1,oil:0,face:0,flips:0,pressed:false,onions:false,cheese:null,melt:0,smoke:0,lid:false,
     salt:0,pepper:0,grill:false,marks:[0,0],removed:null};

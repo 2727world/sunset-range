@@ -238,9 +238,14 @@ export function nightCold(s,logs){
     b.fresh-=1+outage;
   }
   for(const b of s.lots)b.fresh-=1+outage;
+  if(s.prep)s.prep.lot.fresh-=1+outage;
   const limit=s.owns.cold?-6:0;
   let waste=0;
   const expire=(x,g)=>{waste+=g;loss(s,x,g)};
+  if(s.prep?.lot.fresh<=0){
+    expire(s.prep.lot,s.prep.lot.grams);s.prep=null;
+    logs.push('制饼台上的半成品已过期。');
+  }
   for(const b of s.cuts)if(b.fresh<=limit)expire(b,sum(b.parts));
   for(const l of s.lots)if(l.fresh<=0)expire(l,l.grams);
   for(const box of s.freezer)if(--box.frozen<=0)expire(box,box.grams);
@@ -285,7 +290,8 @@ export function supply(s,grams=140,servings=6){
  const frozen=sum(s.freezer.map(b=>b.grams)),inbound=sum(s.shipments.map(b=>b.grams));
  const own=sum(s.cuts.filter(b=>b.own).map(b=>sum(b.parts)))+
    sum([...s.lots,...s.freezer].filter(b=>b.own).map(b=>b.grams));
- const total=fresh+ground+frozen,daily=grams*servings;
+ const pending=s.prep?.lot.grams||0;
+ const total=fresh+ground+frozen+pending,daily=grams*servings;
  const herd=s.herd.map(c=>({c,days:readyIn(c),yield:yieldGrams(c)})).sort((a,b)=>a.days-b.days);
- return {fresh,ground,frozen,inbound,own,total,herd,daily,servings,grams,days:Math.floor(total/daily)};
+ return {fresh,ground,frozen,inbound,pending,own:own+(s.prep?.lot.own?pending:0),total,herd,daily,servings,grams,days:Math.floor(total/daily)};
 }

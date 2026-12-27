@@ -1,3 +1,5 @@
+import {prepOps,prepAction,usable} from './prep.js';
+import {reserveGroup,quoteGroup,groupTicket,gradeGroup} from './catering.js';
 import {flow,sold,bulkValue,charges,cents,closeBooks} from './accounts.js';
 import {trailCommand,trailTick,trailWords} from './pasture.js';
 import {startHaul,endHaul} from './route.js';
@@ -21,7 +23,7 @@ export const chores={
 };
 export function createSave(seed=42){
  const s={v:1,seed,day:1,minute:420,weather:'clear',money:540,rep:41,hunger:84,fatigue:7,hygiene:85,
-   fuel:34,condition:86,owns:{},debt:0,failed:false,arrears:0,stock:stockRoom(8),menu:[],price:1,staff:[],dishes:0,focus:101,
+   fuel:34,condition:86,owns:{},prep:null,debt:0,failed:false,arrears:0,stock:stockRoom(8),menu:[],price:1,staff:[],dishes:0,focus:101,
    state:'ranch',k:null,ticket:null,review:null,regulars:{},summary:null,reviews:[],log:[],totals:{guests:0,stars:0,own:0,earned:0},
    records:[],badges:[],avatar:0,lastPlan:[],...ranchStart()};
  startMeat(s);resetDay(s);return s;
@@ -48,7 +50,7 @@ export function guests(s) {
 function resetDay(s) {
  s.today={start:s.money,flows:{},tradeCost:0,coldWaste:0,spoilage:0,fed:0,made:0,income:0,tips:0,good:0,scores:[],lost:0,job:false,km:0,clean:false,orders:0,house:0,waste:0,items:0};
 }
-export const readyStock=s=>s.lots.filter(l=>l.fresh>0&&l.grams>=90&&(!s.menu.length||s.menu.includes(l.id)));
+export const readyStock=s=>s.lots.filter(l=>usable(l)&&(!s.menu.length||s.menu.includes(l.id)));
 export const volume=s=>sum(readyStock(s).map(l=>l.grams));
 export function work(s,mins,effort=1) {
  if(!Number.isFinite(mins)||mins<0)return;
@@ -67,6 +69,8 @@ export const seasonGoal=s=>[
  ['自家招牌','卖出 8 份自养牛肉汉堡',s.totals.own,8],
  ['牧场主','培养出一头综合品质 88 以上的牛',Math.max(0,...s.herd.map(c=>metrics(c).quality),...s.record.map(c=>c.quality)),88],
  ['值得绕路','收获 15 次五星评价',s.totals.stars,15],
+ ['手作工坊','亲手称重、成型并装盘 20 块肉饼',s.totals.formed||0,20],
+ ['公路餐车','让车队领队验收通过一笔团餐',s.totals.convoys||0,1],
  ['独家菜单','保存三款自己设计的肉馅',s.recipes.length-4,3],
  ['小镇名店','让名气达到 85',Math.round(s.rep),85],
  ['从头到尾','完成一次专业出栏并收到牛肉',s.record.filter(b=>b.arrival<=s.day).length,1]
@@ -108,8 +112,13 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    return '';
  }
  if(s.minute>=1440&&!['sleep','closeDay'].includes(a.op))return '已经午夜，回屋休息吧';
+ if(prepOps.has(a.op)){
+  const result=prepAction(s,a);if(typeof result==='string')return result;
+  work(s,result.minutes,1.12);log(s,result.text);return '';
+ }
  const id=a.id;
  switch(a.op){
+  case 'convoy':return reserveGroup(s,a);
   case 'startHaul':return startHaul(s);
   case 'cow':return cowAction(s,a);
   case 'chore':{
@@ -193,11 +202,11 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     sold(s,b,grams,earned);storage.splice(storage.indexOf(b),1);log(s,'转售批次 '+b.id+'，收到 $'+earned);break;
   }
   case 'feature':
-    if(!s.lots.some(x=>x.id===id&&x.grams>=90))return '该批库存不足';
+    if(!s.lots.some(x=>x.id===id&&usable(x)))return '该批库存不足';
     s.feature=id;if(s.menu.length&&!s.menu.includes(id))s.menu.push(id);break;
   case 'menu':
-    if(!s.lots.some(x=>x.id===id&&x.grams>=90))return '没有可供应的肉';
-    if(!s.menu.length)s.menu=s.lots.filter(x=>x.grams>=90).map(x=>x.id);
+    if(!s.lots.some(x=>x.id===id&&usable(x)))return '没有可供应的肉';
+    if(!s.menu.length)s.menu=s.lots.filter(usable).map(x=>x.id);
     if(s.menu.includes(id)){
       if(s.menu.length===1)return '菜单至少留一款肉';
       s.menu=s.menu.filter(x=>x!==id);
@@ -215,11 +224,18 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
   case 'open':{
     if(s.minute>=1380)return '已过营业时间，请明天再来';
     if(s.condition<10)return '烤台需要保养';
-    if(!volume(s))return '今晚没有可用的牛肉，请先绞肉';
+    if(!volume(s))return '今晚没有可用的牛肉，请先到制饼台备料';
+    if(!readyStock(s).some(l=>l.form?.style==='stuff'?s.stock.cheddar:l.form?.style==='okla'?s.stock.onion:true))
+      return '成型肉饼缺少切达或洋葱，请补货后开店';
+    if(s.today.group){
+     const g=s.today.group,q=quoteGroup(s,s.lots.find(l=>l.id===g.lot),g.n);
+     if(q.error)return '团餐 · '+q.error+'，也可在菜单撤下团餐';
+     s.today.group=q;
+    }
     if(!Object.keys(s.stock).some(id=>section(id)==='bun'&&s.stock[id]>0))return '请先补充面包';
     if(s.hygiene<20||s.dishes>11)return '请先清洗台面和餐具';
     if(s.minute<1020)work(s,1020-s.minute,0);
-    s.state='open';s.today.orders=guests(s);
+    s.state='open';s.today.orders=Math.min(10,guests(s)+Number(!!s.today.group));
     s.k=makeKitchen(s.owns.stove&&s.condition>=45);s.review=null;
     s.k.plates=s.k.plates.map(t=>t-(s.condition<45?45:0));
     nextGuest(s);log(s,'开门营业，预计接待 '+s.today.orders+' 桌。');break;
@@ -233,11 +249,17 @@ export function nextGuest(s) {
   s.review=null;s.served=null;
   if(s.state!=='open')return;
   if(s.today.scores.length>=s.today.orders||s.minute>=1380){finishService(s);return}
-  s.ticket=newTicket({...s,lots:readyStock(s)},s.today.scores.length);
+  const extra=Number(!!s.today.group),n=s.today.scores.length;
+ if(extra&&!n)s.ticket=groupTicket(s);
+ else{
+  s.ticket=newTicket({...s,lots:readyStock(s)},n-extra);
+  if(s.ticket)s.ticket.id=n;
+ }
   if(!s.ticket){log(s,'可售原料不足，提前打烊。');finishService(s);return}
  }
 export function settle(s,r){
  const t=s.ticket;
+ gradeGroup(s,r);
  // Keep the actual food on the service counter for this one review.
  // clearServed swaps out the arrays, so the dish cannot be edited or sold twice.
  s.served=r.lot?{stack:s.k.stack,sides:s.k.sides}:null;
@@ -245,7 +267,7 @@ export function settle(s,r){
    const meat=s.k.stack.filter(x=>x.type==='meat');
    const source=s.lots.find(l=>l.id===r.lot);
    r.trace={name:meat[0].name,breed:meat[0].breed,source:source?.source||r.lot,style:r.style,
-    count:meat.length,grams:sum(meat.map(p=>p.g)),fat:meat[0].fat,age:source?.age??0,grind:meat[0].grind};
+    count:meat.length,grams:sum(meat.map(p=>p.g)),fat:meat[0].fat,age:source?.age??0,grind:meat[0].grind,formed:!!source?.form,mm:source?.form?.mm??0,rate:source?.rate??0,batch:source?.batch||''};
  }
  s.review=r;s.ticket=null;
  s.reviews.unshift({...r});s.reviews.length=Math.min(s.reviews.length,24);
@@ -255,9 +277,9 @@ export function settle(s,r){
  const rate=(r.score>87?3:r.score>=69?1:r.score>=44?-2:-5)*(t.person==='lyn'&&s.day%5===0?2:1);
  s.rep=clamp(s.rep+rate);
  if(r.accepted){
-   s.today.good++;s.totals.guests++;s.totals.earned+=r.earned;
+   s.today.good++;s.totals.guests+=t.group||1;s.totals.earned+=r.earned;
    if(r.stars===5)s.totals.stars++;
-   if(r.own){s.totals.own++;s.today.house++}
+   if(r.own){s.totals.own+=t.group||1;s.today.house+=t.group||1}
    const prev=s.regulars[t.person]??{visits:0,best:0};
    prev.visits++;prev.best=Math.max(r.score,prev.best);
    if(r.score>=70){

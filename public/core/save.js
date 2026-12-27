@@ -1,3 +1,4 @@
+import {trims,rangeOf,mold} from './prep.js';
 import {cashKeys,billNames,coldDays} from './accounts.js';
 import {validOuting,releaseHerd} from './pasture.js';
 import {cuts,sizes,hotSides,isDrink,upgradeKitchen} from './sides.js';
@@ -61,14 +62,32 @@ function validKitchen(k){
   (!k.fryer||numbers(k.fryer,['seconds','crust']))&&
   (!k.probe||numbers(k.probe,['start','until','serial'])&&[-1,0,1,2].includes(k.probe.index));
 }
-const validLots=lots=>list(lots,14)&&lots.every(b=>has(breeds,b.breed)&&str(b.name,24)&&str(b.id,24)&&nums(b.mix,6)&&
+function isForm(f){
+ if(!record(f)||!has(styles,f.style)||!integer(f.g,...rangeOf(f.style))||!integer(f.grip,0,100))return false;
+ const result=mold(f.style,f.g,f.grip);
+ return f.mm===result.mm&&f.penalty===result.penalty;
+}
+function workbench(w){
+ if(w==null)return true;
+ if(!has(trims,w.trim)||!nums(w.take,6)||!w.take.every(x=>integer(x,0,8400))||!integer(w.scrap,0,8400)||
+   !validLots([w.lot])||w.lot.form||!integer(w.lot.grams,90,8400)||w.lot.grams+w.scrap>w.take.reduce((a,b)=>a+b,0))return false;
+ if(['cut','ground'].includes(w.step))return !w.weight&&!w.form;
+ const p=w.weight;
+ return ['weighed','formed'].includes(w.step)&&has(styles,p?.style)&&integer(p.g,...rangeOf(p.style))&&integer(p.n,1,60)&&
+  p.n*p.g<=w.lot.grams&&(w.step==='weighed'?!w.form:isForm(w.form)&&w.form.g===p.g&&w.form.style===p.style);
+}
+const validLots=lots=>list(lots,14)&&lots.every(b=>rated(b)&&integer(b.grams,0,600000)&&
+ (!b.form||isForm(b.form)&&b.grams%b.form.g===0)&&has(breeds,b.breed)&&str(b.name,24)&&str(b.id,24)&&nums(b.mix,6)&&
  numbers(b,['fresh','grams','fat','quality','flavor','tender','juice','age'])&&num(b.grind,3,10));
 const validStock=stock=>record(stock)&&Object.values(pantry).every(g=>Object.keys(g).every(key=>Number.isInteger(stock[key])&&num(stock[key],0,100)));
 const validTicket=q=>order(q)&&has(people,q.person)&&has(breeds,q.breed)&&str(q.lot,24)&&str(q.lotName,24)&&numbers(q,['id','price','time','patience']);
 const rated=b=>b.rate===undefined||num(b.rate,0,1e5);
 const origin=b=>has(breeds,b.breed)&&str(b.id,24)&&str(b.source)&&numbers(b,['quality','flavor','tender','juice','marble'])&&rated(b);
 function business(s){
- return list(s.freezer,24)&&s.freezer.every(b=>origin(b)&&b.own&&integer(b.grams,1,350000)&&integer(b.frozen,1,coldDays))&&
+ const g=s.today?.group;
+ if(g!=null&&(!record(g)||![8,16,32,48].includes(g.n)||!str(g.lot,24)||!str(g.name,32)||!integer(g.g,81,220)||!num(g.fee,0)||!num(g.price,0)))return false;
+ if(s.ticket?.group!=null&&(!g||s.ticket.group!==g.n||s.ticket.lot!==g.lot))return false;
+ return workbench(s.prep)&&list(s.freezer,24)&&s.freezer.every(b=>origin(b)&&b.own&&integer(b.grams,1,350000)&&integer(b.frozen,1,coldDays))&&
   integer(s.arrears,0,2)&&typeof s.failed==='boolean'&&s.failed===(s.arrears===2)&&(!s.failed||s.state==='report')&&
   (s.run==null||integer(s.run,0,1e9))&&num(s.debt,0)&&s.cuts.every(rated)&&s.lots.every(rated)&&s.shipments.every(rated)&&
   s.herd.every(c=>c.basis===undefined||num(c.basis,0,1e7));
@@ -101,6 +120,7 @@ export function validSave(s){
 export function resumeSave(s){
  if(s?.v===1&&record(s.stock)){
   // v0.2: keep every old lot, loan, and open ticket. No starter items added.
+  if(s.prep===undefined)s.prep=null;
   if(s.freezer===undefined)s.freezer=[];
   if(s.arrears===undefined)s.arrears=0;
   if(s.failed===undefined)s.failed=false;

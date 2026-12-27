@@ -90,7 +90,7 @@ function history(app,v){
 }
 function farmChanged(a,b){
  return !a||a.money!==b.money||a.minute!==b.minute||a.feature!==b.feature||
-  ['herd','stock','lots','cuts','menu','recipes','owns','shipments'].some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
+  ['herd','stock','lots','cuts','menu','recipes','owns','shipments','freezer','prep','today','debt'].some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
 }
 function refreshPanel(app){
  // Preserve the name field, sliders and selection while a teammate changes inventory.

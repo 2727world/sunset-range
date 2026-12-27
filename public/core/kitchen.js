@@ -1,3 +1,4 @@
+import {usable,unit,fitsStyle} from './prep.js';
 import {cents,valueOf} from './accounts.js';
 import {has,names,people,styles,pantry,labels,section,costOf,clamp,pick,roll,sum,one} from './catalog.js';
 import {meat,addPatty,press,turn,meatFlaws,taste,slide,charFlavor} from './fire.js';
@@ -25,7 +26,7 @@ export function newTicket(s,number,batch=false) {
  const stock={...s.stock};
  const options=group=>keys(pantry[group]).filter(k=>stock[k]>0);
  const choose=(group,k,alt)=>options(group).includes(alt)?alt:pick(options(group),n+k);
- const available=s.lots.filter(l=>l.grams>=90&&l.fresh>0);
+ const available=s.lots.filter(l=>usable(l)&&(!l.form||!filling(l.form.style)||stock[filling(l.form.style)]>0));
  const featured=available.find(l=>l.id===s.feature);
  let lot=(number===0||number%3===2?featured:null)||pick(available,n+1);
  if(!lot||!options('bun').length)return null;
@@ -39,17 +40,17 @@ export function newTicket(s,number,batch=false) {
  // A favourite survives a change in batch number. Prefer the same breed
  // and grind when offered. Never order food that isn't on tonight's menu.
  const memory=!batch&&!first&&usual?.last&&usual.day!==s.day&&(houseVisit||roll(n+54)<.32)&&canRepeat(usual.last,stock);
- const fits=l=>l.grams>=styles[usual.last.style].g*usual.last.patties;
+ const fits=l=>fitsStyle(l,usual.last.style,usual.last.patties);
  const sameBlend=l=>l.breed===usual.breed&&l.grind===usual.recipe?.grind&&l.mix.every((g,i)=>g===usual.recipe.mix[i]);
  const matching=memory&&available.filter(fits);
  const repeat=!!matching?.length;
  if(repeat)lot=matching.find(sameBlend)||
   matching.find(l=>l.breed===usual.breed)||(fits(lot)?lot:matching[0]);
- const list=keys(styles).filter(id=>styles[id].g<=lot.grams&&(!filling(id)||stock[filling(id)]>0));
+ const list=keys(styles).filter(id=>fitsStyle(lot,id)&&(!filling(id)||stock[filling(id)]>0));
  const preferred=choice?.[0]??(person==='mae'?'fire':null);
  const style=list.includes(preferred)?preferred:pick(list,n+2);
  const inside=filling(style);
- const patties=styles[style].g*2<=lot.grams&&(!inside||stock[inside]>=2)?(choice?.[6]??(roll(n+3)<.3?2:1)):1;
+ const patties=fitsStyle(lot,style,2)&&(!inside||stock[inside]>=2)?(choice?.[6]??(roll(n+3)<.3?2:1)):1;
  if(inside)stock[inside]-=patties;
  const distinct=(group,count,k)=>{
   const xs=options(group);
@@ -134,7 +135,8 @@ export function operate(s,a) {
     if(!has(styles,a.style))return '未选择做法';
     const l=s.lots.find(l=>l.id===a.lot);
     if(!l||l.fresh<=0)return '此批次不可用';
-    const g=styles[a.style].g;
+    if(l.form&&l.form.style!==a.style)return '已成型肉饼不能换做法，请选择对应托盘';
+    const g=unit(l,a.style);
     if(l.grams<g)return '这一批绞肉不够一份';
     if(a.style==='stuff'&&!used(s,'cheddar'))return '夹心缺少切达';
     l.grams-=g;k.spent=cents(k.spent+valueOf(l,g));k.used=(k.used||0)+g;
@@ -248,6 +250,8 @@ export function judge(s) {
  let cooked=sum(ps.map(x=>taste(x,guest.trait)))/ps.length;
  if(unsafe)mark(100,'中心加热不足，餐品退回');
  else {
+   if(ps.some(x=>x.grip!=null&&x.grip>78))mark(2,'成型时压得太实了，肉有点紧');
+   if(ps.some(x=>Math.abs(x.g-styles[x.style].g)>5))mark(3,'肉饼分量和菜单有出入');
    if(flags.some(f=>f.burnt))mark(4,'表面发苦了');
    if(flags.some(f=>f.dry))mark(1,'肉汁有些少');
    if(flags.some(f=>f.raw))mark(3,'有一面没有煎出香气');
