@@ -22,7 +22,7 @@ function start(s,seats){
  const riders=Array(4).fill(null);
  seats.forEach((id,j)=>{
   const x=(j-(seats.length-1)/2)*1.36;
-  riders[id]={x,z:6,tx:x,tz:6,angle:Math.PI,speed:0,rest:false,call:-9,pace:0};
+  riders[id]={x,z:6,tx:x,tz:6,angle:Math.PI,heading:null,speed:0,rest:false,call:-9,pace:0};
  });
  s.outing={time:0,riders,herd:cows.map((c,i)=>{
    const a=i*2.39996,rad=1.24+1.91*Math.sqrt(i/cows.length);
@@ -70,7 +70,10 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  switch(a.op){
   case 'lead':{
    if(![a.x,a.z].every(Number.isFinite)||Math.abs(a.x)>13.5||a.z< -10.9||a.z>10.9)return '请在围栏内指定位置';
+   if(a.value!=null&&(!Number.isFinite(a.value)||Math.abs(a.value)>Math.PI))return '请重新调整朝向';
    rider.tx=a.x;rider.tz=a.z;rider.pace=Number(a.run===true);rider.rest=false;
+   if(a.value==null)rider.heading=null;
+   else {rider.heading=a.value;rider.angle=a.value+Math.PI}
    return '';
   }
   case 'stayCow':{
@@ -160,7 +163,10 @@ function eat(s,p,v,c,dt){
 }
 function step(s,p,dt){
  p.time+=dt;
- for(const r of p.riders)if(r)stride(r,r.tx-r.x,r.tz-r.z,r.pace?6.45:3.27,dt);
+ for(const r of p.riders)if(r){
+  stride(r,r.tx-r.x,r.tz-r.z,r.pace?6.45:3.27,dt);
+  if(r.heading!=null)r.angle=r.heading+Math.PI;
+ }
  const speedWeather=s.weather==='rain'?.89:1;
  for(let i=0;i<p.herd.length;i++){
   const v=p.herd[i],r=p.riders[v.leader],c=s.herd.find(c=>c.id===v.id);
@@ -208,7 +214,7 @@ export function validOuting(s){
  return s.state==='ranch'&&!s.today.pasture&&!s.today.route&&finite(p,['time','called'])&&p.time>=0&&
   Array.isArray(p.used)&&p.used.length===2&&p.used.every(Number.isFinite)&&
   Array.isArray(p.riders)&&p.riders.length===4&&!!p.riders[0]&&p.riders.every(v=>v===null||
-    within(v)&&finite(v,['tx','tz','call','pace'])&&Math.abs(v.tx)<=13.5&&Math.abs(v.tz)<=10.9)&&
+    within(v)&&(v.heading==null||Number.isFinite(v.heading)&&Math.abs(v.heading)<=Math.PI)&&finite(v,['tx','tz','call','pace'])&&Math.abs(v.tx)<=13.5&&Math.abs(v.tz)<=10.9)&&
   Array.isArray(p.herd)&&p.herd.length>0&&p.herd.length<=16&&new Set(p.herd.map(c=>c.id)).size===p.herd.length&&
   p.herd.every(v=>within(v)&&Number.isInteger(v.leader)&&p.riders[v.leader]&&s.herd.some(c=>c.id===v.id)&&
     finite(v,['graze','sip','walk'])&&v.graze>=0&&v.graze<=1&&v.sip>=0&&v.sip<=1&&v.walk>=0&&

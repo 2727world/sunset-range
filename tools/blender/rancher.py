@@ -16,9 +16,14 @@ paint('button','e9dac2',.3,.21)
 paint('glasses','432d25',.34,.18)
 paint('pupil','170f0c',.136)
 paint('hatBand','51352a',.51)
+paint('duck','856044',.91,0,.46)
+paint('welt','60442d',.77,0,.51)
+paint('wool','decba4',.94,0,.27)
+paint('optics','30414c',.11,.48)
+paint('quill','8f5036',.74)
 group('Rancher')
 # Torso. Raised western yokes, shirt placket, pocket flaps, and turn-down collar.
-torso=[(.886,.154,.108,0,.004),(.925,.176,.121,0,.002),(.982,.166,.115,0,0),
+torso=[(.886,.135,.089,0,.001),(.925,.15,.103,0,.001),(.982,.166,.115,0,0),
  (1.006,.173,.119,0,.002),(1.031,.187,.132,0,.002),(1.054,.182,.128,0,.003),
  (1.09,.174,.126,0,.004),(1.145,.17,.121,0,.007),(1.217,.174,.129,0,.005),
  (1.28,.194,.133,0,.004),(1.347,.215,.131,0,.003),(1.401,.224,.122,0,.004),
@@ -41,6 +46,7 @@ def patch(points,m,th=.0022):
  add(points+lower,faces,m,False)
 for s in [-1,1]:
  # Angled chest pocket.
+ group('BreastPockets',(0,0,1.338),'Rancher')
  u=.103*s
  def pocket(x,z,off=0):return (u+s*x,-.133+(x+.043)*.211+off,z)
  for z,top,shade in [(1.272,1.363,'shirt'),(1.338,1.368,'shirtDark')]:
@@ -49,6 +55,7 @@ for s in [-1,1]:
   patch(pts if s>0 else pts[::-1],shade)
   cord([(x,y-.001,z) for x,y,z in pts[:3]],.00102,'stitch',5,1)
  ell(pocket(0,1.342,-.016),(.006,.004,.006),'button',n=8,k=4)
+ group('Rancher')
  cord([(s*.045,-.126,1.415),(s*.089,-.122,1.385),(s*.136,-.109,1.395),(s*.19,-.086,1.417),(s*.212,-.08,1.423)],.0014,'stitch')
  cord([(s*.009,.134,1.304),(s*.104,.121,1.382),(s*.15,.105,1.409),(s*.204,.077,1.43)],.0024,'stitch')
  # Collar follows clavicles and the open neck of the shirt.
@@ -137,6 +144,7 @@ for s,side in [(-1,'L'),(1,'R')]:
   return s*x,y-layer,z
  bands=[[eye_point(t/13*.997,u/8) for t in range(-13,14)] for u in range(9)]
  surface(bands,'cornea',loop=False,flip=s<0)
+ group('Gaze'+side,(s*.038,-.104,1.646),'Face')
  for radius,depth,m in [(.0102,.00048,'lash'),(.0092,.00064,'iris'),(.0061,.00097,'pupil')]:
   bands=[]
   for k in range(15):
@@ -151,6 +159,7 @@ for s,side in [(-1,'L'),(1,'R')]:
   surface(bands,m,loop=False,flip=s<0)
  ell(eye_point(-.18,.752,.00122),(.00223,.00078,.00225),'glassEye',n=9,k=5)
  ell(eye_point(.105,.306,.00114),(.00089,.00052,.00089),'button',n=6,k=4)
+ group('Face')
  for up in [0,1]:
   rows=[[],[],[],[]]
   lid=[]
@@ -164,6 +173,11 @@ for s,side in [(-1,'L'),(1,'R')]:
    rows[3].append((x,front(x,z+d*.01*v)+.0023,z+d*.01*v))
   surface(rows,'skin',loop=False,flip=(s<0)==bool(up))
   stroke(lid,'lash' if up else 'wrinkle',6,1)
+ for j in range(8):
+  t=.09+j*.118
+  x,y,z=eye_point(t,1,.0013)
+  stroke([(x,y,z,.00067),(x+s*.001,y-.00173,z+.0008,.00043),
+   (x+.0027*s,y-.0035,z+.0025,.00008)],'lash',4,1)
  # Brow on its own pivot allows a different reaction at service.
  group('Brow'+side,(s*.039,-.098,1.672),'Face')
  lineOnFace([(s*.012,1.667,.0018),(s*.018,1.672,.0044),(s*.034,1.675,.005),
@@ -292,12 +306,29 @@ for j in range(7):
 surface(layers,'hat',flip=True)
 surface([[(x,y,z-.005) for x,y,z in row] for row in layers],'hat')
 cord(layers[-1]+[layers[-1][0]],.0036,'knit',7,1)
+for level in [1.744,1.763]:
+ f=(level-1.744)/.019
+ cord([((.13-f*.004)*cos(i*tau/48),(.155-f*.004)*sin(i*tau/48)+.005+f*.002,level) for i in range(49)],.00112,'oxford',5,1)
 box((0,-.15,1.754),(.036,.005,.021),'brass',b=.002)
 box((0,-.153,1.754),(.028,.004,.014),'hatBand',b=.002)
 for s in [-1,1]:
  for i in range(4):
   a=.35+.31*i
   ell((s*.126*sin(a),.006-.152*cos(a),1.755),(.0039,.0037,.004),'brass',n=7,k=4)
+group('Plume',(.123,.018,1.755),'Hat')
+# A barred feather tucks into the side of the leather band.
+def vane(t):
+ return (.125+.005*t+.003*sin(t*pi),-.025+.159*t,1.749+.072*sin(t*1.41))
+cord([vane(i/12) for i in range(13)],.00157,'knit',5,1)
+for side in [-1,1]:
+ for i in range(24):
+  t=.052+i*.037
+  x,y,z=vane(t)
+  width=.019*(sin(t*pi)**.63)*side
+  stroke([(x,y,z,.0018),(x+.002,y+.009,z+width*.56+.002,.0037),
+   (x+.003,y+.023,z+width+.009,.00026)],'quill' if i%8<5 else 'ivory',4,1,normal=(0,0,1),flat=.57)
+ell((.129,-.022,1.755),(.007,.011,.011),'brass',n=12,k=7)
+ell((.135,-.022,1.755),(.003,.007,.007),'mint',n=9,k=6)
 group('Cap',(0,0,1.727),'Face')
 loft([(1.701,.117,.139,0,.006),(1.722,.122,.142,0,.006),(1.763,.111,.132,0,.009),
  (1.798,.086,.107,0,.009),(1.817,.033,.049,0,.005),(1.82,.008,.017,0,.004)],'hat',36,2)
@@ -360,6 +391,17 @@ cord([(x,y-.002,z+.004) for x,y,z in pocket[0]],.0013,'stitch',6,1)
 for j in [0,-1]:
  cord([(row[j][0],row[j][1]-.001,row[j][2]) for row in pocket],.0013,'stitch',6,1)
 txt((0,-.155,1.292),'SR',.096,'ivory',.001,0,font='bevan',height=.046)
+for i in [-1,1]:
+ ell((i*.099,-.159,1.144),(.004,.004,.004),'brass',n=7,k=5)
+for i in range(3):
+ x=.043+i*.014
+ pipe((x,-.158,1.138),(x+.004,-.155,1.204+i*.009),.005,'tobacco' if i==1 else 'steel',8)
+ pipe((x+.004,-.155,1.204+i*.009),(x+.004,-.155,1.211+i*.009),.0052,'brass',8)
+cord([(-.113,-.147,1.375),(0,-.153,1.375),(.113,-.147,1.375)],.0015,'knit',5,3)
+# The work vest, tools and the customers' professional accessories have
+# independent pivots so they follow the same skeleton in both scenes.
+from outfits import wardrobe
+wardrobe(patch)
 
 # Fitted denim, cuffs, boots, and hands with finger joints.
 for s,side in [(-1,'L'),(1,'R')]:
@@ -422,7 +464,7 @@ def pigment(group,m):
    flush=.235*bell(a,.056,.026)*bell(z,1.623,.018)+.113*bell(z,1.611,.013)*bell(a,0,.013)
    return shade,shade*(1-flush),shade*(1-.88*flush)
   return blush
- if m in ['shirt','shirtDark','jeans']:
+ if m in ['shirt','shirtDark','jeans','duck','welt']:
   def fabric(x,y,z):
    v=1-.201*bell(z,1.04,.046)-.158*bell(z,1.153,.029)-.22*bell(z,.562,.029)-.25*bell(z,.794,.071)
    return v,v,v

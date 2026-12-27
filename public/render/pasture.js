@@ -261,7 +261,7 @@ export class Pasture{
   }
   for(let i=0;i<4;i++){
    const human=makeHuman(assets.rancher,i,true);
-   this.scene.add(human.root);human.rig.Apron.visible=false;
+   this.scene.add(human.root);
    human.halo=band(this.scene,.59,herb[i],.092);human.call=band(this.scene,.83,herb[i],.058);
    this.riders.push(human);
   }
@@ -340,10 +340,17 @@ export class Pasture{
   const dist=close?Math.max(10.6,6.5/a):portrait?Math.min(53,Math.max(33,22.3/a)):Math.max(30.2,30.6/a);
   const elev=close?.495:portrait?1.04:.866;
   const follow=close?1:portrait?.79:.17;
-  const look=new T.Vector3(my.x*follow,close?.91:.63,my.z*follow+(close?.48:1.01));
-  const eye=look.clone().add(new T.Vector3(0,dist*Math.sin(elev),dist*Math.cos(elev)));
+  const yaw=close?my.angle-pi:0;
+  const offset=yaw-(this.orbit||0);
+  this.orbit=this.ready&&motion?(this.orbit||0)+Math.atan2(Math.sin(offset),Math.cos(offset))*(1-Math.exp(-dt*10)):yaw;
+  const dir=new T.Vector3(Math.sin(this.orbit),0,Math.cos(this.orbit));
+  const look=new T.Vector3(my.x*follow,close?.91:.63,my.z*follow).addScaledVector(dir,close?-.95:1.01);
   const lerp=this.ready&&motion?1-Math.exp(-dt*5.8):1;
-  this.target.lerp(look,lerp);this.camera.position.lerp(eye,lerp);
+  this.target.lerp(look,lerp);
+  this.radius=this.ready?this.radius+(dist-this.radius)*lerp:dist;
+  this.elevation=this.ready?this.elevation+(elev-this.elevation)*lerp:elev;
+  this.camera.position.copy(this.target).addScaledVector(dir,this.radius*Math.cos(this.elevation));
+  this.camera.position.y+=this.radius*Math.sin(this.elevation);
   this.camera.aspect=a;this.camera.lookAt(this.target);this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld();
   herdDetail(this.cows,this.camera);
   this.atm.m.position.copy(this.camera.position);this.ready=true;

@@ -3,15 +3,16 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {node,box,mat,oval,disc,rim,lathe,mesh,cable,burgerMeat,tinyTexture} from './food.js';
 import {canvasMap,tex,batchStatic,blob} from './assets.js';
 import {roll,clamp,styles} from '../core/catalog.js';
-import {mold} from '../core/prep.js';
+import {CutBoard} from './cutting.js';
+import {HandMill} from './mill.js';
+import {mince} from './mince.js';
+import {mold,stationIndex} from '../core/prep.js';
 import {commonGLSL} from './valley.js';
 
-const tau=2*Math.PI;
 const steel=mat(0xc3cac9,.26,.79),chrome=mat(0xe5e1d8,.17,.9),iron=mat(0x212621,.45,.51);
 const cherry=mat(0xa22a1d,.26,.36),ivory=mat(0xe8dcc4,.36,.18),forest=mat(0x16483f,.32,.25);
 const dark=mat(0x261912,.64);
 const face=(p,x,y,z,r,h,m)=>{const o=disc(p,x,y,z,r,h,m);o.rotation.x=Math.PI/2;return o};
-const band=(p,x,y,z,r,t,m)=>{const o=rim(p,x,y,z,r,t,m);o.rotation.x=0;return o};
 function label(p,x,y,z,w,h,txt,fg,bg){
  const map=canvasMap(512,128,c=>{
   c.fillStyle=bg;c.fillRect(0,0,512,128);c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';
@@ -94,7 +95,7 @@ export function rawCut(fat,seed){
 }
 function board(p){
  const knife=butcherBlock(p);
- const pieces=[];pieces.knife=knife;
+ const pieces=[];pieces.knife=knife;pieces.cutting=new CutBoard(p);
  for(let i=0;i<6;i++){
   const g=new RoundedBoxGeometry(.78,.277,.688,6,.119),v=g.attributes.position;
   for(let j=0;j<v.count;j++){
@@ -128,60 +129,7 @@ function platter(p,x,y,z,w,d){
  blob(pan,0,.001,0,w*1.29,d*1.24,.37);
  return pan;
 }
-function mill(p){
- const base=node(p,0,0,-.38);
- for(const side of [-1,1]){
-  for(const z of [-.65,.21])disc(base,side*.65,.08,z,.137,.16,iron);
- }
- box(base,0,.198,-.217,1.76,.227,1.426,steel,.087);
- box(base,-.28,.75,-.246,1.14,1.216,1.17,cherry,.18);
- for(let i=0;i<7;i++)box(base,-.825,.47+.072*i,-.22,.087,.031,.67,iron,.014);
- box(base,.262,.616,-.218,.844,.728,.981,steel,.106);
- label(base,-.477,.693,.351,.576,.213,'RANGE','#fbdfad','#9c271d');
- for(const i of [0,1]){
-  const x=-.634+.248*i;
-  face(base,x,.471,.347,.097,.082,iron);face(base,x,.47,.394,.065,.044,i===1?cherry:0x3c9364);
- }
- const tube=node(base,.326,1.04,0);
- face(tube,0,0,.49,.354,1.32,steel);face(tube,0,0,1.083,.408,.235,iron);
- for(let i=0;i<5;i++)band(tube,0,0,.994+i*.042,.398,.018,chrome);
- face(tube,0,0,1.206,.352,.058,steel);
- band(tube,0,0,1.241,.32,.036,chrome);
- face(tube,0,0,1.248,.052,.028,iron);
- for(let j=1;j<4;j++)for(let i=0;i<j*7;i++){
-  const x=.088*j*Math.cos(i*tau/(j*7)),y=.088*j*Math.sin(i*tau/(j*7));
-  face(tube,x,y,1.239,.024,.01,0x25150f);
- }
- disc(tube,0,.436,.499,.237,.565,steel);
- const funnel=node(tube,0,.56,.499);
- lathe(funnel,[[0,.23],[.095,.29],[.316,.75],[.454,.759],[.475,.773],[.49,.738],[.35,.727],[.126,.273],[.013,.19]],steel);
- rim(funnel,0,.478,0,.762,.02,chrome);
- for(let i=0;i<9;i++){
-  const o=box(funnel,Math.sin(i*5.2)*.386,.431+.025*Math.sin(i),Math.cos(i*5.2)*.371,.245,.199,.218,i%2?0x8c2721:0xa52e2b,.031);
-  o.rotation.set(i,.2*i,.1*i);
- }
- const bowl=node(p,.314,0,1.151);
- lathe(bowl,[[0,.42],[.049,.48],[.09,.48],[.118,.533],[.22,.683],[.394,.762],[.408,.73],[.248,.662],[.139,.509],[.128,0]],steel);
- rim(bowl,0,.395,0,.746,.025,chrome);blob(bowl,0,.002,0,1.76,1.64,.62);
- const pink=[0x87221b,0xe58168,0xb93627,0x9f2822,0xcb5445].map(c=>mat(c,.41));
- const nest=node(bowl,0,.34,0);
- oval(nest,0,-.081,0,.57,.218,.56,0x86221b,26);
- for(let i=0;i<160;i++){
-  const r=.572*Math.sqrt(roll(i+330)),a=i*1.618;
-  const x=r*Math.cos(a),z=r*Math.sin(a),y=.246-r*r*.472;
-  cable(nest,Array.from({length:6},(_,j)=>[x+.105*Math.cos(i+j),y+.032*Math.sin(i+j),z+.109*Math.sin(i+j)]),.017,pink[i%5],12,5);
- }
- batchStatic(nest,{all:true});
- batchStatic(base,{all:true});
- const feed=node(tube,0,0,1.244);
- for(let j=0;j<24;j++){
-  const a=tau*(j<16?j/16:j/8),r=j<16?.212:.106;
-  const x=r*Math.cos(a),y=r*Math.sin(a)-.06;
-  cable(feed,[[x,y,0],[x,y,.083],[x,y-.08,.155],[x*.93,y-.26,.18],[x*1.08,y-.53,.237],[x*1.16,-.64,.34]],.017,pink[j%5],14,6);
- }
- batchStatic(feed,{all:true});
- return {feed,nest,bowl};
-}
+function mill(p){return new HandMill(p,{label,rawCut,platter})}
 function scale(p){
  const machine=node(p,0,0,.098);
  for(const sign of [-1,1])for(const z of [-.715,.715])disc(machine,sign*1.04,.09,z,.139,.18,iron);
@@ -197,20 +145,7 @@ function scale(p){
   face(display,.634+i*.324,0,.096,.135,.067,steel);
   face(display,.634+i*.324,0,.132,.108,.044,i?forest:cherry);
  }
- const ball=node(machine,0,.69,-.15);
- const flesh=[0xa22a24,0xb34736,0x872322,0xcf624f,0x9f3025,0xb92c23,0xcf8671,0xc04937].map(c=>mat(c,.47));
- oval(ball,0,.216,0,.511,.239,.436,flesh[0],36);
- for(let i=0;i<360;i++){
-  const r=.548*Math.sqrt(roll(i*9+477)),a=i*2.41;
-  const x=r*Math.cos(a),z=r*Math.sin(a),y=i%4===0?.077:.118+.373*Math.sqrt(Math.max(0,1-(r/.55)**2));
-  const phi=4*i/13;
-  const out=Array.from({length:8},(_,j)=>{
-   const f=(j-3)*.045;
-   return [x+f*Math.cos(phi)+.04*Math.sin(i+j*.9),Math.max(.048,y+.062*roll(17*i)+.047*Math.cos(i+j*1.128)-3*f*f),z+f*Math.sin(phi)+.041*Math.sin(i*2+j*.986)];
-  });
-  cable(ball,out,.017+.007*roll(i),flesh[i%8],12,5);
- }
- batchStatic(ball,{all:true});
+ const ball=mince(machine,0,.688,-.15);
  blob(machine,0,.684,-.15,1.63,1.351,.51);
  let prior=0;
  return (l,g,style)=>{
@@ -220,7 +155,7 @@ function scale(p){
    c.textAlign='right';c.fillText(g,486,109);c.font='bold 60px monospace';c.fillText('g',565,94);
    c.font='32px monospace';c.textAlign='left';c.fillText('NET',22,51);screen.needsUpdate=true;prior=g;
   }
-  ball.scale.setScalar(.956*Math.cbrt(g/140));
+  ball.amount(l.grind,1,.973*Math.cbrt(g/140));
  };
 }
 function press(p){
@@ -281,7 +216,7 @@ function wrapped(p){
  };
 }
 
-const positions=[[.66,3.61,3.55,.18],[2.11,2.18,4.59,.86],[.56,2.22,4.16,.531],[1.976,1.847,4.146,.722],[.686,4.28,3.202,.14]];
+const positions=[[.66,3.61,3.55,.18],[.585,2.803,5.063,1.063],[.56,2.22,4.16,.531],[1.976,1.847,4.146,.722],[.686,4.28,3.202,.14]];
 export class Butcher{
  constructor(env){
   const scene=this.scene=new T.Scene();scene.background=new T.Color(0x31271e);
@@ -302,57 +237,97 @@ export class Butcher{
   });
   this.clock=0;this.cur=new T.Vector3();this.look=new T.Vector3();this.index=-1;
  }
+ project(pos,index){
+  const v=pos.clone();v.x+=index*4.6;v.project(this.camera);
+  return {x:(1+v.x)*innerWidth*.5,y:(1-v.y)*innerHeight*.5};
+ }
+ inFront(x,y){
+  const v=new T.Vector3(x/innerWidth*2-1,1-y/innerHeight*2,0).unproject(this.camera);
+  const d=v.sub(this.camera.position).normalize(),p=this.camera.position;
+  const a=(1.117-p.z)/d.z;
+  return new T.Vector3(clamp(p.x+a*d.x-4.6,-1.75,1.3),clamp(p.y+a*d.y-.127,.33,2.386),1.117);
+ }
+ guides(u,w,i){
+  this.points=null;
+  const host=document.querySelector('.prep-surface');
+  if(!host||i>1)return;
+  const mark=(key,p)=>{
+   const el=host.querySelector('.'+key);
+   if(!el)return;
+   el.style.left=p.x+'px';el.style.top=p.y+'px';
+   return el;
+  };
+  if(i===0&&w?.step==='slicing'){
+   const {a,b,k}=this.stations[0].parts.cutting.line;
+   const p=this.project(a,0),q=this.project(b,0);
+   const dx=q.x-p.x,dy=q.y-p.y;
+   this.points={p,q,k,size:Math.hypot(dx,dy),key:w.lot.id};
+   const el=mark('blade-path',p);
+   if(!el)return;
+   el.style.width=this.points.size+'px';
+   el.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
+   el.style.setProperty('--slice',((u.stroke?.progress||0)*100)+'%');
+   el.classList.toggle('reverse',!!u.stroke?.reverse);
+  }else if(i===1){
+   const {wheel,handle,radius,tray,mouth,origin,sweep}=this.stations[1].parts.anchors();
+   const hub=this.project(wheel,1),knob=this.project(handle,1),from=this.project(tray,1),to=this.project(mouth,1);
+   const r=this.project(wheel.clone().add(new T.Vector3(radius,0,0)),1).x-hub.x;
+   this.points={hub,knob,r,from,to,key:w.lot.id};
+   const circle=mark('wheel-guide',hub);
+   if(circle){
+    circle.style.width=2*r+'px';circle.style.height=2*r+'px';
+    const rest=this.project(origin,1);
+    circle.style.setProperty('--start',Math.atan2(rest.x-hub.x,hub.y-rest.y)+'rad');
+    circle.style.setProperty('--sweep',sweep+'turn');
+   }
+   mark('handle-guide',knob);
+   mark('load-guide',from);mark('funnel-guide',to);
+   host.classList.toggle('carrying',!!u.scoop);
+  }
+ }
  step(s,u,dt,motion,reset){
-  const w=s.prep,i=[undefined,'cut','ground','weighed','formed'].indexOf(w?.step);
-  const panel=document.querySelector('.prep-panel .sheet')?.getBoundingClientRect();
+  const w=s.prep,target=stationIndex(w);
+  // The sheet slides in on every panel refresh. Its animated top can be
+  // just 1px, which would collapse the camera frustum mid-stroke.
+  const surface=document.querySelector('.prep-surface');
+  const panel=document.querySelector('.prep-panel .sheet');
   const W=innerWidth,H=innerHeight;
-  const width=panel&&panel.left>0?panel.left:W,height=panel&&panel.top>0?panel.top:H;
-  const aspect=width/height;
-  const cam=this.camera,center=i*4.6;
+  const width=surface?.clientWidth||panel?.offsetLeft||W,height=surface?.clientHeight||panel?.offsetTop||H;
+  const aspect=width/height,cam=this.camera;
+  if(reset||this.index!==target){
+   this.prev=reset?-1:this.index;this.index=target;this.clock=0;
+  }
+  this.clock+=dt;
+  const showLast=motion&&this.prev===target-1&&this.prev>=0&&target<=2&&this.clock<(target===1?.52:.665);
+  const i=showLast?this.prev:target;
+  const center=i*4.6;
   cam.setViewOffset(width,height,0,0,W,H);
-  const [x,y,z,h]=positions[i],d=Math.max(1,(i===1?.93:1.324)/aspect);
-  const goal=new T.Vector3(center+x*d,h+(y-h)*d,z*d);
-  const mix=reset||!motion?1:1-Math.exp(-dt*9.65);
-  this.cur.lerp(goal,mix);this.look.lerp(new T.Vector3(center,h,0),mix);
+  const active=i===0&&!!w?.knife;
+  const [x,y,z,h]=active?[.242,4.63,2.248,.294]:positions[i];
+  const d=Math.max(i===1?.912:active?.9:1,(i===1?1.314:active?1.211:1.324)/aspect);
+  const goal=new T.Vector3(center+x*d,h+(y-h)*d,z*d+(i===1?.32:0));
+  const mix=reset||!motion?1:1-Math.exp(-dt*10.45);
+  this.cur.lerp(goal,mix);this.look.lerp(new T.Vector3(center,h,i===1?.32:0),mix);
   this.light.target.position.copy(this.look);this.light.position.copy(this.look).add(new T.Vector3(-3.66,5.49,2.51));
   this.edge.target.position.copy(this.look);this.edge.position.copy(this.look).add(new T.Vector3(2.86,4.25,-4.42));
-  cam.position.copy(this.cur);cam.lookAt(this.look);
-  if(this.index!==i){this.index=i;this.clock=0}
-  this.clock+=dt;
-  this.stations.forEach(({root},n)=>{root.visible=n===i||Math.abs(this.look.x-n*4.6)<4.45});
+  cam.position.copy(this.cur);cam.lookAt(this.look);cam.updateMatrixWorld();
+  this.stations.forEach(({root},n)=>{root.visible=n===i||Math.abs(this.look.x-n*4.6)<4.44});
   const part=this.stations[i].parts;
   if(!i){
-   const cut=u.slice||0;
-   part.knife.position.set(1.355-2.684*cut,.232+Number(!!cut)*(.264+.26*Math.sin(cut*12.56)**2),.05);
-   part.knife.rotation.z=cut?1.38:0;
+   part.knife.visible=!active;part.cutting.root.visible=active;
+   if(active)part.cutting.step(w,u,dt,motion);
    part.forEach((piece,j)=>{
-    const ratio=u.recipe?.mix[j]||0;piece.visible=!!ratio&&!!s.cuts.length;
+    const ratio=u.recipe?.mix[j]||0;piece.visible=!active&&!!ratio&&!!s.cuts.length;
     const scale=clamp(Math.cbrt(ratio*u.grams/19000),.52,1.22);
     piece.scale.set(Math.min(1.026,scale),scale,Math.min(1.09,scale));
    });
   }else if(i===1){
-   const run=u.drive||0;
-   part.feed.visible=run>.08;part.nest.visible=run>.2;
-   part.feed.scale.y=.74+Math.sin(run*12)*.064;
-   part.nest.scale.setScalar(.38+.52*run);
+   part.step(w,u,dt,motion,showLast);
    this.stations[2].parts(w.lot,140,'house');
-  }else if(i===2){
-   const p=this.stations[1].parts;
-   p.feed.visible=true;p.nest.visible=true;
-   if(motion&&!reset&&this.clock<1.55){
-    const a=clamp((this.clock-.59)/.96,0,1);
-    const b=a*a*(3-2*a);
-    const v=positions[1];
-    const mult=Math.max(1,.93/aspect);
-    const h0=v[3];
-    cam.position.set(center-4.6+v[0]*mult,h0+(v[1]-h0)*mult,v[2]*mult).lerp(this.cur,b);
-    cam.lookAt(new T.Vector3(center-4.6,h0,0).lerp(this.look,b));
-    this.stations[1].root.visible=true;
-    p.feed.scale.y=.71+Math.min(1,this.clock*3)*.28+Math.sin(this.clock*19)*.06;
-    p.nest.scale.setScalar(.55+.45*Math.min(1,this.clock*1.62));
-   }
-   part(w.lot,u.mass,u.shape);
-  }else if(i===3)part(w.lot,w.weight,u.grip);
+  }else if(i===2)part(w.lot,u.mass,u.shape);
+  else if(i===3)part(w.lot,w.weight,u.grip);
   else part(w.lot,w.weight,w.form);
+  if(!showLast&&Math.abs(this.look.x-center)<.15)this.guides(u,w,i);
+  else this.points=null;
  }
 }

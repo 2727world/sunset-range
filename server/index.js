@@ -45,7 +45,7 @@ async function api(req,res,path,db){
  return json(res,404,{error:'未知接口'});
 }
 async function files(req,res,path,site){
- const name=path==='/'?'index.html':path.slice(1);
+ const name=path==='/'?'index.html':path==='/favicon.ico'?'posters/brand.svg':path.slice(1);
  if(!['GET','HEAD'].includes(req.method)||!(/^(?:(?:materials|models|fonts|posters)\/)?[a-zA-Z0-9_-][\w.-]*$/.test(name))||!mime[extname(name)]){
   res.writeHead(404);res.end();return;
  }

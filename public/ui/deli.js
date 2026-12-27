@@ -4,6 +4,9 @@ import {kgCost} from '../core/accounts.js';
 import {cutting,millResult,mold,packCount,rangeOf,targetGrip,trims,byStock,divide} from '../core/prep.js';
 import {convoys,quoteGroup} from '../core/catering.js';
 import {cash} from './ledger.js';
+import {stationIndex} from '../core/prep.js';
+import {knifePlan,uniformity,millPlan,teeth} from '../core/handwork.js';
+import {handGestures,handAction} from './hands.js';
 import {button as b,esc,ico,title,row,tip,metric,money,kv,field,opt,tabs,set} from './kit.js';
 const values=Object.values;
 const bar=(...items)=>'<div class="bar">'+items.join('')+'</div>';
@@ -13,7 +16,7 @@ const name=(id,text)=>'<b id="'+id+'">'+text+'</b>';
 const scoop=(id,heading,value,control)=>'<label class="prep-control"><span>'+heading+name(id,value)+'</span>'+control+'</label>';
 const metal=(id,text)=>'<div class="deli-label"><i></i><span>'+text+'</span><b>'+id+'</b></div>';
 const modes=['分切','绞制','称重','成型','装盘'];
-const stepNumber=s=>[undefined,'cut','ground','weighed','formed'].indexOf(s.prep?.step);
+const stepNumber=s=>stationIndex(s.prep);
 const stamp=(s,u)=>{
  const i=stepNumber(s);
  return '<div class="process">'+modes.map((label,j)=>'<span class="'+(i===j?'here':i>j?'done':'')+'"><i>'+(i>j?'✓':j+1)+'</i>'+label+'</span>').join('')+'</div>';
@@ -56,16 +59,40 @@ function split(s,u){
   title('修整方式','修掉的重量计入每块成本')+tabs(Object.fromEntries(Object.entries(trims).map(([id,v])=>[id,v.name])),u.trim,'trimMode')+
   '<p class="caption">'+trims[u.trim].info+'。</p>'+tip('<span id="mixName"></span>','Scale');
 }
+const meter=(n,total,txt)=>'<div class="batch-meter"><div><span>'+txt+'</span><b>'+n+' / '+total+'</b></div><div>'+Array.from({length:total},(_,i)=>'<i class="'+(i<n?'filled':'')+'"></i>').join('')+'</div></div>';
+function knife(w){
+ const k=knifePlan(w),vertical=k.axis==='x',even=uniformity(w);
+ return title(vertical?'顺刀切条':'横刀切丁',k.cols+' 列 × '+k.rows+' 排')+
+  stats(metric('净肉',w.lot.grams+' g'),metric('修去',w.scrap+' g'),metric('均匀度',k.done?even+'%':'—'))+
+  meter(k.done,k.total,'已完成刀数')+
+  '<div class="hand-note"><b>'+ico(vertical?'ArrowDownToLine':'ArrowRight')+(vertical?'压住金线，从上往下划':'沿金线从左往右划')+'</b><p>划过肉面再松手。刀口会留在你实际划过的位置。</p></div>'+
+  kv('已切成',(w.knife.x.length+1)*(w.knife.z.length+1)+' 块')+
+  kv('取料部位',w.take.filter(Boolean).length+' 种 · '+trims[w.trim].name)+
+  tip('切得均匀，绞出的肉馅更嫩。可用空格键逐刀落刀。每一刀都能保存，队友也能接着切。','Beef');
+}
 function mill(s,u,w){
  const l=w.lot;
  if(u.millID!==l.id){u.millID=l.id;u.mill=l.grind;u.passes=1}
- return title('装入冷绞肉机',trims[w.trim].name)+
+ const p=millPlan(w);
+ if(w.crank){
+  const turn=p.loaded?p.turns%teeth:teeth;
+  return title('手摇冷绞',p.mesh+' mm · 第 '+p.pass+' / '+p.passes+' 遍')+
+   stats(metric('待投入',p.remaining+' g'),metric('料斗内',p.inHopper+' g'),metric('已绞出',p.milled+' g'))+
+   meter(p.turns,teeth*p.total,'摇柄行程 · 每勺一圈')+
+   '<div class="hand-note"><b>'+ico(p.loaded?'RotateCw':'ArrowUpFromLine')+
+   (p.loaded?'抓住木柄，顺时针摇动':'从左侧托盘取 '+p.next+' g')+'</b><p>'+
+   (p.loaded?'绕轮心画圈，松开就停。也可点按下方按钮或空格，每次转 ¼ 圈。':p.pass>1&&p.portion===1?'第一遍已完成，把肉馅重新放进料斗复绞。':'拖到上方料斗，或直接点肉盘。')+'</p></div>'+
+   kv('本遍进度',p.milled+' / '+l.grams+' g')+kv('当前勺次',p.portion+' / '+p.scoops)+
+   kv('本勺手轮',p.loaded?turn+' / 4':'等待投料')+kv('刀工均匀度',l.even==null?'—':l.even+'%')+
+   tip('料斗空了按 E 投下一勺。绞完最后一圈后移到电子秤。','Hand');
+ }
+ return title('装入手摇绞肉机',l.even!=null?'刀工 '+l.even+'%':trims[w.trim].name)+
   stats(metric('净肉',l.grams+' g'),metric('修去',w.scrap+' g'),metric('含脂',l.fat+'%'))+
   scoop('meshSize','绞盘孔径',u.mill+' mm',slider('mesh',3,10,1,u.mill,'绞盘孔径'))+
   bar(...[4,6,8].map((v,i)=>b('meshPreset/'+v,['细绞 4','经典 6','粗绞 8'][i]+' mm','','slim')))+
   title('绞制次数')+tabs({1:'一遍 · 颗粒分明',2:'两遍 · 更细密'},String(u.passes),'passes')+
   tip('<span id="millNote"></span>','Beef')+
-  '<p class="caption">薄脆压堡适合细绞，厚饼能保留粗颗粒。复绞时温度上升，细孔会损失更多肉汁。</p>';
+  '<p class="caption">先选绞盘，再把左侧的肉拖到料斗。每遍 '+p.scoops+' 勺。复绞更细，细孔会损失更多肉汁。</p>';
 }
 function scale(u,w){
  const l=w.lot;
@@ -107,13 +134,15 @@ function tray(w){
 export function grinder(s,u){
  const w=s.prep;
  return stamp(s,u)+(w?metal(w.lot.batch,esc(w.lot.source)+' · '+esc(w.lot.name)):'')+
-  (!w?split(s,u):w.step==='cut'?mill(s,u,w):w.step==='ground'?scale(u,w):w.step==='weighed'?shape(u,w):tray(w));
+  (!w?split(s,u):w.step==='slicing'?knife(w):stationIndex(w)===1?mill(s,u,w):w.step==='ground'?scale(u,w):w.step==='weighed'?shape(u,w):tray(w));
 }
 export function prepFoot(s,u){
  if(!s.prep&&!s.cuts.length)return b('go/cold','去冷库','Snowflake','prime');
  if(s.lots.length>=14)return b('go/start','冷藏格已满，去排班','Store','prime');
  const i=stepNumber(s),op=['trim','mill','weigh','form','pack'][i];
- return b(op,['分切修整','启动绞肉机','分份上秤','完成成型','冷藏上架'][i],['Beef','Settings2','Scale','Hand','PackageCheck'][i],'prime');
+ if(s.prep?.step==='slicing')return b('knife','落一刀','Beef','prime');
+ if(s.prep?.step==='milling')return millPlan(s.prep).loaded?b('crank','摇 ¼ 圈','RotateCw','prime'):b('loadHopper','投下一勺','ArrowUpFromLine','prime');
+ return b(op,['取肉上砧板','投入第一勺','分份上秤','完成成型','冷藏上架'][i],['Beef','ArrowUpFromLine','Scale','Hand','PackageCheck'][i],'prime');
 }
 export function refreshGrind(s,u){
  const w=s.prep;
@@ -185,8 +214,8 @@ export function deliCommand(app,op,id){
   case 'qty':u.portions=+id;break;
   case 'trimMode':u.trim=id;break;
   case 'keepRecipe':return act({op:'saveRecipe',recipe:u.recipe},'已收入配方本');
-  case 'trim':return act(cuttingOrder(u),'已分切，准备冷绞');
-  case 'mill':return act({op,i:u.passes,value:u.mill},'绞制完成，接下来称重');
+  case 'trim':return act(cuttingOrder(u));
+  case 'knife':case 'mill':case 'loadHopper':case 'crank':return handAction(app,op);
   case 'weigh':return act({op,i:u.portions,style:u.shape,grams:u.mass},'分份上秤完成');
   case 'form':return act({op,value:u.grip},'成型完成，请核对标签');
   case 'reshape':return act({op});
@@ -236,21 +265,25 @@ export function convoy(s,u,net){
 
 export function surface(s){
  if(!s.prep&&!s.cuts.length)return '';
- const i=stepNumber(s);
+ const i=stepNumber(s),w=s.prep,loaded=i===1&&millPlan(w).loaded;
  const [hint,icon]=[
-  ['横划砧板分切','ArrowRight'],['按住机器启动绞制','Hand'],['左右拖动调克重，点秤分份','Scale'],
+  [w?'沿金线划过肉面':'选好配方，取肉上砧板',w?'Hand':'Beef'],
+  [loaded?'顺时针摇动木柄':'肉盘 → 料斗','Hand'],['左右拖动调克重，点秤分份','Scale'],
   ['向下拖动压模，松手定型','ArrowDownToLine'],['向上滑动托盘入柜','ArrowUpFromLine']
  ][i];
- return '<div class="prep-surface" data-step="'+i+'"><div class="prep-prompt">'+ico(icon,18)+'<span>'+hint+'</span><i></i></div></div>';
+ const guides=!i&&w?'<i class="blade-path"></i>':i!==1?'':loaded?
+  '<i class="wheel-guide"><em></em></i><i class="handle-guide"></i>':
+  '<i class="load-guide">'+ico('Hand',19)+'取肉</i><i class="funnel-guide">'+ico('ArrowDownToLine',18)+'料斗</i>';
+ return '<div class="prep-surface" data-step="'+i+'" data-work="'+(w?.step||'choose')+'">'+guides+'<div class="prep-prompt">'+ico(icon,18)+'<span>'+hint+'</span><i></i></div></div>';
 }
 // Gestures preview locally. Send only a complete action to the authority.
 export function stationGestures(app,dispatch){
+ handGestures(app,dispatch);
  let drag=null;
  const location=()=>app.overlay==='ranch'&&app.ranch.page==='prep'&&app.game?.state==='ranch';
  const clear=()=>{
   if(!drag)return;
   cancelAnimationFrame(drag.animation);
-  app.ranch.slice=0;app.ranch.drive=0;
   drag.area.style.setProperty('--done','0%');drag=null;
  };
  function current(e){
@@ -260,25 +293,14 @@ export function stationGestures(app,dispatch){
  }
  document.addEventListener('pointerdown',e=>{
   const area=e.target.closest('.prep-surface');
-  if(!area||drag||!location()||e.button!==0)return;
+  if(!area||+area.dataset.step<2||drag||!location()||e.button!==0)return;
   e.preventDefault();area.setPointerCapture(e.pointerId);
   drag={area,step:+area.dataset.step,id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),mass:app.ranch.mass,progress:0};
-  if(drag.step===1){
-   const wind=t=>{
-    if(!current(e))return;
-    const v=clamp((t-drag.time)/730,0,1);
-    app.ranch.drive=v;area.style.setProperty('--done',v*100+'%');
-    if(v>=1){clear();dispatch('mill');return}
-    drag.animation=requestAnimationFrame(wind);
-   };
-   drag.animation=requestAnimationFrame(wind);
-  }
  });
  document.addEventListener('pointermove',e=>{
   if(!current(e))return;
   const {area,x,y,step}=drag,u=app.ranch;
   const dx=e.clientX-x,dy=e.clientY-y;
-  if(step===0)u.slice=drag.progress=clamp(Math.abs(dx)/(area.clientWidth*.36),0,1);
   if(step===2||step===3){
    const input=document.getElementById(step===2?'mass':'grip');if(!input)return;
    input.value=step===2?drag.mass+Math.round(dx/9):Math.round(100*dy/Math.min(292,area.clientHeight*.61));
@@ -290,7 +312,6 @@ export function stationGestures(app,dispatch){
  document.addEventListener('pointerup',e=>{
   if(!current(e))return;
   const {step,progress}=drag;clear();
-  if(step===0&&progress>=.93)dispatch('trim');
   if(step===2&&progress<5)dispatch('weigh');
   if(step===3&&progress>=.04)dispatch('form');
   if(step===4&&progress>=.78)dispatch('pack');

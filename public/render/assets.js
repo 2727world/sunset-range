@@ -78,8 +78,27 @@ export function decorate(material) {
  }else if(k==='glass'){
    m.transparent=true;m.depthWrite=false;m.opacity=.17;m.metalness=.7;m.roughness=.11;m.color.setHex(0xb3d2e2);
  }else if(k==='nose'){
-   m.bumpMap=hairMap();m.bumpScale=.0024;m.roughness=.445;
- }else if(k==='hide'||k==='facepatch'||k==='hair'){
+   m.bumpMap=hairMap();m.bumpScale=.002;m.roughness=.38;
+   m.onBeforeCompile=shader=>{
+    // Soft, irregular pebbles break up the highlight on the wet muzzle.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     vec2 skinCell=vBumpMapUv*195.;
+     float skinD=1.;
+     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+      vec2 delta=vec2(float(x),float(y));
+      vec3 h=fract(vec3((floor(skinCell)+delta).xyx)*vec3(.13718,.10999,.11988));
+      h+=dot(h,h.yzx+21.7);
+      vec2 shift=fract((h.xx+h.yz)*h.zy);
+      skinD=min(skinD,length(delta+.16+.68*shift-fract(skinCell)));
+     }
+     float pore=1.-smoothstep(.29,.64,skinD);
+     float nearMask=1.-smoothstep(.4,1.9,length(fwidth(skinCell)));
+     diffuseColor.rgb*=1.+(pore-.58)*nearMask*.23;
+     roughnessFactor+=(.58-pore)*nearMask*.25;
+    `);
+   };
+ }else if(['hide','facepatch','hair','tipHair','winterCoat'].includes(k)){
    m.roughness=.94;m.map=hairMap();m.bumpMap=m.map;m.bumpScale=k==='hair'?.0026:.0019;
    m.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -87,16 +106,36 @@ export function decorate(material) {
      outgoingLight+=fur*(0.08+diffuseColor.rgb)*vec3(0.5,0.31,0.17);
      #include <opaque_fragment>`);
    };
- }else if(['crimson','signal','cream','garnet','petrol','iron','zinc','steel','chrome','shirt','shirtDark','jeans','hat'].includes(k)){
+ }else if(k==='skin'){
+   m.bumpMap=hairMap();m.bumpScale=.00023;m.roughness=.634;
+   m.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float rimWarm=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);
+     outgoingLight+=rimWarm*diffuseColor.rgb*vec3(.28,.117,.081);
+     #include <opaque_fragment>`);
+   };
+ }else if(['duck','welt','hat','shirtDark','gingham','wool','jeans'].includes(k)){
+   m.bumpMap=tex('fabric_leather_01_n');m.bumpScale=k==='wool'?.0031:.00115;
+   m.roughness=k==='welt'?.75:.88;
+   m.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     vec2 warp=vBumpMapUv*850.;
+     float yarn=sin(warp.x*2.+.3*sin(warp.y))*sin(warp.y*2.-.5*cos(warp.x));
+     float closeThreads=1.-smoothstep(.66,3.,length(fwidth(warp)));
+     float wear=texture2D(bumpMap,vBumpMapUv*3.).g;
+     diffuseColor.rgb*=.8+.40*wear+.157*closeThreads*yarn;
+    `);
+   };
+ }else if(['crimson','signal','cream','garnet','petrol','iron','zinc','steel','chrome','shirt'].includes(k)){
    if(k==='shirt'){m.map=tex('plaid');m.map.repeat.set(2.2,2.2);m.color.multiplyScalar(1.48)}
-   if(k==='jeans'){m.map=tex('fabric_leather_01');m.color.multiplyScalar(1.43)}
    if(['crimson','signal','garnet','petrol','cream'].includes(k)){
     m.map=tex('weathered_brown_planks');
     m.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','diffuseColor.rgb*=vec3(.75)+texture2D(map,vMapUv).rgb*1.4;')};
    }
    if(k!=='chrome'){
-     m.bumpMap=tex(['jeans','shirt','shirtDark','hat'].includes(k)?'fabric_leather_01_n':'metal_plate_n');
-     m.bumpScale=['jeans','shirt','shirtDark','hat'].includes(k)?.0018:.00045;
+     m.bumpMap=tex(k==='shirt'?'fabric_leather_01_n':'metal_plate_n');
+     m.bumpScale=k==='shirt'?.0018:.00045;
    }
  }
  if(m.emissive?.getHex()){
@@ -208,22 +247,28 @@ function earTag(rig,id){
 export function makeCow(asset,c){
  const ox=asset.clone(),breed=breeds[c.breed];
  const pale=['hereford','charolais','simmental','shorthorn'].includes(c.breed);
- const colors={hide:breed.coat,nose:pale?'#d78779':'#514244',lipHide:pale?'#8e5245':'#342926',guardHair:pale?'#ecd4ae':'#796250',
-  lining:pale?'#cf9982':'#92614e',facepatch:['hereford','simmental'].includes(c.breed)?'#fff6e7':breed.coat};
+ const coatTint=new T.Color(breed.coat).multiplyScalar(.913+.036*(c.id%6));
+ const tail=coatTint.clone().multiplyScalar(pale?1.18:.54).getHex();
+ const colors={hide:coatTint.getHex(),tipHair:tail,nose:pale?'#d78779':'#514244',lipHide:pale?'#8e5245':'#342926',guardHair:pale?'#ecd4ae':'#796250',
+  lining:pale?'#cf9982':'#92614e',facepatch:['hereford','simmental'].includes(c.breed)?'#fff6e7':coatTint.getHex()};
  const rig=paintRig(ox,colors);
  growth({rig,ox},c);
  rig.Forelock.visible=c.breed!=='highland';
  rig.Shag.visible=c.breed==='highland';
+ rig.Mantle.visible=c.breed==='highland';
+ rig.Forelock.rotation.z=(roll(c.id*21)-.5)*.27;
+ rig.Forelock.scale.y=.92+.28*roll(c.id*31);
  rig.Hump.visible=c.breed==='brahman';
  for(const side of ['L','R']){
   if(c.breed==='highland')rig['Horn'+side].scale.set(1.65,.82,.98);
-  if(c.breed==='brahman')rig['Ear'+side].scale.x=1.22;
+  if(c.breed==='brahman')rig['Ear'+side].scale.set(1.31,1.34,1);
  }
  ox.name='cow-'+c.id;
  const freeTag=earTag(rig,c.id);
  const shadow=blob(ox,0,.017,0,2.2,3.65,.82);
  return {ox,rig,shadow,animal:c,dispose(){this.disposeHide?.();freeTag();shadow.geometry.dispose();shadow.material.dispose()},update(time,speed,graze,focus=false){
-  const f=c.id*3.6+tSlow(time),phase=time*4.82+c.id,swing=speed*Math.sin(phase)*.286;
+  const f=c.id*3.6+tSlow(time),phase=time*4.82+c.id;
+  const pace=clamp(speed,0,1.54),hind=phase+.74;
   const blink=Math.pow(Math.max(0,Math.cos(time*1.41+c.id*2)),246);
   const chewing=graze?.075:focus?.035:.012;
   rig.Mandible.rotation.x=(1+Math.sin(time*5.32+c.id))*.32*chewing;
@@ -232,28 +277,34 @@ export function makeCow(asset,c){
    const dir=side==='L'?1:-1;
    rig['Blink'+side].visible=blink>.07;
    rig['Blink'+side].scale.y=.14+.93*blink;
-   rig['Knee'+side].rotation.x=Math.max(0,dir*Math.cos(phase))*.381*speed;
-   rig['Hock'+side].rotation.x=Math.min(0,dir*Math.cos(phase))*.226*speed;
+   rig['Knee'+side].rotation.x=Math.max(0,dir*Math.cos(phase))*.41*pace;
+   rig['Hock'+side].rotation.x=Math.min(0,dir*Math.cos(hind))*.251*pace;
   }
   const head=graze&&!focus?1.02:Math.max(0,Math.sin(f)*.86-.24);
-  rig.Head.rotation.x=(focus?-.04:head)+.063*Math.cos(f*2.1);
+  const breath=Math.sin(f*1.81);
+  rig.Head.rotation.x=(focus?-.04:head)+.051*Math.cos(f*2.1)+.024*pace*Math.cos(phase*2);
   rig.Neck.rotation.x=Math.max(0,rig.Head.rotation.x)*.91;
+  rig.Head.rotation.z=0;
   rig.Head.rotation.y=(focus?.165:0)+.144*Math.sin(f*.79);
   rig.Head.position.y=1.271-Math.max(0,rig.Head.rotation.x)*.51;
   rig.Head.position.z=.908+Math.max(0,rig.Head.rotation.x)*.11;
-  rig.ForeL.rotation.x=rig.RearR.rotation.x=swing;
-  rig.ForeR.rotation.x=rig.RearL.rotation.x=-swing;
+  rig.ForeL.rotation.x=pace*Math.sin(phase)*.291;rig.ForeR.rotation.x=-rig.ForeL.rotation.x;
+  rig.RearR.rotation.x=pace*Math.sin(hind)*.277;rig.RearL.rotation.x=-rig.RearR.rotation.x;
+  rig.Shag.rotation.x=.044*Math.sin(f*1.93)+.031*pace*Math.cos(phase)-.079*head;
+  rig.Forelock.rotation.x=.023*Math.cos(f*2.1)+.026*pace*Math.cos(phase);
   rig.EarL.rotation.z=(c.breed==='brahman'?.37:0)+.27*Math.sin(2*f)*Math.pow(Math.abs(Math.cos(1.5*f)),9);
   rig.EarR.rotation.z=(c.breed==='brahman'?-.37:0)+.24*Math.cos(1.4*f)*Math.pow(Math.abs(Math.sin(2.77*f)),9);
   rig.Tail.rotation.z=.24*Math.sin(f*3.13)+.42*Math.pow(Math.sin(f),9);
-  rig.Ox.scale.y=1+.004*Math.sin(f*1.8);
+  rig.Tail.rotation.x=.052+.088*Math.pow(Math.sin(f),8);
+  rig.Ox.scale.y=1+.004*breath;
+  rig.Ox.scale.x=1+.007*breath;
  }};
 }
 function tSlow(t){return t*.74}
 const shirts=[0x567780,0x9a3725,0x8a673b,0x286359,0x364457,0x944f40,0x3c6658,0xb78145];
 const skins=[0xbe7852,0xd49a72,0x9b6245,0xebad87,0x75402d,0xdda27e,0xbb8159,0x8d513a];
 export function makeHuman(asset,index,player=false){
- const root=asset.clone(),i=index%8;
+  const root=asset.clone(),i=Math.max(0,index)%8;
  const hair=[0x482617,0x5f3621,0x33221d,0x241917,0x44342a,0x9c4928,0x51483e,0x1e1615][i];
  const skin=new T.Color(skins[i]);
  const darken=(c,f)=>new T.Color(c).multiplyScalar(f).getHex();
@@ -263,32 +314,57 @@ export function makeHuman(asset,index,player=false){
    lid:skinShade(0x46170f,.93),wrinkle:skinShade(0x781f12,.56),nail:skinShade(0xe5b798,.29),
    hat:[0x67422c,0x99542e,0x30445e,0x774329,0xb98d54,0x355842,0x7d4b34,0x674d41][i],
    iris:[0x578075,0x724323,0x472f1e,0x456b77,0x684130,0x58897f,0x7f5e36,0x513721][i],
-   shirt:shirts[i],shirtDark:darken(shirts[i],.52),jeans:0x37556d,
+   shirt:shirts[i],shirtDark:darken(shirts[i],.52),jeans:[0x364962,0x39444f,0x314153,0x455b6e,0x333839,0x4a5a78,0x283a4d,0x40506b][i],
+   duck:[0xa05932,0x325059,0x375367,0x773829,0x663a26,0x486348,0x404157,0x764030][i],
+   navy:i===1?0x176054:0x73322b,
    gingham:[0xac3022,0x38675b,0xa76126,0xa92b25,0x7b412e,0xae352c,0x2c5970,0x366560][i]});
  const brim=player||[0,4,5].includes(i),cap=!player&&[2,6].includes(i);
- rig.Hat.visible=brim;rig.Cap.visible=cap;rig.Apron.visible=player;
+ rig.Hat.visible=brim;rig.Cap.visible=cap;
+ rig.Plume.visible=brim&&i!==4;
+ rig.Rangefinder.visible=!player&&i===3;
+ rig.ShopPatch.visible=!player&&(i===1||i===6);
+ rig.Clinic.visible=i===1;rig.Garage.visible=i===6;
+ const dress=(outdoors=true)=>{
+  rig.Apron.visible=player&&!outdoors;
+  rig.FieldKit.visible=player&&outdoors;
+  rig.Vest.visible=player?outdoors:[2,4,5].includes(i);
+  rig.BreastPockets.visible=!rig.Vest.visible&&!rig.Apron.visible;
+  rig.Bandana.visible=player?outdoors:[0,5].includes(i);
+ };
+ dress();
  rig.Beard.visible=[0,4].includes(i);rig.Stache.visible=[0,2,4,6].includes(i);
  rig.Freckles.visible=[1,5].includes(i);
  rig.HairLong.visible=[3,5,7].includes(i);rig.Fringe.visible=!cap;
  rig.Crown.visible=!brim&&!cap;rig.SideLocks.scale.set(cap?.89:1,cap?.771:1,cap?.89:1);
  rig.Cap.scale.set(1.054,1.19,1.086);
  rig.Frames.visible=[1,6,7].includes(i);rig.Bun.visible=!player&&i===1;
- rig.Bandana.visible=!player&&[0,5].includes(i);
  rig.Studs.visible=[1,3,7].includes(i);
  rig.Face.scale.set([1.05,.956,1.085,.962,1.119,.97,1.04,.94][i],1.019,1);
  root.scale.set(player?1:[1.03,.946,.98,.924,1.146,.975,.995,.965][i],player?1:[1.02,.955,1,1.024,1,.984,1.03,.967][i],player?1:i===4?1.21:1);
  const shadow=blob(root,0,.018,0,1.13,1.13,.73);
- return {root,rig,dispose(){shadow.geometry.dispose();shadow.material.dispose()},update(t,speed=0,act=0,sitting=false,happy=true){
+ return {root,rig,dress,dispose(){shadow.geometry.dispose();shadow.material.dispose()},update(t,speed=0,act=0,sitting=false,happy=true,lookDown=0){
+   shadow.visible=!sitting;
    const blink=Math.min(1,1.77*Math.pow(Math.max(0,Math.cos(t*1.6+i*3.7)),219));
    rig.Smile.visible=happy;rig.Frown.visible=!happy;
    for(const side of ['L','R']){
     const dir=side==='L'?-1:1;
+     const gaze=rig['Gaze'+side];
+     const glance=Math.tanh(Math.cos(t*1.12+i)*3.6);
+     gaze.position.x=dir*.038+.0014*glance;
+     gaze.position.z=.104+.00036-.00048*glance*dir;
+     gaze.position.y=.112-.00119*lookDown+.00028*Math.sin(t*1.43);
+     gaze.visible=blink<.79;
     rig['Brow'+side].rotation.z=dir*(happy?.017:-.166);
     rig['Brow'+side].position.y=.138+(happy?.001:-.0015)+.0016*Math.cos(t*1.8+i);
     rig['Blink'+side].visible=blink>.17;rig['Blink'+side].scale.y=.28+.76*blink;
     rig['Hand'+side].rotation.x=.056*Math.cos(t*2+i)+act*.31;
    }
-   const walk=Math.sin(t*(speed>1.2?11:7.8))*speed;
+   const stride=t*(speed>1.2?10.43:7.8)+i*.42;
+   const walk=Math.sin(stride)*Math.min(1.43,speed);
+   rig.Rangefinder.rotation.x=-.054-.057*Math.abs(walk)-.018*Math.sin(t*2.3);
+   rig.Rangefinder.rotation.z=.049*walk;
+   rig.Plume.rotation.x=.041*Math.cos(t*2.91)+.055*walk;
+   rig.Rancher.rotation.y=sitting?0:.061*walk+.009*Math.cos(t*1.33+i);
    rig.Rancher.scale.y=1+.0016*Math.sin(t*2.58+i);
    rig.Rancher.rotation.z=sitting?0:.019*walk;
    rig.HairLong.rotation.x=.025*Math.sin(t*2.31+i)+.079*Math.abs(walk);
@@ -298,10 +374,10 @@ export function makeHuman(asset,index,player=false){
     rig['Elbow'+side].rotation.x=sitting?-.83:-.18-Math.abs(walk)*.133-act*.69;
     rig['Arm'+side].rotation.z=q*(.09+.033*Math.sin(t*2.1));
     rig['Thigh'+side].rotation.x=sitting?-1.46:-q*walk*.493;
-    rig['Shin'+side].rotation.x=sitting?1.51:Math.max(0,Math.cos(t*7.8)*q)*.57*speed;
+    rig['Shin'+side].rotation.x=sitting?1.51:Math.max(0,Math.cos(stride)*q)*.574*speed;
    }
    rig.Face.rotation.y=.085*Math.sin(t*.814+i);
-   rig.Face.rotation.x=.021*Math.cos(t*1.12+i)+act*.195;
+   rig.Face.rotation.x=.021*Math.cos(t*1.12+i)+act*.195+lookDown*.175;
    rig.Face.rotation.z=.026*Math.sin(t*1.34+i)+(!happy?.061:0);
    rig.Rancher.position.y=sitting?-.81:Math.abs(walk)*.034;
  }};

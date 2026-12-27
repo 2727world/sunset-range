@@ -36,6 +36,19 @@ export function ranchStart(){
 export function feedCost(c,r){
   return Math.ceil(r.units*(c.age<6?.5:1));
 }
+// The ration preview and both feeding paths use the same inventory rules.
+export function feedPlan(s,c,val){
+ if(!c||!has(rations,val))return {error:'日粮没有登记'};
+ if(c.fed)return {error:'今天已经喂过'};
+ const milk=c.age<3,r=rations[val];
+ const amount=milk?1:feedCost(c,r);
+ const grass=milk||val==='hay'?0:r.grass*(c.age<6?2.4:5);
+ const home=!milk&&(val==='hay'||val==='mix')&&s.farm?.hay>0?1:0;
+ const stock=amount-home;
+ const error=s.feedStock<stock?(milk?'料仓不足，幼犊需要一份代乳料':'料仓不足，可以割草、采购或放牧'):
+  s.grass[c.field]<grass?'这一片牧草不够，试着换到另一块围场':'';
+ return {milk,home,stock,grass:one(grass),error};
+}
 export function tend(s,c,action,val) {
   if(!c) return '未找到这头牛';
   switch(action) {
@@ -44,17 +57,17 @@ export function tend(s,c,action,val) {
       c.checked=true;c.trust=clamp(c.trust+2);return '';
     }
     case 'feed': {
-      if(!has(rations,val))return '日粮没有登记';
-      if(c.fed)return '今天已经喂过';
-      if(c.age<3){
-        if(s.feedStock<1)return '料仓不足，幼犊需要一份代乳料';
-        s.feedStock--;c.basis=cents(animalCost(c)+feedUnit);c.fed=true;c.feed='hay';c.food=100;c.trust=clamp(c.trust+7);return '';
+      const {milk,stock,home,grass,error}=feedPlan(s,c,val);
+      if(error)return error;
+      if(milk){
+        s.feedStock-=stock;c.basis=cents(animalCost(c)+feedUnit);c.fed=true;c.feed='hay';c.food=100;c.trust=clamp(c.trust+7);return '';
       }
-      const r=rations[val],amount=feedCost(c,r),grass=val==='hay'?0:r.grass*(c.age<6?2.4:5);
-      if(s.feedStock<amount)return '料仓不足，可以采购或放牧';
-      if(s.grass[c.field]<grass)return '这一片牧草不够，试着换到另一块围场';
       if((c.feed==='pasture'||c.feed==='hay')&&val==='grain')c.calm=clamp(c.calm-14);
-      s.feedStock-=amount;c.basis=cents(animalCost(c)+amount*feedUnit);
+      if(home){
+       s.farm.hay--;c.trust=clamp(c.trust+2);c.calm=clamp(c.calm+2);
+       s.today.hayUsed=(s.today.hayUsed||0)+1;
+      }
+      s.feedStock-=stock;c.basis=cents(animalCost(c)+stock*feedUnit);
       s.grass[c.field]=one(s.grass[c.field]-grass);
       c.food=clamp(c.food+57);c.fed=true;c.feed=val;
       c.trust=clamp(c.trust+4);
@@ -134,6 +147,7 @@ export function nightHerd(s,logs) {
     }
     c.food=one(clamp(c.food-47));c.water=one(clamp(c.water-47*w.water));
     c.checked=c.grazed=c.brushed=c.vet=c.fed=c.walked=false;
+    delete c.manger;
     if(s.owns.pump)c.water=100;
   }
   s.herd.push(...born);

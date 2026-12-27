@@ -1,4 +1,6 @@
 import {stationGestures} from './ui/deli.js';
+import {landKey,gardenHit} from './ui/farm.js';
+import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide'};
@@ -9,6 +11,7 @@ const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
 export function bindInput(app){
  const dispatch=cmd=>app.click(cmd).catch(e=>{console.error(e);app.toast('这次操作没有完成，请重试',true)});
  stationGestures(app,dispatch);
+ offerInput(app);
  const root=document.getElementById('game'),canvas=document.getElementById('view');
  let drag,stick,prevHit=0,prevSlot=-1;
  const at=e=>{
@@ -75,8 +78,10 @@ export function bindInput(app){
    e.preventDefault();
    if(e.repeat)return;
    if(app.overlay)dispatch('back');
+   else if(app.scene==='field'&&app.ranch.land)dispatch('exitLand');
    else if(app.scene==='slice')dispatch('closeSlice');
    else if(app.scene==='brush')dispatch('stopBrush');
+   else if(app.scene==='feed')dispatch('endFeed');
    else if(app.scene==='counter'&&app.station.bay)dispatch('bay/grill');
    else if(app.scene==='counter'&&app.station.inspect>=0)dispatch('backZoom');
    else if(app.mode==='net')dispatch(app.net?.phase==='playing'?'team':'leave');
@@ -109,7 +114,8 @@ export function bindInput(app){
   app.keys.add(e.code);
   if(e.repeat)return;
   let cmd;
-  if(app.scene==='field')cmd=fieldKeys[e.code];
+  if(app.scene==='field')cmd=app.ranch.land?landKey(app,e.code):fieldKeys[e.code];
+  if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
   if(app.scene==='pasture')cmd=trailCodes[e.code];
   if(app.scene==='counter'&&e.shiftKey&&/^Digit[123]$/.test(e.code)){
    e.preventDefault();transfer(app.station.i,Number(e.code.at(-1))-1);return;
@@ -120,10 +126,14 @@ export function bindInput(app){
     if(app.scene==='guest'&&!app.net?.seat)cmd=app.game.review?'next':'accept';
     if(app.scene==='report'&&!app.net?.seat)cmd='morning';
   }
-  if(cmd||['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  if(cmd||['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space','Home','PageUp','PageDown'].includes(e.code))e.preventDefault();
   if(cmd)dispatch(cmd);
  });
- document.addEventListener('keyup',e=>{app.keys.delete(e.code);if(pour?.id===e.code)app.releasePour()});
+ document.addEventListener('keyup',e=>{
+  app.keys.delete(e.code);
+  if(pour?.id===e.code)app.releasePour();
+  if(app.offer)releaseOffer(app);
+ });
  // Do not let a fast spatula swipe turn into a browser fling. A fling can
  // swallow the next tap on the plating controls. Pointer events drive the game.
  canvas.addEventListener('touchstart',e=>{
@@ -133,6 +143,9 @@ export function bindInput(app){
   if(!active()||drag||e.button!==0)return;
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,move:0};
+  if(app.scene==='field'&&app.ranch.land?.kind==='garden'){
+   drag.bed=gardenHit(app,...at(e));return;
+  }
   if(app.scene==='counter'&&app.station.bay){
    const side=app.stage.side,c=app.game.k.cup,f=app.game.k.fryer;
    const hit=side?.hit(...at(e));
@@ -178,7 +191,7 @@ export function bindInput(app){
   }
   const sens=app.prefs.sensitivity*(e.pointerType==='touch'?1.42:1);
   if(app.scene==='slice')app.stage.board.drag(dx*sens,dy*sens);
-  else if(app.scene==='field')app.world.look(dx*sens,dy*sens);
+  else if(app.scene==='field'&&!app.ranch.land)app.world.look(dx*sens,dy*sens);
   else if(app.scene==='counter'&&app.station.inspect>=0)app.stage.bench.angle-=dx*.009;
   else if(onMeat(drag)&&!drag.pressed&&drag.move>=11){
    clearTimeout(drag.timer);
@@ -191,6 +204,15 @@ export function bindInput(app){
  canvas.addEventListener('pointerup',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const grip=drag,click=grip.move<9;clearGrip();
+  if(app.scene==='field'&&app.ranch.land){
+   if(active()&&grip.bed>=0&&app.ranch.land.kind==='garden'){
+    if(click)dispatch('bed/'+grip.bed);
+    else if(grip.y0-e.clientY>28&&app.game.farm.beds[grip.bed]?.crop){
+     app.ranch.land.i=grip.bed;dispatch('crop/store');
+    }
+   }
+   return;
+  }
   if(grip.handle)return;
   if(grip.bay){
    if(!active()||grip.bay!==app.station.bay||app.scene!=='counter'||!grip.hit)return;
@@ -257,7 +279,10 @@ export function bindInput(app){
  });
  document.addEventListener('pointermove',moveStick,{passive:true});
  for(const type of ['pointercancel','pointerup','lostpointercapture'])document.addEventListener(type,e=>{
-  if(stick&&stick.id===e.pointerId){stick=null;app.resetKeys()}
+  if(stick&&stick.id===e.pointerId){
+   stick=null;app.stick.x=app.stick.y=0;
+   const dot=document.querySelector('#stick i');if(dot)dot.style.transform='';
+  }
  });
  window.addEventListener('resize',()=>{app.setPrefs();app.stage?.resize();app.redrawStage=true});
  window.addEventListener('blur',()=>{app.releasePour();app.resetKeys();clearGrip();stick=null;});

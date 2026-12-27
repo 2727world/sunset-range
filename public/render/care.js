@@ -7,18 +7,22 @@ import {commonGLSL} from './valley.js';
 // Create a per-animal hide uniform. The zone masks are in unscaled model
 // coordinates, so a calf and a grown cow respond to the same brush distance.
 export function coat(cow){
- let m;
- cow.rig.Ox.children.forEach(o=>{
-  if(!o.isMesh||o.material.name!=='hide')return;
-  if(!m){
+ const mats=[],dust={value:0},cleaned={value:new T.Vector3()};
+ const {Ox,Mantle}=cow.rig;
+ const meshes=Ox.children.filter(o=>o.isMesh&&o.material.name==='hide');
+ if(Mantle.visible)meshes.push(...Mantle.children.filter(o=>o.isMesh));
+ for(const o of meshes){
     const source=o.material;
-    m=source.clone();
+    const m=source.clone();
+    mats.push(m);
     // Meshopt may encode quantized vertices with a local scale and offset.
     // Match the raycast in the unquantized cow's local space.
     o.updateMatrix();
     const c=cow.animal;
     const pattern=({hereford:1,simmental:2,shorthorn:3,brahman:4})[c.breed]||0;
-    const U={marking:{value:new T.Vector2(pattern,roll(c.id*7)*44)},hideLocal:{value:o.matrix.clone()},dust:{value:0},cleaned:{value:new T.Vector3()}};
+    const local=o.matrix.clone();
+    if(o.parent===Mantle){Mantle.updateMatrix();local.premultiply(Mantle.matrix)}
+    const U={marking:{value:new T.Vector2(pattern,roll(c.id*7)*44)},hideLocal:{value:local},dust,cleaned};
     m.onBeforeCompile=shader=>{
      source.onBeforeCompile(shader);
      Object.assign(shader.uniforms,U);
@@ -48,10 +52,9 @@ export function coat(cow){
        diffuseColor.rgb*=.94+.23*zone;
      `);
     };
-    cow.coatU=U;cow.disposeHide=()=>m.dispose();
-  }
-  o.material=m;
- });
+    cow.coatU=U;o.material=m;
+ }
+ cow.disposeHide=()=>mats.forEach(m=>m.dispose());
 }
 function brushModel(){
  const g=node();
@@ -96,7 +99,7 @@ export class Grooming{
   const zone=p.z>.256?0:p.z>-.284?1:2;
   this.model.visible=true;
   this.norm.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
-  const model=this.model;model.position.copy(hit.point).addScaledVector(this.norm,.018);
+  const model=this.model;model.position.copy(hit.point).addScaledVector(this.norm,cow.rig.Mantle.visible?.056:.018);
   model.lookAt(hit.point.clone().add(this.norm));model.scale.setScalar(cow.ox.scale.y*1.33);
   if(!pressed){this.last=null;return}
   if(this.last){

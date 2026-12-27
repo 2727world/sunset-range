@@ -35,6 +35,19 @@ async function shift(pages){
   await allWait('.staff .seat:nth-child(4):not(.free)');await snap(0,'Room');console.log('4 separate sessions in this room');
   await all(i=>click(i,'ready'));await allWait('.field-screen');
   await t(1100);await snap(0,'Ranch');await cl('team');await cl('call/0');await click(1,'go/herd');
+  await click(2,'go/herd');
+  await Promise.all([click(1,'handFeed'),click(2,'handFeed')]);
+  for(const [n,i] of [1,2,1].entries()){
+   const key=pages[i].keyboard;
+   await key.down('Space');
+   try{
+    await Promise.all([1,2].map(j=>pages[j].waitForFunction(k=>document.getElementById('mouth'+k)?.style.transform==='scaleX(1)',n)));
+   }finally{await key.up('Space')}
+  }
+  await Promise.all([1,2].map(i=>wait(i,'.feeding.meal-done .feed-dock [data-c="endFeed"]')));
+  await snap(2,'FedTogether');
+  await Promise.all([click(1,'endFeed'),click(2,'endFeed')]);
+  console.log('two players alternated three bites of one ration');
   await click(1,'all/check');await host.locator('.goal').filter({hasText:'放牧'}).waitFor();
   await click(1,'turnout');await allWait('.trail-screen');await t(550);
   await click(3,'roundUp');await allWait('[data-c=splitHerd]');await click(0,'splitHerd');
@@ -45,10 +58,32 @@ async function shift(pages){
   await all(i=>way(i,'spring'));await allWait('#trNum1.ok');await snap(2,'Spring');
   await all(i=>way(i,'gate'));await allWait('#trNum2.ok');
   await cl('stable');await allWait('.ranch-panel');await snap(0,'Stabled');console.log('all animals returned');
+  // Leave two players watching the ledger while the others share a harvest.
+  await all(i=>click(i,'closePanel'));await all(i=>click(i,'go/farm'));
+  await Promise.all([cl('go/tractor'),click(1,'go/garden')]);
+  await cl('blade');await host.keyboard.down('w');
+  try{
+   await click(1,'crop/store');await click(1,'sow/lettuce');await click(1,'gardenWater');
+   await cmd(0,'bale/keep').waitFor({timeout:28000});
+  }finally{await host.keyboard.up('w')}
+  await cl('bale/keep');await snap(0,'Harvest');
+  await Promise.all([cl('go/farm'),click(1,'go/farm')]);
+  await all((i,p)=>p.locator('.garden-stock').filter({hasText:'番茄 7'}).waitFor());
+  await all((i,p)=>p.locator('.ranch-panel .numbers').filter({hasText:/[4-6] \/ 60/}).first().waitFor());
+  console.log('separate drivers and gardeners agree on stored hay and tomatoes');
   // Every seat sees one shared workbench. Rotate the job between stations.
   await all(i=>click(i,'closePanel'));await all(i=>click(i,'go/prep'));
   await allWait('.prep-surface[data-step="0"]');await click(1,'portion/1120');await click(1,'trim');
+  for(let j=0;j<4;j++){
+   await allWait('[data-c="knife"]');await click(j,'knife');
+   if(j<3)await allWait('.batch-meter i.filled:nth-child('+(j+1)+')');
+  }
   await allWait('.prep-surface[data-step="1"]');await click(2,'mill');
+  for(let j=0;j<8;j++){
+   if(j===4){await allWait('[data-c="loadHopper"]');await click(1,'loadHopper')}
+   await allWait('[data-c="crank"]');await click((2+j)%4,'crank');
+   if(j<7)await allWait('.batch-meter i.filled:nth-child('+(j+1)+')');
+  }
   await allWait('.prep-surface[data-step="2"]');await click(3,'qty/8');await click(3,'weigh');
   await allWait('.prep-surface[data-step="3"]');await click(0,'form');
   await allWait('.prep-surface[data-step="4"]');await snap(0,'SharedTray');await click(1,'pack');

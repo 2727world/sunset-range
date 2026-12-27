@@ -16,6 +16,9 @@ paint('eye','31201a',.21)
 paint('horn','d5c3a1',.43)
 paint('hoof','403835',.53)
 paint('glint','faf9e9',.2,0,1,.55)
+paint('winterCoat','c6702c',.94,0,.8)
+paint('tipHair','824b30',.88,0,.4)
+paint('sole','292322',.81)
 
 def sideLoft(points,m='hide',n=30,steps=2,power=.94,edit=None):
  loft([(y,h,w,z,0.) for y,z,w,h in points],m,n,steps,power,edit,axis='y')
@@ -33,13 +36,32 @@ def muscles(x,y,z,a):
  z+=.024*bell(x,0,.072)*bell(z,1.49,.21)
  z-=.036*side**3*bell(y,.214,.421)*bell(z,.822,.176)
  return x*width,y,z
-sideLoft([(-1.025,1.216,.082,.14),(-.94,1.143,.202,.201),(-.86,1.078,.243,.274),
+barrel=[(-1.025,1.216,.082,.14),(-.94,1.143,.202,.201),(-.86,1.078,.243,.274),
  (-.785,1.03,.308,.386),(-.701,1.012,.335,.452),(-.62,1.003,.36,.49),
  (-.507,1.005,.384,.497),(-.35,1.004,.409,.474),(-.198,.995,.428,.463),
  (-.011,.988,.446,.478),(.181,.994,.456,.484),(.32,1.008,.448,.475),
  (.481,1.03,.433,.466),(.614,1.041,.433,.49),(.74,1.044,.438,.491),
  (.853,1.042,.425,.484),(.945,1.051,.394,.447),(1.052,1.052,.343,.387),
- (1.116,1.074,.276,.295),(1.144,1.094,.159,.184),(1.147,1.101,.042,.076)],n=44,steps=3,power=.909,edit=muscles)
+ (1.116,1.074,.276,.295),(1.144,1.094,.159,.184),(1.147,1.101,.042,.076)]
+sideLoft(barrel,n=44,steps=3,power=.909,edit=muscles)
+# Overlapping locks on the Highland coat follow the same torso sections as
+# the brushing surface, leaving the skinned body underneath for ray tests.
+group('Mantle',(0,0,1.2),'Ox')
+tuft=random.Random(731)
+for side in [-1,1]:
+ for j,(y,z,width,h) in enumerate(list(hermite(barrel[3:-2],2))):
+  for layer in range(6):
+   a=.40+.291*layer+tuft.uniform(-.26,.24)
+   offset=tuft.uniform(-.046,.054)
+   def p(angle,delta,dy,drop,r):
+    x,_,v=muscles(side*width*power(sin(angle),.909),y,z+h*power(cos(angle),.909),angle)
+    return (x+side*delta,y+dy+offset,v-drop,r)
+   length=tuft.uniform(.081,.233)
+   drift=tuft.uniform(-.054,.102)
+   wave=tuft.uniform(.021,.062)
+   stroke([p(a,-.04,0,0,.021),p(a+.18,.001,.014,.015,.046),
+    p(a+.32,.024,.028,length*.25,wave),p(a+.4,.029,drift,length*.68,.017),
+    p(a+.4,.028,drift+.01,length,.0005)],'winterCoat',6,1,normal=(1,0,0),flat=.43)
 group('Hump',(0,-.57,1.37),'Ox')
 sideLoft([(-.963,1.368,.086,.064),(-.811,1.439,.183,.144),(-.673,1.448,.214,.231),
  (-.588,1.46,.198,.244),(-.462,1.44,.181,.133),(-.264,1.369,.137,.085)],n=23)
@@ -87,16 +109,23 @@ for sign,letter in [(-1,'L'),(1,'R')]:
   leg(lower)
   for t in [-1,1]:
    xx=x+t*.037+.015*sign
-   loft([(.004,.034,.089,xx,y-.051),(.013,.036,.098,xx,y-.052),(.034,.036,.096,xx,y-.046),
+   loft([(.002,.033,.088,xx,y-.051),(.011,.036,.098,xx,y-.052),(.019,.035,.097,xx,y-.049)],'sole',14,1,.72)
+   loft([(.016,.034,.094,xx,y-.05),(.023,.036,.098,xx,y-.052),(.034,.036,.096,xx,y-.046),
     (.071,.031,.077,xx,y-.028),(.102,.027,.057,xx,y-.02)],'hoof',12,2,.73)
    stroke([(xx,y+.052,.169,.021),(xx,y+.068,.14,.013),(xx,y+.079,.127,.003)],'hoof',7)
+  for j in range(15):
+   a=tau*j/15
+   px=x+.013*sign+.046*cos(a);py=y-.007+.062*sin(a)
+   stroke([(px,py,.138,.008),(px+.014*cos(a),py+.005*sin(a),.106,.0085),
+    (px+.018*cos(a),py+.01*sin(a)-.019,.074+.016*tuft.random(),.0004)],'hide',4,1)
 group('Tail',(0,1.056,1.397),'Ox')
 loft([(z,r,r,x,y) for z,r,x,y in [(.431,.019,.042,1.235),(.67,.023,.032,1.213),
  (.947,.03,.014,1.204),(1.181,.037,-.022,1.193),(1.354,.048,-.017,1.135),(1.49,.061,0,.956)]],'hide',12)
-for j in range(14):
- a=tau*j/14
+for j in range(21):
+ a=tau*j/21
  stroke([(.037,1.222,.622,.007),(.04+.017*cos(a),1.234+.014*sin(a),.522,.016),(.039+.025*cos(a),1.239+.028*sin(a),.401,.017),
- (.015+.034*cos(a),1.25+.044*sin(a),.27+random.random()*.091,.0014)],'coffee',6)
+ (.015+.046*cos(a+.5),1.25+.053*sin(a+.5),.29+random.random()*.091,.008),
+ (-.017+.04*cos(a+.8),1.263+.037*sin(a+.8),.214+random.random()*.12,.0007)],'tipHair',5)
 
 # Sloping bridge and broad frontal bone. A separate jaw follows the chewing cycle.
 group('Head',(0,-.908,1.271),'Ox')
@@ -163,6 +192,12 @@ for side in [-1,1]:
   z=.934+.049*random.random();y=-1.61+random.random()*.077
   x=side*(.12+.02*random.random())
   stroke([(x,y,z,.00087),(x+side*.032,y-.018,z-.004,.00054),(x+side*.045,y-.027,z-.012,.0001)],'guardHair',4,1)
+ # A change in direction at the upper lip, where the short hairs fan out.
+ for j in range(23):
+  u=side*(.078+.764*tuft.random())
+  x,y,z=plane(u,.969*math.sqrt(1-u*u))
+  stroke([(x,y+.036,z-.01,.0015),(x+side*.005,y+.024,z+.003,.00085),
+   (x+side*.015,y+.021,z+.007+tuft.random()*.008,.00014)],'facepatch',4,1)
 
 # The eyes angle partway toward the front. Lids wrap around an almond
 # shaped cornea; the golden iris contains a horizontal pupil.
@@ -210,6 +245,9 @@ for s,label in [(-1,'L'),(1,'R')]:
   surface(grid,m,flip=s>0)
  ell(ep(-.014,.034,.01),(.0049,.0048,.0041),'milk',n=8,k=5)
  ell(ep(.007,.036,.005),(.0025,.0025,.0021),'glint',n=7,k=4)
+ # Amber rim and tear line below the cornea.
+ stroke([(*ep(-.047,.014,-.013),.0005),(*ep(-.021,.021,-.022),.002),
+   (*ep(.016,.021,-.017),.0014),(*ep(.042,.014,-.008),.0004)],'lacrimal',5,2)
  for top in [1,-1]:
   pts=[]
   for i in range(13):
@@ -238,6 +276,13 @@ for s,label in [(-1,'L'),(1,'R')]:
  for j in range(11):
   r=random.random()-.5
   stroke([(s*.258,-1.145,1.427+.049*r,.0026),(s*.316,-1.16,1.435+.077*r,.0008)],'guardHair',4,1)
+ for k in [-1,1]:
+  for j in range(21):
+   t=(j+tuft.random())/21
+   x=.242+.211*t;z=1.416+.032*t+k*(.019+.044*sin(t*pi*.86))
+   y=-1.14+.038*t*t
+   stroke([(s*x,y+.009,z,.0037),(s*(x+.009),y-.01,z-k*.006,.0024),
+    (s*(x+tuft.uniform(.016,.053)),y-.014,z-k*tuft.uniform(.009,.035),.00018)],'guardHair',4,1)
  # Folded nylon tag and brass rivet
  box((s*.363,-1.196,1.353),(.081,.015,.09),'honey',(.0,-s*.123,0),b=.006)
  box((s*.367,-1.178,1.397),(.045,.014,.048),'honey',(.68,-s*.123,0),b=.005)
@@ -248,19 +293,32 @@ for s,label in [(-1,'L'),(1,'R')]:
   (s*.343,-1.14,1.552,.034),(s*.394,-1.178,1.597,.023),(s*.418,-1.218,1.667,.012),
   (s*.421,-1.255,1.712,.001)],'horn',18,3)
 group('Forelock',(0,-1.157,1.494),'Head')
-for i in range(54):
- a=random.uniform(-1,1);z=1.556-.071*a*a+random.random()*.036
- reach=.076+.094*random.random();x=a*.153;depth=.055+.041*random.random()-.087*a*a
- stroke([(x,-1.159,z-.044,.009),(x+.013,-1.196,z+.002,.017),
-  (x+.015,-1.23-depth,z-.002,.018),(x-.008,-1.254-depth,z-.05,.013),
-  (x-.052,-1.291-depth,z-reach,.0004)],'facepatch',6,2,flat=.529)
+for i in range(95):
+ a=tuft.uniform(-1,1);z=1.556-.071*a*a+tuft.random()*.044
+ reach=.072+.118*tuft.random();x=a*.158;depth=.069+.047*tuft.random()-.082*a*a
+ drift=tuft.uniform(-.068,.043)-.013*a
+ wide=tuft.uniform(.008,.021)
+ stroke([(x,-1.159,z-.041,.008),(x+.009,-1.196,z+.01,wide),
+  (x+.016,-1.23-depth,z+.004,wide),(x+.006+drift*.3,-1.272-depth,z-.054,wide*.8),
+  (x+drift,-1.314-depth,z-reach,.0003)],'facepatch',5,2,flat=.578)
 group('Shag',(0,-1.21,1.451),'Head')
-for i in range(52):
- x=random.uniform(-.192,.192);z=1.56-1.966*x*x
+for i in range(69):
+ x=random.uniform(-.192,.192);z=1.56-1.966*x*x+.023*tuft.random()
+ sway=tuft.uniform(-.063,.014)
  stroke([(x,-1.189,z-.012,.028),(x+.009,-1.263,z+.016,.034),
- (x+.026,-1.34,z-.053,.031),(x+.01,-1.38,z-.124,.024),
- (x-.032,-1.421,z-.151-.11*random.random(),.00047)],'hide',6,2,flat=.63)
+ (x+.026,-1.34,z-.053,.031),(x+.01+sway*.39,-1.38,z-.124,.024),
+ (x+sway,-1.441,z-.166-.15*random.random(),.00047)],'hide',6,2,flat=.63)
 def pigment(group,m):
+ if m=='winterCoat':
+  def winter(x,y,z):
+   v=.94+.049*cos(y*28+x*5.6)+.052*bell(z,1.38,.22)-.199*bell(z,.671,.286)
+   return v,v*.986,v*.95
+  return winter
+ if m=='hoof':
+  def hornLayer(x,y,z):
+   v=.53+.47*bell(z,.097,.049)+.081*cos(z*675)
+   return v,v*.94,v*.86
+  return hornLayer
  if m in ['facepatch','hide']:
   def coat(x,y,z):
    v=1-.21*bell(z,.617,.294)-.28*bell(z,.135,.17)

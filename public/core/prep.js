@@ -1,13 +1,15 @@
 import {styles,cuts,clamp,sum,has,idName,one} from './catalog.js';
 import {newLot,validateRecipe} from './herd.js';
 import {kgCost} from './accounts.js';
+import {slice,millPlan,teeth} from './handwork.js';
 
 export const trims={
  whole:{name:'保留油花',loss:0,fat:0,tender:0,minutes:6,info:'保留全部可用部位，适合薄脆压堡'},
  clean:{name:'去筋修边',loss:.025,fat:1,tender:5,minutes:12,info:'修掉筋膜与硬边，口感更嫩'},
  lean:{name:'深度修脂',loss:.06,fat:4,tender:3,minutes:16,info:'削掉外层脂肪，适合高油花原料'}
 };
-export const prepOps=new Set(['trim','mill','weigh','reshape','form','pack','packLoose']);
+export const prepOps=new Set(['trim','slice','mill','loadHopper','crank','weigh','reshape','form','pack','packLoose']);
+export const stationIndex=w=>!w||w.step==='slicing'?0:['cut','milling'].includes(w.step)?1:w.step==='ground'?2:w.step==='weighed'?3:4;
 export const usable=l=>l.fresh>0&&l.grams>=(l.form?.g??90);
 export const unit=(l,style)=>l.form?.g??styles[style].g;
 export const fitsStyle=(l,id,n=1)=>has(styles,id)&&(!l.form||l.form.style===id)&&l.grams>=unit(l,id)*n;
@@ -82,21 +84,43 @@ export function prepAction(s,a){
   if(w)return '台上还有一批肉，请先装盘';
   if(s.lots.length>=14)return '分装格已满';
   const p=cutting(s,a);if(p.error)return p.error;
-  const {lot,take,scrap,batch,minutes}=p;s.serial++;
+  const {lot,take,scrap,batch}=p;s.serial++;
   batch.parts=batch.parts.map((x,i)=>x-take[i]);
   if(!sum(batch.parts))s.cuts.splice(s.cuts.indexOf(batch),1);
-  s.prep={step:'cut',lot,take,scrap,trim:a.task};
+  s.prep={step:'slicing',lot,take,scrap,trim:a.task,knife:{x:[],z:[]}};
   s.today.trim=(s.today.trim||0)+scrap;
   s.hygiene=clamp(s.hygiene-2);
-  return {minutes,text:'分切 '+a.grams+' g，修去 '+scrap+' g · '+batch.id};
+  return {minutes:1,text:'上砧板 '+a.grams+' g，修去 '+scrap+' g · '+batch.id};
  }
  if(!w)return '请先配肉分切';
  const l=w.lot;
+ if(a.op==='slice'&&w.step==='slicing'){
+  return slice(w,a,trims[w.trim].minutes+Math.ceil(sum(w.take)/1400)-1);
+ }
  if(a.op==='mill'&&w.step==='cut'){
   if(!Number.isInteger(a.value)||a.value<3||a.value>10||![1,2].includes(a.i))return '请检查孔径和绞制遍数';
-  w.lot=millResult(l,a.value,a.i);w.step='ground';s.today.made+=l.grams;
+  w.crank={mesh:a.value,passes:a.i,feeds:1,turns:0};w.step='milling';
+  return {minutes:1,text:'装好 '+a.value+' mm 绞盘，投入第一勺牛肉'};
+ }
+ if(w.step==='milling'&&['loadHopper','crank'].includes(a.op)){
+  const p=millPlan(w),c=w.crank;
+  if(a.id!==l.id)return '肉盘已更换';
+  if(a.op==='loadHopper'){
+   if(p.loaded||a.i!==p.feeds||p.feeds>=p.total)return '先摇完料斗里的牛肉';
+   c.feeds++;return {minutes:0};
+  }
+  // Absolute detents allow coalescing several pointer events without awarding
+  // a duplicate packet or the same movement by a second player twice.
+  if(!p.loaded)return '先从左侧托盘取肉，再放入料斗';
+  if(!Number.isInteger(a.i)||a.i<=p.turns||a.i>p.capacity)return '摇柄位置已更新';
+  const duration=3+c.passes*Math.ceil(l.grams/650);
+  const minutes=Math.floor(duration*a.i/(p.total*teeth))-Math.floor(duration*c.turns/(p.total*teeth));
+  c.turns=a.i;
+  if(c.turns<p.total*teeth)return {minutes};
+  w.lot=millResult(l,c.mesh,c.passes);w.step='ground';s.today.made+=l.grams;
+  delete w.crank;
   s.hygiene=clamp(s.hygiene-2);
-  return {minutes:4+a.i*Math.ceil(l.grams/650),text:'绞制 '+l.grams+' g · '+a.value+' mm × '+a.i};
+  return {minutes,text:'手摇绞制 '+l.grams+' g · '+c.mesh+' mm × '+c.passes};
  }
  if(a.op==='weigh'&&w.step==='ground'){
   if(!has(styles,a.style))return '请选择肉饼做法';

@@ -7,7 +7,7 @@ const motionKeys=['minute','hunger','fatigue'];
 const panKeys=['seconds','contact','brown','skin','marks','core','peak','oil','melt','smoke','water'];
 const cowKeys=['food','water','calm','fed','feed'];
 const oxKeys=['x','z','speed','angle','graze','sip','walk','waiting','missed','munch','drinking','ate','drank','field','plot'];
-const riderKeys=['x','z','tx','tz','speed','angle','pace','rest'];
+const riderKeys=['x','z','tx','tz','speed','angle','pace','rest','heading'];
 const access=(o,keys)=>o?keys.map(k=>o[k]??null):null;
 function merge(o,keys,values){
  if(!o||!values||!Array.isArray(values)||values.length!==keys.length)throw Error('incomplete snapshot');
@@ -61,7 +61,7 @@ export function event(m,i,lastRevision){
  if(lastRevision!==m.revision-1||m.barrier===m.revision||!s?.ticket||s.review)return {t:'sync',view:v};
  const {seq,revision,players,call,tap}=v;
  return {t:'station',seq,revision,players,call,tap,day:s.day,ticket:s.ticket.id,
-  changed:{k:s.k,stock:s.stock,lots:s.lots,minute:s.minute,hunger:s.hunger,fatigue:s.fatigue}};
+  changed:{k:s.k,stock:s.stock,produce:s.farm.produce,lots:s.lots,minute:s.minute,hunger:s.hunger,fatigue:s.fatigue}};
 }
 export function applyEvent(prev,msg){
  try{
@@ -71,8 +71,9 @@ export function applyEvent(prev,msg){
   }else if(msg?.t==='station'&&prev&&msg.revision===prev.revision+1&&msg.seq>prev.seq&&
    prev.game?.day===msg.day&&prev.game?.ticket?.id===msg.ticket&&Number.isInteger(msg.ticket)){
    const {seq,revision,players,call,tap}=msg;
-   const {k,stock,lots,minute,hunger,fatigue}=msg.changed;
-   const v={...prev,seq,revision,players,call,tap,game:{...prev.game,k,stock,lots,minute,hunger,fatigue}};
+   const {k,stock,produce,lots,minute,hunger,fatigue}=msg.changed;
+   const farm={...prev.game.farm,produce};
+   const v={...prev,seq,revision,players,call,tap,game:{...prev.game,k,stock,farm,lots,minute,hunger,fatigue}};
    if(isView(v))return v;
   }
  }catch{}

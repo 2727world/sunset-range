@@ -14,7 +14,7 @@ const doc=await io.read(model('cattle'));
 // The near and far rigs share the original shader-driven torso. Tiny parts,
 // eyelashes and individual tufts give way to the silhouette at this distance.
 for(const n of doc.getRoot().listNodes()){
- if(/^(Ox_hide|Blink|Forelock|Head_(glint|guardHair|milk|amber)|Ear._(brass|ink|guardHair))/.test(n.getName()))n.dispose();
+ if(/^(Ox_hide|Blink|Forelock|Mantle|Head_(glint|guardHair|milk|amber)|Ear._(brass|ink|guardHair))/.test(n.getName()))n.dispose();
 }
 for(const m of doc.getRoot().listMeshes()){
  for(const p of m.listPrimitives())p.setAttribute('TEXCOORD_0',null);

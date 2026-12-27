@@ -20,13 +20,19 @@ export function platform(){
  const info={kind:'node',label:'单机档案',ready:false,error:false,user:null};
  const apiClient={
   info,
-  async connect(notify){
+  async connect(notify,canResume){
    try{
     const [server,remote]=await Promise.all([api('health'),api('save')]);
     info.label='本机档案';info.db=server.db;info.ready=true;info.error=false;
     info.user={name:info.label,isGuest:false};
     allowAuto=revision===remote.revision||remote.revision===0;
     if(!remote.revision)revision=0;
+    // A closing tab can finish its PUT after the document has gone away,
+    // losing the reply that carries the new revision. Only fast-forward an
+    // empty slot or the exact same snapshot. Different saves still conflict.
+    else if(!allowAuto&&validSave(remote.save)&&canResume?.(remote.save)){
+     revision=remote.revision;write('revision',revision);allowAuto=true;
+    }
     notify();return remote.save;
    }catch(e){info.ready=false;info.error=true;notify();return null}
   },

@@ -1,4 +1,5 @@
 import {calls} from '../core/coop.js';
+import {notifyLand} from './farm.js';
 import {hotSides,isDrink} from '../core/sides.js';
 import {kitchenState,firstStation} from './counter.js';
 import {ranchState} from './ranch.js';
@@ -59,14 +60,14 @@ export function sendPose(app,move,now){
  const v=app.net,w=app.world;
  if(!v||v.phase!=='playing'||!app.connection)return;
  const p=v.players[v.seat];
- const spot=app.scene==='field'?(app.overlay==='ranch'?app.ranch.page:'field'):
-  app.scene==='pasture'?'trail':app.scene==='counter'?app.station.bay||(app.station.tab==='items'||app.station.tab==='plate'?'plate':'grill'):null;
+ const spot=app.scene==='field'?(app.overlay==='ranch'?app.ranch.page:app.ranch.land?.kind||'field'):
+  app.scene==='feed'||app.scene==='brush'?'herd':app.scene==='pasture'?'trail':app.scene==='counter'?app.station.bay||(app.station.tab==='items'||app.station.tab==='plate'?'plate':'grill'):null;
  if(spot&&p.spot!==spot&&(!app.lastSpot||app.lastSpot.key!==spot||now-app.lastSpot.sent>2100)){
   app.lastSpot={key:spot,sent:now};app.connection.send({op:'spot',id:spot});
  }else if(spot===p.spot)app.lastSpot=null;
  if(app.scene!=='field'||now<(app.nextPose||0))return;
  const r=w.player.root.rotation.y;
- const values=[w.person.x,w.person.z,Math.atan2(Math.sin(r),Math.cos(r)),move.right||move.forward?(move.run?1.38:.9):0].map(x=>Math.round(x*1000)/1000);
+ const values=[w.person.x,w.person.z,Math.atan2(Math.sin(r),Math.cos(r)),spot==='tractor'?Math.abs(app.ranch.land.speed)/2.3:w.walk||0].map(x=>Math.round(x*1000)/1000);
  app.nextPose=now+90;
  if(!p.pose||p.pose.some((x,i)=>x!==values[i])||now-(app.sentPose||0)>1500){
   app.sentPose=now;app.connection.send({op:'pose',value:values});
@@ -91,7 +92,7 @@ function history(app,v){
 }
 function farmChanged(a,b){
  return !a||a.money!==b.money||a.minute!==b.minute||a.feature!==b.feature||
-  ['herd','stock','lots','cuts','menu','recipes','owns','shipments','freezer','prep','today','debt'].some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
+  ['herd','stock','lots','cuts','menu','recipes','owns','shipments','freezer','prep','today','debt','farm'].some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
 }
 function refreshPanel(app){
  // Preserve the name field, sliders and selection while a teammate changes inventory.
@@ -123,7 +124,7 @@ export function receiveTeam(app,v,code){
   for(const [i,p] of prev.players.entries())if(p&&!v.players[i])app.toast(p.name+' 离开了，其他人可继续经营');
  }
  if(edge){
-  app.clearModal();app.resetKeys();app.world.care.close();
+  app.clearModal();app.resetKeys();app.world.care.close();app.ranch.land=null;
   app.closeTrail=false;app.lastSpot=null;app.nextPose=0;
   if(s.state==='ranch'&&!s.outing){
    startField(app,v);
@@ -145,6 +146,7 @@ export function receiveTeam(app,v,code){
   if(stationSignature(prev.game.k,u)!==stationSignature(s.k,u))app.drawCounter();
  }else if(app.scene==='field'&&change&&farmChanged(prev.game,s)){
   if(!s.herd.some(c=>c.id===app.ranch.cow))app.ranch.cow=s.herd[0].id;
+  if(app.ranch.land)notifyLand(app,prev.game.farm,s.farm);
   if(app.overlay==='ranch'){
    // A rejected recipe must stay editable. Only announce confirmed, newly made lots.
    if(app.ranch.page==='prep'&&s.lots.length>prev.game.lots.length){

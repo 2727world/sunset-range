@@ -1,3 +1,4 @@
+import {fieldSummary} from './farm.js';
 import {teamStrip,teamButton} from './session.js';
 import {needsCare} from './pasture.js';
 import {availableCow} from '../core/pasture.js';
@@ -6,6 +7,7 @@ import {clock,dateOf,weatherTable,breeds} from '../core/catalog.js';
 import {currentEvent,volume} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,set,ico,dialog,tip,weatherIcons,money} from './kit.js';
 const locations={
+ farm:['农场','Tractor','割草与菜园'],garden:['菜园','Leaf','播种与采收'],
  barn:['牛舍','Warehouse','牛舍与料仓'],herd:['围场','Fence','照料牛群'],water:['风车井','Droplets','蓄水与灌溉'],
  prep:['制饼台','Beef','分切与制饼'],cold:['冷库','Snowflake','冷库库存'],start:['餐厅','Store','开店准备'],
  cook:['铁板','Flame','进入厨房'],sink:['水槽','ShowerHead','清洗与维护'],house:['木屋','Home','回屋休息'],
@@ -32,6 +34,9 @@ export function agenda(s){
  if(s.barn<43)return ['barn','清扫牛舍','打扫干净，降低晚间患病风险'];
  if(s.hygiene<32||s.dishes>9||s.condition<12)return ['sink','整理厨房','洗手、清洗餐具和养护炉具'];
  if(s.prep)return ['prep','制饼台还有半成品',s.prep.lot.name+' · 剩 '+s.prep.lot.grams+' g'];
+ const {ripe,ready,packed,dry}=fieldSummary(s);
+ if(s.minute<1020&&(ripe||packed||ready||dry)&&!s.today.bales&&!s.today.picked)
+  return ['farm','白天农活 · 自选',ripe+' 畦可收，'+ready+' 垄可割 · 点开去农场'];
  if(volume(s)<580)return [s.cuts.length?'prep':'cold',s.cuts.length?'分切和制饼':s.freezer.length?'取回自养冻肉':'查看供给计划','可售肉馅 '+volume(s)+' g'];
  return ['start','准备晚间营业','食材已备好，可以直接到傍晚'];
 }
@@ -62,12 +67,12 @@ export function fieldScreen(s,world,prefs,net){
   <div class="field-bottom">
     <button class="needs glass" data-c="go/house"><span>${ico('Utensils',17)} <b title="饱腹" id="hunger"></b></span><span>${ico('HeartPulse',17)} <b title="体力" id="energy"></b></span><span>${ico('Droplets',17)} <b title="卫生" id="clean"></b></span></button>
     <div class="shortcuts glass">
-     ${b('map','地图 <kbd>M</kbd>','Map','clear')}${go('herd','clear')}${go('prep','clear')}${go('start','dinner')}
+     ${b('map','地图 <kbd>M</kbd>','Map','clear')}${go('herd','clear')}${go('farm','clear farm-entry')}${go('prep','clear')}${go('start','dinner')}
     </div>
     ${b('view','<span id="pov">'+(world.view===1?'第一人称':'第三人称')+'</span> <kbd>V</kbd>','Camera','glass switch-view')}
   </div>
   <div id="stick" aria-label="移动摇杆"><i></i></div>
-  <div id="introHint" class="glass"><span class="key-help"><kbd>W A S D</kbd> 移动　拖动画面转向　<kbd>E</kbd> 交互</span><span class="pad-help">左侧摇杆移动 · 拖动空白处转向</span></div>
+  <div id="introHint" class="glass"><span class="key-help"><kbd>W S</kbd> 前后　<kbd>A D</kbd> 转身跟拍　<kbd>E</kbd> 交互</span><span class="pad-help">摇杆上下走动，左右转身 · 镜头自动跟随</span></div>
  </section>`;
 }
 export function updateField(s,world,markers=true){
@@ -137,7 +142,7 @@ function chart(world){
   <circle cx="451" cy="292" r="14" fill="#bd4425"/><circle cx="194" cy="184" r="17" fill="#7ba6ba"/></g>
   <rect width="630" height="550" fill="url(#grid)"/>
  </svg>
- ${mark('barn',19,19)}${mark('herd',20,46)}${mark('start',54,42)}${mark('house',78,28)}${mark('gas',76,54)}${mark('road',48,82)}
+ ${mark('barn',19,19)}${mark('herd',20,46)}${mark('start',54,42)}${mark('house',78,28)}${mark('gas',76,54)}${mark('road',48,82)}${mark('farm',91,39)}
  ${tx>0&&tx<100&&tz>0&&tz<100?'<span class="truck-pin" style="left:'+tx+'%;top:'+tz+'%">'+ico('Truck',22)+'</span>':''}
  <i class="you" style="left:${Math.min(98,Math.max(2,et))}%;top:${Math.min(98,Math.max(2,nt))}%"></i>
  <span class="north">↑ N</span></div>`;
