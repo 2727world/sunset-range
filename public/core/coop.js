@@ -91,6 +91,7 @@ function guard(s,a){
   if(op==='limit')return String(s.today.limit||0);
   if(op==='menu')return s.menu.join(',');
   if(op==='aging')return String(s.cuts.find(c=>c.id===a.id)?.aging);
+  if(['slice','crank','loadHopper'].includes(op))return [s.prep?.lot.id,s.prep?.step,s.prep?.knife?.x.length,s.prep?.knife?.z.length,s.prep?.crank?.feeds].join('/');
   if(prepOps.has(op))return [s.serial,s.prep?.lot.id,s.prep?.step,s.prep?.lot.grams,s.prep?.weight?.g,s.prep?.weight?.n].join('/');
   if(op==='convoy')return [s.today.group?.lot,s.today.group?.n,s.serial].join('/');
   if(op==='combine')return [s.serial,...s.cuts.map(b=>b.id+Number(b.aging))].join(',');

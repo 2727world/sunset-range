@@ -6,6 +6,7 @@ import {supply,readyIn,siblings} from '../public/core/herd.js';
 import {timeline} from '../public/core/forecast.js';
 import {byStock} from '../public/core/prep.js';
 import {cook} from './recipe.js';
+import {millByHand} from './hand-recipe.js';
 import assert from 'node:assert/strict';
 // A deterministic rancher, using only public commands. One game year = 112 nights.
 function year(policy,seed=42,days=112){
@@ -50,7 +51,9 @@ function year(policy,seed=42,days=112){
     q('thaw',{id:box.id,grams:formed?g:2800});b=s.cuts.at(-1);
    }
    const r=byStock(b);
-   q('trim',{id:b.id,grams:g,value:true,recipe:r,task:'whole'});q('mill',{value:6,i:1});batches++;
+   q('trim',{id:b.id,grams:g,value:true,recipe:r,task:'whole'});
+   for(const a of millByHand(s,{op:'mill',value:6,i:1}))q(a.op,a);
+   batches++;
    if(formed){
     q('weigh',{style:'house',grams:140,i:formed});q('form',{value:44});q('pack');
     q('convoy',{id:s.lots.at(-1).id,i:formed});

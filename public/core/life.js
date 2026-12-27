@@ -162,7 +162,9 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
  if(s.minute>=1440&&!['sleep','closeDay'].includes(a.op))return '已经午夜，回屋休息吧';
  if(prepOps.has(a.op)){
   const result=prepAction(s,a);if(typeof result==='string')return result;
-  work(s,result.minutes,1.12);log(s,result.text);return '';
+  if(result.minutes)work(s,result.minutes,1.12);
+  if(result.text)log(s,result.text);
+  return '';
  }
  const id=a.id;
  switch(a.op){

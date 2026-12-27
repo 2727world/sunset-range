@@ -1,4 +1,5 @@
 import {trims,rangeOf,mold} from './prep.js';
+import {validHandwork} from './handwork.js';
 import {cashKeys,billNames,coldDays} from './accounts.js';
 import {validOuting,releaseHerd} from './pasture.js';
 import {cuts,sizes,hotSides,isDrink,upgradeKitchen} from './sides.js';
@@ -71,7 +72,9 @@ function workbench(w){
  if(w==null)return true;
  if(!has(trims,w.trim)||!nums(w.take,6)||!w.take.every(x=>integer(x,0,8400))||!integer(w.scrap,0,8400)||
    !validLots([w.lot])||w.lot.form||!integer(w.lot.grams,90,8400)||w.lot.grams+w.scrap>w.take.reduce((a,b)=>a+b,0))return false;
- if(['cut','ground'].includes(w.step))return !w.weight&&!w.form;
+ if(!validHandwork(w))return false;
+ if(['slicing','cut','milling'].includes(w.step)&&w.lot.grams+w.scrap!==w.take.reduce((a,b)=>a+b,0))return false;
+ if(['slicing','cut','milling','ground'].includes(w.step))return !w.weight&&!w.form;
  const p=w.weight;
  return ['weighed','formed'].includes(w.step)&&has(styles,p?.style)&&integer(p.g,...rangeOf(p.style))&&integer(p.n,1,60)&&
   p.n*p.g<=w.lot.grams&&(w.step==='weighed'?!w.form:isForm(w.form)&&w.form.g===p.g&&w.form.style===p.style);

@@ -9,10 +9,13 @@ import {quoteGroup} from '../public/core/catering.js';
 import {styles,sum} from '../public/core/catalog.js';
 import {newRoom,enter,advance,view,intent,command,isView} from '../public/core/coop.js';
 import {cook} from './recipe.js';
+import {millByHand,finishKnife} from './hand-recipe.js';
 const cut=(s,n=1400,task='whole')=>({op:'trim',task,grams:n,id:'F07',recipe:byStock(s.cuts[0]),value:true});
 function act(s,op,details={}){
  const a={op,...details};
- assert.equal(action(s,a),'',JSON.stringify(a));assert(validSave(s),op);
+ for(const step of op==='mill'?millByHand(s,a):[a]){
+  assert.equal(action(s,step),'',JSON.stringify(step));assert(validSave(s),step.op);
+ }
 }
 function tray(s,n=8,style='house',g=styles[style].g,grip=targetGrip(style)){
  act(s,'trim',cut(s,n*g));act(s,'mill',{i:1,value:6});act(s,'weigh',{i:n,style,grams:g});
@@ -57,7 +60,9 @@ test('bad input never partially consumes ingredients, grinds twice, or duplicate
  const s=createSave();
  const reject=a=>{const snapshot=structuredClone(s);assert(action(s,a));assert.deepEqual(s,snapshot)};
  for(const n of [1,23.4,8500,undefined,NaN])reject({...cut(s),grams:n});
- const a=cut(s);act(s,'trim',a);reject(a);reject({op:'mill',i:3,value:9});
+ const a=cut(s);act(s,'trim',a);reject(a);reject({op:'mill',i:1,value:6});
+ for(const step of finishKnife(s))act(s,step.op,step);
+ reject({op:'mill',i:3,value:9});
  act(s,'mill',{i:1,value:4});reject({op:'mill',i:1,value:6});
  for(const [i,grams] of [[0,90],[2.1,95],[20,90],[5,1000]])reject({op:'weigh',i,style:'smash',grams});
  act(s,'weigh',{style:'smash',i:8,grams:90});act(s,'reshape');act(s,'packLoose');reject({op:'packLoose'});
@@ -105,9 +110,11 @@ test('a crew can pass the same tray down the line and stale stage actions are re
  advance(m,4);const s=m.game;
  let i=0;
  for(const a of [cut(s),{op:'mill',i:2,value:5},{op:'weigh',grams:140,i:10,style:'house'},{op:'form',value:40},{op:'pack'}]){
-  const pkt=intent(view(m,i%4),a);
-  assert.equal(command(m,i%4,pkt),'');assert(command(m,(i+1)%4,pkt));
-  assert(isView(view(m,3)));i++;
+  for(const step of a.op==='mill'?millByHand(s,a):[a]){
+   const pkt=intent(view(m,i%4),step);
+   assert.equal(command(m,i%4,pkt),'');assert(command(m,(i+1)%4,pkt));
+   assert(isView(view(m,3)));i++;
+  }
  }
  const l=s.lots.at(-1);assert.equal(l.grams,1400);
  const pkt=intent(view(m,1),{op:'convoy',id:l.id,i:8});
