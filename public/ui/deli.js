@@ -26,7 +26,7 @@ function material(s,u){
  const b=s.cuts.find(b=>b.id===u.batch)||s.cuts[0];
  if(!b)return;
  if(u.batch!==b.id){u.batch=b.id;u.grams=Math.min(1400,Math.max(sum(b.parts),90))}
- u.grams=Math.min(u.grams,Math.max(90,sum(b.parts)));
+ u.grams=clamp(u.grams,90,Math.min(8400,Math.max(90,sum(b.parts))));
  if(u.blend==='stock')u.recipe=byStock(b);
  u.recipe??=structuredClone(s.recipes[0]);return b;
 }
@@ -111,6 +111,7 @@ export function grinder(s,u){
 }
 export function prepFoot(s,u){
  if(!s.prep&&!s.cuts.length)return b('go/cold','去冷库','Snowflake','prime');
+ if(s.lots.length>=14)return b('go/start','冷藏格已满，去排班','Store','prime');
  const i=stepNumber(s),op=['trim','mill','weigh','form','pack'][i];
  return b(op,['分切修整','启动绞肉机','分份上秤','完成成型','冷藏上架'][i],['Beef','Settings2','Scale','Hand','PackageCheck'][i],'prime');
 }
@@ -121,7 +122,7 @@ export function refreshGrind(s,u){
   const r=u.recipe,p=cutting(s,cuttingOrder(u));
   const total=sum(r.mix),take=p.take||divide(r.mix,u.grams);
   set('grams',u.grams+' g');set('mixSum',total+'%');set('mm',r.grind+' mm');
-  set('mixName',p.error||'净重 '+p.lot.grams+' g · 约 '+Math.floor(p.lot.grams/140)+' 块经典 · 含脂 '+p.lot.fat+'% · '+p.minutes+' 分钟');
+  set('mixName',s.lots.length>=14?'冷藏格已满，先用掉一些肉饼或肉馅。':p.error||'净重 '+p.lot.grams+' g · 约 '+Math.floor(p.lot.grams/140)+' 块经典 · 含脂 '+p.lot.fat+'% · '+p.minutes+' 分钟');
   r.mix.forEach((n,i)=>{
    set('cut'+i,n+'%');set('want'+i,take[i]+' / '+m.parts[i]+' g');set('cutW'+i,take[i]+'g');
    document.getElementById('want'+i)?.classList.toggle('negative',m.parts[i]<take[i]);
@@ -139,7 +140,8 @@ export function refreshGrind(s,u){
   u.portions=clamp(u.portions,1,Math.max(1,max));
   if(qty){qty.max=Math.max(1,max);qty.value=u.portions}
   set('weightLabel',u.mass+' g');set('countLabel',u.portions+' 份');
-  set('weightNote',max?'本盘 '+u.mass*u.portions+' g · 单块牛肉 '+cash(kgCost(w.lot)*u.mass/1000)+' · 余 '+(w.lot.grams-u.mass*u.portions)+' g':'不够一份，请换小规格或散装。');
+  const finalBin=s.lots.length===13&&w.lot.grams-u.mass*u.portions>=90;
+  set('weightNote',finalBin?'只剩一个冷藏格，请整盘称完或选择全部散装。':max?'本盘 '+u.mass*u.portions+' g · 单块牛肉 '+cash(kgCost(w.lot)*u.mass/1000)+' · 余 '+(w.lot.grams-u.mass*u.portions)+' g':'不够一份，请换小规格或散装。');
  }else if(w.step==='weighed'){
   const {style,g}=w.weight,f=mold(style,g,u.grip);
   set('gripLabel',u.grip+'%');set('heightNote',f.mm+' mm');

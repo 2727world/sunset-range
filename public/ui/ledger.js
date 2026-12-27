@@ -54,7 +54,7 @@ function projection(s,u,n){
  const plan=target?
   '<section class="herd-bridge"><b>只用自养肉 · '+(candidate?'今天送 '+esc(candidate.c.name)+' 全量自留':'按现有自养库存与在途')+'</b>'+
   '<p>'+esc(target.c.name)+' 预计第 '+(s.day+nights)+' 天可送达。从今天起，前 '+nights+' 晚最多每晚 '+limit+' 块。</p>'+
-  (bridge.short?'第 '+(s.day+bridge.nights)+' 天差 '+kg(bridge.short)+'。可缩小团餐或换小规格；外采只用来补缺。':'按此销量能接上。记得提前两天签约，备好加工费。')+
+  (bridge.short?'第 '+(s.day+bridge.nights)+' 天差 '+kg(bridge.short)+'。可缩小团餐或换小规格，外采只用来补缺。':'按此销量能接上。记得提前两天签约，备好加工费。')+
   (limit&&limit<n?line(b('need/'+limit,'按 '+limit+' 块重算','Calculator','slim')):'')+'</section>':
   tip(candidate?'目前只计划出栏 '+esc(candidate.c.name)+'。全量自留可增加 '+kg(candidate.yield)+'，之后需繁育或补栏。':'没有下一头可计划出栏的牛，请先繁育、补栏或调整留养标记。','Fence');
   return '<section class="forecast">'+
@@ -80,7 +80,7 @@ function sourceCard(s,x){
  return '<div class="lot provenance">'+kv('<b>'+esc(x.source)+' · '+esc(x.id)+'</b>','品质 '+x.quality)+
   '<div class="process">'+stage.map((title,j)=>'<span class="'+(j<phase?'done':j===phase?'here':'')+'"><i>'+(j<phase?'✓':j+1)+'</i>'+title+'</span>').join('')+'</div>'+
   '<small>第 '+x.day+' 天 · '+x.kg+' kg'+(x.months?' · '+x.months+' 月龄':'')+' · '+breeds[x.breed].name+
-  (feed?'<br>'+feed+' · 养殖 '+cash(x.basis)+' · 加工冷运 $62':'')+'</small>'+
+  (feed&&x.basis!=null?'<br>'+feed+' · 养殖 '+cash(x.basis)+' · 加工冷运 $62':'')+'</small>'+
   kv((arrived?'已到货':'第 '+x.arrival+' 天到')+' / 自留',kg(x.grams))+
   (x.income?kv('其余部位分销',money(x.income)):'')+
   (arrived?kv('代冻仓 / 鲜肉',kg(frozen?.grams||0)+' / '+kg(chilled))+

@@ -83,6 +83,11 @@ const validStock=stock=>record(stock)&&Object.values(pantry).every(g=>Object.key
 const validTicket=q=>order(q)&&has(people,q.person)&&has(breeds,q.breed)&&str(q.lot,24)&&str(q.lotName,24)&&numbers(q,['id','price','time','patience']);
 const rated=b=>b.rate===undefined||num(b.rate,0,1e5);
 const origin=b=>has(breeds,b.breed)&&str(b.id,24)&&str(b.source)&&numbers(b,['quality','flavor','tender','juice','marble'])&&rated(b);
+function validHistory(r){
+ if(!record(r)||!has(breeds,r.breed)||!str(r.id,24)||!str(r.source)||!numbers(r,['day','tag','kg','grams','quality','arrival']))return false;
+ if(!['months','basis','income','trust'].every(k=>r[k]==null||num(r[k]))||r.feed!=null&&!has(rations,r.feed))return false;
+ return r.sales==null||numbers(r.sales,['patties','grams','pay','visits','ratings'])&&integer(r.sales.visits,1,1e9);
+}
 function business(s){
  const g=s.today?.group;
  if(g!=null&&(!record(g)||![8,16,32,48].includes(g.n)||!str(g.lot,24)||!str(g.name,32)||!integer(g.g,81,220)||!num(g.fee,0)||!num(g.price,0)))return false;
@@ -100,7 +105,7 @@ export function validSave(s){
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
-   list(s.record,25)&&s.record.every(r=>numbers(r,['quality','arrival'])&&(!r.sales||numbers(r.sales,['patties','grams','pay','visits','ratings'])))&&strings(s.badges,12)&&strings(s.menu,15)&&
+   list(s.record,25)&&s.record.every(validHistory)&&strings(s.badges,12)&&strings(s.menu,15)&&
    record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.house||r.last&&str(r.blend,24)&&has(breeds,r.breed)&&r.recipe)&&(!r.recipe||!validateRecipe(r.recipe))&&(!r.last||order(r.last)))&&
    record(s.owns)&&numericDay(s.today)&&(s.totals?.outings==null||num(s.totals.outings,0))&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
    new Set(s.herd.map(c=>c.id)).size===s.herd.length&&s.herd.length+s.herd.filter(c=>c.pregnant).length<=16&&

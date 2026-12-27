@@ -152,3 +152,32 @@ test('a second freezer parcel traces back to the actual steer across recall, coo
  assert(action(s,{op:'deliver'}));act(s,'next');assert(s.badges.includes('从牧场到餐桌'));
  assert.deepEqual(readSave(JSON.stringify(s)).record[0].sales,order.sales);
 });
+
+test('the last cold bin can hold one full tray or loose beef, never an unstoreable remainder',()=>{
+ const s=createSave();
+ while(s.lots.length<13)tray(s,1);
+ act(s,'trim',cut(s,280));act(s,'mill',{i:1,value:6});
+ const before=structuredClone(s);
+ assert.match(action(s,{op:'weigh',grams:140,style:'house',i:1}),/一个冷藏格/);
+ assert.deepEqual(s,before);
+ act(s,'weigh',{grams:140,style:'house',i:2});act(s,'form',{value:44});act(s,'pack');
+ assert.equal(s.lots.length,14);assert.equal(s.prep,null);
+ act(before,'packLoose');assert.equal(before.lots.at(-1).grams,280);assert.equal(before.prep,null);
+});
+test('explain why a remnant is unusable without consuming anything',()=>{
+ const s=createSave(),b=s.cuts[0];
+ for(const [meat,fat,reason] of [[0,120,/只剩牛脂/],[40,36,/不足 90/],[71,250,/不足 90/],[82,250,/最多可配 100/]]){
+  b.parts=[meat,0,0,0,0,fat];const before=structuredClone(s);
+  assert.match(action(s,cut(s,140)),reason);assert.deepEqual(s,before);
+ }
+ act(s,'trim',cut(s,100));assert.equal(s.prep.take[5],18);
+});
+test('legacy animal contracts remain readable but broken point-of-sale histories cannot poison the ledger',()=>{
+ const s=createSave();act(s,'contract',{tag:102,id:'whole'});
+ const h=s.record[0];
+ for(const key of ['months','basis','sire','feed','trust','rate','total','plan'])delete h[key];
+ assert.equal(readSave(JSON.stringify(s)).record[0].tag,102);
+ for(const patch of [{breed:'unknown'},{id:null},{feed:'unknown'},{basis:'bad'},{sales:{patties:1,grams:140,pay:5,visits:0,ratings:85}}]){
+  assert(!validSave({...s,record:[{...h,...patch}]}));
+ }
+});

@@ -37,6 +37,9 @@ export function cutting(s,a){
  if(!batch||batch.fresh+(s.owns.cold?6:0)<=0)return {error:'请先取一包鲜肉'};
  if(!has(trims,a.task))return {error:'请选择修整方式'};
  if(!Number.isInteger(grams)||grams<90||grams>8400)return {error:'每盘加工 90 至 8400 g'};
+ const lean=sum(batch.parts.slice(0,5));
+ if(!lean)return {error:'这包只剩牛脂，请到冷库合并同批鲜肉或转售'};
+ if(lean+batch.parts[5]<90||lean<74)return {error:'可用部位不足 90 g，请到冷库合并同批鲜肉或转售'};
  const error=validateRecipe(a.recipe);if(error)return {error};
  const r={name:idName(a.recipe.name),grind:a.recipe.grind,mix:a.recipe.mix.slice()};
  let take=divide(r.mix,grams);
@@ -46,7 +49,7 @@ export function cutting(s,a){
   if(batch.parts[5]*100>18*total){
    const fat=Math.floor(grams*.18);
    take=[...divide(batch.parts.slice(0,5),grams-fat),fat];
-   if(sum(take)!==grams)return {error:'瘦肉部位已用完，请转售剩余牛脂'};
+   if(grams-fat>lean)return {error:'独立牛脂上限 18%，本包最多可配 '+Math.floor(lean/.82)+' g，请减少用量或合包'};
   }else take=divide(batch.parts,grams);
   r.mix=byStock(batch).mix;
  }
@@ -100,6 +103,7 @@ export function prepAction(s,a){
   const [lo,hi]=rangeOf(a.style);
   if(!Number.isInteger(a.grams)||a.grams<lo||a.grams>hi)return '这一款每份应在 '+lo+' 至 '+hi+' g';
   if(!Number.isInteger(a.i)||a.i<1||a.i>60||a.grams*a.i>l.grams)return '当前肉馅不足，减少分量或份数';
+  if(s.lots.length===13&&l.grams-a.grams*a.i>=90)return '只剩一个冷藏格，请整盘分装或全部散装';
   w.weight={style:a.style,g:a.grams,n:a.i};w.step='weighed';
   return {minutes:1+Math.ceil(a.i/6),text:'分称 '+a.grams+' g × '+a.i};
  }
@@ -116,6 +120,7 @@ export function prepAction(s,a){
  if(formed||a.op==='packLoose'&&w.step==='ground'){
   if(s.lots.length>=14)return '分装格已满，请先消耗库存';
   const grams=formed?w.weight.g*w.weight.n:l.grams;
+  if(s.lots.length===13&&l.grams-grams>=90)return '只剩一个冷藏格，请回秤整盘分装或全部散装';
   const lot={...l,grams,id:'G'+s.serial++,trim:w.trim};
   if(formed){
    const {penalty,grip}=w.form;
