@@ -347,7 +347,7 @@ class RangeApp{
     if(a.op==='cow'&&a.task==='rename')this.ranch.animal='detail';
     if(a.op==='contract'||a.op==='buy')this.ranch.animal='care';
     this.connection?.send(a);
-    if(!['lead','whistle','roundUp','splitHerd','turnout','stable'].includes(a.op))this.audio.fx(a.task||a.op);
+    if(!['lead','whistle','roundUp','splitHerd','turnout','stable'].includes(a.op))this.audio.fx(a.op==='cow'?a.task:a.op==='chore'?a.id:a.op);
     return;
   }
   if(!this.s||this.mode!=='play')return;
@@ -370,7 +370,7 @@ class RangeApp{
    return;
   }
   this.motionTime=performance.now()+710;
-  this.audio.fx(a.task||a.id&&a.op==='chore'&&a.id||a.op);
+  this.audio.fx(a.op==='cow'?a.task:a.op==='chore'?a.id:a.op);
   if(a.op==='startHaul'){
    this.previousView=this.world.view;this.world.resumeHaul(s.today.route);
    this.hintUntil=0;this.clearModal();this.toast('W 前进 · A / D 转向 · 空格制动 · E 取消');

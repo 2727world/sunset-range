@@ -13,7 +13,7 @@ export const sites={
  barn:{label:'牛舍',at:[-22,-7],spot:[-21.7,-4.3],yaw:.06,target:1.54,reach:4.7},
  herd:{label:'围场',at:[-17.51,.38],spot:[-14.4,2.52],yaw:.76,target:1.57,reach:5.9},
  water:{label:'风车井',at:[-14.8,-3.76],spot:[-14.5,-1.96],yaw:.18,target:1.1,reach:3.2},
- prep:{label:'绞肉台',at:[-3.11,-3.55],spot:[-3.12,-2.34],yaw:0,target:1.79,reach:2.25},
+ prep:{label:'制饼台',at:[-3.11,-3.55],spot:[-3.12,-2.34],yaw:0,target:1.79,reach:2.25},
  cold:{label:'冷库',at:[-5.45,-3.48],spot:[-5.33,-2.18],yaw:.04,target:1.77,reach:2.42},
  start:{label:'餐厅',at:[0,-.33],spot:[.26,3.09],yaw:.064,target:1.51,reach:3.76},
  cook:{label:'铁板',at:[0,-3.54],spot:[0,-2.44],yaw:0,target:1.49,reach:2.15},
