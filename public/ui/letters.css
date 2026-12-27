@@ -55,3 +55,5 @@
  .wish-paper{padding:10px 11px}.wish-paper p{font-size:.93rem}
  .stamp-result{align-items:flex-start}.saved-special{flex-wrap:wrap}.saved-special>div{min-width:150px}
 }
+#mail-error:not(:empty){display:block;color:#9e321f;font-weight:600;margin:0 0 6px}
+#mail-title[aria-invalid=true]{border-color:#9e321f}

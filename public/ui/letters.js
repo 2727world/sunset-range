@@ -1,5 +1,5 @@
 import {patrons,todaysLetters,draft,letterLots,quoteLetter} from '../core/letters.js';
-import {people,pantry,styles,breeds,labels} from '../core/catalog.js';
+import {people,pantry,styles,breeds,labels,idName} from '../core/catalog.js';
 import {button as b,esc,ico,field,opt,tip,title,money} from './kit.js';
 
 const print=['HandHeart','Truck','Beef','Timer','Flame','Camera','Settings2','NotebookPen'];
@@ -33,10 +33,15 @@ function album(s,u){
    '<small>'+breeds[v.breed].name+' · '+v.grind+' mm · '+styles[patrons[v.id].style].name+'<br>'+description(v)+'</small></div>'+
    b('rerun/'+v.id,'挂回黑板','RotateCw','tiny '+(u.mail.id===v.id&&u.mail.rerun?'selected':''))+'</div>').join('');
 }
+const titleError=name=>!name?'请给招牌取个名字。':idName(name,12)!==name?'招牌名限 12 字，不能包含尖括号或控制字符。':'';
 export function letters(s,u,net){
  const a=u.mail,p=patrons[a.id],guest=people[a.id];
  const lotList=letterLots(s,a.id);
- const q=quoteLetter(s,a),v=s.today.letter,rerun=a.rerun;
+ const error=titleError(a.title);
+ const q=quoteLetter(s,error?{...a,title:p.title}:a),v=s.today.letter,rerun=a.rerun;
+ // A team-mate may have used or unlisted the original tray while this
+ // draft was open. Never display a different batch as if it were selected.
+ const stale=lotList.length&&!lotList.some(l=>l.id===a.lot);
  const cost=q.error?tip(q.error,'AlertTriangle')+'<div class="bar">'+b('go/prep','去制饼','Beef','slim')+b('market/stock','补配料','ShoppingBasket','slim')+'</div>':
    '<div class="quote-slip"><div>牛肉 <b>'+q.grams+' g</b></div><div>领料 <b>'+dollars(q.cost)+'</b></div><div>标价 <b>'+money(q.price)+'</b></div></div>';
  return '<section class="letter-page">'+
@@ -51,8 +56,9 @@ export function letters(s,u,net){
   (s.today.group?tip('想邀请食客，请先在菜单取消团餐。两种预订都占用首桌。','Info'):'')+
   (v?'<div class="bar">'+b('cancelMail','取消预订「'+esc(v.title)+'」','X','slim full',!!net?.seat)+'</div>':'')+
   (rerun?title('重做「'+esc(a.title)+'」',people[a.id].name)+'<p class="caption">'+description(a)+'</p>':
-   field('招牌名','<input id="mail-title" maxlength="12" value="'+esc(a.title)+'" autocomplete="off">'))+
-  field('选择牛肉','<select id="mail-lot">'+(lotList.map(l=>opt(l.id,l.id+' · '+(l.own?'自养':'外采')+breeds[l.breed].name+' · '+l.grind+' mm · '+l.grams+' g',a.lot)).join('')||opt('','暂无符合要求的肉饼',''))+'</select>')+
+   field('招牌名','<input id="mail-title" maxlength="12" value="'+esc(a.title)+'" aria-describedby="mail-error" aria-invalid="'+!!error+'" autocomplete="off">')+
+   '<small id="mail-error" role="status">'+error+'</small>')+
+  field('选择牛肉','<select id="mail-lot">'+(stale?'<option value="" selected disabled>原批次不可用，请重新选择</option>':'')+(lotList.map(l=>opt(l.id,l.id+' · '+(l.own?'自养':'外采')+breeds[l.breed].name+' · '+l.grind+' mm · '+l.grams+' g',a.lot)).join('')||opt('','暂无符合要求的肉饼',''))+'</select>')+
   (rerun?'':'<div class="pairings">'+(p.bun?field('面包','<b>'+labels[p.bun]+'</b>'):choose(s,a,'bun','面包','bun'))+
    choose(s,a,'cheese','芝士','cheese',a.id==='ben'?'cheddar':'')+choose(s,a,'veg','配菜','veg')+choose(s,a,'sauce','酱料','sauce')+'</div>')+
   cost+'<p class="caption">开店后先做这桌。配齐小票，达到客人的口味和评分就能盖章'+(q.error?'':'，额外小费 '+money(q.bonus))+'。用自种配菜再加 $3。未盖章也按普通出餐结算。</p>'+
@@ -69,6 +75,11 @@ export function mailInput(s,u,id,v){
  if(!['title','lot','bun','cheese','veg','sauce'].includes(key))return;
  u.mail[key]=v;
  if(key==='title'){
+  u.mail.title=v.trim();
+  const error=titleError(u.mail.title);
+  const msg=document.getElementById('mail-error');
+  if(msg)msg.textContent=error;
+  document.getElementById('mail-title')?.setAttribute('aria-invalid',String(!!error));
   const btn=document.querySelector('[data-c="sendMail"]');
   if(btn&&!btn.textContent.includes('等待房主'))btn.disabled=!!quoteLetter(s,u.mail).error;
   return;
