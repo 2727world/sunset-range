@@ -16,6 +16,7 @@
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "test:browser": "node test/browser.js",
     "test:crew": "node test/crew.js",
+    "test:store": "node test/store.js",
     "db:inspect": "node server/inspect.js",
     "build:all": "npm run build && npm run build:local",
     "prestart": "npm run build:local",
