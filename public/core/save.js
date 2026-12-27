@@ -1,3 +1,4 @@
+import {validCombo} from './letters.js';
 import {restoreBook,validBook} from './stock.js';
 import {trims,rangeOf,mold} from './prep.js';
 import {validHandwork} from './handwork.js';
@@ -39,7 +40,7 @@ const cup=c=>isDrink(c?.type)&&has(sizes,c.size)&&integer(c.ice,0,3)&&num(c.liqu
 const fried=f=>hotSides.includes(f?.type)&&numbers(f,['seconds','crust'])&&
  (f.down===undefined||typeof f.down==='boolean'&&has(cuts,f.cut)&&integer(f.salt,0,3)&&integer(f.turns,0,1e6)&&
  numbers(f,['shakes','shakeAt','drained','serial'])&&['oil','moisture','core','even'].every(a=>num(f[a],0,1)));
-const review=r=>(r?.cost==null||numbers(r,['cost','margin']))&&(r?.sideNotes===undefined||strings(r.sideNotes,5))&&has(people,r?.person)&&strings(r.notes)&&numbers(r,['score','earned','stars','base','tip','day','seconds'])&&
+const review=r=>(r?.letter==null||str(r.letter,12)&&typeof r.stamp==='boolean'&&integer(r.bonus,0,60))&&(r?.cost==null||numbers(r,['cost','margin']))&&(r?.sideNotes===undefined||strings(r.sideNotes,5))&&has(people,r?.person)&&strings(r.notes)&&numbers(r,['score','earned','stars','base','tip','day','seconds'])&&
  num(r.stars,1,5)&&num(r.score,0,100)&&(!r.trace||str(r.trace.name)&&str(r.trace.source)&&has(breeds,r.trace.breed)&&
  has(styles,r.trace.style)&&numbers(r.trace,['count','grams','fat','age','grind']));
 function order(q){
@@ -96,7 +97,14 @@ function validHistory(r){
  return r.sales==null||numbers(r.sales,['patties','grams','pay','visits','ratings'])&&integer(r.sales.visits,1,1e9);
 }
 function business(s){
- const g=s.today?.group;
+ const g=s.today?.group,a=s.today?.letter;
+ if(a!=null&&(!validCombo(a)||!str(a.lot,24)||g))return false;
+ if(s.ticket?.letter!=null&&(!a||s.ticket.letter!==a.title||s.ticket.lot!==a.lot||s.ticket.person!==a.id||
+    !integer(s.ticket.bonus,0,18)))return false;
+ if(s.postcards!=null&&(!record(s.postcards)||Object.entries(s.postcards).some(([key,c])=>
+  !validCombo(c)||c.id!==key||!str(c.lot,24)||!integer(c.day,1,s.day)||!integer(c.best,0,100)||
+  !integer(c.visits,1,1e9)||!has(breeds,c.breed)||!integer(c.grind,3,10)||typeof c.own!=='boolean')))return false;
+ if(s.totals?.letters!=null&&!integer(s.totals.letters,0,1e9))return false;
  if(g!=null&&(!record(g)||![8,16,32,48].includes(g.n)||!str(g.lot,24)||!str(g.name,32)||!integer(g.g,81,220)||!num(g.fee,0)||!num(g.price,0)))return false;
  if(s.ticket?.group!=null&&(!g||s.ticket.group!==g.n||s.ticket.lot!==g.lot))return false;
  return workbench(s.prep)&&list(s.freezer,24)&&s.freezer.every(b=>origin(b)&&b.own&&integer(b.grams,1,350000)&&integer(b.frozen,1,coldDays))&&

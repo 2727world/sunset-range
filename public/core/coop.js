@@ -17,8 +17,8 @@ const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>roomAlphabet[n%roomAlphabet.length]).join('');
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
-const hostOnly=new Set(['open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set([...prepOps,...fieldOps,...trailWords,'convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+const hostOnly=new Set(['invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
+const ranchOps=new Set([...prepOps,...fieldOps,...trailWords,'invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
  'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
@@ -101,7 +101,7 @@ function guard(s,a){
   if(fieldOps.has(op))return JSON.stringify(s.farm.beds[a.i]);
   if(['slice','crank','loadHopper'].includes(op))return [s.prep?.lot.id,s.prep?.step,s.prep?.knife?.x.length,s.prep?.knife?.z.length,s.prep?.crank?.feeds].join('/');
   if(prepOps.has(op))return [s.serial,s.prep?.lot.id,s.prep?.step,s.prep?.lot.grams,s.prep?.weight?.g,s.prep?.weight?.n].join('/');
-  if(op==='convoy')return [s.today.group?.lot,s.today.group?.n,s.serial].join('/');
+  if(op==='convoy'||op==='invite')return [s.today.group?.lot,s.today.group?.n,s.serial,JSON.stringify(s.today.letter)].join('/');
   if(op==='combine')return [s.serial,...s.cuts.map(b=>b.id+Number(b.aging))].join(',');
   if(['thaw','sellFrozen'].includes(op))return [s.serial,s.freezer.find(v=>v.id===a.id)?.grams].join(',');
   if(op==='repay')return [s.money,s.debt].join(',');
@@ -173,6 +173,10 @@ export function command(m,i,raw){
  for(const k of ['value','i','to','x','z','serial','tag','grams','run','light','grill','id','task','style','lot','size','cut']){
   const v=raw[k];
   if(v===null||typeof v==='boolean'||Number.isFinite(v)||typeof v==='string'&&v.length<=56)a[k]=v;
+ }
+ if(op==='invite'){
+  for(const key of ['title','bun','cheese','veg','sauce'])if(typeof raw[key]==='string'&&raw[key].length<=24)a[key]=raw[key];
+  a.rerun=raw.rerun===true;
  }
  if(['trim','saveRecipe'].includes(op)){
   if(typeof raw.recipe?.name!=='string')return '请先填写配方';

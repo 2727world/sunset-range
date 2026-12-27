@@ -1,3 +1,4 @@
+import {invite,quoteLetter,letterTicket,gradeLetter,letterHistory} from './letters.js';
 import {moveMeat} from './stock.js';
 import {traceService} from './trace.js';
 import {fieldOps,farmStart,farmWork,nextHarvest,takeIngredient} from './farm.js';
@@ -60,24 +61,32 @@ export const volume=s=>sum(readyStock(s).map(l=>l.grams));
 // extra-thick patty may exhaust a batch earlier. Reserve a convoy first.
 export function servicePlan(s){
  const lots=readyStock(s),g=s.today.group;
+ const proposal=s.today.letter&&quoteLetter(s,s.today.letter);
+ const letter=proposal?.q?proposal:null;
  let patties=0,stuff=0,onion=0;
  for(const b of lots){
-  const n=Math.floor(b.grams/(b.form?.g??90));
+  const grams=b.grams-(b===letter?.lot?letter.grams:0);
+  const n=Math.floor(grams/(b.form?.g??90));
   if(b.form?.style==='stuff')stuff+=n;
   else if(b.form?.style==='okla')onion+=n;
   else patties+=n;
  }
- patties+=Math.min(stuff,s.stock.cheddar)+Math.min(onion,s.stock.onion);
+ const q=letter?.q;
+ const cheddar=q?(q.cheese==='cheddar'?q.patties:0)+Number(q.style==='stuff'):0;
+ const onions=q?Number(q.style==='okla')+Number(q.veg.includes('onion')):0;
+ patties+=Math.min(stuff,s.stock.cheddar-cheddar)+Math.min(onion,s.stock.onion-onions)+(q?.patties||0);
  const buns=sum(Object.entries(s.stock).map(([id,n])=>section(id)==='bun'?n:0));
- const capacity=Math.max(0,Math.min(buns,patties-(g?g.n-1:0)));
- const demand=Math.min(10,guests(s)+Number(!!g));
+ const capacity=Math.max(0,Math.min(buns,patties-(g?g.n-1:q?q.patties-1:0)));
+ const demand=Math.min(10,guests(s)+Number(!!g||!!q));
  const orders=Math.min(capacity,demand,s.today.limit||10);
  return {orders,demand,capacity,buns,patties};
 }
 // Use one reproducible example instead of revealing the evening's orders.
 // Rent and earlier test cooks count. Do not count tips or tomorrow's waste.
 export function shiftEstimate(s,plan=servicePlan(s)){
- const group=s.today.group,regular=plan.orders-Number(!!group);
+ const proposal=s.today.letter&&quoteLetter(s,s.today.letter);
+ const group=s.today.group||(proposal?.q?{price:proposal.price,cost:proposal.cost,lot:proposal.lot.id,g:proposal.grams,n:1}:null);
+ const regular=plan.orders-Number(!!group);
  if(!plan.orders)return null;
  const bills=charges(s,false,plan.orders);
  const costs=billTotal(bills)-bills.settlement+s.today.items;
@@ -189,7 +198,10 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
  }
  const id=a.id;
  switch(a.op){
-  case 'convoy':return reserveGroup(s,a);
+  case 'invite':return invite(s,a);
+  case 'convoy':
+   if(a.i&&s.today.letter)return '首桌已留给食客来信，请先取消邀请';
+   return reserveGroup(s,a);
   case 'startHaul':return startHaul(s);
   case 'cow':return cowAction(s,a);
   case 'chore':{
@@ -316,6 +328,10 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(!volume(s))return '今晚没有可用的牛肉，请先到制饼台备料';
     if(!readyStock(s).some(l=>l.form?.style==='stuff'?s.stock.cheddar:l.form?.style==='okla'?s.stock.onion:true))
       return '成型肉饼缺少切达或洋葱，请补货后开店';
+    if(s.today.letter){
+     const offer=quoteLetter(s,s.today.letter);
+     if(offer.error)return '食客来信 · '+offer.error+'，也可在菜单取消邀请';
+    }
     if(s.today.group){
      const g=s.today.group,q=quoteGroup(s,s.lots.find(l=>l.id===g.lot),g.n);
      if(q.error)return '团餐 · '+q.error+'，也可在菜单撤下团餐';
@@ -338,9 +354,9 @@ export function nextGuest(s) {
   s.review=null;s.served=null;
   if(s.state!=='open')return;
   if(s.today.scores.length>=s.today.orders||s.minute>=1380){finishService(s);return}
-  const extra=Number(!!s.today.group),n=s.today.scores.length;
+  const extra=Number(!!s.today.group||!!s.today.letter),n=s.today.scores.length;
  s.k.atOrder=s.k.spent;
- if(extra&&!n)s.ticket=groupTicket(s);
+ if(extra&&!n)s.ticket=s.today.group?groupTicket(s):letterTicket(s);
  else{
   s.ticket=newTicket({...s,lots:readyStock(s)},n-extra);
   if(s.ticket)s.ticket.id=n;
@@ -349,7 +365,7 @@ export function nextGuest(s) {
  }
 export function settle(s,r){
  const t=s.ticket;
- gradeGroup(s,r);
+ gradeGroup(s,r);gradeLetter(s,r);
  const cost=cents(s.k.spent-(s.k.atOrder??0)+(t.group?s.today.group.fee:0));
  r.cost=cost;r.margin=cents(r.earned-cost);
  // Keep the actual food on the service counter for this one review.
@@ -422,6 +438,7 @@ export function finishService(s){
 }
 function endDay(s,auto) {
  const logs=[];
+ const special=letterHistory(s);if(special)logs.push(special);
  if(auto){
    for(const c of s.herd){c.food=100;c.water=100;c.clean=94;c.calm=clamp(c.calm+4);c.fed=true}
    s.barn=100;s.hygiene=86;s.dishes=0;
