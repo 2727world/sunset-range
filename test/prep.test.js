@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSave,action,tick} from '../public/core/life.js';
+import {createSave,action,tick,shiftEstimate} from '../public/core/life.js';
 import {readSave,validSave} from '../public/core/save.js';
 import {supply} from '../public/core/herd.js';
 import {cents,valueOf} from '../public/core/accounts.js';
@@ -180,4 +180,34 @@ test('legacy animal contracts remain readable but broken point-of-sale histories
  for(const patch of [{breed:'unknown'},{id:null},{feed:'unknown'},{basis:'bad'},{sales:{patties:1,grams:140,pay:5,visits:0,ratings:85}}]){
   assert(!validSave({...s,record:[{...h,...patch}]}));
  }
+});
+
+test('opening quote matches the first ticket, charges the test cook and rounds fees up exactly once',()=>{
+ const s=createSave();
+ act(s,'limit',{value:1});
+ for(const price of [.85,1,1.15,1.35]){
+  const trial=structuredClone(s);trial.price=price;
+  const forecast=shiftEstimate(trial);
+  assert.equal(forecast.regular,1);
+  act(trial,'open');assert.equal(trial.ticket.price,forecast.price);
+  cook(trial);act(trial,'deliver');const r=trial.review;
+  assert.equal(forecast.per,r.cost);
+  act(trial,'next');const d=trial.summary;
+  assert.equal(forecast.net,cents(d.profit-r.tip));
+  const fixed=d.fees-d.bills.settlement;
+  const result=n=>n-Math.ceil(n*.08)-fixed-r.cost;
+  assert(result(forecast.minimum)>=0&&result(forecast.minimum-1)<0);
+ }
+ const a=shiftEstimate(s);s.today.items=7.19;
+ assert.equal(shiftEstimate(s).net,cents(a.net-7.19));
+});
+test('the group-only shift can lose money despite accepting the order, and normal diners change the projection',()=>{
+ const s=createSave(),l=tray(s);
+ act(s,'convoy',{id:l.id,i:8});
+ const full=shiftEstimate(s);assert.equal(full.regular,3);
+ act(s,'limit',{value:1});
+ const alone=shiftEstimate(s);
+ assert.equal(alone.regular,0);assert(alone.net<0&&full.net>alone.net);
+ act(s,'open');cook(s);act(s,'deliver');const tip=s.review.tip;
+ act(s,'next');assert.equal(cents(s.summary.profit-tip),alone.net);
 });

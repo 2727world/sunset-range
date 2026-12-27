@@ -20,6 +20,11 @@ function canRepeat(q,stock){
  use(q.cheese,q.patties);use(filling(q.style),q.patties);
  return Object.entries(needed).every(([id,n])=>stock[id]>=n);
 }
+// The planning board and the actual ticket must quote the same menu price.
+export function menuPrice(s,lot,q,surprise=false,matchingHouse=false){
+ const sandwich=surprise?17:10+q.patties*styles[q.style].g*.042+q.veg.length*.5+Math.max(lot.quality-70,0)*.18;
+ return Math.round((sandwich+q.sides.length*3.5)*(s.price??1))+(matchingHouse?4:0)+(s.rep>80?2:0);
+}
 export function newTicket(s,number,batch=false) {
  const n=s.seed+s.day*251+number*1877;
  const first=s.day===1;
@@ -67,9 +72,7 @@ export function newTicket(s,number,batch=false) {
  q.extras??=sideRequests(q.sides,n+240,first);
  const surprise=!first&&person==='ben'&&!repeat;
  const matchingHouse=repeat&&usual.house&&sameBlend(lot);
- const sandwich=surprise?17:10+q.patties*styles[q.style].g*.042+q.veg.length*.5+Math.max(lot.quality-70,0)*.18;
- const price=Math.round((sandwich+q.sides.length*3.5)*(s.price??1))+(matchingHouse?4:0);
- return {...q,id:number,person,lot:lot.id,lotName:lot.name,breed:lot.breed,own:lot.own,price:price+(s.rep>80?2:0),
+ return {...q,id:number,person,lot:lot.id,lotName:lot.name,breed:lot.breed,own:lot.own,price:menuPrice(s,lot,q,surprise,matchingHouse),
   time:s.k.time,repeat,matchingHouse:!!matchingHouse,surprise,patience:Math.round((first&&number===0?420:175+q.sides.length*32+q.patties*24)*(person==='ray'?.79:1)/(s.price??1))};
 }
 export function remember(t){

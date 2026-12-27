@@ -1,13 +1,13 @@
 import {traceService} from './trace.js';
 import {prepOps,prepAction,usable} from './prep.js';
 import {reserveGroup,quoteGroup,groupTicket,gradeGroup} from './catering.js';
-import {flow,sold,bulkValue,charges,cents,closeBooks} from './accounts.js';
+import {flow,sold,bulkValue,charges,billTotal,valueOf,cents,closeBooks} from './accounts.js';
 import {trailCommand,trailTick,trailWords} from './pasture.js';
 import {startHaul,endHaul} from './route.js';
 import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf,caseCost,refill} from './catalog.js';
 import {ranchStart,tend,purchase,processCow,releaseBox,consolidate,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
 import {makeKitchen,heatStep} from './fire.js';
-import {stockRoom,operate,newTicket,remember,houseOrder,judge,clearServed} from './kitchen.js';
+import {stockRoom,operate,newTicket,menuPrice,remember,houseOrder,judge,clearServed} from './kitchen.js';
 
 export const chores={
  hay:['采购 36 份日粮',32,20,'料仓最多存 180 份'],
@@ -70,6 +70,34 @@ export function servicePlan(s){
  const demand=Math.min(10,guests(s)+Number(!!g));
  const orders=Math.min(capacity,demand,s.today.limit||10);
  return {orders,demand,capacity,buns,patties};
+}
+// Use one reproducible example instead of revealing the evening's orders.
+// Rent and earlier test cooks count. Do not count tips or tomorrow's waste.
+export function shiftEstimate(s,plan=servicePlan(s)){
+ const group=s.today.group,regular=plan.orders-Number(!!group);
+ if(!plan.orders)return null;
+ const bills=charges(s,false,plan.orders);
+ const costs=billTotal(bills)-bills.settlement+s.today.items;
+ const reserved=group?.price||0;
+ const direct=group?.cost||0;
+ const estimate=(receipts,items)=>cents(receipts-Math.ceil(receipts*.08)-costs-items);
+ if(!regular)return {regular,net:estimate(reserved,direct)};
+ const spare=readyStock(s).filter(l=>l.id!==group?.lot||l.grams>group.g*group.n);
+ const lot=spare.find(l=>l.id===s.feature)||spare[0];
+ if(!lot)return null;
+ const style=lot.form?.style||(lot.grams>=140?'house':'smash');
+ const grams=lot.form?.g??styles[style].g;
+ const price=menuPrice(s,lot,{style,patties:1,veg:['pickle'],sides:[]});
+ const food=['sesame','pickle','mustard','american'];
+ if(style==='stuff')food.push('cheddar');
+ if(style==='okla')food.push('onion');
+ const per=cents(valueOf(lot,grams)+sum(food.map(costOf)));
+ const items=direct+per*regular;
+ const net=estimate(reserved+price*regular,items);
+ // An integer menu price, including the same rounded payment fee as closing.
+ const receipts=Math.ceil(Math.ceil(cents(costs+items))*100/92);
+ const minimum=Math.max(0,Math.ceil((receipts-reserved)/regular));
+ return {regular,net,minimum,price,per,grams,style,id:lot.id};
 }
 export function work(s,mins,effort=1) {
  if(!Number.isFinite(mins)||mins<0)return;

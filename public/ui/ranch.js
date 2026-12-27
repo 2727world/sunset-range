@@ -8,7 +8,7 @@ import {herdPlan,advice,dailyNote} from './pasture.js';
 import {breeds,cuts,styles,pantry,labels,people,rations,upgrades,weatherTable,clock,dateOf,one,clamp,sum,caseCost,refill} from '../core/catalog.js';
 import {ingredientList} from '../core/kitchen.js';
 import {phase,metrics,siblings,feedCost,capacity,marketPrice,foreignCost,quoteCow} from '../core/herd.js';
-import {chores,volume,servicePlan,seasonGoal,currentEvent} from '../core/life.js';
+import {chores,volume,servicePlan,shiftEstimate,seasonGoal,currentEvent} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,ico,dialog,title,row,tip,stat,metric,money,kv,field,opt,tabs,groupNames,starRow,set} from './kit.js';
 
 const entries=Object.entries,vals=Object.values;
@@ -107,6 +107,21 @@ function book(s,u,net){
  else body=finances(s,net);
  return tabs({overview:'收支',goals:'里程碑',voices:'评价',log:'日志'},u.book,'book')+'<div class="segment">'+body+'</div>'+bar(b('market/upgrade','添置设备','Hammer'),b('account','存档与账号','Save'));
 }
+function calculator(s,plan){
+ const p=shiftEstimate(s,plan);
+ if(!p)return '';
+ const group=!!s.today.group;
+ const line=p.regular?
+  (group?'团餐通过验收，另接 ':'接待 ')+p.regular+' 桌散客，每桌按 '+p.id+' 单层芝士堡估算。':
+  '只做预订，按领队验收通过估算。';
+ return '<div class="shift-budget">'+kv('<b>今晚保本测算</b>',(p.net<0?'差 ':'余 ')+cash(Math.abs(p.net)),p.net<0?'negative':'positive')+
+  '<p>'+line+'</p>'+
+  (p.regular?
+    kv(styles[p.style].name+' '+p.grams+' g · 食材 '+cash(p.per),'售价 '+money(p.price))+
+    kv('散客每桌保本价',money(p.minimum),p.price<p.minimum?'negative':'positive'):
+   (p.net<0&&plan.capacity>1&&plan.demand>1?'<b>留几桌给散客试试，团餐毛利还不够付账单。</b>':''))+
+  '<small>含排班、试煎、当晚账单与 8% 税费。不含小费、配餐、损耗及场外收支。</small></div>';
+}
 function dinner(s,net,u){
  const event=currentEvent(s),plan=servicePlan(s);
  const all=s.lots.filter(usable);
@@ -120,6 +135,7 @@ function dinner(s,net,u){
   (net?.seat?'<p class="caption">由房主调整接待上限。</p>':
    bar(...[[0,'正常营业'],[1,s.today.group?'只做预订':'只接一桌'],[3,'最多三桌'],[5,'最多五桌']].map(([n,label])=>
     b('limit/'+n,label,'','slim '+((s.today.limit||0)===n?'selected':'')))))+
+  calculator(s,plan)+
   (plan.capacity<plan.demand?tip('扣除预订用量后，面包和上架牛肉最多支持共 '+plan.capacity+' 桌。双层或大份会更早售罄。','AlertTriangle'):'')+
   (refill(s.stock).ids.length?row('配料将售罄',refill(s.stock).ids.length+' 种配料不足四份。',b('market/stock','去补货','ShoppingBasket','slim')):'')+
   (s.regulars.ben?.house?row('班尼的招牌单',breeds[s.regulars.ben.breed].name+' · '+esc(s.regulars.ben.blend),b('remake','重做肉馅','Beef','slim'),'Star'):'')+
