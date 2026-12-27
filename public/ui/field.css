@@ -234,3 +234,8 @@
  .feed-instruction{gap:1px;font-size:12px}
  .feeding .care-header{font-size:12px;padding:7px 11px}
 }
+
+@media(max-width:600px){
+ .field-screen:not(.on-route):has(#driving:not([hidden])) :is(.goal,.needs){display:none}
+ .field-screen:not(.on-route) .driver{top:calc(var(--top) + 58px);max-width:calc(100vw - 2 * var(--right));white-space:nowrap}
+}
