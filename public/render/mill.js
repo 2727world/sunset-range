@@ -78,12 +78,6 @@ function casing(root,label){
  }
  face(tube,0,0,.88,.37,.05,iron);face(tube,0,0,.907,.355,.024,steel);
  band(tube,0,0,.92,.352,.009,chrome);
- const holes=[];
- for(let j=1;j<=4;j++)for(let i=0;i<j*6;i++){
-  const a=i*tau/(j*6)+j*.183,x=.076*j*Math.cos(a),y=.076*j*Math.sin(a);
-  face(tube,x,y,.922,.025,.009,iron,12);
-  holes.push([x,y]);
- }
  face(tube,0,0,.93,.049,.046,chrome,6);
  disc(tube,0,.435,0,.267,.65,steel);
  for(const y of [.361,.614])rim(tube,0,y,0,.269,.027,chrome);
@@ -97,7 +91,50 @@ function casing(root,label){
  label(body,-.14,.482,.365,.233,.087,'SR','#ffe5b0','#832119');
  batchStatic(body,{all:true});
  blob(root,.297,.003,-.164,3.07,2.17,.57);
- return holes;
+}
+
+// Keep the perforations and the simulation on the same coordinates. The
+// plate remains fixed to the casing while only the flywheel turns.
+export function dieLayout(size){
+ const rings=size<=4?5:size<=7?4:3;
+ const holes=[];
+ for(let j=1;j<=rings;j++){
+  const radius=.086+(j-1)*(.211/(rings-1));
+  const count=j*6;
+  for(let h=0;h<count;h++){
+   const a=h*tau/count+j*.183;
+   holes.push([radius*Math.cos(a),radius*Math.sin(a)]);
+  }
+ }
+ return {holes,rings,radius:.008+.00264*size};
+}
+function outlet(root){
+ const layouts=new Map();
+ let current=0,active;
+ const temp=new T.Object3D();
+ return (dial,size,volume,running,dt)=>{
+  if(current!==size){
+   if(active)active.mount.visible=false;
+   const {holes,rings,radius}=dieLayout(size);
+   if(!layouts.has(rings)){
+    const mount=node(root,bucketX,1.132,.927);
+    const ports=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,16),iron,holes.length);
+    const ringsMesh=new T.InstancedMesh(new T.TorusGeometry(1,.076,5,15),chrome,holes.length);
+    mount.add(ports,ringsMesh);
+    layouts.set(rings,{mount,ports,ringsMesh,run:extrusion(mount,holes)});
+   }
+   active=layouts.get(rings);active.mount.visible=true;active.radius=radius;current=size;
+   for(const [i,[x,y]] of holes.entries()){
+    temp.position.set(x,y,-.004);temp.rotation.x=Math.PI/2;
+    temp.scale.set(radius,.011,radius);temp.updateMatrix();active.ports.setMatrixAt(i,temp.matrix);
+    temp.position.z=.001;temp.rotation.x=0;temp.scale.setScalar(radius);temp.updateMatrix();active.ringsMesh.setMatrixAt(i,temp.matrix);
+   }
+   for(const part of [active.ports,active.ringsMesh]){
+    part.instanceMatrix.needsUpdate=true;part.computeBoundingSphere();
+   }
+  }
+  active.run(dial,size,volume,running,dt,active.radius);
+ };
 }
 function cubes(parent,rawCut,n=18){
  const materials=[15,23,35,21].map((f,i)=>rawCut(f,4+i*1.43));
@@ -122,10 +159,10 @@ function bowl(root){
 }
 export class HandMill{
  constructor(root,{label,rawCut,platter}){
-  const holes=casing(root,label);
+  casing(root,label);
   this.fly=wheel(root);
   this.bowl=bowl(root);
-  this.strands=extrusion(node(root,bucketX,1.132,.926),holes);
+  this.strands=outlet(root);
   const tray=platter(root,-1.441,0,.782,1.022,1.577);
   tray.rotation.y=.098;
   this.pieces=cubes(tray,rawCut,24);

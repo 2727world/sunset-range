@@ -127,18 +127,18 @@ export function extrusion(parent,holes){
  const temp=new T.Object3D();group.add(particles);
  for(let i=0;i<holes.length*2;i++)particles.setColorAt(i,shades[(i+3)%shades.length]);
  let last=-1,fall=0;
- return (dial,size,full,filling,dt)=>{
+ return (dial,size,full,filling,dt,portRadius)=>{
   const advance=last>=0&&dial>last&&dial-last<1.4;
   const active=filling&&(advance||fall>0);
   if(advance)fall=.208;else fall=Math.max(0,fall-dt);
   group.visible=filling&&dial>.012;
   if(!group.visible){last=-1;return}
   const changing=last!==dial;last=dial;
-  const rad=.012+.00135*size;
+  const rad=.88*portRadius;
   if(changing){
    for(const [i,[x,y]] of holes.entries()){
     const phase=(roll(i*33)+dial*(.54+roll(i)*.66))%1;
-    const length=.016+phase*(.082+.067*roll(i*9+27));
+    const length=.011+phase*(.062+.047*roll(i*9+27)+size*.0036);
     const angle=roll(i*11+2)*tau;
     for(let j=0;j<=seg;j++){
      const q=j/seg,z=q*length;

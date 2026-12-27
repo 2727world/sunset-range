@@ -47,3 +47,18 @@ test('the packed rancher keeps separate layers for work clothes and guest reacti
  assert.equal(parts.Garage.parent,parts.ShopPatch);
  assert.equal(parts.Clinic.parent,parts.ShopPatch);
 });
+
+test('the 3 to 10 mm grinder dies fit the retaining ring without intersecting the axle or each other',async()=>{
+ const {dieLayout}=await import('../public/render/mill.js');
+ let prev=Infinity;
+ for(let size=3;size<=10;size++){
+  const {holes,radius}=dieLayout(size);
+  assert(holes.length<=prev);prev=holes.length;
+  const edge=radius*1.076;
+  for(let i=0;i<holes.length;i++){
+   const [x,y]=holes[i];const r=Math.hypot(x,y);
+   assert(r+edge<.342&&r-edge>.047);
+   for(const [a,b] of holes.slice(0,i))assert(Math.hypot(a-x,b-y)>2*edge);
+  }
+ }
+});
