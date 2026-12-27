@@ -135,7 +135,7 @@ export class SampleBoard{
   this.height=p.mm;
 
   for(const side of [1,-1]){
-   const body=burgerMeat(this.scene,p.serial,true);body.update({...p,cheese:null,onions:false});
+   const body=burgerMeat(this.scene,p.serial,true);body.update({...p,onions:false});
    const inside=centre(p,side);
    mesh(body.spin,cutFace(),inside);
    const shadow=blob(this.scene,0,.002,0,.67,.39,.88);

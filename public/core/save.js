@@ -51,7 +51,7 @@ const beef=p=>p?.type==='meat'&&has(styles,p.style)&&nums(p.skin,2)&&nums(p.brow
  numbers(p,['serial','g','fat','quality','juice','tender','flavor','seconds','flips','salt','pepper','melt','smoke'])&&
  has(breeds,p.breed)&&str(p.lot,24)&&str(p.name,24)&&(!p.cheese||has(pantry.cheese,p.cheese));
 function validDish(d){
- return list(d.stack,24)&&d.stack.every(it=>(it?.farmCent==null||has(crops,it.type)&&integer(it.farmCent,0,100))&&
+ return list(d.stack,24)&&d.stack.every(it=>(it?.melt==null||num(it.melt,0,1))&&(it?.farmCent==null||has(crops,it.type)&&integer(it.farmCent,0,100))&&
   (it?.type==='meat'?beef(it):it?.type==='top'?has(pantry.bun,it.bun):!!section(it?.type)))&&
   list(d.sides,5)&&d.sides.every(x=>has(pantry.side,x?.type)&&numbers(x,['served','crust'])&&
    (x.liquid==null||cup(x))&&(x.down==null||fried(x)));

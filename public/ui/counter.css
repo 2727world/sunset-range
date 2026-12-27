@@ -258,3 +258,7 @@
 
 .hand-tools{display:block;margin-top:7px;line-height:1.4;color:#d4bf99;font-size:.77rem;text-align:center}
 @media(max-height:450px){.hand-tools{display:none}}
+
+.want .cheese-ask small{display:block;font-size:.78rem;font-weight:500;line-height:1.4;color:#8e401c;margin-top:2px}
+.want .cheese-ask.checked small{color:#20654c}
+.counter .want .cheese-ask{grid-column:1/-1}

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {cheeseSheet,soften} from './cheese.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {section,roll,clamp,styles} from '../core/catalog.js';
 import {commonGLSL} from './valley.js';
@@ -135,28 +136,6 @@ function brio(parent,type,top=true,brown=0){
  }
  return top?(type==='rye'?.095:.177):.087;
 }
-const cheeseColors={american:0xeb8d13,cheddar:0xe4750b,jack:0xffe1a7,swiss:0xffe59f,gouda:0xf1bb57,mozz:0xfff5d6,blue:0xe2e0c1};
-function cheese(parent,type,melt=0){
- const material=mat(cheeseColors[type],.285);material.side=T.DoubleSide;
- const g=new T.PlaneGeometry(.466,.467,30,30).rotateX(-pi/2);
- const p=g.attributes.position;
- for(let i=0;i<p.count;i++){
-   const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z);
-   const slope=clamp((r-.218)*10,0,1);
-   const drip=Math.exp(-Math.pow((x-.044)*33,2))*Math.max(0,z-.194)*.48;
-   const y=.026-slope*slope*(.025+.078*melt)-drip*melt+.006*Math.sin(x*11)*Math.cos(z*7);
-   p.setXYZ(i,x*(1-melt*slope*.11),y,z*(1-melt*slope*.11));
- }
- g.computeVertexNormals();const obj=mesh(parent,g,material);obj.rotation.y=.34;
- const base=mesh(parent,g,material);base.rotation.y=.34;base.position.y=-.007;
- if(type==='swiss'||type==='jack'||type==='blue'){
-  for(let i=0;i<17;i++){
-   const a=i*2.634,r=roll(487*i+3)*.2;
-   oval(parent,Math.cos(a)*r,.025,Math.sin(a)*r,.012,.003,.009,type==='swiss'?0xe9bb5e:type==='jack'?0xaf5119:0x677b72,7);
-  }
- }
- return .029;
-}
 function leaf(parent,n=4){
  for(let i=0;i<n;i++){
    const angle=tau*i/n+.48;
@@ -226,16 +205,19 @@ function sauce(parent,type,light){
  cable(parent,points,light?.014:.022,mat(sauces[type],.223),96,8);
  return .02;
 }
-export function ingredient(item,melt=0){
+export function ingredient(item,melt=item.melt||0){
  const id=item.type;
+ if(section(id)==='cheese'){
+  const wrapper=node(),o=cheeseSheet(wrapper,id);
+  soften(o,melt,.258,.102);wrapper.userData.height=.016;return wrapper;
+ }
  const key=[id,item.bun,Math.min(27,Math.round((item.brown||0)*12)),item.amount,Math.round(melt*6)].join('-');
  if(prefabs.has(key))return prefabs.get(key).clone();
  const root=node();let h;
  if(section(id)==='bun'||id==='top'){
    const name=id==='top'?item.bun:id;
    h=name==='wrap'?leaf(root,6):brio(root,name,id==='top',item.brown||0);
- }else if(section(id)==='cheese')h=cheese(root,id,melt);
- else if(section(id)==='sauce')h=sauce(root,id,item.amount==='light');
+ }else if(section(id)==='sauce')h=sauce(root,id,item.amount==='light');
  else if(id==='tomato'||id==='pickle')h=tomato(root,id==='pickle');
  else if(id==='lettuce')h=leaf(root);
  else if(id==='egg'){
@@ -349,7 +331,7 @@ export function burgerMeat(parent,serial,split=false) {
     const ball=styles[p.style].press&&!p.pressed,expanded=p.pressed?1.07:1;
     const r=(ball?.166:clamp(.26*(p.g/140*14/p.mm)**.22,.21,.284))*expanded*(1-.126*(1-p.water));
     const h=(ball?.24:(.017+p.mm*.0065))*(1-(1-p.water)*.21)*(1-pressing*.255);
-    spin.scale.set(r,h,r);spin.position.y=h*.5+Math.sin(toss*pi)*.233;
+    spin.scale.set(r,h,r);spin.position.y=h*.5+Math.sin(toss*pi)*Math.max(.15,r-h*.5+.013);
     spin.rotation.x=p.face*pi-(1-toss)*pi;
     const turn=p.face===1;
     dots.forEach((o,j)=>{
@@ -359,17 +341,26 @@ export function burgerMeat(parent,serial,split=false) {
     u.uCrust.value.fromArray(p.brown);u.uSurface.value.fromArray(p.skin);
     u.uGrate.value.fromArray(p.marks??(p.grill?p.brown:[0,0]));u.uFat.value=p.fat;u.uDry.value=1-p.water;
     u.uRender.value=p.oil;u.uGrind.value=p.grind;
-    const key=p.cheese+'-'+Math.round(p.melt*6);
-    if(key!==cheeseKey) {
-      if(cheddar)detach(cheddar);
-      cheeseKey=key;cheddar=null;
-      if(p.cheese){cheddar=ingredient({type:p.cheese},p.melt);toppings.add(cheddar)}
+    const half=split?(turn?1:-1):0;
+    const key=p.cheese+'-'+half;
+    if(key!==cheeseKey){
+      if(cheddar)cheddar.removeFromParent();
+      cheeseKey=key;cheddar=p.cheese?cheeseSheet(toppings,p.cheese,half):null;
+    }
+    if(cheddar){
+      soften(cheddar,p.melt,r,Math.min(h,.135));
+      cheddar.rotation.y=split?0:.25+(serial%5)*.084;
+      cheddar.position.y=p.onions?.024:0;
     }
     if(p.onions&&!onion){
      onion=ingredient({type:'onion'});onion.scale.set(.85,.71,.9);toppings.add(onion);
     }
     if(onion)onion.visible=p.onions;
-    toppings.position.y=h-.006;toppings.visible=!split&&toss>=.85;
+    // Keep the slice above the highest point swept by the turning meat.
+    const arc=Math.sin(toss*pi);
+    toppings.position.y=spin.position.y+h*.5+arc*(r+.027);
+    toppings.rotation.z=arc*.096;
+    toppings.position.x=-arc*.035;
     root.userData.height=h+(p.cheese?.017:0)+(p.onions?.019:0);
   },
   free(){detach(root);m.dispose()}

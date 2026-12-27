@@ -3,6 +3,7 @@ import {unit,packCount} from '../core/prep.js';
 import {teamStrip,teamButton} from './session.js';
 import {breeds,styles,people,traits,pantry,labels,section,clock,sum} from '../core/catalog.js';
 import {displayProbe} from '../core/fire.js';
+import {cheeseStatus} from '../core/kitchen.js';
 import {ico,button as b,iconBtn as ib,esc,set,dialog,title,row,tip,kv,metric,starRow,money,opt,tabs,groupNames,groupIcons,duration} from './kit.js';
 import {preference,isDrink,hotSides} from '../core/sides.js';
 import {sideBoard,sideFrame,bayActions,chooseBay,shortcutBay} from './sidebench.js';
@@ -38,7 +39,13 @@ function receipt(s,u){
   tip('点击台面切换烤位，双击或按 Q 拉近。火候凭观察，也可手动测温。','Thermometer')+'</div>';
  const guest=people[t.person];
  const ask=(id,extra='',n=1)=>{
-   const got=section(id)==='side'?k.sides.filter(x=>x.type===id).length:k.stack.filter(x=>x.type===id||x.cheese===id).length+k.pans.filter(p=>p?.cheese===id).length;
+   if(section(id)==='cheese'){
+    const {plated,pans}=cheeseStatus(k,id);
+    const heat=pans?' · 煎台 '+pans:'';
+    const state=plated>=n?'Check':pans+plated>=n?'Flame':'Plus';
+    return b('quick/'+id,dot(id)+'<span>'+labels[id]+'<small>装盘 '+plated+' / '+n+heat+'</small></span>'+ico(state,16),'','request cheese-ask '+(plated>=n?'checked':''));
+   }
+   const got=section(id)==='side'?k.sides.filter(x=>x.type===id).length:k.stack.filter(x=>x.type===id).length;
    return b('quick/'+id,dot(id)+'<span>'+labels[id]+extra+'</span>'+(n>1?'<b>× '+n+'</b>':'')+ico(got>=n?'Check':'Plus',15),'','request '+(got>=n?'checked':''));
  };
  const q=t.surprise?'自选搭配':styles[t.style].name+' × '+t.patties;
@@ -59,7 +66,7 @@ function receipt(s,u){
 function assembled(s){
  const k=s.k;
  const layers=k.stack.slice().reverse();
- const line=x=>x.type==='meat'?esc(x.name)+(x.cheese?' + '+labels[x.cheese]:''):x.type==='top'?'面包盖':labels[x.type]+(x.amount==='light'?' · 少量':'');
+ const line=x=>x.type==='meat'?esc(x.name)+' '+x.g+' g'+(x.cheese?' + '+labels[x.cheese]:''):x.type==='top'?'面包盖':labels[x.type]+(x.amount==='light'?' · 少量':'');
  return `<div class="plated"><div class="bar-title">装配盘 <b>${k.stack.length} 层</b></div>
  ${layers.length?'<div class="layer-list">'+layers.map(x=>'<span>'+line(x)+'</span>').join('<i> / </i>')+'</div>':'<p>把面包底放到盘中，再加入肉饼和配料。</p>'}
  ${k.sides.length?'<p class="sides">'+ico('CupSoda',15)+'　'+k.sides.map(line).join(' · ')+'</p>':''}
@@ -68,7 +75,7 @@ function assembled(s){
 }
 function stations(s,u){
  return '<div class="stations">'+s.k.pans.map((p,i)=>b('slot/'+i,
-  '<em>'+(i+1)+'</em><span>'+['左铁板','右铁板','炭烤网'][i]+'<small>'+(p?esc(p.name):'空位')+'</small></span>','',i===u.i?'active':'')).join('')+'</div>';
+  '<em>'+(i+1)+'</em><span>'+['左铁板','右铁板','炭烤网'][i]+'<small>'+(p?p.cheese?labels[p.cheese]:esc(p.name):'空位')+'</small></span>','',i===u.i?'active':'')).join('')+'</div>';
 }
 function heat(s,u){
  const k=s.k,grill=u.i===2,value=grill?k.coal:k.heat;
@@ -213,8 +220,20 @@ export function kitchenCommand(app,op,id){
     if(hotSides.includes(id))return chooseBay(app,'fry',id);
     return doIt('side',{id});
   }
-  if(cat==='cheese'&&(quick?!!p:u.cheese==='hot'))return doIt('season',{id});
-  return doIt('add',{id,light:quick?t.amount==='light':u.light});
+  if(cat==='cheese'&&quick&&t&&!t.surprise){
+   const counts=cheeseStatus(k,id);
+   if(counts.plated>=t.patties)return app.toast('盘中已有足够的'+labels[id]+'。加量可在配菜栏选择。');
+   const onGrill=k.pans.findIndex(x=>x?.cheese===id);
+   if(onGrill>=0&&counts.pans+counts.plated>=t.patties){
+    u.i=onGrill;if(u.inspect>=0)u.inspect=onGrill;
+    moveTab('tools');app.toast('芝士在 '+(onGrill+1)+' 号烤位，随肉饼装盘');
+   }else{
+    const slot=p&&!p.cheese?i:k.pans.findIndex(x=>x&&!x.cheese&&!x.lid&&x.lot===t.lot);
+    if(slot>=0)return doIt('season',{i:slot,id});
+    return doIt('add',{id});
+   }
+  }else if(cat==='cheese'&&(quick?!!p:u.cheese==='hot'))return doIt('season',{id});
+  else return doIt('add',{id,light:quick?t.amount==='light':u.light});
  }else if(op==='removeSide'){
   return doIt('removeSide',{i:k.sides.length-1});
  }else if(op==='probeStack')return doIt('probe',{i:-1});
@@ -250,7 +269,7 @@ export function benchClick(app,slot,double){
 }
 
 export function cutScreen(p,n,total,tasting){
- const facts=breeds[p.breed].name+'　·　'+styles[p.style].name+'　·　'+p.g+' g';
+ const facts=breeds[p.breed].name+'　·　'+styles[p.style].name+'　·　'+p.g+' g'+(p.cheese?'　·　'+labels[p.cheese]:'');
  return `<div class="cut-board">
   <div class="cut-title"><small>SUNSET RANGE　/　${tasting?'TASTING':'AFTER SERVICE'}</small>
   <h2>${esc(p.name)} <span>· 肉饼切面</span></h2><p>${facts}</p></div>

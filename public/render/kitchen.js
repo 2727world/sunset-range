@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {soften} from './cheese.js';
 import {clamp,roll} from '../core/catalog.js';
 import {commonGLSL} from './valley.js';
 import {plateSide} from './portions.js';
@@ -129,9 +130,9 @@ export class Kitchen {
   const zoom=this.inspect>=0,plated=this.inspect===4;
   const fit=zoom?Math.max(1,1/aspect):Math.max(1,1.245/aspect);
   const h=Math.min(this.foodHeight,1.4);
-  const elev=zoom?(plated?.195:.78):.938;
-  const dist=(zoom?plated?1.82+Math.max(0,h-.58)*.92:1.785:4.615)*fit;
-  const targetY=plated?h*.493+.055:zoom?.086:0;
+  const elev=zoom?(plated?.195:.592):.938;
+  const dist=(zoom?plated?1.82+Math.max(0,h-.58)*.92:1.607:4.615)*fit;
+  const targetY=plated?h*.493+.055:zoom?.123+(this.flipFocus||0):0;
   const rot=zoom?this.angle:0;
   this._camera.set(x+dist*Math.cos(elev)*Math.sin(rot),targetY+Math.sin(elev)*dist,z+dist*Math.cos(elev)*Math.cos(rot));
   this._at.set(x,targetY,z);
@@ -163,7 +164,7 @@ export class Kitchen {
   this.line.coals.update(now,k);
   [k.heat,k.coal].forEach((n,i)=>{this.line.dials[i].rotation.y=2-.8*n});
   this.slotMarks.forEach((o,i)=>{o.visible=i===selected&&this.inspect===-1});
-  const used=new Set(),live=new Set();
+  const used=new Set(),live=new Set();this.flipFocus=0;
   const layer=(name,item,x,y,z,size=1)=>{
    const key=name+item.type+(item.serial||'')+(item.bun||'')+(item.amount||'')+clamp(Math.round((item.brown??item.crust??0)*11),0,26);
    let o=this.layers.get(key);
@@ -172,6 +173,7 @@ export class Kitchen {
     this.layers.set(key,o);scene.add(o);o.userData.at=now;
    }
    o.position.set(x,y+(name.startsWith('stack')?.192*Math.max(0,1-(now-o.userData.at)*4)**2:0),z);
+   if(o.children[0]?.name.startsWith('Cheese_'))soften(o.children[0],item.melt,.258,.102);
    o.scale.setScalar(size);used.add(key);return o;
   };
   this.probe.visible=false;this.tools.visible=false;
@@ -186,6 +188,7 @@ export class Kitchen {
    if(o.flips!==p.flips){o.flips=p.flips;o.flipAt=now}
    if(o.press!==p.pressed){o.press=p.pressed;o.pressAt=now}
    const toss=clamp((now-o.flipAt)*2.73,0,1),smash=clamp((now-o.pressAt)*2.5,0,1);
+   if(i===this.inspect&&toss<1)this.flipFocus=(p.cheese?.197:.108)*Math.sin(Math.min(1,toss*1.32)*pi);
    o.update(p,toss,Math.sin(smash*pi));
    if(toss<1||smash<1) {
     const motion=Math.sin((toss<1?toss:smash)*pi);
