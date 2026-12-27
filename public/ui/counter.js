@@ -2,6 +2,8 @@ import {patrons} from '../core/letters.js';
 import {brief,signatureLine} from './letters.js';
 import {cash} from './ledger.js';
 import {unit,packCount} from '../core/prep.js';
+import {portions} from '../core/stock.js';
+import {mass} from './stock.js';
 import {teamStrip,teamButton} from './session.js';
 import {breeds,styles,people,traits,pantry,labels,section,clock,sum} from '../core/catalog.js';
 import {displayProbe} from '../core/fire.js';
@@ -34,12 +36,20 @@ export function firstStation(s,u){
  const next=k.pans.findIndex(Boolean);
  if(next>=0)u.i=next;
 }
+// Stock is already debited on drop, including the packing crew's share.
+// For an occupied pad always show the source of that patty, even if the
+// player has selected a different lot on the neighbouring burner.
+function balance(l,style){
+ if(!l)return '';
+ const n=portions(l,style);
+ return '<span class="pad-stock" data-batch="'+esc(l.id)+'">本批余 '+mass(l.grams)+' · '+(n?'还能煎 '+n+' 块':l.grams?'不足一块':'已用完')+'</span>';
+}
 function receipt(s,u){
  const t=s.ticket,k=s.k;
  if(!t)return '<div class="stub"><div class="check-head"><b>TASTE TEST</b>'+ico('ChefHat',34)+'</div><h2>打样试煎</h2>'+
   '<p>自由选择配方、工艺和炉具。把肉饼放在面包底上，就能品尝并记入日志。</p><p>使用冷库的实际库存，试煎不收款。</p>'+
   tip('点击台面切换烤位，双击或按 Q 拉近。火候凭观察，也可手动测温。','Thermometer')+'</div>';
- const guest=people[t.person];
+ const guest=people[t.person],source=s.lots.find(x=>x.id===t.lot);
  const ask=(id,extra='',n=1)=>{
    if(section(id)==='cheese'){
     const {plated,pans}=cheeseStatus(k,id);
@@ -56,7 +66,7 @@ function receipt(s,u){
   <div class="guest"><div><h2>${guest.name}${t.repeat?'<small>熟客</small>':''}</h2><small>${guest.job} · ${traits[guest.trait]}</small></div><strong>${money(t.price)}</strong></div>
   <p class="quote">“${t.letter?patrons[t.person].line:t.group?'车队团餐 '+t.group+' 份，先做一份给我试吃。75 分验收。':t.matchingHouse?'招牌单，还是上次的味道。加价 $4 已算进小票。':t.repeat?'上次的搭配很好，今天还是老样子。':guest.line}”</p>
   ${t.letter?brief(t):''}
-  ${!t.surprise?'<button class="meat-order" data-c="selectOrder" title="选择这款肉馅和工艺"><div>'+ico('Beef',18)+' <b>'+q+'</b></div><span>'+esc(t.lotName)+' · '+t.lot+'</span><small>'+breeds[t.breed].name+' / 每块 '+(s.lots.find(x=>x.id===t.lot)?.form?.g??styles[t.style].g)+' g</small></button>':tip('汉堡由你设计，试试搭配夹层和酱料。配餐按小票准备。','ChefHat')}
+  ${!t.surprise?'<button class="meat-order" data-c="selectOrder" title="选择这款肉馅和工艺"><div>'+ico('Beef',18)+' <b>'+q+'</b></div><span>'+esc(t.lotName)+' · '+t.lot+'</span><small>'+breeds[t.breed].name+' / 每块 '+(source?.form?.g??styles[t.style].g)+' g</small>'+balance(source,t.style)+'</button>':tip('汉堡由你设计，试试搭配夹层和酱料。配餐按小票准备。','ChefHat')}
   <div class="want">
   ${t.surprise?'':ask(t.bun,({light:' · 微烤',dark:' · 烤脆'}[t.toast]||''))+
     (t.cheese?ask(t.cheese,'',t.patties):'<small>不加芝士</small>')+
@@ -94,15 +104,15 @@ function tools(s,u){
  const style=styles[u.style],weight=lot?unit(lot,u.style):style.g;
  return '<div class="grill">'+stations(s,u)+heat(s,u)+(p?
   '<div class="bar-title"><span>'+esc(p.name)+' · '+styles[p.style].name+'</span>'+ib('discard','Trash2','丢弃这块肉饼','tiny clear')+'</div>'+
-  '<div class="meat-details">'+esc(p.lot)+' · '+p.g+'g · 盐 '+p.salt+' · 胡椒 '+p.pepper+(p.cheese?' · '+labels[p.cheese]:'')+'</div>'+
+  '<div class="meat-details">'+esc(p.lot)+' · '+p.g+'g · 盐 '+p.salt+' · 胡椒 '+p.pepper+(p.cheese?' · '+labels[p.cheese]:'')+balance(s.lots.find(l=>l.id===p.lot),p.style)+'</div>'+
   bar(b('flip','翻面','FlipVertical2','hot'),b('lift','装盘','HandPlatter','prime'))+
   bar(b('press',p.pressed?'已压':'压肉','ArrowDownToLine','',p.pressed||p.lid),b('lid',p.lid?'揭盖':'加盖','CookingPot'),b('probe','测温','Thermometer'))+
   bar(b('season/salt','海盐'),b('season/black','黑胡椒'),b('season/onion','洋葱丝','',p.onions?'selected':'',p.onions))+
   (u.inspect<0?'<small class="hand-tools">长按压肉 · 上划翻面 · 拖至空烤位或装配盘</small>':''):
   '<div class="choose-meat"><label><span>牛肉</span><select id="lot">'+lots+'</select></label>'+
   '<label><span>做法</span><select id="style">'+recipes+'</select></label>'+
-  '<small>'+style.info+'</small></div>'+
-  b('drop','下肉 · '+weight+' g','Flame','hot full',!lot||lot.grams<weight))+'</div>';
+  '<small>'+style.info+'</small>'+balance(lot,u.style)+'</div>'+
+  b('drop','下肉 · '+weight+' g','Flame','hot full',!lot||!portions(lot,u.style)))+'</div>';
 }
 function toppings(s,u){
  const k=s.k,cat=u.category;

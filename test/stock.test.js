@@ -4,6 +4,7 @@ import {createSave,action,serve} from '../public/core/life.js';
 import {inventory,stockRows,openSource,validBook} from '../public/core/stock.js';
 import {readSave} from '../public/core/save.js';
 import {supply} from '../public/core/herd.js';
+import {millByHand} from './hand-recipe.js';
 import {cook} from './recipe.js';
 import {styles} from '../public/core/catalog.js';
 import {byStock,grossWeight,trims} from '../public/core/prep.js';
@@ -102,4 +103,38 @@ test('target portions include trim loss and survive a resumed cut and a milling 
  ok(copy,'mill',{value:6,i:1});ok(copy,'crank',{id,i:4});
  assert.equal(readSave(JSON.stringify(copy)).prep.plan,'smash');
  copy.prep.plan='nonsense';assert.throws(()=>readSave(JSON.stringify(copy)));
+});
+
+test('an eight-burger convoy and one sample balance at every step, including rejection',()=>{
+ for(const outcome of ['accepted','rejected','refused']){
+  const s=createSave(),b=s.cuts[0];
+  ok(s,'trim',{id:b.id,recipe:byStock(b),task:'whole',value:true,grams:1120});
+  for(const cmd of millByHand(s,{op:'mill',value:6,i:1}))ok(s,cmd.op,cmd);
+  ok(s,'weigh',{style:'house',grams:140,i:8});ok(s,'form',{value:44});ok(s,'pack');
+  const tray=s.lots.at(-1);
+  const row=()=>check(s).rows.find(r=>r.id===b.id);
+  ok(s,'convoy',{id:tray.id,i:8});ok(s,'limit',{value:1});ok(s,'open');
+  assert.equal(row().cooking,980);assert.equal(tray.grams,140);
+  if(outcome==='refused'){
+   ok(s,'refuse');assert.equal(row().other,980);
+  }else{
+   if(outcome==='accepted')cook(s);
+   else{
+    ok(s,'add',{id:'sesame'});ok(s,'drop',{i:0,style:'house',lot:tray.id});ok(s,'lift',{i:0});ok(s,'close');
+   }
+   assert.equal(row().cooking,1120);ok(s,'deliver');
+   assert.equal(s.review.accepted,outcome==='accepted');
+   assert.equal(row().paid,outcome==='accepted'?1120:0);
+   assert.equal(row().other,outcome==='accepted'?0:1120);
+  }
+  assert.equal(row().cooking,0);ok(s,'next');
+  assert.equal(s.summary.used,row().draw);assert.equal(s.summary.waste,row().other);
+ }
+});
+test('discarding a taste test debits the selected source precisely once',()=>{
+ const s=createSave(),l=s.lots[0];
+ ok(s,'practice');ok(s,'drop',{i:0,style:'house',lot:l.id});
+ assert.equal(check(s).rows[0].cooking,140);ok(s,'discard',{i:0});ok(s,'end');
+ const v=check(s);assert.equal(v.ready,12);assert.equal(v.rows[0].other,140);
+ ok(s,'sleep');assert.equal(s.summary.used,140);assert.equal(s.summary.waste,140);check(s);
 });

@@ -1,3 +1,4 @@
+import {inventory} from '../core/stock.js';
 import {meatDesk,mass} from './stock.js';
 import {stockFor} from '../core/trace.js';
 import {sum,breeds,cuts,styles,rations} from '../core/catalog.js';
@@ -176,7 +177,7 @@ export function finances(s,net){
 export function closing(s){
  const r=s.summary;
  if(!r.bills)return kv('原料估值',money(r.items))+kv('基础费用',money(r.fees));
- const f=r.flows||{};
+ const f=r.flows||{},v=inventory(s);
  return kv('厨房领用 · 含试煎、丢弃',cash(-r.items))+
   (f.crew?kv('团餐人工、配料与包装',money(f.crew)):'')+
   kv('餐厅毛利',cash(r.margin),r.margin<0?'negative':'positive')+
@@ -191,6 +192,8 @@ export function closing(s){
   Object.entries(f).filter(([,v])=>v).map(([id,n])=>kv(cashKeys[id],money(n))).join('')+
   kv('尚欠本金 / 可借',money(s.debt)+' / '+money(availableCredit(s)))+
   '<p class="caption">盈余按耗用成本估算，库存原料在进货时付款，下锅不再扣钱。购牛、进货、设备和借还本金会改变现金。</p>'+
-  title('牛肉盘点','领用 '+(r.used||0)+' g')+
-  kv('修整碎料 / 厨房丢弃',(r.trim||0)+' / '+r.waste+' g')+kv('冷库过期和失水',(r.coldWaste||0)+' g');
+  title('牛肉盘点','今日领用 '+mass(r.used||0))+
+  kv('修整碎料 / 试煎与报废',mass(r.trim||0)+' / '+mass(r.waste))+kv('冷库过期和失水',mass(r.coldWaste||0))+
+  kv('晨间结存 · 含代冻',mass(v.left))+kv('可直接煎 · 经典手拍',v.ready+' 块'+(v.fixed?' · 其他做法 '+v.fixed+' 块':''))+
+  (v.inbound?kv('明早尚在途',mass(v.inbound)):'');
 }

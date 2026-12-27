@@ -1,6 +1,7 @@
 import test from 'node:test';
 import {createSave,action,readyStock,tick,guests} from '../public/core/life.js';
 import {sum} from '../public/core/catalog.js';
+import {stockRows} from '../public/core/stock.js';
 import {validSave} from '../public/core/save.js';
 import {supply,readyIn,siblings} from '../public/core/herd.js';
 import {timeline} from '../public/core/forecast.js';
@@ -79,6 +80,11 @@ function year(policy,seed=42,days=112){
    q('next');
   }
   assert.equal(s.state,'report');assert.ok(validSave(s),'invalid after day '+i);
+  for(const b of stockRows(s)){
+   assert.equal(b.unclassified,0,'untraced beef from '+b.id+' on day '+i);
+   assert.equal(b.grams,b.left+b.inbound+b.draw+b.bulk+b.expired+b.trim+b.dry,'total '+b.id+' on day '+i);
+   assert.equal(b.cooking,0);
+  }
   const d=s.summary;
   assert.equal(d.income+sum(Object.values(d.flows)),d.balance);
   assert.equal(d.cash-d.start,d.balance);
