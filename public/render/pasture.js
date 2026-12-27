@@ -261,7 +261,7 @@ export class Pasture{
   }
   for(let i=0;i<4;i++){
    const human=makeHuman(assets.rancher,i,true);
-   this.scene.add(human.root);human.rig.Apron.visible=false;
+   this.scene.add(human.root);
    human.halo=band(this.scene,.59,herb[i],.092);human.call=band(this.scene,.83,herb[i],.058);
    this.riders.push(human);
   }

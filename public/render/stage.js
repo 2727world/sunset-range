@@ -94,11 +94,10 @@ export class Stage{
     w.lights.hidden[2].intensity*=.34;
     const g=w.guests[0];
     if(g){
-     const t=this.pass.time;
      g.root.position.z=.021;
-     const beat=Math.sin(Math.min(t,1.46)*Math.PI*2.7)*Math.exp(-.96*t);
-     g.rig.Face.rotation.x=.13+(this.prefs.motion&&s.review.accepted?.21*beat:0);
-     g.rig.Face.rotation.y=this.prefs.motion&&!s.review.accepted?.48*beat:.02;
+     // Preserve the gaze and the delayed nod/shake from the visitor rig.
+     g.rig.Face.rotation.x+=.077;
+     g.rig.Face.rotation.y+=.021;
      g.rig.ElbowL.rotation.x=-.64;g.rig.ElbowR.rotation.x=-.53;
     }
   }else if(greeting){

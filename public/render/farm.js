@@ -10,7 +10,7 @@ function seat(h,t,x,z,yaw){
  h.update(t,0,0,true);h.root.visible=true;
  h.root.position.set(x,.912,z);h.root.rotation.y=yaw;
  h.root.translateZ(-.413);
- h.rig.Apron.visible=false;h.rig.Face.rotation.x=.108;
+ h.dress();h.rig.Face.rotation.x=.108;
  for(const side of ['L','R']){
   h.rig['Arm'+side].rotation.x=-.912;
   h.rig['Elbow'+side].rotation.x=-.664;
@@ -28,7 +28,6 @@ export class Farmland{
   const w=this.world,cam=w.camera,t=w.clock;
   const driving=u?.kind==='tractor',plot=u?.kind==='garden';
   for(const h of this.drivers){
-   h.rig.Apron.visible=true;
    if(h!==w.player&&!w.partners.has(w.people.indexOf(h)))h.root.visible=false;
   }
   this.drivers.clear();

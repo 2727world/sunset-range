@@ -36,3 +36,14 @@ test('packed cattle keep brushing masks and growth across both viewing distances
  assert.equal(cow.rig.HornL.visible,false);assert.equal(cow.rig.Udder.visible,false);
  cow.disposeHide();
 });
+
+test('the packed rancher keeps separate layers for work clothes and guest reactions',async()=>{
+ const {rig:parts}=await rig('rancher');
+ for(const name of ['Vest','FieldKit','Apron','BreastPockets','ShopPatch','Rangefinder']){
+  assert.equal(parts[name].parent,parts.Rancher,name);
+ }
+ for(const name of ['BlinkL','BlinkR','BrowL','BrowR','GazeL','GazeR','Hat'])assert.equal(parts[name].parent,parts.Face,name);
+ assert.equal(parts.Plume.parent,parts.Hat);
+ assert.equal(parts.Garage.parent,parts.ShopPatch);
+ assert.equal(parts.Clinic.parent,parts.ShopPatch);
+});
