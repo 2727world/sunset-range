@@ -3,6 +3,7 @@ import {chromium} from 'playwright';
 import {startServer} from '../server/index.js';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
+import {makeBatch} from './bench-gestures.js';
 
 const software=!!process.env.CI||process.env.GL==='software';
 const server=await startServer({port:0,file:':memory:',host:'127.0.0.1',mysql:''});
@@ -74,8 +75,10 @@ try{
  const b=mobile.page;
  await mobile.click('start');await b.locator('.field-screen').waitFor();
  await mobile.click('go/prep');await mobile.click('portion/1120');
- for(const [i,op] of ['trim','mill','weigh','form','pack'].entries()){
-  await b.locator('.prep-surface[data-step="'+i+'"]').waitFor();
+ await mobile.click('trim');
+ await makeBatch(b,true,mobile.slot);
+ for(const [i,op] of ['weigh','form','pack'].entries()){
+  await b.locator('.prep-surface[data-step="'+(i+2)+'"]').waitFor();
   if(op==='weigh')await mobile.click('qty/8');
   await mobile.click(op);
  }

@@ -83,15 +83,15 @@ export class Sound{
     play(1680,4700,.217,.26,'noise');play(169,74,.114,.15,'triangle',.115);play(5320,2560,.384,.146,'noise',.123);break;
    case 'drop':case 'side':
     play(152,64,.236,.19,'sine');play(5320,1920,.69,.35,'noise');break;
-   case 'trim':
-    // The blade swishes before it lands on the board.
-    for(let i=0;i<3;i++){
-     play(4100,837,.127,.13,'noise',i*.154);
-     play(219-i*12,78,.106,.144,'triangle',.061+i*.154);
-     play(1288,227,.107,.13,'noise',.057+i*.154);
-    }
-    break;
-   case 'mill':case 'grind':
+   case 'trim':case 'mill':case 'loadHopper':
+    play(136,67,.16,.14);play(845,214,.217,.154,'noise',.036);break;
+   case 'slice':
+    play(4100,837,.127,.155,'noise');play(193+Math.random()*23,78,.106,.159,'triangle',.061);
+    play(1288,227,.107,.154,'noise',.057);break;
+   case 'crank':
+    play(361,117,.157,.123,'noise');play(99,56,.132,.042,'triangle');
+    play(1743,708,.054,.051,'triangle',.062);play(672,129,.122,.104,'noise',.063);break;
+   case 'grind':
     play(460,149,.99,.29,'noise');play(71,116,.255,.043,'sawtooth');
     play(108,62,.747,.032,'sawtooth',.083);
     for(let j=0;j<7;j++)play(372,188,.119,.21,'noise',.043+j*.081);

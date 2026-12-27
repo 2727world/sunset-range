@@ -22,7 +22,7 @@ function start(s,seats){
  const riders=Array(4).fill(null);
  seats.forEach((id,j)=>{
   const x=(j-(seats.length-1)/2)*1.36;
-  riders[id]={x,z:6,tx:x,tz:6,angle:Math.PI,speed:0,rest:false,call:-9,pace:0};
+  riders[id]={x,z:6,tx:x,tz:6,angle:Math.PI,heading:null,speed:0,rest:false,call:-9,pace:0};
  });
  s.outing={time:0,riders,herd:cows.map((c,i)=>{
    const a=i*2.39996,rad=1.24+1.91*Math.sqrt(i/cows.length);
@@ -72,7 +72,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    if(![a.x,a.z].every(Number.isFinite)||Math.abs(a.x)>13.5||a.z< -10.9||a.z>10.9)return '请在围栏内指定位置';
    if(a.value!=null&&(!Number.isFinite(a.value)||Math.abs(a.value)>Math.PI))return '请重新调整朝向';
    rider.tx=a.x;rider.tz=a.z;rider.pace=Number(a.run===true);rider.rest=false;
-   if(a.value==null)delete rider.heading;
+   if(a.value==null)rider.heading=null;
    else {rider.heading=a.value;rider.angle=a.value+Math.PI}
    return '';
   }

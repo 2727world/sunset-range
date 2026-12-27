@@ -7,7 +7,7 @@ const motionKeys=['minute','hunger','fatigue'];
 const panKeys=['seconds','contact','brown','skin','marks','core','peak','oil','melt','smoke','water'];
 const cowKeys=['food','water','calm','fed','feed'];
 const oxKeys=['x','z','speed','angle','graze','sip','walk','waiting','missed','munch','drinking','ate','drank','field','plot'];
-const riderKeys=['x','z','tx','tz','speed','angle','pace','rest'];
+const riderKeys=['x','z','tx','tz','speed','angle','pace','rest','heading'];
 const access=(o,keys)=>o?keys.map(k=>o[k]??null):null;
 function merge(o,keys,values){
  if(!o||!values||!Array.isArray(values)||values.length!==keys.length)throw Error('incomplete snapshot');

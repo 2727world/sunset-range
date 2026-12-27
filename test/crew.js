@@ -48,7 +48,16 @@ async function shift(pages){
   // Every seat sees one shared workbench. Rotate the job between stations.
   await all(i=>click(i,'closePanel'));await all(i=>click(i,'go/prep'));
   await allWait('.prep-surface[data-step="0"]');await click(1,'portion/1120');await click(1,'trim');
+  for(let j=0;j<4;j++){
+   await allWait('[data-c="knife"]');await click(j,'knife');
+   if(j<3)await allWait('.batch-meter i.filled:nth-child('+(j+1)+')');
+  }
   await allWait('.prep-surface[data-step="1"]');await click(2,'mill');
+  for(let j=0;j<8;j++){
+   if(j===4){await allWait('[data-c="loadHopper"]');await click(1,'loadHopper')}
+   await allWait('[data-c="crank"]');await click((2+j)%4,'crank');
+   if(j<7)await allWait('.batch-meter i.filled:nth-child('+(j+1)+')');
+  }
   await allWait('.prep-surface[data-step="2"]');await click(3,'qty/8');await click(3,'weigh');
   await allWait('.prep-surface[data-step="3"]');await click(0,'form');
   await allWait('.prep-surface[data-step="4"]');await snap(0,'SharedTray');await click(1,'pack');

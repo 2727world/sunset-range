@@ -408,7 +408,11 @@ class RangeApp{
     }
     if(a.op==='thaw')this.ranch.cold='chill';
     if(a.op==='cow'&&a.task==='rename')this.ranch.animal='detail';
-    this.draw();this.redraw(!['thaw','trim','mill','weigh','form','reshape','pack','packLoose'].includes(a.op));this.store(true);
+    const manual=['crank','slice','loadHopper'].includes(a.op);
+    if(!manual)this.draw();
+    this.redraw(!['thaw','trim','mill','weigh','form','reshape','pack','packLoose'].includes(a.op)&&
+     !(manual&&['cut','ground'].includes(s.prep?.step)));
+    this.store(!manual||['cut','ground'].includes(s.prep?.step));
   }
  }
  async click(cmd){

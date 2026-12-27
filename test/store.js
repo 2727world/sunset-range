@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
 import {startServer} from '../server/index.js';
+import {makeBatch} from './bench-gestures.js';
 
 const dir='test-results/store';
 await mkdir(dir,{recursive:true});
@@ -54,9 +55,9 @@ async function fromFarm({p,slot,step,command,active,body,t,mobile,ss}){
  const batch=(await slot()).cuts.at(-1);
  assert.equal(batch.parent,box.id);assert.equal(batch.grams,1120);
  await command('rackPick/'+batch.id);assert.equal(await p.inputValue('#grindBatch'),batch.id);
- await ss('Cut');await command('trim');await ss('Ground');
+ await ss('Cut');await command('trim');await ss('Knife');
  const prepared=(await slot()).prep.lot;assert.match(prepared.source,/雪线/);
- await step('mill');await t(1350);await ss('Weigh');await command('qty/8');
+ await makeBatch(p,mobile,slot,ss);await t(1350);await ss('Weigh');await command('qty/8');
  await t(600);await p.reload({waitUntil:'networkidle'});assert.equal((await slot()).prep.step,'ground');
  await step('start','go/prep','qty/8','weigh','form');await ss('Loaded');
  await step('pack','convoy/8');await p.locator('#overlay .sheet-body').evaluate(el=>{el.scrollTop=0});await ss('Reserved');
