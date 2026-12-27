@@ -1,3 +1,4 @@
+import {moveMeat} from './stock.js';
 import {styles,cuts,clamp,sum,has,idName,one} from './catalog.js';
 import {newLot,validateRecipe} from './herd.js';
 import {kgCost} from './accounts.js';
@@ -88,7 +89,7 @@ export function prepAction(s,a){
   batch.parts=batch.parts.map((x,i)=>x-take[i]);
   if(!sum(batch.parts))s.cuts.splice(s.cuts.indexOf(batch),1);
   s.prep={step:'slicing',lot,take,scrap,trim:a.task,knife:{x:[],z:[]}};
-  s.today.trim=(s.today.trim||0)+scrap;
+  s.today.trim=(s.today.trim||0)+scrap;moveMeat(s,lot,'trim',scrap);
   s.hygiene=clamp(s.hygiene-2);
   return {minutes:1,text:'上砧板 '+a.grams+' g，修去 '+scrap+' g · '+batch.id};
  }
@@ -157,7 +158,7 @@ export function prepAction(s,a){
   // A tiny heel cannot make another burger. Its value remains in the tray.
   if(l.grams<90){
    lot.rate=lot.rate*(lot.grams+l.grams)/lot.grams;
-   s.today.trim=(s.today.trim||0)+l.grams;
+   s.today.trim=(s.today.trim||0)+l.grams;moveMeat(s,l,'trim',l.grams);
    s.prep=null;
   }else{w.step='ground';delete w.weight;delete w.form}
   if(s.menu.length)s.menu.push(lot.id);

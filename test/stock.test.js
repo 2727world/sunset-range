@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSave,action,serve} from '../public/core/life.js';
+import {inventory,stockRows,openSource,validBook} from '../public/core/stock.js';
+import {readSave} from '../public/core/save.js';
+import {supply} from '../public/core/herd.js';
+import {cook} from './recipe.js';
+import {byStock} from '../public/core/prep.js';
+
+const ok=(s,op,args={})=>assert.equal(action(s,{op,...args}),'',op);
+function check(s){
+ const v=inventory(s);
+ assert.equal(v.left,supply(s).total);
+ for(const b of v.rows){
+  assert.equal(b.unclassified,0,b.id);
+  assert.equal(b.grams,b.left+b.inbound+b.draw+b.trim+b.expired+b.bulk+b.dry,b.id);
+  assert.equal(b.draw,b.paid+b.other+b.cooking);
+ }
+ assert.deepEqual(inventory(readSave(JSON.stringify(s))),v);
+ return v;
+}
+const next=s=>{ok(s,'sleep');ok(s,'morning');return check(s)};
+test('starter and market batches: source balances, fixed weights and no pooling scraps',()=>{
+ const s=createSave(),v=check(s);
+ assert.equal(v.left,15600);assert.equal(v.ready,13);assert.equal(v.loose,2000);
+ assert.equal(v.chilled,13600);assert.equal(v.rows[0].left,10800);
+ assert.equal(inventory(s,'smash').ready,21);
+ ok(s,'source',{id:'wagyu'});
+ const order=s.shipments.at(-1);
+ assert.equal(check(s).inbound,2400);assert.equal(inventory(s).ships,17);
+ const arrived=next(s);
+ assert.equal(arrived.inbound,0);assert.equal(arrived.rows[0].chilled,2400);
+ assert.equal(arrived.rows[0].possible,17);
+ ok(s,'sellCut',{id:order.id});
+ assert.equal(check(s).rows[0].bulk,2400);
+});
+test('a tagged cow remains one balance through delivery, thaw, merge, trim and drying',()=>{
+ const s=createSave();
+ ok(s,'contract',{id:'whole',tag:102});const id=s.record[0].id;
+ const row=()=>check(s).rows.find(x=>x.id===id);
+ assert.equal(row().grams,191800);assert.equal(row().left,0);assert.equal(row().ships,1370);
+ next(s);next(s);
+ assert.equal(row().chilled,4200);assert.equal(row().frozen,187600);assert.equal(row().possible,1370);
+ ok(s,'thaw',{id,grams:1120});ok(s,'combine',{id});
+ assert.equal(row().left,191800);assert.equal(row().chilled,5320);
+ const b=row().cuts[0];ok(s,'trim',{id:b.id,task:'lean',value:true,recipe:byStock(b),grams:1120});
+ assert.equal(row().trim,67);assert.equal(row().pending,1053);assert.equal(row().left,191733);
+ ok(s,'aging',{id:b.id});next(s);assert(row().dry>0);assert.equal(row().expires,1053);
+ next(s);assert.equal(row().pending,0);assert.equal(row().expired,1053);
+ ok(s,'sellFrozen',{id});assert.equal(row().bulk,186480);
+});
+test('accepted market recipes are credited to the exact source',()=>{
+ const s=createSave();ok(s,'source',{id:'highland'});next(s);
+ const x=s.cuts.at(-1);
+ ok(s,'grind',{id:x.id,recipe:s.recipes[0],grams:800});
+ ok(s,'feature',{id:s.lots.at(-1).id});ok(s,'open');
+ const row=()=>check(s).rows.find(b=>b.id===x.id);
+ const t=s.ticket;
+ assert.equal(t.lot,s.lots.at(-1).id);
+ cook(s);const hot=row().cooking;assert(hot>0);
+ assert.equal(serve(s),'');assert.equal(row().paid,hot);assert.equal(row().count,t.patties);
+ assert.equal(row().other,0);
+});
+test('resuming 0.4 balances preserves prior sales without inventing the cause of depletion',()=>{
+ const s=createSave();ok(s,'contract',{tag:102,id:'butcher'});next(s);next(s);
+ const b=s.cuts.at(-1);
+ b.parts[0]-=500;s.record[0].sales={patties:1,grams:140,pay:21,visits:1,ratings:80};
+ delete s.meatBook;
+ const upgraded=readSave(JSON.stringify(s)),v=stockRows(upgraded).find(x=>x.id===b.id);
+ assert.equal(v.grams,38300);assert.equal(v.total,191800);
+ assert.equal(v.left,37800);assert.equal(v.paid,140);assert.equal(v.unclassified,360);
+ assert.deepEqual(inventory(readSave(JSON.stringify(upgraded))),inventory(upgraded));
+});
+test('mixed trays, double orders and substituted weights are counted per label',()=>{
+ const s=createSave();
+ s.lots[0].form={style:'house',g:150};s.lots[1].form={style:'thick',g:200};s.menu=['G12'];
+ const v=inventory(s);
+ assert.equal(v.ready,8);assert.equal(v.listed,0);assert.equal(v.fixed,4);
+ assert.equal(inventory(s,'thick').listed,4);
+});
+test('the journal bounds exhausted receipts, retains live orders and rejects invalid entries',()=>{
+ const s=createSave();
+ for(let n=1;n<150;n++)openSource(s,{id:'T'+n,breed:'angus',own:false,grams:2400,source:'外采'});
+ assert(s.meatBook.length<=64);assert(s.meatBook.some(b=>b.id==='F07'));assert(validBook(s.meatBook));
+ s.meatBook[0].bulk=2500;assert(!validBook(s.meatBook));assert.throws(()=>readSave(JSON.stringify(s)));
+});

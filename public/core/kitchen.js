@@ -1,3 +1,4 @@
+import {moveMeat} from './stock.js';
 import {usable,unit,fitsStyle} from './prep.js';
 import {cents,valueOf} from './accounts.js';
 import {has,names,people,styles,pantry,labels,section,costOf,clamp,pick,roll,sum,one} from './catalog.js';
@@ -151,7 +152,7 @@ export function operate(s,a) {
     const g=unit(l,a.style);
     if(l.grams<g)return '这一批绞肉不够一份';
     if(a.style==='stuff'&&!used(s,'cheddar'))return '夹心缺少切达';
-    l.grams-=g;k.spent=cents(k.spent+valueOf(l,g));k.used=(k.used||0)+g;
+    moveMeat(s,l,'draw',g);l.grams-=g;k.spent=cents(k.spent+valueOf(l,g));k.used=(k.used||0)+g;
     addPatty(k,i,meat(l,a.style,++k.sequence));break;
   }
   case 'transfer':return slide(k,i,a.to);

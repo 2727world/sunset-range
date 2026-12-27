@@ -1,3 +1,4 @@
+import {moveMeat} from './stock.js';
 import {traceService} from './trace.js';
 import {fieldOps,farmStart,farmWork,nextHarvest,takeIngredient} from './farm.js';
 import {serveBite} from './offering.js';
@@ -284,7 +285,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     const b=storage.find(c=>c.id===id);
     if(!b)return '批次不存在';
     const grams=b.parts?sum(b.parts):b.grams,earned=bulkValue(b,grams);
-    sold(s,b,grams,earned);storage.splice(storage.indexOf(b),1);log(s,'转售批次 '+b.id+'，收到 $'+earned);break;
+    moveMeat(s,b,'bulk',grams);sold(s,b,grams,earned);storage.splice(storage.indexOf(b),1);log(s,'转售批次 '+b.id+'，收到 $'+earned);break;
   }
   case 'feature':
     if(!s.lots.some(x=>x.id===id&&usable(x)))return '该批库存不足';

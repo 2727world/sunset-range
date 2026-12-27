@@ -1,9 +1,10 @@
+import {originOf,moveMeat} from './stock.js';
 import {sum} from './catalog.js';
 import {cents} from './accounts.js';
 
 // Keep the order number, not the animal's nickname, as the primary key.
 // A second thaw gets a new D label, but still belongs to the same F order.
-export const originOf=b=>b?.originId||b?.parent||b?.batch||b?.id;
+export {originOf};
 export function stockFor(s,record){
  const same=b=>originOf(b)===record.id;
  const cuts=s.cuts.filter(same),frozen=s.freezer.find(same);
@@ -18,6 +19,7 @@ export function traceService(s,t,r,meat){
  const byAnimal=new Map();
  for(const p of meat){
   const lot=s.lots.find(b=>b.id===p.lot);
+  if(lot&&r.accepted){moveMeat(s,lot,'paid',p.g*portions);moveMeat(s,lot,'count',portions)}
   if(!lot?.own)continue;
   const record=s.record.find(x=>x.id===originOf(lot));
   if(!record)continue;

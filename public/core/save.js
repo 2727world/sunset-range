@@ -1,3 +1,4 @@
+import {restoreBook,validBook} from './stock.js';
 import {trims,rangeOf,mold} from './prep.js';
 import {validHandwork} from './handwork.js';
 import {farmStart,farmValid,crops} from './farm.js';
@@ -110,7 +111,7 @@ export function validSave(s){
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
-   list(s.record,25)&&s.record.every(validHistory)&&strings(s.badges,16)&&strings(s.menu,15)&&
+   validBook(s.meatBook)&&list(s.record,25)&&s.record.every(validHistory)&&strings(s.badges,16)&&strings(s.menu,15)&&
    record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.house||r.last&&str(r.blend,24)&&has(breeds,r.breed)&&r.recipe)&&(!r.recipe||!validateRecipe(r.recipe))&&(!r.last||order(r.last)))&&
    record(s.owns)&&numericDay(s.today)&&(s.totals?.outings==null||num(s.totals.outings,0))&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
    [s.totals,s.today].every(a=>['bales','picked','handFed','hayUsed'].every(k=>a[k]===undefined||integer(a[k],0,1e9)))&&
@@ -140,6 +141,7 @@ export function resumeSave(s){
   for(const id of ['orange','tea'])if(!Object.hasOwn(s.stock,id))s.stock[id]=6;
   // A personal save can resume only one leader. Return any companions'
   // animals to the player without discarding their progress on the trail.
+  if(s.meatBook===undefined&&validSave(s))restoreBook(s);
   if(s.outing&&validSave(s)){
    for(let i=1;i<s.outing.riders.length;i++)if(s.outing.riders[i])releaseHerd(s,i,0);
   }

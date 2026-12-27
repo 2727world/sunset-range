@@ -1,3 +1,4 @@
+import {moveMeat} from './stock.js';
 import {cents,flow,kgCost} from './accounts.js';
 import {packCount,usable} from './prep.js';
 import {styles,costOf,sum} from './catalog.js';
@@ -38,7 +39,7 @@ export function reserveGroup(s,a){
 export function groupTicket(s){
  const g=s.today.group,lot=s.lots.find(b=>b.id===g.lot),k=s.k;
  const grams=g.g*(g.n-1);
- lot.grams-=grams;k.used=(k.used||0)+grams;
+ moveMeat(s,lot,'draw',grams);lot.grams-=grams;k.used=(k.used||0)+grams;
  k.spent=Math.round((k.spent+grams*kgCost(lot)/1000)*100)/100;
  flow(s,'crew',-g.fee);
  return {id:0,person:'ray',group:g.n,lot:lot.id,lotName:lot.name,breed:lot.breed,own:lot.own,price:g.price,
