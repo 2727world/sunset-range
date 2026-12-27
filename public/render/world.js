@@ -1,10 +1,11 @@
+import {growth} from './herd-detail.js';
 import {Grooming,coat} from './care.js';
 import * as T from 'three';
 import {buildHaul} from './haul.js';
 import {haulStep} from '../core/route.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {sky,earth,landscape,precipitation} from './valley.js';
-import {makeCow,makeHuman,loadWorld,blob,glow,tex} from './assets.js';
+import {makeCow,makeHuman,loadWorld,blob,glow,tex,canvasMap} from './assets.js';
 import {clamp,roll,people} from '../core/catalog.js';
 
 const PI=Math.PI;
@@ -13,7 +14,7 @@ export const sites={
  barn:{label:'牛舍',at:[-22,-7],spot:[-21.7,-4.3],yaw:.06,target:1.54,reach:4.7},
  herd:{label:'围场',at:[-17.51,.38],spot:[-14.4,2.52],yaw:.76,target:1.57,reach:5.9},
  water:{label:'风车井',at:[-14.8,-3.76],spot:[-14.5,-1.96],yaw:.18,target:1.1,reach:3.2},
- prep:{label:'绞肉台',at:[-3.11,-3.55],spot:[-3.12,-2.34],yaw:0,target:1.79,reach:2.25},
+ prep:{label:'制饼台',at:[-3.11,-3.55],spot:[-3.12,-2.34],yaw:0,target:1.79,reach:2.25},
  cold:{label:'冷库',at:[-5.45,-3.48],spot:[-5.33,-2.18],yaw:.04,target:1.77,reach:2.42},
  start:{label:'餐厅',at:[0,-.33],spot:[.26,3.09],yaw:.064,target:1.51,reach:3.76},
  cook:{label:'铁板',at:[0,-3.54],spot:[0,-2.44],yaw:0,target:1.49,reach:2.15},
@@ -25,7 +26,7 @@ export const sites={
 };
 const walls=[
  [-7.17,7.17,-4.94,-4.55],[-7.11,-6.79,-4.88,4.75],[6.77,7.18,-4.88,-3.15],[6.77,7.18,-1.51,4.75],
- [-7.06,-1.12,4.61,4.98],[1.12,7.06,4.61,4.98],[-4.98,4.98,-1.69,-.42],
+ [-3.72,-1.5,3.82,4.58],[-7.06,-1.12,4.61,4.98],[1.12,7.06,4.61,4.98],[-4.98,4.98,-1.69,-.42],
  [-6.79,5.62,-4.61,-3.41],[-4.3,-1.875,-.43,.37],[1.875,4.3,-.43,.37],
  [-6.83,-4.506,-.175,4.37],[4.506,6.83,-.175,4.37],[-28.32,-24,-7.51,-6.85],[-20,-15.77,-7.51,-6.85],[-28.19,-27.8,-15.89,-7.38],[-16.19,-15.87,-15.89,-7.38],
  [-28.23,-15.7,-16,-15.64],[-27.89,-24.35,-14.6,-7.42],[-19.63,-15.87,-14.6,-7.42],[-24.58,-19.41,-14.9,-13.49],
@@ -109,6 +110,29 @@ export function grazingSpot(field,j,crowded){
    [[-20.32,-2.63],[-18.01,-2.63],[-15.49,-2.26],[-11.71,-2.63]];
  return far[j-12];
 }
+// Both sides of the register share one emissive display. Keep a single
+// canvas and upload only when the bill changes, even at high refresh rates.
+function till(diner){
+ const fixed=diner.getObjectByName('Counter_display');if(fixed)fixed.visible=false;
+ const map=canvasMap(512,196,()=>{});
+ const mat=new T.MeshBasicMaterial({map,toneMapped:false});
+ for(const front of [true,false]){
+  const display=new T.Mesh(new T.PlaneGeometry(.363,.137),mat);
+  display.position.set(-.78,1.484,front?-.947:-1.154);
+  display.rotation.set(front?-.19:0,front?0:PI,0);
+  diner.add(display);
+ }
+ const ctx=map.image.getContext('2d');let previous=-1;
+ return s=>{
+  const amount=s.review?.earned??s.ticket?.price??s.today.income;
+  if(previous===amount)return;
+  previous=amount;
+  ctx.fillStyle='#0c2021';ctx.fillRect(0,0,512,196);
+  ctx.fillStyle='#bbffe1';ctx.shadowColor='#42e7a5';ctx.shadowBlur=22;
+  ctx.font='bold 108px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('$'+Number(amount).toFixed(2),256,104,465);map.needsUpdate=true;
+ };
+}
 export class Range {
  constructor(renderer,env,assets){
    this.renderer=renderer;this.assets=assets;
@@ -120,6 +144,8 @@ export class Range {
    this.grass=landscape(this.scene,this.atm.U);
    this.weather=precipitation(this.scene);
    this.scene.add(assets.diner,assets.ranch);
+   this.doors=['DoorL','DoorR','Chime'].map(k=>assets.diner.getObjectByName(k));
+   this.doorAngle=0;this.register=till(assets.diner);
    this.rotor=assets.ranch.getObjectByName('Rotor');
    addContacts(this.scene);
    this.glowing=new Set();
@@ -181,7 +207,7 @@ export class Range {
    for(const c of s.herd)sizes[c.field]++;
    for(const [id,h] of this.cows){
      const c=s.herd.find(c=>c.id===id);
-     if(!c||c.breed!==h.breed||Math.abs(c.kg-h.kg)>14||c.sex!==h.sex||Math.floor(c.age/4)!==h.age){
+     if(!c||c.breed!==h.breed){
        h.ox.removeFromParent();h.dispose();this.cows.delete(id);
      }
    }
@@ -192,7 +218,7 @@ export class Range {
      let cow=this.cows.get(c.id);
      if(!cow){
        cow=makeCow(this.assets.cattle,c);coat(cow);
-       Object.assign(cow,{breed:c.breed,kg:c.kg,sex:c.sex,age:Math.floor(c.age/4)});
+       cow.breed=c.breed;
        this.cows.set(c.id,cow);this.scene.add(cow.ox);
      }
      if(cow.key!==key){
@@ -200,15 +226,23 @@ export class Range {
        cow.crowded=crowded;cow.home=grazingSpot(c.field,j,crowded);
        cow.ox.position.set(cow.home[0],.008,cow.home[1]);cow.ox.rotation.y=c.field?.24:.72;
      }
-     cow.c=c;cow.ox.visible=true;
+     cow.c=cow.animal=c;cow.ox.visible=true;
+     growth(cow,c);
      if(cow.coatU)cow.coatU.dust.value=clamp((100-c.clean)/60,0,.9);
    }
  }
  syncPeople(s){
-   const ids=s.state==='open'?[s.ticket?.person||s.review?.person,...s.reviews.slice(s.review?1:0,s.review?4:3).map(r=>r.person)].filter(Boolean):[];
-   if(this.guestKey===ids.join(','))return;
-   this.guestKey=ids.join(',');
-   for(const h of this.guests)h.root.removeFromParent();this.guests=[];
+   const current=s.ticket?.person||s.review?.person;
+   const seen=s.reviews.filter(r=>r.day===s.day&&r.accepted&&r.person!==current);
+   const ids=s.state==='open'&&current?[current,...new Set(seen.map(r=>r.person))].slice(0,4):[];
+   const n=s.ticket?.id||0;
+   const waiting=s.day===1&&s.awaitGuest&&n+1<s.today.orders?
+    ['sam','jo','tom'][n+(s.today.group?0:1)]:null;
+   const line=waiting&&!ids.includes(waiting);
+   const key=[s.day,s.today.scores.length-(s.review?1:0),...ids,line?waiting:''].join(',');
+   if(this.guestKey===key)return;
+   this.guestKey=key;
+   for(const h of this.guests){h.root.removeFromParent();h.dispose()}this.guests=[];
    ids.forEach((id,i)=>{
     const human=makeHuman(this.assets.rancher,Object.keys(people).indexOf(id));
     this.scene.add(human.root);human.time=this.clock;
@@ -216,9 +250,14 @@ export class Range {
      const side=i===1?-1:1;
      human.root.position.set(side*5.73,.68,(i===3?.95:3.25)+.69);
      human.root.rotation.y=PI;
-    }else{human.root.position.set(.11,.16,4.16);human.root.rotation.y=PI}
+    }else{human.root.position.set(.09,.16,1.98);human.root.rotation.y=PI}
     this.guests.push(human);
    });
+   if(line){
+    const h=makeHuman(this.assets.rancher,Object.keys(people).indexOf(waiting));
+    h.root.position.set(-1.17,.165,2.09);h.root.rotation.y=PI-.42;
+    h.waiting=true;this.scene.add(h.root);this.guests.push(h);
+   }
  }
  light(min,weather,t){
    const scene=this.scene,atm=this.atm.U;
@@ -331,9 +370,26 @@ export class Range {
     c.ox.rotation.y+=Math.sin(face-c.ox.rotation.y)*Math.min(1,dt*2);
     c.update(t,active?.26:0,active&&(Math.cos(a*.64)>.68||c.c.fed),near);
    }
+   this.register(s);
+   const arrival=this.guests[0],nearDoor=p=>Math.abs(p.x)<1.91&&Math.abs(p.z-4.78)<2.07;
+   const swinging=s.state==='open'?s.awaitGuest&&arrival&&t-arrival.time<.32:
+    nearDoor(pos)||[...this.partners.values()].some(nearDoor);
+   this.bell=Boolean(swinging&&!this.wasOpen);this.wasOpen=swinging;
+   this.doorAngle+=((swinging?1.485:0)-this.doorAngle)*(1-Math.exp(-dt*(swinging?13:4.25)));
+   this.doors[0].rotation.y=-this.doorAngle;
+   this.doors[1].rotation.y=this.doorAngle;
+   this.doors[2].rotation.x=Math.sin(t*13)*this.doorAngle*.28;
    this.guests.forEach((g,i)=>{
-     if(!i){g.root.position.z=Math.max(.896,4.16-(t-g.time)*1.87)}
-     g.update(t+i,!i&&g.root.position.z>.91?.8:0,i?.56:0,!!i);
+     if(g.waiting){
+      g.update(t+1.7,0);
+      g.rig.Face.rotation.x-=.12+.092*Math.cos(t*1.73);
+      g.rig.Face.rotation.y+=Math.sin(t*.62)*.26;
+      g.rig.ElbowL.rotation.x=-1.05;
+      return;
+     }
+     const age=t-g.time;
+     if(!i)g.root.position.z=Math.max(-.176,1.98-age*1.59);
+     g.update(t+i,!i&&g.root.position.z>-.17?.87:0,i?.56:0,!!i,i!==0||!s.review||s.review.accepted);
    });
    this.positionCamera(walk);
    this.light(s.minute,s.weather,t);

@@ -1,3 +1,4 @@
+import {stationGestures} from './ui/deli.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide'};
@@ -7,6 +8,7 @@ const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFi
 const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
 export function bindInput(app){
  const dispatch=cmd=>app.click(cmd).catch(e=>{console.error(e);app.toast('这次操作没有完成，请重试',true)});
+ stationGestures(app,dispatch);
  const root=document.getElementById('game'),canvas=document.getElementById('view');
  let drag,stick,prevHit=0,prevSlot=-1;
  const at=e=>{

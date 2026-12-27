@@ -76,7 +76,7 @@ export async function joinTable(vibe,{create,code,name},events){
  const peers=new Map();
  const account=(id,seat,key)=>({id,seat,key,heard:Date.now(),recovering:false,lastAct:0,lastMove:0,quota:48,stamp:performance.now(),revision:-1});
  const house=host?null:account(room.hostId,0,roomId()+roomId()+roomId());
- let stopped=false,latest,ticker,timeout,helloTimer,heartbeat,readyIntent,order=0,day=0;
+ let stopped=false,latest,ticker,timeout,helloTimer,heartbeat,readyIntent,order=0,receipt='';
  let lastWarning=-Infinity,part=0,assembling=null,currentAnnouncement='';
  const warn=message=>{
   if(stopped||performance.now()-lastWarning<8000)return;
@@ -149,10 +149,11 @@ export async function joinTable(vibe,{create,code,name},events){
     try{room.sendRealtime(snap,p.id)}catch{recover(p)}
    }
   }
-  if(m.result&&day!==m.result.day){
-   day=m.result.day;
-   const {good,orders,income,score,members}=m.result;
-   room.data.set('last-service',{day,good,orders,income,score,crew:members.length},{ttl:1200})
+  const key=m.result&&[m.result.run,m.result.day].join('-');
+  if(key&&receipt!==key){
+   receipt=key;
+   const {day,run,good,orders,income,score,members}=m.result;
+   room.data.set('last-service',{day,run,good,orders,income,score,crew:members.length},{ttl:1200})
     .catch(()=>events.error('日报未写入房间记录'));
   }
   receive(structuredClone(view(m,0)));

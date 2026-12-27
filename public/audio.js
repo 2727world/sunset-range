@@ -52,6 +52,9 @@ export class Sound{
   if(!this.ctx||!this.enabled)return;
   const play=(...args)=>this.burst(...args);
   switch(id){
+   case 'chime':
+    for(const [f,d] of [[2123,0],[1918,.106],[2500,.245]])play(f,f*.986,.408,.054,'sine',d);
+    play(630,170,.326,.113,'noise');break;
    case 'bell':case 'deliver':case 'open':case 'next':
     for(const [n,h] of [[1,.125],[2.04,.055],[2.76,.026]])play(n*986,n*982,.98,h);
     play(4000,1800,.071,.18,'noise');break;
@@ -80,7 +83,28 @@ export class Sound{
     play(1680,4700,.217,.26,'noise');play(169,74,.114,.15,'triangle',.115);play(5320,2560,.384,.146,'noise',.123);break;
    case 'drop':case 'side':
     play(152,64,.236,.19,'sine');play(5320,1920,.69,.35,'noise');break;
-   case 'grind':play(390,152,.96,.4,'noise');play(82,54,.95,.045,'sawtooth');break;
+   case 'trim':
+    // The blade swishes before it lands on the board.
+    for(let i=0;i<3;i++){
+     play(4100,837,.127,.13,'noise',i*.154);
+     play(219-i*12,78,.106,.144,'triangle',.061+i*.154);
+     play(1288,227,.107,.13,'noise',.057+i*.154);
+    }
+    break;
+   case 'mill':case 'grind':
+    play(460,149,.99,.29,'noise');play(71,116,.255,.043,'sawtooth');
+    play(108,62,.747,.032,'sawtooth',.083);
+    for(let j=0;j<7;j++)play(372,188,.119,.21,'noise',.043+j*.081);
+    play(910,155,.14,.17,'noise',.61);break;
+   case 'weigh':case 'reshape':
+    play(116,67,.16,.118);play(922,177,.198,.23,'noise');
+    if(id==='weigh')play(1795,1795,.119,.052,'sine',.152);break;
+   case 'form':
+    play(566,176,.315,.154,'noise');play(161,63,.186,.21,'sine',.105);
+    play(845,1321,.095,.103,'noise',.192);break;
+   case 'pack':case 'packLoose':case 'combine':case 'thaw':
+    play(3800,1823,.36,.116,'noise');play(1032,788,.141,.055,'triangle',.172);
+    play(284,87,.188,.162,'triangle',.197);break;
    case 'error':play(181,95,.19,.089,'triangle');break;
    case 'truck':play(81,38,.327,.167,'sine');play(1200,78,.39,.229,'noise');break;
    case 'add':case 'close':case 'feed':case 'season':

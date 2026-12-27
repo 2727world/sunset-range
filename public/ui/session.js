@@ -6,7 +6,7 @@ import {button as b,iconBtn as ib,esc,dialog,title,tip,row,metric,kv,ico,money,d
 
 export function meet(s) {
  const t=s.ticket,g=people[t.person];
- const greeting=t.matchingHouse?'我就等这款招牌！和上次一样，多付四块也值。':t.repeat?'上次的口味很合适，今天还是老样子。':g.line;
+ const greeting=t.group?'给车队带 '+t.group+' 份，先按小票做一份给我试吃。75 分通过，剩下的由协作厨房照样制作。':t.matchingHouse?'我就等这款招牌！和上次一样，多付四块也值。':t.repeat?'上次的口味很合适，今天还是老样子。':g.line;
  return `<aside class="arrival">
    <div class="docket">
     <div class="overline">GUEST № ${String(t.id+1).padStart(2,'0')}　/　${String(s.today.orders).padStart(2,'0')}</div>

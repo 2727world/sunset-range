@@ -1,3 +1,5 @@
+import {cash} from './ledger.js';
+import {unit,packCount} from '../core/prep.js';
 import {teamStrip,teamButton} from './session.js';
 import {breeds,styles,people,traits,pantry,labels,section,clock,sum} from '../core/catalog.js';
 import {displayProbe} from '../core/fire.js';
@@ -21,6 +23,9 @@ export function kitchenState(){
 export function firstStation(s,u){
  const k=s.k;
  if(!k)return;
+ if(s.ticket&&u.key!==s.day+'/'+s.ticket.id){
+  u.key=s.day+'/'+s.ticket.id;u.lot=s.ticket.lot;u.style=s.ticket.style;
+ }
  if(!s.lots.some(l=>l.id===u.lot))u.lot=s.lots.find(l=>l.id===s.feature)?.id||s.lots[0]?.id;
  if(k.pans[u.i]||k.pans.every(x=>!x))return;
  const next=k.pans.findIndex(Boolean);
@@ -40,8 +45,8 @@ function receipt(s,u){
  return `<div class="stub">
   <div class="check-head"><b>GUEST CHECK</b><span>№ ${String(t.id+1).padStart(2,'0')}</span></div>
   <div class="guest"><div><h2>${guest.name}${t.repeat?'<small>熟客</small>':''}</h2><small>${guest.job} · ${traits[guest.trait]}</small></div><strong>${money(t.price)}</strong></div>
-  <p class="quote">“${t.matchingHouse?'招牌单，还是上次的味道。加价 $4 已算进小票。':t.repeat?'上次的搭配很好，今天还是老样子。':guest.line}”</p>
-  ${!t.surprise?'<button class="meat-order" data-c="selectOrder" title="选择这款肉馅和工艺"><div>'+ico('Beef',18)+' <b>'+q+'</b></div><span>'+esc(t.lotName)+' · '+t.lot+'</span><small>'+breeds[t.breed].name+' / 每块 '+styles[t.style].g+' g</small></button>':tip('汉堡由你设计，试试搭配夹层和酱料。配餐按小票准备。','ChefHat')}
+  <p class="quote">“${t.group?'车队团餐 '+t.group+' 份，先做一份给我试吃。75 分验收。':t.matchingHouse?'招牌单，还是上次的味道。加价 $4 已算进小票。':t.repeat?'上次的搭配很好，今天还是老样子。':guest.line}”</p>
+  ${!t.surprise?'<button class="meat-order" data-c="selectOrder" title="选择这款肉馅和工艺"><div>'+ico('Beef',18)+' <b>'+q+'</b></div><span>'+esc(t.lotName)+' · '+t.lot+'</span><small>'+breeds[t.breed].name+' / 每块 '+(s.lots.find(x=>x.id===t.lot)?.form?.g??styles[t.style].g)+' g</small></button>':tip('汉堡由你设计，试试搭配夹层和酱料。配餐按小票准备。','ChefHat')}
   <div class="want">
   ${t.surprise?'':ask(t.bun,({light:' · 微烤',dark:' · 烤脆'}[t.toast]||''))+
     (t.cheese?ask(t.cheese,'',t.patties):'<small>不加芝士</small>')+
@@ -72,10 +77,11 @@ function heat(s,u){
 }
 function tools(s,u){
  const k=s.k,p=k.pans[u.i];
- const lots=s.lots.map(v=>opt(v.id,v.id+' '+v.name+' · '+v.grams+' g',u.lot)).join('');
- const recipes=entries(styles).map(([id,v])=>opt(id,v.name+' · '+v.g+'g',u.style)).join('');
- const style=styles[u.style];
  const lot=s.lots.find(l=>l.id===u.lot);
+ if(lot?.form)u.style=lot.form.style;
+ const lots=s.lots.map(v=>opt(v.id,v.id+' '+v.name+' · '+(v.form?packCount(v)+' 块':v.grams+' g'),u.lot)).join('');
+ const recipes=entries(styles).filter(([id])=>!lot?.form||id===lot.form.style).map(([id,v])=>opt(id,v.name+' · '+(lot?.form?.g??v.g)+'g',u.style)).join('');
+ const style=styles[u.style],weight=lot?unit(lot,u.style):style.g;
  return '<div class="grill">'+stations(s,u)+heat(s,u)+(p?
   '<div class="bar-title"><span>'+esc(p.name)+' · '+styles[p.style].name+'</span>'+ib('discard','Trash2','丢弃这块肉饼','tiny clear')+'</div>'+
   '<div class="meat-details">'+esc(p.lot)+' · '+p.g+'g · 盐 '+p.salt+' · 胡椒 '+p.pepper+(p.cheese?' · '+labels[p.cheese]:'')+'</div>'+
@@ -86,7 +92,7 @@ function tools(s,u){
   '<div class="choose-meat"><label><span>牛肉</span><select id="lot">'+lots+'</select></label>'+
   '<label><span>做法</span><select id="style">'+recipes+'</select></label>'+
   '<small>'+style.info+'</small></div>'+
-  b('drop','下肉 · '+style.g+' g','Flame','hot full',!lot||lot.grams<style.g))+'</div>';
+  b('drop','下肉 · '+weight+' g','Flame','hot full',!lot||lot.grams<weight))+'</div>';
 }
 function toppings(s,u){
  const k=s.k,cat=u.category;
@@ -148,8 +154,9 @@ export function review(s,net){
   '<div class="grade">'+starRow(r.stars)+'<span>'+r.score+' <small>/ 100</small></span></div>'+
   '<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
   (r.sideNotes?.length?'<div class="side-feedback">'+r.sideNotes.map(esc).join('<br>')+'</div>':'')+
-  (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm</small></div>':'')+
+  (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm'+(v.formed?'<br>手工制饼 · '+v.mm+' mm · '+esc(v.batch):'')+(v.order?'<br>'+esc(v.order)+'　出栏 '+v.animalKg+' kg · 牧场品质 '+v.grade:'')+'</small></div>':'')+
   kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv(net?'团队实收':'实收',money(r.earned),'positive')+
+  (r.cost==null?'':kv('本桌领料'+(r.group?'与人工':'')+' / 毛利',cash(r.cost)+' / '+cash(r.margin),r.margin<0?'negative':'positive'))+
   kv('等餐用时',duration(r.seconds))+(r.unsafe?tip('中心温度未达到门店的食品安全要求。下次可以插入探针，用读数复核。','Thermometer'):''),
   {cls:v?'small pass-review':'small',dismiss:null,foot:
    (net?ib('team','Users','协作与分工'):s.served?.stack.some(x=>x.type==='meat')?b('slice','看切面','Search','view-cut'):'')+

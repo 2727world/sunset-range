@@ -45,7 +45,8 @@ export function herdPlan(s){
   ['放牧或舍饲','饲喂 '+pair(fed,n)+'　饮足 '+pair(wet,n),fed===n&&wet===n,action],
   ['归栏护理',care.length?care.length+' 头需照料，先看'+esc(care[0].name):s.barn<43?'牛舍需要清扫':step<2?'全群吃饱喝足后，复查清洁与健康':'体况平稳，可刷毛或查看肉质',step===3,
    care.length?b('cowSelect/'+care[0].id,'去照料','HandHeart','slim'):s.barn>=43?b('feedDesk','查看牛只','HandHeart','slim'):b('go/barn','去清扫','Brush','slim')],
-  ['备肉开店','健康成牛可签出栏合同，两天后到冷库。',false,b('go/start','看菜单','Sunset','slim'+(step===3?' prime':''))]
+  ['备肉开店',s.prep?'制饼台还有一批肉，装盘后可开店。':s.shipments.length?'已有 '+s.shipments.length+' 批在途，冷库可查到货日。':s.record.length?'在冷库按耳标查库存和顾客评分。':'开局有自养肉。达标牛可签约，两天后交货。',false,
+    s.prep?b('go/prep','继续制饼','Beef','slim prime'):s.record.length?b('coldTab/road','查耳标','ClipboardList','slim'):b('coldTab/plan','看供给','Calculator','slim'+(step===3?' prime':''))]
  ];
  return `<div class="husbandry"><div class="h-title"><strong>今日养牛流程</strong><small>第 ${s.day} 天 · ${weather} · ${n} 头</small></div>
   ${plan.map(([name,sub,ok,cta],i)=>`<div class="h-step ${i===step?'next':''} ${ok?'done':''}">

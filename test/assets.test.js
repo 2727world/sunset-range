@@ -6,10 +6,10 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
 const rigs={
- cattle:'Ox Head Neck ForeL ForeR RearL RearR EarL EarR HornL HornR Forelock Tail Udder',
- diner:'Kitchen RoadSign Sign Booths Counter Diner',
+ cattle:'Ox Head Neck ForeL ForeR RearL RearR EarL EarR HornL HornR Forelock Tail Udder Hump Mandible BlinkL BlinkR KneeL KneeR HockL HockR Shag',
+ diner:'Kitchen RoadSign Sign Booths Counter Diner DoorL DoorR Chime CoffeeStation FrontTrim',
  ranch:'Barn Cabin Mill Rotor Troughs Hay',
- rancher:'Rancher Face Hat Apron HairLong Beard ArmL ArmR ElbowL ElbowR ThighL ThighR ShinL ShinR',
+ rancher:'Rancher Face Hat Cap Apron HairLong Crown SideLocks Fringe Beard Stache Frames Studs Bandana Freckles Bun BlinkL BlinkR BrowL BrowR Smile Frown ArmL ArmR ElbowL ElbowR HandL HandR ThighL ThighR ShinL ShinR',
  truck:'Truck WheelFL WheelFR WheelBL WheelBR'
 };
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -25,6 +25,21 @@ for(const [asset,names] of Object.entries(rigs)){
    const box=new Box3().setFromObject(part,true);
    assert(!box.isEmpty()&&[...box.min,...box.max].every(Number.isFinite),key);
   }
+  if(asset==='rancher'){
+   const face=scene.getObjectByName('Face');
+   const skin=face.getObjectByName('Face_skin');
+   assert.ok(skin.geometry.getAttribute('color'),'retain cheek/eye contour shading');
+   for(const k of ['Smile','Frown','BrowL','BrowR','BlinkL','BlinkR','Frames','Hat','Cap']){
+    assert.equal(scene.getObjectByName(k).parent,face,k+' follows the head');
+   }
+   const size=new Box3().setFromObject(scene,true);
+   assert.ok(size.min.y>-.04&&size.min.y<.05&&size.max.y>1.8&&size.max.y<2);
+   for(const side of ['L','R']){
+    const hand=scene.getObjectByName('Hand'+side);
+    assert.equal(hand.parent.name,'Elbow'+side);
+    assert.equal(hand.parent.parent.name,'Arm'+side);
+   }
+  }
   if(asset==='cattle'){
    const head=scene.getObjectByName('Head');
    for(const side of ['L','R']){
@@ -35,7 +50,7 @@ for(const [asset,names] of Object.entries(rigs)){
     const mesh=head.getObjectByName('Head_'+part);
     assert.equal(mesh.parent.name,'Head');
     const box=new Box3().setFromObject(mesh,true);
-    assert(box.min.x<-.22&&box.max.x>.22,'both sides of '+part+' must remain visible on polled cattle');
+    assert(box.min.x<-.17&&box.max.x>.17&&box.min.z>.27,'both sides of '+part+' must remain visible on polled cattle');
    }
    assert.equal(scene.getObjectByName('Ox_hide').parent.name,'Ox');
   }
@@ -53,4 +68,36 @@ test('both expanded pens have sixteen distinct unobstructed positions',async()=>
    spots.push([x,z]);
   }
  }
+});
+
+test('distant herd shares its growth, coat and pivots, returning the full face at close range',async()=>{
+ const {detail,loadSilhouette,growth}=await import('../public/render/herd-detail.js');
+ async function read(name){
+  const file=await readFile(new URL('../public/models/'+name+'.glb',import.meta.url));
+  return (await loader.parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),'')).scene;
+ }
+ const ox=await read('cattle'),rig={};
+ ox.traverse(o=>{if(o.name&&!o.isMesh)rig[o.name]=o});
+ const c={breed:'charolais',age:5,sex:'F',kg:150,fat:7},cow={animal:c,ox,rig};
+ growth(cow,c);const small=ox.scale.x;
+ assert(!rig.HornL.visible&&!rig.Udder.visible&&rig.Head.scale.y>1);
+ c.age=9.1;c.kg=356;c.fat=12;growth(cow,c);
+ assert(ox.scale.x>small&&rig.HornL.visible&&!rig.Udder.visible&&rig.Head.scale.y===1);
+ c.age=14.1;growth(cow,c);assert(rig.Udder.visible);
+ detail(cow,26);assert(!cow.far,'network fallback');
+ loadSilhouette(await read('cattle-far'));
+ function load(){
+  let draws=0,tris=0;
+  ox.traverseVisible(o=>{if(o.isMesh){draws++;tris+=o.geometry.index.count/3}});
+  return {draws,tris};
+ }
+ const near=load();detail(cow,26);const far=load();
+ assert(far.draws<near.draws*.53&&far.tris<near.tris*.34);
+ assert(ox.getObjectByName('Ox_hide').visible&&!ox.getObjectByName('Head_nose').visible);
+ assert(cow.layers.low.some(o=>o.parent===rig.Head));
+ const layer=cow.layers;
+ detail(cow,11*ox.scale.y);assert(cow.far);
+ detail(cow,2);assert(!cow.far);assert.deepEqual(load(),near);
+ detail(cow,11*ox.scale.y);assert(!cow.far);
+ detail(cow,19);assert.equal(cow.layers,layer);
 });

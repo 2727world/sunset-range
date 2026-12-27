@@ -40,7 +40,7 @@ test('36-day ledger and preserved meat provenance through delivery and tasting',
  assert.equal(s.state,'ranch');assert(s.log[0].text.includes('试煎'));
  for(let i=0;i<34;i++){act(s,'sleep');act(s,'morning');assert(isSave(s))}
  assert.equal(s.records.length,35);assert(s.money>200);
- s.money=9;act(s,'sleep');assert.equal(s.debt,160);assert(s.money>100);
+ s.money=9;act(s,'sleep');assert.equal(s.debt,60);assert(s.money>0&&s.money<60);
 });
 test('menu exclusion, re-supply and equipment investments',()=>{
  const s=createSave();

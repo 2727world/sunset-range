@@ -7,7 +7,7 @@ import {currentEvent,volume} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,set,ico,dialog,tip,weatherIcons,money} from './kit.js';
 const locations={
  barn:['牛舍','Warehouse','牛舍与料仓'],herd:['围场','Fence','照料牛群'],water:['风车井','Droplets','蓄水与灌溉'],
- prep:['绞肉台','Beef','调配肉馅'],cold:['冷库','Snowflake','冷库库存'],start:['餐厅','Store','开店准备'],
+ prep:['制饼台','Beef','分切与制饼'],cold:['冷库','Snowflake','冷库库存'],start:['餐厅','Store','开店准备'],
  cook:['铁板','Flame','进入厨房'],sink:['水槽','ShowerHead','清洗与维护'],house:['木屋','Home','回屋休息'],
  gas:['油泵','Fuel','加油与送货'],road:['公路','Route','集市与订货'],office:['账房','NotebookPen','账本与设备'],
  truck:['皮卡','Truck','驾驶皮卡']
@@ -16,6 +16,7 @@ const go=(id,cls='',description='',name='')=>b('go/'+id,'<span>'+(name||location
 export function agenda(s){
  if(s.today.route)return ['truck','运送干草','前往乡道货站'];
  const n=s.herd.length,fed=s.herd.filter(c=>c.fed).length,watered=s.herd.filter(c=>c.water>=90).length;
+ if(s.arrears)return ['office','今晚还清欠费','破产预警 · 查看账单和补救办法'];
  if(s.minute>=1380)return ['house','今天该收工了','回木屋休息，查看今日账单'];
  if(s.minute>=1020&&volume(s)&&s.hygiene>=20&&s.dishes<=11)return ['start','餐厅营业时间','今晚的菜单已经可以开门'];
  const checked=s.herd.filter(c=>c.checked).length;
@@ -30,7 +31,8 @@ export function agenda(s){
  if(care)return ['herd','归栏护理',care.name+(care.health<60&&!care.vet?' 健康偏低，预约兽医':' 被毛较脏，去刷毛')];
  if(s.barn<43)return ['barn','清扫牛舍','打扫干净，降低晚间患病风险'];
  if(s.hygiene<32||s.dishes>9||s.condition<12)return ['sink','整理厨房','洗手、清洗餐具和养护炉具'];
- if(volume(s)<580)return [s.cuts.length?'prep':'cold',s.cuts.length?'准备新鲜绞肉':'采购原料','可售肉馅 '+volume(s)+' g'];
+ if(s.prep)return ['prep','制饼台还有半成品',s.prep.lot.name+' · 剩 '+s.prep.lot.grams+' g'];
+ if(volume(s)<580)return [s.cuts.length?'prep':'cold',s.cuts.length?'分切和制饼':s.freezer.length?'取回自养冻肉':'查看供给计划','可售肉馅 '+volume(s)+' g'];
  return ['start','准备晚间营业','食材已备好，可以直接到傍晚'];
 }
 // A teammate's actions can change the objective during a walk. Keep the
@@ -49,7 +51,7 @@ export function fieldScreen(s,world,prefs,net){
  return `<section class="field-screen ${s.today.route?'on-route':''}">
   <div class="skyline">
    <div class="clockbox glass"><div class="sunclock">${ico(weatherIcons[s.weather],25)}<b id="time">${clock(s.minute)}</b></div><i></i><div><b>第 ${s.day} 天 · ${date.season}</b><small>${w.name}　${w.temp}°C</small></div></div>
-   <div class="sky-right"><button class="wallet glass" data-c="go/office">${ico('Wallet',19)}<span id="cash">${money(s.money)}</span><i></i>${ico('Star',16)}<b id="rep">${Math.round(s.rep)}</b></button>
+   <div class="sky-right"><button class="wallet glass ${s.arrears?'cash-alert':''}" data-c="go/office">${ico('Wallet',19)}<span id="cash">${money(s.money)}</span><i></i>${ico('Star',16)}<b id="rep">${Math.round(s.rep)}</b></button>
     ${ib('guide','BookOpen','经营手册 · H','glass help')}${net?teamButton(net):ib('pause','Menu','暂停 · Esc','glass')}</div>
   </div>
   <div id="crewBar">${net?teamStrip(net):''}</div><div id="partnerTags"></div>

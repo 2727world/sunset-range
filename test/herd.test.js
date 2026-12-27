@@ -22,7 +22,7 @@ test('processing contract and two-night delivery apply exactly once',()=>{
  assert.equal(processCow(s,x,'prime'),'');assert.equal(s.herd.length,3);
  assert(processCow(s,x,'prime'));const sale=s.shipments[0];
  nightCold(s,[]);s.day++;assert.equal(s.cuts.length,0);nightCold(s,[]);s.day++;
- assert.equal(s.cuts[0].id,sale.id);assert.equal(sum(s.cuts[0].parts),sale.grams);assert.equal(s.money,4938+sale.income);
+ assert.equal(s.cuts[0].id,sale.id);assert.equal(sum(s.cuts[0].parts),4200);assert.equal(4200+s.freezer[0].grams,sale.grams);assert.equal(s.money,4938+sale.income);
  nightCold(s,[]);assert.equal(s.money,4938+sale.income);
 });
 test('grinding conserves mass and invalid recipes cannot partially consume ingredients',()=>{

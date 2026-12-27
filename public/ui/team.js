@@ -81,8 +81,9 @@ function startField(app,v){
 }
 function history(app,v){
  const r=v.result;
- if(!r||app.lastResult===r.day)return;
- app.lastResult=r.day;
+ const key=r&&[r.run,r.day].join('-');
+ if(!r||app.lastResult===key)return;
+ app.lastResult=key;
  if(app.platform.info.kind!=='vibe')return;
  const {day,orders,good,income,balance,score,seconds}=r;
  app.history=[{time:Date.now(),day,orders,good,income,balance,score,seconds,crew:r.members.length},...app.history].slice(0,15);
@@ -90,7 +91,7 @@ function history(app,v){
 }
 function farmChanged(a,b){
  return !a||a.money!==b.money||a.minute!==b.minute||a.feature!==b.feature||
-  ['herd','stock','lots','cuts','menu','recipes','owns','shipments'].some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
+  ['herd','stock','lots','cuts','menu','recipes','owns','shipments','freezer','prep','today','debt'].some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
 }
 function refreshPanel(app){
  // Preserve the name field, sliders and selection while a teammate changes inventory.
@@ -146,11 +147,15 @@ export function receiveTeam(app,v,code){
   if(!s.herd.some(c=>c.id===app.ranch.cow))app.ranch.cow=s.herd[0].id;
   if(app.overlay==='ranch'){
    // A rejected recipe must stay editable. Only announce confirmed, newly made lots.
-   if(app.ranch.page==='prep'&&s.today.made>prev.game.today.made){
+   if(app.ranch.page==='prep'&&s.lots.length>prev.game.lots.length){
+    if(!s.prep){
+     app.ranch.page='start';app.ranch.groupTray=s.lots.at(-1)?.id;
+    }
     const lot=s.lots.at(-1);
-    if(lot)app.toast('已绞制 '+lot.id+' · '+lot.name+' '+lot.grams+' g，可到菜单查看');
+    if(lot)app.toast('已上架 '+lot.id+' · '+lot.name+' '+lot.grams+' g，可到菜单查看');
    }
-   refreshPanel(app);
+   if(s.prep?.step!==prev.game.prep?.step)app.redraw();
+   else refreshPanel(app);
   }
  }else if(app.scene==='brush'&&change&&!s.herd.some(c=>c.id===app.ranch.cow&&!c.brushed)){
   app.world.care.close();app.draw();app.toast('队友已照料这头牛');

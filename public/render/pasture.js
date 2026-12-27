@@ -1,6 +1,8 @@
 // The pasture has its own camera and materials. Simulation and scoring live in core/pasture.
 import * as T from 'three';
 import {commonGLSL,sky,horizon,precipitation} from './valley.js';
+import {coat} from './care.js';
+import {growth,herdDetail} from './herd-detail.js';
 import {tex,blob,batchStatic,makeCow,makeHuman} from './assets.js';
 import {box,node,disc,mat,cable} from './food.js';
 import {roll,clamp} from '../core/catalog.js';
@@ -323,13 +325,15 @@ export class Pasture{
    m.dispose();m.ox.removeFromParent();this.cows.delete(id);
   }
   for(const v of p.herd){
-   const c=s.herd.find(c=>c.id===v.id),key=[c.kg,c.fat,c.breed,c.sex,c.age].join('/');
+   const c=s.herd.find(c=>c.id===v.id),key=c.breed;
    let cow=this.cows.get(v.id);
    if(!cow||cow.key!==key){
     if(cow){cow.dispose();cow.ox.removeFromParent()}
-    cow=makeCow(this.assets.cattle,c);cow.key=key;this.cows.set(v.id,cow);this.scene.add(cow.ox);
+    cow=makeCow(this.assets.cattle,c);coat(cow);cow.key=key;this.cows.set(v.id,cow);this.scene.add(cow.ox);
     cow.ox.position.set(v.x,0,v.z);cow.ox.rotation.y=v.angle;
    }
+   cow.animal=c;growth(cow,c);
+   if(cow.coatU)cow.coatU.dust.value=clamp((100-c.clean)/60,0,.9);
    pose(cow.ox,v);cow.update(t,Math.min(1.7,v.speed*.57),v.munch||v.drinking);
   }
   const a=aspect,portrait=a<1.06;
@@ -341,6 +345,7 @@ export class Pasture{
   const lerp=this.ready&&motion?1-Math.exp(-dt*5.8):1;
   this.target.lerp(look,lerp);this.camera.position.lerp(eye,lerp);
   this.camera.aspect=a;this.camera.lookAt(this.target);this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld();
+  herdDetail(this.cows,this.camera);
   this.atm.m.position.copy(this.camera.position);this.ready=true;
  }
 }
