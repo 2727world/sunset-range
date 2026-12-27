@@ -44,6 +44,9 @@ export async function makeBatch(p,mobile,slot,ss=async()=>{}){
   const a0=Math.atan2(handle.y-wheel.y,handle.x-wheel.x);
   const turn=t=>[wheel.x+wheel.width*.5*Math.cos(a0+t*Math.PI*2),wheel.y+wheel.width*.5*Math.sin(a0+t*Math.PI*2)];
   if(!i){
+   // Returning to the same screen point after a backwards circle is not a tap.
+   await path(14,t=>turn(-t));
+   assert.equal((await slot()).prep.crank.turns,0,'a reverse turn does not grind');
    await path(6,t=>turn(t*.5));
    await p.waitForTimeout(300);
    assert.equal((await slot()).prep.crank.turns,2,'releasing the handle stops grinding');

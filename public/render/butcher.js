@@ -269,12 +269,17 @@ export class Butcher{
    el.style.setProperty('--slice',((u.stroke?.progress||0)*100)+'%');
    el.classList.toggle('reverse',!!u.stroke?.reverse);
   }else if(i===1){
-   const {wheel,handle,radius,tray,mouth}=this.stations[1].parts.anchors();
+   const {wheel,handle,radius,tray,mouth,origin,sweep}=this.stations[1].parts.anchors();
    const hub=this.project(wheel,1),knob=this.project(handle,1),from=this.project(tray,1),to=this.project(mouth,1);
    const r=this.project(wheel.clone().add(new T.Vector3(radius,0,0)),1).x-hub.x;
    this.points={hub,knob,r,from,to,key:w.lot.id};
    const circle=mark('wheel-guide',hub);
-   if(circle){circle.style.width=2*r+'px';circle.style.height=2*r+'px'}
+   if(circle){
+    circle.style.width=2*r+'px';circle.style.height=2*r+'px';
+    const rest=this.project(origin,1);
+    circle.style.setProperty('--start',Math.atan2(rest.x-hub.x,hub.y-rest.y)+'rad');
+    circle.style.setProperty('--sweep',sweep+'turn');
+   }
    mark('handle-guide',knob);
    mark('load-guide',from);mark('funnel-guide',to);
    host.classList.toggle('carrying',!!u.scoop);

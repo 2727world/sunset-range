@@ -79,7 +79,7 @@ function mill(s,u,w){
   return title('手摇冷绞',p.mesh+' mm · 第 '+p.pass+' / '+p.passes+' 遍')+
    stats(metric('待投入',p.remaining+' g'),metric('料斗内',p.inHopper+' g'),metric('已绞出',p.milled+' g'))+
    meter(p.turns,teeth*p.total,'摇柄行程 · 每勺一圈')+
-   '<div class="hand-note"><b>'+ico(p.loaded?'RefreshCcw':'ArrowUpFromLine')+
+   '<div class="hand-note"><b>'+ico(p.loaded?'RotateCw':'ArrowUpFromLine')+
    (p.loaded?'抓住木柄，顺时针摇动':'从左侧托盘取 '+p.next+' g')+'</b><p>'+
    (p.loaded?'绕轮心画圈，松开就停。也可点按下方按钮或空格，每次转 ¼ 圈。':p.pass>1&&p.portion===1?'第一遍已完成，把肉馅重新放进料斗复绞。':'拖到上方料斗，或直接点肉盘。')+'</p></div>'+
    kv('本遍进度',p.milled+' / '+l.grams+' g')+kv('当前勺次',p.portion+' / '+p.scoops)+
@@ -141,7 +141,7 @@ export function prepFoot(s,u){
  if(s.lots.length>=14)return b('go/start','冷藏格已满，去排班','Store','prime');
  const i=stepNumber(s),op=['trim','mill','weigh','form','pack'][i];
  if(s.prep?.step==='slicing')return b('knife','落一刀','Beef','prime');
- if(s.prep?.step==='milling')return millPlan(s.prep).loaded?b('crank','摇 ¼ 圈','RefreshCcw','prime'):b('loadHopper','投下一勺','ArrowUpFromLine','prime');
+ if(s.prep?.step==='milling')return millPlan(s.prep).loaded?b('crank','摇 ¼ 圈','RotateCw','prime'):b('loadHopper','投下一勺','ArrowUpFromLine','prime');
  return b(op,['取肉上砧板','投入第一勺','分份上秤','完成成型','冷藏上架'][i],['Beef','ArrowUpFromLine','Scale','Hand','PackageCheck'][i],'prime');
 }
 export function refreshGrind(s,u){
@@ -272,7 +272,7 @@ export function surface(s){
   ['向下拖动压模，松手定型','ArrowDownToLine'],['向上滑动托盘入柜','ArrowUpFromLine']
  ][i];
  const guides=!i&&w?'<i class="blade-path"></i>':i!==1?'':loaded?
-  '<i class="wheel-guide"></i><i class="handle-guide"></i>':
+  '<i class="wheel-guide"><em></em></i><i class="handle-guide"></i>':
   '<i class="load-guide">'+ico('Hand',19)+'取肉</i><i class="funnel-guide">'+ico('ArrowDownToLine',18)+'料斗</i>';
  return '<div class="prep-surface" data-step="'+i+'" data-work="'+(w?.step||'choose')+'">'+guides+'<div class="prep-prompt">'+ico(icon,18)+'<span>'+hint+'</span><i></i></div></div>';
 }

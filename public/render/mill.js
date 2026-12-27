@@ -18,7 +18,8 @@ function band(p,x,y,z,r,t,m){
 }
 const bucketX=-.14;
 const spindle=new T.Vector3(1.164,1.082,.658);
-const knob=.565;
+const knob=.565,rest=.317;
+const origin=spindle.clone().add(new T.Vector3(Math.cos(rest)*knob,Math.sin(rest)*knob,.502));
 function wheel(root){
  const fly=node(root,spindle.x,spindle.y,spindle.z);
  const red=node(fly);
@@ -182,25 +183,27 @@ export class HandMill{
  }
  anchors(){
   return {wheel:spindle.clone().setZ(1.16),handle:this.fly.localToWorld(new T.Vector3(knob,0,.502)).sub(this.root.position),
-   radius:knob,tray:new T.Vector3(-1.44,.314,.782),mouth:new T.Vector3(bucketX,2.222,.018)};
+   radius:knob,origin,sweep:this.sweep,tray:new T.Vector3(-1.44,.314,.782),mouth:new T.Vector3(bucketX,2.222,.018)};
  }
  step(w,u,dt,motion,finish=false){
   const p=millPlan(w),fine=p.pass>1;
   const mark=w.lot.id+'-'+p.feeds;
-  if(mark!==this.last){
+  // The last detent removes w.crank from the saved tray. Keep the actual
+  // handwheel angle while the camera lingers instead of replaying every turn.
+  if(!finish&&mark!==this.last){
    this.feedAt=this.last&&motion&&p.feeds?0:1;
    this.dial=p.turns;this.flow=p.turns;this.last=mark;
   }
   this.feedAt+=dt;
   const feeding=this.feedAt<.43;
-  const target=finish?this.end??p.turns:Math.max(p.turns,u.wind?.feed===mark?u.wind.dial:0);
-  if(!finish)this.end=p.total*teeth;
+  const target=finish?p.scoops*(w.lot.passes??1)*teeth:Math.max(p.turns,u.wind?.feed===mark?u.wind.dial:0);
   this.dial=motion?Math.min(this.dial+dt*12.5,target):target;
   if(!motion||Math.abs(target-this.dial)<.001)this.dial=target;
-  const dial=this.dial,theta=-dial*tau/teeth+.317;
+  const dial=this.dial,theta=-dial*tau/teeth+rest;
   this.fly.rotation.z=theta;
   const empty=!finish&&!p.loaded;
   const loss=clamp((dial-p.capacity+teeth)/teeth,0,1);
+  this.sweep=loss;
   const serving=finish?1:clamp((dial-(p.pass-1)*teeth*p.scoops)/(teeth*p.scoops),0,1);
   this.flow=motion?this.flow+(dial-this.flow)*(1-Math.exp(-dt*14)):dial;
   const display=finish?1:clamp((this.flow-(p.pass-1)*teeth*p.scoops)/(teeth*p.scoops),0,1);

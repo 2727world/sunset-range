@@ -78,7 +78,7 @@ export function handGestures(app,dispatch){
    }else{
     const r=distance(e,line.hub);
     if(r<line.r*.27||r>line.r*1.84)return;
-    drag={...base,kind:'wheel',old:angle(e,line.hub),base:p.turns,cap:p.capacity,sent:p.turns,acc:0};
+    drag={...base,kind:'wheel',old:angle(e,line.hub),base:p.turns,cap:p.capacity,sent:p.turns,acc:0,moved:0};
    }
   }
   if(!drag)return;
@@ -101,6 +101,7 @@ export function handGestures(app,dispatch){
    d.moved=Math.max(d.moved,Math.hypot(e.clientX-d.x,e.clientY-d.y));
    if(d.moved>8)u.scoop=app.stage.butcher.inFront(e.clientX,e.clientY);
   }else{
+   d.moved=Math.max(d.moved,Math.hypot(e.clientX-d.x,e.clientY-d.y));
    const r=distance(e,line.hub);
    const a=angle(e,line.hub);
    const diff=wrapAngle(a-d.old);d.old=a;
@@ -130,7 +131,7 @@ export function handGestures(app,dispatch){
    if(d.moved<10||distance(e,line.to)<Math.max(41,line.r*1.47))dispatch(d.step==='cut'?'mill':'loadHopper');
    else app.toast('把这一勺拖到上方的料斗再松手');
   }else if(d.sent===d.base){
-   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<7&&distance(e,line.knob)<Math.max(34,line.r*.52))dispatch('crank');
+   if(d.moved<7&&distance(e,line.knob)<Math.max(34,line.r*.52))dispatch('crank');
    else app.toast('顺时针沿轮缘转动，每 ¼ 圈留住一次进度');
   }
  });
