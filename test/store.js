@@ -125,7 +125,22 @@ async function fieldwork({p,slot,step,active,t,ss}){
  await step('start','go/farm','go/tractor');
  assert.deepEqual((await slot()).farm,s.farm);
  await ss('SavedBale');
- await step('bale/keep','exitLand','go/herd','all/feed');
+ await step('bale/keep','exitLand','go/herd','handFeed');
+ const offer=async n=>{
+  await p.keyboard.down('Space');
+  try{
+   await p.waitForFunction(k=>document.getElementById('mouth'+k)?.style.transform==='scaleX(1)',n);
+   await p.waitForFunction(k=>(JSON.parse(localStorage.getItem('sunset.v1.slot')).herd[0].manger?.bites??3)===k,n+1);
+  }finally{await p.keyboard.up('Space')}
+ };
+ await offer(0);await t(740);await ss('Feeding');
+ assert.equal((await slot()).farm.hay,5);
+ await p.evaluate(()=>localStorage.removeItem('sunset.v1.slot'));
+ await p.reload({waitUntil:'networkidle'});
+ await step('start','go/herd','handFeed');await offer(1);await offer(2);
+ await p.locator('.feeding.meal-done .feed-dock [data-c="endFeed"]').waitFor();
+ assert.equal((await slot()).farm.hay,5);assert.equal((await slot()).today.handFed,1);
+ await step('endFeed','all/feed');
  const result=await slot();assert(result.farm.hay<6);
  assert.equal(result.farm.rows[0].mask,0);
  console.log('recovered a bale, harvested stock and planted crop from SQLite');

@@ -1,4 +1,5 @@
 import {notebook} from './farm.js';
+import {feedSource} from './offering.js';
 import {rack,storage,finances,closing,risk,facing,refreshSupply,forecastFees,cash} from './ledger.js';
 import {initPrep,grinder,surface,deliInput,deliCommand,convoy,prepFoot} from './deli.js';
 export {refreshGrind,balance} from './deli.js';
@@ -8,7 +9,7 @@ import {contributions} from './session.js';
 import {herdPlan,advice,dailyNote} from './pasture.js';
 import {breeds,cuts,styles,pantry,labels,people,rations,upgrades,weatherTable,clock,dateOf,one,clamp,sum,caseCost,refill} from '../core/catalog.js';
 import {ingredientList} from '../core/kitchen.js';
-import {phase,metrics,siblings,feedCost,capacity,marketPrice,foreignCost,quoteCow} from '../core/herd.js';
+import {phase,metrics,siblings,capacity,marketPrice,foreignCost,quoteCow} from '../core/herd.js';
 import {chores,volume,servicePlan,shiftEstimate,seasonGoal,currentEvent} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,ico,dialog,title,row,tip,stat,metric,money,kv,field,opt,tabs,groupNames,starRow,set} from './kit.js';
 
@@ -57,9 +58,10 @@ function cattlePanel(s,u){
     bar(b('tend/check',cow.checked?'今日已巡检':'检查这头','ClipboardCheck','',cow.checked),b('tend/vet',cow.vet?'已就诊':'兽医 $24','HeartPulse','',cow.vet))+
     (cow.age<3?tip('未断奶的牛犊留栏喂代乳料，每天消耗 1 份日粮。','Milk'):
     '<div class="ration">'+vals(rations).map(r=>cowRation(r,u.ration)).join('')+'</div>'+
-    '<p class="caption">'+ration.info+' · 本头用料 '+feedCost(cow,ration)+' 份</p>'+
+    '<p class="caption">'+(cow.fed?'':ration.info+' · ')+feedSource(s,cow,ration.id)+'</p>'+
     (cow.age>=3&&u.ration==='grain'&&['pasture','hay'].includes(cow.feed)&&!cow.fed?tip('直接换谷饲会让牛紧张，先用一天草谷混饲。','AlertTriangle'):''))
-    +bar(b('tend/feed',cow.fed?'已喂食':cow.age<3?'喂代乳料':'喂这头','Wheat','prime',cow.fed),b('tend/water',cow.water>89?'已补水':'补水','Droplets','prime',cow.water>89))+
+    +(!cow.fed||cow.manger?b('handFeed',cow.manger?'继续手喂 · '+cow.manger.bites+'/3':cow.age<3?'亲手喂奶 · 增进信任':'亲手喂食 · 增进信任',cow.age<3?'Milk':'HandHeart','hot full'):'')+
+    bar(b('tend/feed',cow.fed?'已喂食':cow.age<3?'喂代乳料':'喂这头','Wheat','prime',cow.fed),b('tend/water',cow.water>89?'已补水':'补水','Droplets','prime',cow.water>89))+
     bar(b('handBrush',cow.brushed?'已刷毛':'亲手刷毛','Brush','',cow.brushed),b('tend/walk',cow.walked?'已散步':'散步','Footprints','',cow.walked),
       b('tend/gate','换围场','Fence'))+
     title('整群照料',s.herd.length+' / '+capacity(s)+' 头')+

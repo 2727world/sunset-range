@@ -35,6 +35,19 @@ async function shift(pages){
   await allWait('.staff .seat:nth-child(4):not(.free)');await snap(0,'Room');console.log('4 separate sessions in this room');
   await all(i=>click(i,'ready'));await allWait('.field-screen');
   await t(1100);await snap(0,'Ranch');await cl('team');await cl('call/0');await click(1,'go/herd');
+  await click(2,'go/herd');
+  await Promise.all([click(1,'handFeed'),click(2,'handFeed')]);
+  for(const [n,i] of [1,2,1].entries()){
+   const key=pages[i].keyboard;
+   await key.down('Space');
+   try{
+    await Promise.all([1,2].map(j=>pages[j].waitForFunction(k=>document.getElementById('mouth'+k)?.style.transform==='scaleX(1)',n)));
+   }finally{await key.up('Space')}
+  }
+  await Promise.all([1,2].map(i=>wait(i,'.feeding.meal-done .feed-dock [data-c="endFeed"]')));
+  await snap(2,'FedTogether');
+  await Promise.all([click(1,'endFeed'),click(2,'endFeed')]);
+  console.log('two players alternated three bites of one ration');
   await click(1,'all/check');await host.locator('.goal').filter({hasText:'放牧'}).waitFor();
   await click(1,'turnout');await allWait('.trail-screen');await t(550);
   await click(3,'roundUp');await allWait('[data-c=splitHerd]');await click(0,'splitHerd');

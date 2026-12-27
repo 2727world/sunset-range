@@ -284,6 +284,7 @@ export function makeCow(asset,c){
   const breath=Math.sin(f*1.81);
   rig.Head.rotation.x=(focus?-.04:head)+.051*Math.cos(f*2.1)+.024*pace*Math.cos(phase*2);
   rig.Neck.rotation.x=Math.max(0,rig.Head.rotation.x)*.91;
+  rig.Head.rotation.z=0;
   rig.Head.rotation.y=(focus?.165:0)+.144*Math.sin(f*.79);
   rig.Head.position.y=1.271-Math.max(0,rig.Head.rotation.x)*.51;
   rig.Head.position.z=.908+Math.max(0,rig.Head.rotation.x)*.11;

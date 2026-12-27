@@ -1,3 +1,4 @@
+import {FeedingStation} from './offering.js';
 import {herdDetail} from './herd-detail.js';
 import {Chiller} from './chiller.js';
 import {Butcher} from './butcher.js';
@@ -48,18 +49,24 @@ export class Stage{
    this.world.camera.aspect=this.aspect;this.world.camera.updateProjectionMatrix();
   }
  }
-  ranch(s,dt,motion,panel,cowId,land,net){
+  ranch(s,dt,motion,panel,cowId,land,net,offer){
   this.lastTarget='world';
   const w=this.world,cam=w.camera;
    w.step(s,dt,motion,this.prefs.motion);
   const served=s.review&&s.served;
   this.pass.update(served,dt,this.prefs.motion);
   const greeting=s.awaitGuest||s.review;
-  const fov=served?47:greeting?(this.aspect<=1?46:38):63;
+  const fov=offer?47:served?47:greeting?(this.aspect<=1?46:38):63;
   if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
    w.farmland.step(s,land,dt,net,this.prefs.motion);
   let focus=0;
-  if(w.care.cow){focus=w.care.camera(w,dt,this.aspect)}
+  if(this.feeder)this.feeder.root.visible=false;
+  const offered=offer&&w.cows.get(offer.tag);
+  if(offered){
+   this.feeder??=new FeedingStation(w.scene);
+   this.feeder.root.visible=true;
+   focus=this.feeder.camera(w,offer,offered,this.aspect,this.prefs.motion);
+  }else if(w.care.cow){focus=w.care.camera(w,dt,this.aspect)}
   else if(panel==='herd'&&innerWidth>740){
    const cow=w.cows.get(cowId);
    if(cow){
@@ -123,7 +130,7 @@ export class Stage{
     w.renderer.toneMappingExposure=1.12;
     w.lights.hidden[2].intensity*=.57;
   }
-  herdDetail(w.cows,cam,w.care.cow||(panel==='herd'&&w.cows.get(cowId)));
+  herdDetail(w.cows,cam,offered||w.care.cow||(panel==='herd'&&w.cows.get(cowId)));
   this.film.render(w.scene,cam,{focus,bloom:.164,off:this.prefs.quality!=='high'});
  }
  chill(s,u,dt){

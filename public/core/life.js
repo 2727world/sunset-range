@@ -1,5 +1,6 @@
 import {traceService} from './trace.js';
 import {fieldOps,farmStart,farmWork,nextHarvest,takeIngredient} from './farm.js';
+import {serveBite} from './offering.js';
 import {prepOps,prepAction,usable} from './prep.js';
 import {reserveGroup,quoteGroup,groupTicket,gradeGroup} from './catering.js';
 import {flow,sold,bulkValue,charges,billTotal,valueOf,cents,closeBooks} from './accounts.js';
@@ -124,11 +125,20 @@ export const seasonGoal=s=>[
  ['独家菜单','保存三款自己设计的肉馅',s.recipes.length-4,3],
  ['田野收获','亲自收割并处理四捆干草',s.totals.bales||0,4],
  ['后院菜农','收获 24 份自种蔬菜',s.totals.picked||0,24],
+ ['掌心日粮','完成 6 次亲手饲喂',s.totals.handFed||0,6],
  ['小镇名店','让名气达到 85',Math.round(s.rep),85],
  ['从头到尾','完成一次专业出栏并收到牛肉',s.record.filter(b=>b.arrival<=s.day).length,1]
 ].map(([name,goal,value,limit])=>({name,goal,value,limit,got:s.badges.includes(name)||value>=limit}));
 function log(s,text){s.log.unshift({day:s.day,time:wholeHour(s),text});s.log=s.log.slice(0,32)}
 function cowAction(s,a){
+ if(a.task==='offer'){
+  const c=s.herd.find(v=>v.id===a.tag);
+  const error=serveBite(s,c,a.value,a.i);
+  if(error)return error;
+  work(s,a.i===0?8:2,1.55);
+  if(!c.manger)log(s,'亲手饲喂 · #'+c.id+' '+c.name+'，心情与信任提升');
+  return '';
+ }
  const animals=a.tag==='all'&&['feed','water','groom','walk','check'].includes(a.task)?s.herd:s.herd.filter(c=>c.id===a.tag);
  let err='请选择耳标',count=0;
  for (const c of animals){
@@ -418,6 +428,7 @@ function endDay(s,auto) {
  if(!auto&&s.herd.some(c=>!c.fed||c.water<40))logs.push('有牛没有吃饱或喝足水，明天记得巡栏。');
  const day=s.today.pasture;
  if(day)logs.push('放牧 · '+day.ate+' 头采食，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');
+ if(s.today.handFed)logs.push('亲手喂完 '+s.today.handFed+' 头牛，增进心情和信任。');
  const bills=charges(s,auto);
  nightHerd(s,logs);nightCold(s,logs);nextHarvest(s,logs);
  if(s.day%4===0){

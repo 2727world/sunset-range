@@ -1,5 +1,6 @@
 import {stationGestures} from './ui/deli.js';
 import {landKey,gardenHit} from './ui/farm.js';
+import {offerInput} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide'};
@@ -10,6 +11,7 @@ const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
 export function bindInput(app){
  const dispatch=cmd=>app.click(cmd).catch(e=>{console.error(e);app.toast('这次操作没有完成，请重试',true)});
  stationGestures(app,dispatch);
+ offerInput(app);
  const root=document.getElementById('game'),canvas=document.getElementById('view');
  let drag,stick,prevHit=0,prevSlot=-1;
  const at=e=>{
@@ -79,6 +81,7 @@ export function bindInput(app){
    else if(app.scene==='field'&&app.ranch.land)dispatch('exitLand');
    else if(app.scene==='slice')dispatch('closeSlice');
    else if(app.scene==='brush')dispatch('stopBrush');
+   else if(app.scene==='feed')dispatch('endFeed');
    else if(app.scene==='counter'&&app.station.bay)dispatch('bay/grill');
    else if(app.scene==='counter'&&app.station.inspect>=0)dispatch('backZoom');
    else if(app.mode==='net')dispatch(app.net?.phase==='playing'?'team':'leave');
@@ -112,6 +115,7 @@ export function bindInput(app){
   if(e.repeat)return;
   let cmd;
   if(app.scene==='field')cmd=app.ranch.land?landKey(app,e.code):fieldKeys[e.code];
+  if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
   if(app.scene==='pasture')cmd=trailCodes[e.code];
   if(app.scene==='counter'&&e.shiftKey&&/^Digit[123]$/.test(e.code)){
    e.preventDefault();transfer(app.station.i,Number(e.code.at(-1))-1);return;

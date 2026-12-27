@@ -1,5 +1,6 @@
 import {trailClick,trailScreen,trailFrame,trailKeys} from './ui/pasture.js';
 import {controls} from './core/steering.js';
+import {startFeed,endFeed,offerFrame} from './ui/offering.js';
 import {fieldOps} from './core/farm.js';
 import {landScreen,landAction,landMove,landFrame,enterLand,notifyLand} from './ui/farm.js';
 import {createSave,action,tick} from './core/life.js';
@@ -105,6 +106,7 @@ class RangeApp{
   }
  }
  resetKeys(){
+  if(this.offer){this.offer.finger=null;this.offer.pull=0}
   this.keys.clear();this.stick.x=this.stick.y=0;this.holding=false;
   const knob=document.querySelector('#stick i');if(knob)knob.style.transform='';
  }
@@ -164,6 +166,7 @@ class RangeApp{
   document.documentElement.classList.toggle('kitchen',kitchen);
  }
  draw(){
+  this.offer=null;
   this.resetKeys();const hud=$('hud'),s=this.game;
   if(this.mode==='home'){
     this.scene='home';this.showStage(false);hud.innerHTML=home(this.s,this.prefs,this.platform.info.label);return;
@@ -216,7 +219,7 @@ class RangeApp{
    const s=this.game;
    if(!s||this.scene==='room'||this.scene==='report')return;
    const dt=Math.min(.08,raw),world=this.world;
-   if(this.mode==='play'&&!this.paused&&this.scene!=='brush'){
+   if(this.mode==='play'&&!this.paused&&this.scene!=='brush'&&this.scene!=='feed'){
     const prior=!!s.review;tick(s,Math.min(raw,.35));
     if(!prior&&s.review){this.store(true);this.draw();return}
     if(now>this.nextSave){this.nextSave=now+12000;this.store(true)}
@@ -244,11 +247,12 @@ class RangeApp{
     if(s.today.route&&this.paused)return;
      const land=this.scene==='field'?this.ranch.land:null;
      if(land)landMove(this,moving?move:null,dt,now);
+     if(this.scene==='feed'&&!this.overlay)offerFrame(this,dt);
      if(this.net)world.team(this.net,dt,this.scene==='field'&&!this.overlay);
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
     else if(this.overlay==='ranch'&&this.ranch.page==='cold')this.stage.chill(s,this.ranch,dt);
     else{
-       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net);
+       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer);
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');
      }
     if(s.today.route){
@@ -367,6 +371,7 @@ class RangeApp{
   const former=fieldOps.has(a.op)?structuredClone(s.farm):null;
   const err=action(s,a);
   if(err){this.toast(err,true);return}
+  if(a.op==='cow'&&a.task==='offer'){this.store(true);return}
   if(former){
    notifyLand(this,former,s.farm);
    this.audio.fx(a.op);
@@ -510,6 +515,8 @@ class RangeApp{
   }
   if(this.scene==='pasture')return trailClick(this,op,id);
   if(op==='stopBrush')return this.stopBrush();
+  if(op==='handFeed'&&this.overlay==='ranch')return startFeed(this);
+  if(this.scene==='feed')return op==='endFeed'?endFeed(this):undefined;
   if(op==='closePanel'){this.clearModal();return}
   if(this.mode==='play'&&this.s.today.route&&['go','map','cowSelect'].includes(op))return this.toast('送货途中，按 E 可以取消委托');
   if(op==='map'){this.clearModal();this.open('map');return}

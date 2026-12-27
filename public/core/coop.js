@@ -88,6 +88,10 @@ function guard(s,a){
  if(!k){
   if(!s)return '';
   if(op==='cow'&&a.task==='gate')return String(s.herd.find(c=>c.id===a.tag)?.field);
+  if(op==='cow'&&a.task==='offer'){
+   const c=s.herd.find(c=>c.id===a.tag);
+   return [c?.fed,c?.field,c?.manger?.bites,!c?.fed&&!!s.farm.hay].join('/');
+  }
   if(op==='keep')return String(!!s.herd.find(c=>c.id===a.tag)?.keep);
   if(op==='limit')return String(s.today.limit||0);
   if(op==='menu')return s.menu.join(',');
