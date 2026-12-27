@@ -51,6 +51,25 @@ test('the room rejects a replay, another player can finish the same ration',()=>
  assert.equal(command(m,0,intent(view(m,0),bite(2))),'');
  assert.equal(m.game.today.handFed,1);assert.equal(m.game.feedStock,36);
 });
+test('a release and re-press between frames is remembered while waiting for the bite confirmation',()=>{
+ const s=createSave(),c=s.herd[0],u=feeder(c,'mix');
+ const heldUntilBite=()=>{
+  for(let i=0;i<100;i++){
+   const cmd=offerStep(u,c,1,.05);
+   if(cmd)return cmd;
+  }
+  assert.fail('the next bite never began');
+ };
+ const first=heldUntilBite();
+ assert(u.lower&&u.queued);
+ u.lower=false;
+ assert.equal(action(s,first),'');
+ const second=heldUntilBite();
+ assert.equal(second.i,1);
+ assert.equal(action(s,second),'');
+ for(let i=0;i<100;i++)assert.equal(offerStep(u,c,1,.05),undefined);
+ assert.equal(u.bites,2);
+});
 test('drag just a little or hold too long: wait for a deliberate release before the next bite',()=>{
  for(const frameRate of [15,60]){
   const s=createSave(),c=s.herd[0],u=feeder(c,'mix');

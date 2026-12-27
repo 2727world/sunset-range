@@ -1,6 +1,6 @@
 import {stationGestures} from './ui/deli.js';
 import {landKey,gardenHit} from './ui/farm.js';
-import {offerInput} from './ui/offering.js';
+import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide'};
@@ -129,7 +129,11 @@ export function bindInput(app){
   if(cmd||['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space','Home','PageUp','PageDown'].includes(e.code))e.preventDefault();
   if(cmd)dispatch(cmd);
  });
- document.addEventListener('keyup',e=>{app.keys.delete(e.code);if(pour?.id===e.code)app.releasePour()});
+ document.addEventListener('keyup',e=>{
+  app.keys.delete(e.code);
+  if(pour?.id===e.code)app.releasePour();
+  if(app.offer)releaseOffer(app);
+ });
  // Do not let a fast spatula swipe turn into a browser fling. A fling can
  // swallow the next tap on the plating controls. Pointer events drive the game.
  canvas.addEventListener('touchstart',e=>{

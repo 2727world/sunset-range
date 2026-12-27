@@ -36,8 +36,11 @@ export function offerStep(u,c,hold,dt){
  u.time+=dt;
  const bites=c.manger?.bites??(c.fed?bitesPerFeed:0);
  if(bites!==u.bites){
-  u.bites=bites;u.queued=0;u.contact=0;
-  u.chew=u.milk?.64:.93;u.lower=true;u.val=c.feed;
+  u.bites=bites;u.contact=0;
+  // A release can arrive between two animation frames or before the room
+  // acknowledges our bite. Only a partner's unsolicited bite needs a new latch.
+  if(!u.queued)u.lower=true;
+  u.queued=0;u.chew=u.milk?.64:.93;u.val=c.feed;
   u.done=bites===bitesPerFeed;
  }
  u.chew=Math.max(0,u.chew-dt);

@@ -38,6 +38,10 @@ export function endFeed(app){
  app.offer=null;app.draw();app.open('ranch');
  if(partial)app.toast('剩下的日粮已放好，今天随时能接着喂');
 }
+export function releaseOffer(app){
+ const u=app.offer;
+ if(u&&!u.pull&&!app.keys.has('Space')&&!app.keys.has('KeyE'))u.lower=false;
+}
 export function offerFrame(app,dt){
  const u=app.offer;
  if(!u)return;
@@ -94,6 +98,6 @@ export function offerInput(app){
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,e=>{
   const u=app.offer;if(u?.finger!==e.pointerId)return;
-  u.finger=null;u.pull=0;
+  u.finger=null;u.pull=0;releaseOffer(app);
  });
 }
