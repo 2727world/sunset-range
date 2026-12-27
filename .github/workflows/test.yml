@@ -60,8 +60,17 @@ jobs:
           MYSQL_URL: mysql://runner:integration_only@127.0.0.1:3306/sunset_test
 
   browser:
+    name: ${{ matrix.check }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: browser
+            suite: solo
+          - check: browser-coop
+            suite: team
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,16 +81,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        if: matrix.suite == 'solo'
       - run: npm run build:local
       - run: npx playwright install --with-deps chromium
       - name: Open the static release behind content-addressed module redirects
+        if: matrix.suite == 'solo'
         run: node test/release.js
       - name: Exercise the UI through two isolated Chromium sessions
-        run: npm run test:browser
+        run: npm run test:browser -- --${{ matrix.suite }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-screenshots
+          name: ${{ matrix.check }}-screenshots
           path: test-results/
           if-no-files-found: ignore
           retention-days: 5

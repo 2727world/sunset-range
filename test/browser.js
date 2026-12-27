@@ -5,6 +5,10 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {makeBatch} from './bench-gestures.js';
 
+// The default run reuses two developed solo farms to check isolation.
+// CI can split the slower software WebGL passes across independent runners.
+const suite=process.argv[2]||'all';
+assert(['all','--solo','--team'].includes(suite),'Choose --solo, --team, or omit the flag to exercise both');
 const software=!!process.env.CI||process.env.GL==='software';
 const server=await startServer({port:0,file:':memory:',host:'127.0.0.1',mysql:''});
 const errors=[],pages=[];
@@ -28,8 +32,8 @@ async function open(touch=false){
  const slot=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sunset.v1.slot')));
  return {page,cmd,click,slot};
 }
-try{
- const {page,click,slot,cmd}=await open();
+async function solo(){
+ const desktop=await open(),{page,click,slot,cmd}=desktop;
  await click('start');await page.locator('.field-screen').waitFor();
  assert(await page.locator('#view').evaluate(c=>!!c.getContext('webgl2')&&c.width>0));
  await click('stockBook');
@@ -134,9 +138,27 @@ try{
  assert(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await mobile.click('pause');await mobile.click('main');
  console.log('Touch, narrow screen and landscape passed');
+ return [desktop,mobile];
+}
+async function startSolo(touch){
+ const user=await open(touch);
+ const {page,click,slot}=user;
+ await click('start');await page.locator('.field-screen').waitFor();
+ await click('go/herd');await click('all/check');
+ if(touch)await click('all/feed');
+ await click('closePanel');await click('pause');await click('main');
+ await page.locator('.front').waitFor();
+ assert((await slot()).herd.every(c=>c.checked));
+ return user;
+}
+async function team(desktop,mobile){
+ const {page,click,slot,cmd}=desktop,b=mobile.page;
+ const cd=await b.context().newCDPSession(b);
  // No shared identities. Open actual WebSockets to the temporary Node judge.
  await b.setViewportSize({width:390,height:844});
  const single=await slot(),personal=await mobile.slot();
+ assert(single&&personal);assert.notDeepEqual(single,personal);
+ console.log('Two separate personal saves ready, starting WebSocket shift');
  await click('coop');await click('create');
  const code=await page.innerText('.match-code strong');
  await mobile.click('coop');await b.fill('#roomCode',code);await mobile.click('join');
@@ -177,8 +199,12 @@ try{
  await click('team');await click('quitRoom');await click('confirmed');
  await b.locator('.front').waitFor();
  assert.deepEqual(await slot(),single);assert.deepEqual(await mobile.slot(),personal);
+ console.log('WS teamwork, touch pouring during frying, receipt persistence and solo isolation passed');
+}
+try{
+ const players=suite==='--team'?[await startSolo(false),await startSolo(true)]:await solo();
+ if(suite!=='--solo')await team(...players);
  assert.deepEqual(errors,[]);
- console.log('Pasture recovery, WS teamwork, touch pouring during frying, receipt persistence and solo isolation passed');
 }catch(e){
  await mkdir('test-results',{recursive:true});
  for(const [i,page] of pages.entries()){
