@@ -28,7 +28,7 @@ export function metrics(c) {
 }
 export function ranchStart(){
   const herd=[makeAnimal(101,'angus','黑莓',20,527),makeAnimal(102,'hereford','雪线',18,492,'M'),makeAnimal(103,'aka','胡桃',12,366),makeAnimal(104,'charolais','奶糖',3,118)];
-  herd[0].pregnant=2;
+  herd[0].pregnant=2;herd[0].keep=true;
   herd[1].field=herd[3].field=1;
   for(const c of herd)c.basis=animalCost(c);
   return {herd,freezer:[],nextTag:105,grass:[85,72],barn:76,feedStock:38,waterTank:10,record:[],shipments:[],cuts:[],lots:[],serial:11,recipes:structuredClone(formulas),feature:null};
@@ -151,6 +151,7 @@ export function quoteCow(c,plan='whole'){
 }
 export function processCow(s,c,plan) {
   if(!c||!s.herd.includes(c))return '牛只已转出';
+  if(c.keep)return '已标记留养，请先在出栏页解除留养';
   if(phase(c)!=='成牛'||c.pregnant||c.health<65||c.vet)return '须选择健康、未孕、当天未就诊且达到出栏标准的成牛';
   if(s.herd.length<=1)return '保留至少一头牛继续经营';
   if(!has(contracts,plan))return '请选择供应合同';
@@ -267,9 +268,28 @@ export function nightCold(s,logs){
 }
 
 export const boxes=[1400,2800,5600,8400];
+// Parcels from a single slaughter order retain the same parent code.
+// The oldest use-by date wins. Never refresh a parcel or mix suppliers.
+export function siblings(s,b){
+ if(!b?.own)return [];
+ return s.cuts.filter(x=>x.own&&(x.parent||x.id)===(b.parent||b.id)&&x.breed===b.breed&&
+   x.age===b.age&&x.aging===b.aging&&x.source===b.source);
+}
+export function consolidate(s,id){
+ const batch=s.cuts.find(b=>b.id===id);
+ const group=siblings(s,batch);
+ if(group.length<2)return '需要同一耳标、同一熟成状态的两包以上鲜肉';
+ const grams=sum(group.map(x=>sum(x.parts)));
+ const value=sum(group.map(x=>kgCost(x)*sum(x.parts)));
+ const parts=batch.parts.map((_,i)=>sum(group.map(x=>x.parts[i])));
+ s.cuts=s.cuts.filter(x=>!group.includes(x));
+ s.cuts.push({...batch,parent:batch.parent||batch.id,id:'D'+s.serial++,grams,parts,
+  fresh:Math.min(...group.map(x=>x.fresh)),arrived:Math.min(...group.map(x=>x.arrived)),rate:value/grams});
+ return '';
+}
 export function releaseBox(s,id,amount){
  const pack=s.freezer.find(x=>x.id===id);
- if(!pack||!boxes.includes(amount))return '请选择在库的冻肉和取货量';
+ if(!pack||!Number.isInteger(amount)||amount<90||amount>8400||amount%10)return '每次取货 90 至 8400 g，按 10 g 递增';
  if(s.cuts.length+s.shipments.length>=18)return '店内冷藏柜已满';
  const grams=Math.min(pack.grams,amount);
  const {frozen,...origin}=pack;

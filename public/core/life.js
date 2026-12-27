@@ -4,7 +4,7 @@ import {flow,sold,bulkValue,charges,cents,closeBooks} from './accounts.js';
 import {trailCommand,trailTick,trailWords} from './pasture.js';
 import {startHaul,endHaul} from './route.js';
 import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf} from './catalog.js';
-import {ranchStart,tend,purchase,processCow,releaseBox,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
+import {ranchStart,tend,purchase,processCow,releaseBox,consolidate,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
 import {makeKitchen,heatStep} from './fire.js';
 import {stockRoom,operate,newTicket,remember,houseOrder,judge,clearServed} from './kitchen.js';
 
@@ -152,6 +152,11 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
   case 'buy': {
     const error=purchase(s,id);if(error)return error;work(s,32);log(s,'新牛已进围场');break;
   }
+  case 'keep':{
+    const c=s.herd.find(x=>x.id===a.tag);
+    if(!c||typeof a.value!=='boolean')return '请选择要调整计划的牛';
+    c.keep=a.value;log(s,c.name+(c.keep?' 已留养，不纳入出栏接力':' 已解除留养'));break;
+  }
   case 'contract':{
     const c=s.herd.find(x=>x.id===a.tag);
     const err=processCow(s,c,id);if(err)return err;
@@ -170,6 +175,11 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     const u=upgrades[id];if(s.money<u.price)return '余额不足';
     flow(s,'equipment',-u.price);s.owns[id]=true;if(id==='sign')s.rep=clamp(s.rep+5);
     work(s,26);log(s,'已添置'+u.name);break;
+  }
+  case 'combine':{
+    const err=consolidate(s,id);if(err)return err;
+    const merged=s.cuts.at(-1);
+    work(s,5);log(s,'同源合包 '+merged.grams+' g · '+merged.id+'，保鲜期按最早到期日计算');break;
   }
   case 'thaw':{
     if(s.minute>1340)return '留出至少 100 分钟取货与低温解冻';

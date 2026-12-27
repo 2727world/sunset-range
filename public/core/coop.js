@@ -11,14 +11,14 @@ export const seats=4;
 export const assignments={grill:'主煎台',fry:'炸炉',drink:'饮料',plate:'装配'};
 export const calls=['我去巡栏','我带队放牧','我来补给','我负责绞肉','我来煎肉','我来炸配餐','我接饮料','我来装盘','可以出餐了','等我一下','准备开店','收到'];
 export const spots={field:'围场',trail:'放牧',grill:'煎台',fry:'炸炉',drink:'饮料机',plate:'装配',office:'账房',barn:'牛舍',
- water:'水井',gas:'车库',road:'集市',prep:'绞肉台',cold:'冷库',start:'菜单',sink:'清洁',house:'木屋',cook:'厨房',herd:'牛群',review:'读评价',report:'日报'};
+ water:'水井',gas:'车库',road:'集市',prep:'制饼台',cold:'冷库',start:'菜单',sink:'清洁',house:'木屋',cook:'厨房',herd:'牛群',review:'读评价',report:'日报'};
 const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>roomAlphabet[n%roomAlphabet.length]).join('');
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
-const hostOnly=new Set(['open','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set([...prepOps,...trailWords,'convoy','cow','chore','buy','contract','source','stock','upgrade',
- 'thaw','repay','sellFrozen','grind','saveRecipe','aging','sellCut','feature','menu','price','advance','open','sleep']);
+const hostOnly=new Set(['open','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
+const ranchOps=new Set([...prepOps,...trailWords,'convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+ 'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
 export const continuous=a=>a?.op==='pose'||a?.op==='lead'&&a.move===true;
@@ -87,13 +87,15 @@ function guard(s,a){
  if(!k){
   if(!s)return '';
   if(op==='cow'&&a.task==='gate')return String(s.herd.find(c=>c.id===a.tag)?.field);
+  if(op==='keep')return String(!!s.herd.find(c=>c.id===a.tag)?.keep);
   if(op==='menu')return s.menu.join(',');
   if(op==='aging')return String(s.cuts.find(c=>c.id===a.id)?.aging);
   if(prepOps.has(op))return [s.serial,s.prep?.lot.id,s.prep?.step,s.prep?.lot.grams,s.prep?.weight?.g,s.prep?.weight?.n].join('/');
   if(op==='convoy')return [s.today.group?.lot,s.today.group?.n,s.serial].join('/');
+  if(op==='combine')return [s.serial,...s.cuts.map(b=>b.id+Number(b.aging))].join(',');
   if(['thaw','sellFrozen'].includes(op))return [s.serial,s.freezer.find(v=>v.id===a.id)?.grams].join(',');
   if(op==='repay')return [s.money,s.debt].join(',');
-  if(['stock','source','buy','chore','grind','upgrade','contract','sellCut'].includes(op))return [s.money,s.serial,s.nextTag,s.stock[a.id],s.feedStock,s.waterTank,s.barn,s.hygiene].join(',');
+  if(['stock','source','buy','chore','upgrade','contract','sellCut'].includes(op))return [s.money,s.serial,s.nextTag,s.stock[a.id],s.feedStock,s.waterTank,s.barn,s.hygiene].join(',');
   if(op==='splitHerd'||op==='roundUp')return s.outing?.herd.map(v=>v.leader).join(',')??'';
   if(op==='stayCow'){
    const v=s.outing?.herd.find(v=>v.id===a.tag);
@@ -123,7 +125,7 @@ function permitted(s,a){
 }
 const coords=z=>Array.isArray(z)&&z.length===4&&z.every(Number.isFinite)&&Math.abs(z[0])<=70&&Math.abs(z[1])<=42&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
 function addWork(p,a){
- if(a.op==='cow'||a.op==='chore'||a.op==='grind'||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
+ if(a.op==='cow'||a.op==='chore'||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
  if(a.op==='lift')p.work.grill++;
  if(a.op==='cap'||a.op==='takeSide'||a.op==='side'&&!hotSides.includes(a.id)&&!isDrink(a.id))p.work.sides++;
  if(a.op==='close')p.work.plated++;
@@ -162,7 +164,7 @@ export function command(m,i,raw){
   const v=raw[k];
   if(v===null||typeof v==='boolean'||Number.isFinite(v)||typeof v==='string'&&v.length<=56)a[k]=v;
  }
- if(['trim','grind','saveRecipe'].includes(op)){
+ if(['trim','saveRecipe'].includes(op)){
   if(typeof raw.recipe?.name!=='string')return '请先填写配方';
   const {name,grind,mix}=raw.recipe;a.recipe={name,grind,mix};
  }

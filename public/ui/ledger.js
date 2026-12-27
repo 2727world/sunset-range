@@ -1,5 +1,6 @@
 import {sum,breeds,cuts,styles} from '../core/catalog.js';
-import {supply,boxes,quoteCow,contracts,readyIn} from '../core/herd.js';
+import {timeline} from '../core/forecast.js';
+import {supply,boxes,siblings,quoteCow,contracts,readyIn} from '../core/herd.js';
 import {charges,billTotal,billNames,cashKeys,availableCredit,creditLimit,animalCost,bulkValue,kgCost} from '../core/accounts.js';
 import {button as b,esc,ico,title,row,tip,metric,money,kv,field,tabs,opt} from './kit.js';
 
@@ -11,11 +12,12 @@ const jump=(id,name,icon)=>b('go/'+id,name,icon,'slim');
 const two=n=>String(n).padStart(2,'0');
 const selected=(key,id)=>key===id?'selected':'';
 export function facing(s,c){
- const q=quoteCow(c),days=readyIn(c),can=days===0&&s.herd.length>1;
+ const q=quoteCow(c),days=readyIn(c),can=!c.keep&&days===0&&s.herd.length>1;
  const why=c.pregnant?'还有 '+c.pregnant+' 天产犊，孕期保留。':c.vet?'今天就诊，明天再检查。':s.herd.length<2?'至少保留一头牛，先补栏。':
   c.health<65?'需要先恢复健康。':days?'照当前日粮养，约需 '+days+' 天。':'这头牛已达标。';
  return stats(metric('预计净肉',kg(q.total)),metric('折合 140 g',Math.floor(q.total/140)+' 块'),metric('养殖成本',cash(animalCost(c))))+
   tip(why+' 出栏标准为 17 月龄、440 kg、健康 65，且未孕、当天未就诊。','Info')+
+  row(c.keep?'已留养 · 不计入供货':'纳入出栏接力',c.keep?'保留它继续繁育或照料，解除后才能签约。':'可先留养，防止误签出栏合同。',b('keep',c.keep?'解除留养':'留在牧场','Heart','slim'))+
   title('选一份加工合同','检验、分割与冷运 $62')+
   Object.entries(contracts).map(([id,[name]])=>{
    const part=quoteCow(c,id);
@@ -44,22 +46,28 @@ export function refreshSupply(s,u){
  if(el)el.innerHTML=projection(s,u,u.need||supplySettings(s));
 }
 function projection(s,u,n){
- const g=styles[u.size].g,v=supply(s,g,n);
- const items=v.herd.filter(h=>!h.days);
+ const g=styles[u.size].g;
+ const {v,today,candidate,target,bridge,nights,limit}=timeline(s,g,n);
+ const items=v.herd.filter(h=>!h.days&&!h.c.keep);
  const days=t=>Math.floor(t/v.daily);
- const remains=s.herd.length>1?v.herd[0]:null;
- const lag=remains?Math.max(0,remains.days+2-days(v.total+v.inbound)):null;
- const stock=days(v.total+v.inbound);
- return '<section class="forecast">'+
-  '<small>SUPPLY PLAN　/　'+n+' × '+g+' g</small><b>'+v.days+' 晚</b><span>店内与冻仓可供 '+Math.floor(v.total/g)+' 块，每晚用 '+kg(v.daily)+'</span>'+
+ const plan=target?
+  '<section class="herd-bridge"><b>只用自养肉 · '+(candidate?'今天送 '+esc(candidate.c.name)+' 全量自留':'按现有自养库存与在途')+'</b>'+
+  '<p>'+esc(target.c.name)+' 预计第 '+(s.day+nights)+' 天可送达。从今天起，前 '+nights+' 晚最多每晚 '+limit+' 块。</p>'+
+  (bridge.short?'第 '+(s.day+bridge.nights)+' 天差 '+kg(bridge.short)+'。可缩小团餐或换小规格；外采只用来补缺。':'按此销量能接上。记得提前两天签约，备好加工费。')+
+  (limit&&limit<n?line(b('need/'+limit,'按 '+limit+' 块重算','Calculator','slim')):'')+'</section>':
+  tip(candidate?'目前只计划出栏 '+esc(candidate.c.name)+'。全量自留可增加 '+kg(candidate.yield)+'，之后需繁育或补栏。':'没有下一头可计划出栏的牛，请先繁育、补栏或调整留养标记。','Fence');
+  return '<section class="forecast">'+
+  '<small>SUPPLY PLAN　/　'+n+' × '+g+' g</small><b>'+today.nights+' 晚</b><span>含在途 · 先用短保肉，每晚用 '+kg(v.daily)+'</span>'+
   '<div class="stock-line">'+[v.ground+v.pending,v.fresh,v.frozen].map(k=>'<i style="width:'+100*k/Math.max(1,v.total)+'%"></i>').join('')+'</div></section>'+
-  kv('自养 / 外采',kg(v.own)+' / '+kg(v.total-v.own))+kv('在途 '+kg(v.inbound)+' 到齐后',stock+' 晚')+
-  title('出栏接力',items.length+' 头达标 · 需留种一头')+
-  v.herd.map(({c,days:wait,yield:y})=>row(esc(c.name)+'　'+(c.pregnant?'孕期':wait?'约 '+wait+' 天达标':'已达标'),
+  kv('自养 / 外采',kg(v.own)+' / '+kg(v.total-v.own))+kv('在途',kg(v.inbound))+kv('在库毛重折合',Math.floor(v.total/g)+' 块 · '+v.days+' 晚')+
+  (today.short?kv('第 '+(s.day+today.nights)+' 天首次缺口',kg(today.short),'negative'):'')+
+  (today.expired?kv('此前预计过期与失水',kg(today.expired),'negative'):'')+plan+
+  title('出栏接力',items.length+' 头待出栏 · 至少留一头')+
+  v.herd.map(({c,days:wait,yield:y})=>row(esc(c.name)+'　'+(c.keep?'留养':c.pregnant?'孕期':wait?'约 '+wait+' 天达标':'已达标'),
     c.kg+' kg · 按当前体重折合 '+Math.floor(y/g)+' 块，约 '+days(y)+' 晚',
-    b('shipment/'+c.id,wait?'查看':'合同','',wait?'slim':'prime slim'))).join('')+
-  tip(lag===null?'仅剩一头，先繁育或补栏。':lag?'预计有 '+lag+' 晚缺口。可缩小团餐、加快育肥或临时外采。':'当前库存和在途肉预计能接上下一批。预留两天加工，留意保鲜期限。',lag?'AlertTriangle':'CheckCircle2')+
-  '<p class="caption">按 39% 净肉率、全部自留估算，不含修整、过期与部位配比损耗。幼牛按当前体重折算，成长后产量会变。母牛孕期不能出栏。</p>';
+    b('shipment/'+c.id,wait||c.keep?'查看':'合同','',wait||c.keep?'slim':'prime slim'))).join('')+
+  '<p class="caption">按 39% 净肉率估算。考虑到货时间、保鲜、熟成和今晚停电，按需解冻。未计修整、未来停电、备餐时间与配方限制。未出栏按当前体重折算，留养牛不参与接力。</p>';
+
 }
 export function storage(s,u){
  const v=supply(s),orders=s.shipments.length;
@@ -73,9 +81,10 @@ export function storage(s,u){
     return '<div class="lot">'+kv('<b>'+x.id+' · '+esc(x.source)+'</b>',kg(x.grams))+
      '<small>可代冻 '+x.frozen+' 天 · '+cash(kgCost(x))+' / kg · '+Math.floor(x.grams/140)+' 块经典</small>'+
      line(...options.map(n=>b('thaw/'+x.id+'-'+n,kg(Math.min(x.grams,n)),'','slim')))+
+     (x.grams>90?'<div class="pick-weight"><label>按需取肉 <input id="take-'+x.id+'" aria-label="取货克数" type="number" inputmode="numeric" step="10" min="90" max="'+Math.min(x.grams,8400)+'" value="'+Math.min(x.grams,8400,Math.max(90,Math.round((u.need||supplySettings(s))*styles[u.size].g/10)*10))+'"> g</label>'+b('pickup/'+x.id,'取回','Scale','slim')+'</div>':'')+
      b('sellFrozen/'+x.id,'整批转售 '+money(bulkValue(x,x.grams)),'Truck','tiny full')+'</div>';
    }).join('')||tip('自养牛出栏后，首包最多 4.2 kg 送冷藏柜，剩下的肉在这里代冻 224 天。','Snowflake'))+
-   tip('选择每次取货重量，含冷运与低温解冻共 100 分钟。当天可分切，店内按鲜肉计算保质期。','Clock')+
+   tip('每次最多 8.4 kg，按需取肉以 10 g 递增。含冷运与低温解冻共 100 分钟。当天可分切，按鲜肉计算保质期。','Clock')+
    line(b('coldTab/plan','规划出栏','Calculator'),jump('herd','去围场','Fence'));
  }else if(tab==='road'){
   content=title('运输与分销','预订 '+orders+' 批')+
@@ -84,13 +93,14 @@ export function storage(s,u){
  }else{
   content=title('冷藏部位',s.cuts.length+' 批 · '+kg(v.fresh))+
    (s.cuts.map(x=>{
-    const remain=sum(x.parts);
+    const remain=sum(x.parts),group=siblings(s,x);
     return '<div class="lot">'+kv('<b>'+x.id+' · '+breeds[x.breed].name+'</b>',kg(remain))+
      '<small>'+esc(x.source)+' · '+cash(kgCost(x))+' / kg · 品质 '+x.quality+
      '<br>熟成 '+x.age+' 天 · 保鲜 '+(x.fresh+(s.owns.cold?6:0))+' 天'+(x.aging?' · 每夜失水约 1.6%':'')+'</small>'+
      '<div class="parts">'+Object.values(cuts).map((c,i)=>'<span>'+c.name+' <b>'+x.parts[i]+'g</b></span>').join('')+'</div>'+
      line(b('batch/'+x.id,s.prep?'继续制饼':'分切制饼','Beef','prime'),b('aging/'+x.id,x.aging?'停止熟成':'开启熟成','','slim'),
-      b('sellCut/'+x.id,'转售 '+money(bulkValue(x,remain)),'','slim'))+'</div>';
+      b('sellCut/'+x.id,'转售 '+money(bulkValue(x,remain)),'','slim'))+
+     (group.length>1&&x===group[0]?b('combine/'+x.id,'合并同批 '+group.length+' 包 · '+kg(sum(group.map(b=>sum(b.parts)))),'Boxes','full slim'):'')+'</div>';
    }).join('')||tip('店内鲜肉用完了。'+(v.frozen?'代冻仓有肉可以取回。':'请先查看出栏计划与在途库存。')))+
    (v.frozen?b('coldTab/vault','取回自养肉 · '+kg(v.frozen),'Snowflake','prime full'):'')+
    title('供货选择')+line(b('coldTab/plan','自养供给测算','Calculator'),b('market/source','应急与特色外采','Truck','slim'));

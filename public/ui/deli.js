@@ -1,4 +1,5 @@
 import {cuts,breeds,styles,sum,clamp} from '../core/catalog.js';
+import {siblings} from '../core/herd.js';
 import {kgCost} from '../core/accounts.js';
 import {cutting,millResult,mold,packCount,rangeOf,targetGrip,trims,byStock,divide} from '../core/prep.js';
 import {convoys,quoteGroup} from '../core/catering.js';
@@ -190,11 +191,21 @@ export function deliCommand(app,op,id){
   case 'packLoose':case 'pack':return act({op},'新鲜肉饼与肉馅已入柜');
   case 'groupSize':u.orderN=Number(id);break;
   case 'planBatch':{
+   if(s.prep){app.go('prep');return app.toast('先完成制饼台上的这批肉，再按团餐备货')}
    const style=id||'house';
    u.grams=u.orderN*styles[style].g;u.trim='whole';u.blend='stock';
    u.shape=style;u.mass=styles[style].g;u.portions=u.orderN;u.grip=targetGrip(style);
-   u.batch=s.cuts.find(x=>sum(x.parts)>=u.grams)?.id||s.cuts[0]?.id;
-   return app.go('prep');
+   const fits=s.cuts.filter(x=>sum(x.parts)>=u.grams).sort((a,b)=>a.fresh-b.fresh);
+   if(fits.length){u.batch=fits[0].id;return app.go('prep')}
+   if(s.cuts.some(x=>sum(siblings(s,x).map(b=>sum(b.parts)))>=u.grams)){
+    u.cold='chill';app.go('cold');return app.toast('合并同批鲜肉后，就能备足整盘。');
+   }
+   const box=s.freezer.find(x=>x.grams>=u.grams);
+   if(box){
+    const grams=u.grams;
+    return app.confirm('按团餐取回自养牛肉',box.source+' · 本次取回 '+grams+' g，需 100 分钟。取回后再点「备'+(style==='house'?'经典':'薄脆')+'」即可按单制饼。',()=>act({op:'thaw',id:box.id,grams},'已到货，点击备料开始制饼'));
+   }
+   u.cold=s.freezer.length?'vault':'plan';app.go('cold');return app.toast('同批鲜肉不足 '+u.grams+' g，试试减少份数或取回同批冻肉。',true);
   }
   case 'convoy':return act({op,id:u.groupTray,i:+id},+id?'团餐已排在第一桌，开门时付协作费':'预订已取消');
   default:return;

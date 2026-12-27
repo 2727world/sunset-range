@@ -90,7 +90,7 @@ function business(s){
  return workbench(s.prep)&&list(s.freezer,24)&&s.freezer.every(b=>origin(b)&&b.own&&integer(b.grams,1,350000)&&integer(b.frozen,1,coldDays))&&
   integer(s.arrears,0,2)&&typeof s.failed==='boolean'&&s.failed===(s.arrears===2)&&(!s.failed||s.state==='report')&&
   (s.run==null||integer(s.run,0,1e9))&&num(s.debt,0)&&s.cuts.every(rated)&&s.lots.every(rated)&&s.shipments.every(rated)&&
-  s.herd.every(c=>c.basis===undefined||num(c.basis,0,1e7));
+  s.herd.every(c=>(c.keep===undefined||typeof c.keep==='boolean')&&(c.basis===undefined||num(c.basis,0,1e7)));
 }
 export function validSave(s){
  try{

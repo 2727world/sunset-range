@@ -7,7 +7,7 @@ import {contributions} from './session.js';
 import {herdPlan,advice,dailyNote} from './pasture.js';
 import {breeds,cuts,styles,pantry,labels,people,rations,upgrades,weatherTable,clock,dateOf,one,clamp,sum,costOf} from '../core/catalog.js';
 import {ingredientList} from '../core/kitchen.js';
-import {phase,metrics,feedCost,capacity,marketPrice,foreignCost,quoteCow} from '../core/herd.js';
+import {phase,metrics,siblings,feedCost,capacity,marketPrice,foreignCost,quoteCow} from '../core/herd.js';
 import {chores,volume,guests,seasonGoal,currentEvent} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,ico,dialog,title,row,tip,stat,metric,money,kv,field,opt,tabs,groupNames,starRow,set} from './kit.js';
 
@@ -121,7 +121,7 @@ function dinner(s,net,u){
    return '<div class="lot">'+kv('<b>'+esc(l.name)+'</b>　'+l.id,l.grams+' g')+
    '<small>'+(l.form?styles[l.form.style].name+' × '+packCount(l)+' · '+l.form.g+' g / '+l.form.mm+' mm':'现点现做 · 散绞')+' · '+cash(kgCost(l))+' / kg<br>'+breeds[l.breed].name+' · '+esc(l.source)+'<br>含脂 '+l.fat+'% · '+l.grind+' mm · 品质 '+l.quality+' · 保鲜 '+l.fresh+' 天</small>'+
    bar(b('feature/'+l.id,s.feature===l.id&&listed?'今日主推':'设为主推','Star',s.feature===l.id&&listed?'selected':''),b('menu/'+l.id,listed?'下架':'重新上架',listed?'Minus':'Plus','',all.length===1))+'</div>';
-  }).join('')||tip('需要先在绞肉台制作一份牛肉馅。'))+
+  }).join('')||tip('先在制饼台把自养鲜肉绞好、称重、成型，再冷藏上架。'))+
   forecastFees(s,Math.min(10,guests(s)+Number(!!s.today.group)))+title('全店定价','影响散客与耐心，团餐按合同')+
   tabs({'0.85':'优惠 85%','1.00':'原价','1.15':'+15%','1.35':'+35%'},s.price.toFixed(2),'price')+
   '<p class="caption">'+(closed?'今天已过营业时间。':'17:00 开门，23:00 停止接新客。开门后不能再回到白天。')+'</p>'+
@@ -210,6 +210,10 @@ export function ranchCommand(app,op,id){
   case 'handBrush':return app.startBrush();
   case 'tend':return task(id,u.cow,id==='feed'?u.ration:id==='mate'?u.sire:undefined);
   case 'all':return task(id,'all',u.ration);
+  case 'keep':{
+   const c=s.herd.find(c=>c.id===u.cow);if(!c)return;
+   return yes({op,tag:c.id,value:!c.keep},c.keep?'已解除留养，出栏仍需满足健康、月龄与体重标准':'这头牛将留在牧场，已从供货计划移除');
+  }
   case 'contract':{
    const c=s.herd.find(c=>c.id===u.cow);
    return app.confirm('确认出栏合同','签约将扣除 $62，'+c.name+' 会离开围场，加工场将于第 '+(s.day+2)+' 天交货。此操作无法撤回。',()=>yes({op:'contract',tag:c.id,id},'已交由加工场接收'));
@@ -222,6 +226,17 @@ export function ranchCommand(app,op,id){
   case 'need':u.need=+id;app.redraw(true);return;
   case 'coldTab':u.cold=id;if(u.page!=='cold')return app.go('cold');break;
   case 'shipment':u.cow=+id;u.animal='ship';app.go('herd');return;
+  case 'combine':{
+   const group=siblings(s,s.cuts.find(b=>b.id===id));
+   if(group.length<2)return app.toast('同批原料已变化，请重新选择',true);
+   const total=sum(group.map(x=>sum(x.parts))),fresh=Math.min(...group.map(x=>x.fresh))+(s.owns.cold?6:0);
+   return app.confirm('合并同源鲜肉','合并 '+group.map(x=>x.id).join('、')+'，共 '+total+' g。保鲜期从最早一包算起，剩 '+fresh+' 天。',()=>yes({op,id},'同批鲜肉已合包'));
+  }
+  case 'pickup':{
+   const el=document.getElementById('take-'+id);
+   if(!el?.value||!el.reportValidity())return;
+   return yes({op:'thaw',id,grams:+el.value},'按需取回 '+el.value+' g，已入店内冷藏柜');
+  }
   case 'thaw':{
    const [lot,g]=id.split('-');
    return yes({op,id:lot,grams:+g},'已送至店内冷藏柜，可分切制饼');
