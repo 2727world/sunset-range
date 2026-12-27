@@ -131,3 +131,24 @@ test('a sold-out convoy books just the driver, and the receipt matches direct ki
  assert.equal(s.summary.bills.shift,15);assert.equal(s.summary.bills.settlement,Math.ceil(r.base*.08));
  assert.equal(s.summary.margin,r.margin);
 });
+
+test('a second freezer parcel traces back to the actual steer across recall, cooking and payment',()=>{
+ const s=createSave();act(s,'contract',{tag:102,id:'whole'});
+ for(let i=0;i<2;i++){act(s,'sleep');act(s,'morning')}
+ const order=s.record[0];
+ act(s,'thaw',{id:order.id,grams:1120});
+ const b=s.cuts.at(-1);
+ act(s,'trim',{...cut(s,1120),id:b.id,recipe:byStock(b)});
+ act(s,'mill',{i:1,value:6});act(s,'weigh',{style:'house',grams:140,i:8});
+ act(s,'form',{value:44});act(s,'pack');
+ act(s,'convoy',{i:8,id:s.lots.at(-1).id});act(s,'open');
+ const refused=readSave(JSON.stringify(s));act(refused,'refuse');assert(!refused.record[0].sales);
+ cook(s);act(s,'deliver');
+ const r=s.review;
+ assert.equal(r.trace.batch,b.id);assert.equal(r.trace.order,order.id);
+ assert.equal(r.trace.tag,102);assert.equal(r.trace.grade,order.quality);
+ assert.deepEqual(order.sales,{grams:1120,patties:8,pay:r.earned,visits:1,ratings:r.score});
+ assert.equal(s.totals.traced,8);
+ assert(action(s,{op:'deliver'}));act(s,'next');assert(s.badges.includes('从牧场到餐桌'));
+ assert.deepEqual(readSave(JSON.stringify(s)).record[0].sales,order.sales);
+});

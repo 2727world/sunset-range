@@ -73,7 +73,16 @@ try{
  const mobile=await open(true);
  const b=mobile.page;
  await mobile.click('start');await b.locator('.field-screen').waitFor();
- await mobile.click('go/start');await mobile.click('open');await mobile.click('confirmed');await mobile.click('accept');
+ await mobile.click('go/prep');await mobile.click('portion/1120');
+ for(const [i,op] of ['trim','mill','weigh','form','pack'].entries()){
+  await b.locator('.prep-surface[data-step="'+i+'"]').waitFor();
+  if(op==='weigh')await mobile.click('qty/8');
+  await mobile.click(op);
+ }
+ assert.equal((await mobile.slot()).lots.at(-1).form.g,140);
+ await mobile.click('convoy/8');assert.equal((await mobile.slot()).today.group.n,8);
+ await mobile.click('convoy/0');await mobile.click('feature/G11');
+ await mobile.click('open');await mobile.click('confirmed');await mobile.click('accept');
  await mobile.click('quick/sesame');await mobile.click('selectOrder');await mobile.click('drop');
  // Dispatch touch at the actual WebGL viewport. Do not press HUD buttons.
  const cd=await b.context().newCDPSession(b);

@@ -161,7 +161,8 @@ export function processCow(s,c,plan) {
     plan,...quoteCow(c,plan)};
   flow(s,'care',-62);s.shipments.push(shipment);
   s.herd.splice(s.herd.indexOf(c),1);
-  s.record.unshift({day:s.day,tag:c.id,kg:c.kg,...shipment});s.record.length=Math.min(s.record.length,25);
+  s.record.unshift({day:s.day,tag:c.id,kg:c.kg,months:one(c.age),feed:c.feed,basis:animalCost(c),
+    sire:c.parent||'',trust:one(c.trust),...shipment});s.record.length=Math.min(s.record.length,25);
   return '';
 }
 export function cutBatch(info,day) {
@@ -183,7 +184,7 @@ export function orderBeef(s,breed) {
 export function newLot(batch,recipe,grams,id,day){
   const fat=clamp(sum(recipe.mix.map((x,i)=>x*cutList[i].fat))/100+(batch.marble-72)*.14,4,55);
   const quality=clamp(batch.quality+Math.min(batch.age*.88,9)-Math.max(0,batch.age-12)*1.7);
-  return {id,grams,day,rate:kgCost(batch),fresh:2,breed:batch.breed,source:batch.source,batch:batch.id,
+  return {id,grams,day,rate:kgCost(batch),fresh:2,breed:batch.breed,source:batch.source,batch:batch.id,originId:batch.parent||batch.id,
     name:recipe.name,own:batch.own,fat:one(fat),quality:Math.round(quality),grind:recipe.grind,mix:recipe.mix.slice(),
     flavor:one(clamp(batch.flavor+recipe.mix[1]*.085+batch.age*.8)),tender:one(clamp(batch.tender+(6-recipe.grind)*1.2+batch.age*.5)),
     juice:one(clamp(batch.juice+(fat-20)*.62)),age:batch.age};

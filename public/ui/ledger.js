@@ -1,4 +1,5 @@
-import {sum,breeds,cuts,styles} from '../core/catalog.js';
+import {stockFor} from '../core/trace.js';
+import {sum,breeds,cuts,styles,rations} from '../core/catalog.js';
 import {timeline} from '../core/forecast.js';
 import {supply,boxes,siblings,quoteCow,contracts,readyIn} from '../core/herd.js';
 import {charges,billTotal,billNames,cashKeys,availableCredit,creditLimit,animalCost,bulkValue,kgCost} from '../core/accounts.js';
@@ -69,6 +70,26 @@ function projection(s,u,n){
   '<p class="caption">按 39% 净肉率估算。考虑到货时间、保鲜、熟成和今晚停电，按需解冻。未计修整、未来停电、备餐时间与配方限制。未出栏按当前体重折算，留养牛不参与接力。</p>';
 
 }
+function sourceCard(s,x){
+ const {cuts,frozen,prep,chilled,ready}=stockFor(s,x),sales=x.sales;
+ const arrived=x.arrival<=s.day;
+ const part=cuts.find(b=>sum(b.parts)>=90);
+ const phase=!arrived?1:sales?4:ready?3:2;
+ const stage=['出栏','加工','到货','制饼','成交'];
+ const feed=rations[x.feed]?.name;
+ return '<div class="lot provenance">'+kv('<b>'+esc(x.source)+' · '+esc(x.id)+'</b>','品质 '+x.quality)+
+  '<div class="process">'+stage.map((title,j)=>'<span class="'+(j<phase?'done':j===phase?'here':'')+'"><i>'+(j<phase?'✓':j+1)+'</i>'+title+'</span>').join('')+'</div>'+
+  '<small>第 '+x.day+' 天 · '+x.kg+' kg'+(x.months?' · '+x.months+' 月龄':'')+' · '+breeds[x.breed].name+
+  (feed?'<br>'+feed+' · 养殖 '+cash(x.basis)+' · 加工冷运 $62':'')+'</small>'+
+  kv((arrived?'已到货':'第 '+x.arrival+' 天到')+' / 自留',kg(x.grams))+
+  (x.income?kv('其余部位分销',money(x.income)):'')+
+  (arrived?kv('代冻仓 / 鲜肉',kg(frozen?.grams||0)+' / '+kg(chilled))+
+   kv('台上 / 已上架与备份',kg(prep?.grams||0)+' / '+kg(ready)):'')+
+  (sales?'<div class="source-sales">'+kv('售出肉饼 '+sales.patties+' 块',kg(sales.grams))+
+   kv('相关餐费与小费',cash(sales.pay))+kv('顾客评分',Math.round(sales.ratings/sales.visits)+' / 100')+'</div>':'')+
+  line(prep?jump('prep','继续制饼','Beef'):part?b('batch/'+part.id,'用这批制饼','Beef','slim'):'',
+    frozen?b('coldTab/vault','取冻肉','Snowflake','slim'):'',ready?jump('start','去开店','Store'):'')+'</div>';
+}
 export function storage(s,u){
  const v=supply(s),orders=s.shipments.length;
  const tab=u.cold||'chill';
@@ -89,7 +110,9 @@ export function storage(s,u){
  }else if(tab==='road'){
   content=title('运输与分销','预订 '+orders+' 批')+
    (s.shipments.map(h=>row(esc(h.source),'第 '+h.arrival+' 天到货 · '+kg(h.grams)+(h.own?' · 专业检验与分割':''),h.income?'+'+money(h.income):'', 'Package')).join('')||tip('暂无在途批次。自养牛送检后两天交货。','Truck'))+
-   title('自养牛出栏记录')+(s.record.map(v=>row('#'+v.tag+' · '+esc(v.source.split(' #')[0]),'第 '+v.day+' 天 · '+v.kg+' kg → 自留 '+kg(v.grams),v.arrival<=s.day?'已收货':'加工中')).join('')||'<small>还没有出栏记录。</small>');
+   title('耳标到餐桌','最近 25 份合同')+
+   (s.record.map(x=>sourceCard(s,x)).join('')||tip('没有新出栏记录。可在供需推算里选牛、查看自留与分销报价。','Fence'))+
+   (s.record.length?'<p class="caption">相关收款含汉堡、配餐及小费。混用多批牛肉时按实际克重分摊。仅统计验收成功的餐品。</p>':'');
  }else{
   content=title('冷藏部位',s.cuts.length+' 批 · '+kg(v.fresh))+
    (s.cuts.map(x=>{
@@ -106,7 +129,7 @@ export function storage(s,u){
    title('供货选择')+line(b('coldTab/plan','自养供给测算','Calculator'),b('market/source','应急与特色外采','Truck','slim'));
  }
  return stats(metric('在店库存',kg(v.ground+v.fresh+v.pending)),metric('代冻仓',kg(v.frozen)),metric('自养占比',v.total?Math.round(v.own/v.total*100)+'%':'—'))+
-  tabs({chill:'冷藏柜',vault:'代冻仓',road:'在途 '+orders,plan:'供需推算'},tab,'coldTab')+content;
+  tabs({chill:'冷藏柜',vault:'代冻仓',road:orders?'在途 '+orders:'溯源',plan:'供需推算'},tab,'coldTab')+content;
 }
 
 export function forecastFees(s,orders=0){

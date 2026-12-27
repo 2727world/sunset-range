@@ -90,7 +90,7 @@ function business(s){
  return workbench(s.prep)&&list(s.freezer,24)&&s.freezer.every(b=>origin(b)&&b.own&&integer(b.grams,1,350000)&&integer(b.frozen,1,coldDays))&&
   integer(s.arrears,0,2)&&typeof s.failed==='boolean'&&s.failed===(s.arrears===2)&&(!s.failed||s.state==='report')&&
   (s.run==null||integer(s.run,0,1e9))&&num(s.debt,0)&&s.cuts.every(rated)&&s.lots.every(rated)&&s.shipments.every(rated)&&
-  s.herd.every(c=>(c.keep===undefined||typeof c.keep==='boolean')&&(c.basis===undefined||num(c.basis,0,1e7)));
+  (s.totals?.traced==null||integer(s.totals.traced,0,1e9))&&s.herd.every(c=>(c.keep===undefined||typeof c.keep==='boolean')&&(c.basis===undefined||num(c.basis,0,1e7)));
 }
 export function validSave(s){
  try{
@@ -100,7 +100,7 @@ export function validSave(s){
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
-   list(s.record,25)&&s.record.every(r=>numbers(r,['quality','arrival']))&&strings(s.badges,12)&&strings(s.menu,15)&&
+   list(s.record,25)&&s.record.every(r=>numbers(r,['quality','arrival'])&&(!r.sales||numbers(r.sales,['patties','grams','pay','visits','ratings'])))&&strings(s.badges,12)&&strings(s.menu,15)&&
    record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.house||r.last&&str(r.blend,24)&&has(breeds,r.breed)&&r.recipe)&&(!r.recipe||!validateRecipe(r.recipe))&&(!r.last||order(r.last)))&&
    record(s.owns)&&numericDay(s.today)&&(s.totals?.outings==null||num(s.totals.outings,0))&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
    new Set(s.herd.map(c=>c.id)).size===s.herd.length&&s.herd.length+s.herd.filter(c=>c.pregnant).length<=16&&

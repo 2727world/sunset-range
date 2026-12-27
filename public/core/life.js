@@ -1,3 +1,4 @@
+import {traceService} from './trace.js';
 import {prepOps,prepAction,usable} from './prep.js';
 import {reserveGroup,quoteGroup,groupTicket,gradeGroup} from './catering.js';
 import {flow,sold,bulkValue,charges,cents,closeBooks} from './accounts.js';
@@ -87,6 +88,7 @@ export const seasonGoal=s=>[
  ['自家招牌','卖出 8 份自养牛肉汉堡',s.totals.own,8],
  ['牧场主','培养出一头综合品质 88 以上的牛',Math.max(0,...s.herd.map(c=>metrics(c).quality),...s.record.map(c=>c.quality)),88],
  ['值得绕路','收获 15 次五星评价',s.totals.stars,15],
+ ['从牧场到餐桌','用本场出栏牛，亲手制饼并售出第一份',s.totals.traced||0,1],
  ['手作工坊','亲手称重、成型并装盘 20 块肉饼',s.totals.formed||0,20],
  ['公路餐车','让车队领队验收通过一笔团餐',s.totals.convoys||0,1],
  ['独家菜单','保存三款自己设计的肉馅',s.recipes.length-4,3],
@@ -303,6 +305,7 @@ export function settle(s,r){
    const source=s.lots.find(l=>l.id===r.lot);
    r.trace={name:meat[0].name,breed:meat[0].breed,source:source?.source||r.lot,style:r.style,
     count:meat.length,grams:sum(meat.map(p=>p.g)),fat:meat[0].fat,age:source?.age??0,grind:meat[0].grind,formed:!!source?.form,mm:source?.form?.mm??0,rate:source?.rate??0,batch:source?.batch||''};
+   traceService(s,t,r,meat);
  }
  s.review=r;s.ticket=null;
  s.reviews.unshift({...r});s.reviews.length=Math.min(s.reviews.length,24);
