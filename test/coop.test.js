@@ -166,3 +166,26 @@ test('a stale pour cannot start after a teammate moves the empty cup or changes 
  assert(c.running&&c.slow&&c.type==='lemon'&&c.liquid>0);assert(isView(view(m,1)));
  perform(m,2,'pour',{value:false});assert(!c.running);
 });
+
+test('reliable stove updates carry the beef draw, samples carry a plated slice melting on hot meat',()=>{
+ const m=begin(2);
+ perform(m,0,'open');
+ let remote=json(view(m,1));const t=m.game.ticket;
+ const send=(op,arg={})=>{
+  const last=remote.revision;
+  perform(m,0,op,arg);
+  const msg=json(event(m,1,last));assert.equal(msg.t,'station');
+  remote=applyEvent(remote,msg);assert.ok(remote,op);
+ };
+ send('add',{id:t.bun});send('drop',{lot:t.lot,style:t.style,i:0});
+ assert.deepEqual(remote.game.meatBook,m.game.meatBook);
+ assert.ok(remote.game.meatBook.find(x=>x.draw===140));
+ advance(m,9);send('flip',{i:0});advance(m,9);
+ send('lift',{i:0});send('add',{id:t.cheese});
+ const before=remote;
+ advance(m,1.7);remote=applySample(remote,json(sample(m)));
+ assert.ok(remote);const layer=remote.game.k.stack.at(-1);
+ assert.equal(layer.type,t.cheese);assert.ok(layer.melt>0);
+ assert.equal(layer.melt,m.game.k.stack.at(-1).melt);
+ assert.ok(!before.game.k.stack.at(-1).melt,'merge leaves previous sample unchanged');
+});
