@@ -39,9 +39,9 @@ export const tip=(body,icon='Info')=>`<div class="tip">${ico(icon,18)}<span>${bo
 export const title=(txt,aside='')=>`<div class="section"><strong>${txt}</strong><small>${aside}</small></div>`;
 export const opt=(k,v,selected)=>`<option value="${esc(k)}" ${selected===k?'selected':''}>${esc(v)}</option>`;
 export const field=(name,input)=>'<label class="field"><span>'+name+'</span>'+input+'</label>';
-export function dialog(title,sub,body,{cls='',dismiss='back',foot='',side='',icon=''}={}){
+export function dialog(title,sub,body,{cls='',dismiss='back',foot='',side='',icon='',outside=''}={}){
  const close=dismiss?iconBtn(dismiss,'X','关闭','clear'):'';
- return `<section class="scrim ${cls}" role="presentation"><article class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+ return `<section class="scrim ${cls}" role="presentation">${outside}<article class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
   <header>${ico(icon,30)}<div class="flex"><small class="overline">${sub}</small><h2>${title}</h2></div>${side}${close}</header>
   <div class="sheet-body">${body}</div>${foot?'<footer>'+foot+'</footer>':''}</article></section>`;
 }

@@ -1,3 +1,4 @@
+import {Butcher} from './butcher.js';
 import {Pasture} from './pasture.js';
 import {SideBench} from './sidebench.js';
 import {SampleBoard} from './slice.js';
@@ -99,6 +100,13 @@ export class Stage{
     focus=3.69;
   }
   this.film.render(w.scene,cam,{focus,bloom:.164,off:this.prefs.quality!=='high'});
+ }
+ prepare(s,u,dt){
+  this.butcher??=new Butcher(this.env);
+  const board=this.butcher;
+  board.step(s,u,dt,this.prefs.motion,this.lastTarget!=='butcher');
+  this.lastTarget='butcher';this.renderer.toneMappingExposure=.98;
+  this.film.render(board.scene,board.camera,{bloom:.064,off:this.prefs.quality!=='high'});
  }
  pasture(s,dt,seat,close){
   this.meadow??=new Pasture(this.world.assets,this.env);

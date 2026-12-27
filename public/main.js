@@ -240,7 +240,8 @@ class RangeApp{
    }else{
     if(s.today.route&&this.paused)return;
     if(this.net)world.team(this.net,dt,this.scene==='field'&&!this.overlay);
-    this.stage.ranch(s,dt,move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow);
+    if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
+    else this.stage.ranch(s,dt,move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow);
     if(s.today.route){
      if(world.routeEvent==='turn'){this.toast(s.today.route.east?'向左沿公路行驶，在东边货站停下':'向右沿公路行驶，在西边货站停下');this.audio.fx('bell')}
      if(world.routeEvent==='park'){this.do({op:'finishHaul'});return}
@@ -389,6 +390,7 @@ class RangeApp{
     this.clearModal();
     this.station=kitchenState();
     if(fromKitchen||s.k)this.stage.bench.reset();
+    if(a.op==='restart')this.ranch=ranchState();
     if(s.state==='ranch')this.world.travel(begin==='tasting'?'cook':'herd');
     this.draw();this.store(true);
     if(sample)this.showSample(sample,0,true);
@@ -399,9 +401,12 @@ class RangeApp{
     this.drawCounter();this.store();
   }else{
     if(['contract','buy'].includes(a.op))this.ranch.animal='care';
-    if(a.op==='grind')this.ranch.page='start';
+    if(a.op==='grind'||(['pack','packLoose'].includes(a.op)&&!s.prep)){
+      this.ranch.page='start';this.ranch.groupTray=s.lots.at(-1)?.id;
+    }
+    if(a.op==='thaw')this.ranch.cold='chill';
     if(a.op==='cow'&&a.task==='rename')this.ranch.animal='detail';
-    this.draw();this.redraw(true);this.store(true);
+    this.draw();this.redraw(!['thaw','trim','mill','weigh','form','reshape','pack','packLoose'].includes(a.op));this.store(true);
   }
  }
  async click(cmd){
