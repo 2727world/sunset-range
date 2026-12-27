@@ -1,0 +1,160 @@
+// Coordinates are the Blender footprints in metres (+Z faces the highway).
+// The junction and both delivery bays are part of the walkable space.
+export const bounds={west:-38,east:30,back:-18,front:13.5,road:23,outer:32,end:63};
+const walls=[
+ [-7.17,7.17,-4.94,-4.55],[-7.11,-6.79,-4.88,4.75],[6.77,7.18,-4.88,-3.15],[6.77,7.18,-1.51,4.75],
+ [-3.72,-1.5,3.82,4.58],[-7.06,-1.12,4.61,4.98],[1.12,7.06,4.61,4.98],[-4.98,4.98,-1.69,-.42],
+ [-6.79,5.62,-4.61,-3.41],[-4.3,-1.875,-.43,.37],[1.875,4.3,-.43,.37],
+ [-6.83,-4.506,-.175,4.37],[4.506,6.83,-.175,4.37],[-28.32,-24,-7.51,-6.85],[-20,-15.77,-7.51,-6.85],[-28.19,-27.8,-15.89,-7.38],[-16.19,-15.87,-15.89,-7.38],
+ [-28.23,-15.7,-16,-15.64],[-27.89,-24.35,-14.6,-7.42],[-19.63,-15.87,-14.6,-7.42],[-24.58,-19.41,-14.9,-13.49],
+ [-34.04,-27.93,7.27,7.57],[-25.04,-17,7.27,7.57],[-14,-9.72,7.27,7.57],[-34.18,-33.84,-6,7.51],
+ [-34.09,-24,-5.91,-5.68],[-20,-9.71,-5.91,-5.68],[-9.93,-9.68,1.91,7.49],[-9.93,-9.68,-5.93,-.27],
+ [-22.15,-21.87,1.7,7.47],[-22.15,-21.87,-5.9,-1.11],[-33.9,-29,-5,-1.89],
+ [-32.96,-29.18,-16.39,-7.52],[-13.38,-10.11,-10.61,-7.59],
+ [40.2,47.8,26.94,31.97],[-52.8,-45.2,26.94,31.97],
+ [-38,30,-18.2,-17.81],[-38.2,-37.81,-18.24,13.7],[29.79,30.22,-18.23,13.7],
+ [-38,-29.97,13.39,13.64],[-26,-16,13.39,13.64],[10,20,13.39,13.64],[23,30,13.39,13.64],
+ [11.29,14.02,-5.16,-4.81],[15.98,18.68,-5.16,-4.81],[11.42,11.78,-11,-4.91],[18.24,18.56,-11,-4.91],
+ [11.47,18.52,-11.2,-10.84],[12,14,-10,-7.37],[16.89,18.16,-8.87,-5.81],
+ [10.51,12.75,6.01,7.06],[-9.42,-7.85,9.79,10.3]
+];
+for(const x of [-26,-15])for(const z of [-3.756,5.97])walls.push([x-1.61,x+1.61,z-.45,z+.45]);
+for(const x of [17.2,20.24,23.28])for(const z of [6.68,9.31])walls.push([x-1.31,x+1.31,z-.94,z+.94]);
+walls.push([25.14,26.83,7.73,8.82],[20.36,22.21,1.76,4.52]);
+walls.push([11.8,13.65,-3.25,-2.92],[16.35,18.3,-3.25,-2.92],[-15.31,-12.23,-5.66,-4.31]);
+for(const x of [44,-49])for(const side of [-3.36,3.36])walls.push([x+side-.13,x+side+.13,25.78,26.04]);
+for(let x=-65;x<63;x+=18)walls.push([x-.16,x+.16,27.84,28.16]);
+// No break between the pasture fence and the shoulder. Keep a visual rail
+// wherever we stop the player, even at the two ends of the road.
+const {west,east,back,front,outer,end}=bounds;
+walls.push([-end,west,front-.11,front+.11],[east,end,front-.11,front+.11],
+ [-end,end,outer-.1,outer+.1],[-end-.1,-end+.1,front,outer],[end-.1,end+.1,front,outer]);
+
+export const walkerRadius=.31;
+export function inside(x,z,r=0){
+ return z>=back+r&&z<=outer-r&&Math.abs(x)<=end-r&&
+   (z>=front+r||x>=west+r&&x<=east-r);
+}
+export function blocked(x,z,r=walkerRadius){
+ if(!inside(x,z,r))return true;
+ for(const v of walls){
+  if(x<v[0]-r||x>v[1]+r||z<v[2]-r||z>v[3]+r)continue;
+  const dx=Math.max(v[0]-x,x-v[1],0),dz=Math.max(v[2]-z,z-v[3],0);
+  if(dx*dx+dz*dz<=r*r)return true;
+ }
+ return false;
+}
+
+// Oriented body of the pickup, with clearance for fenders and bumpers.
+const width=1.09,length=2.52;
+export function pickup(x,z,angle){
+ return {x,z,angle,sn:Math.sin(angle),cs:Math.cos(angle)};
+}
+export function hitsTruck(t,x,z,r){
+ const dx=x-t.x,dz=z-t.z;
+ if(Math.abs(dx)>2.8+r||Math.abs(dz)>2.8+r)return false;
+ const u=Math.max(0,Math.abs(dx*t.cs-dz*t.sn)-width);
+ const v=Math.max(0,Math.abs(dx*t.sn+dz*t.cs)-length);
+ return u*u+v*v<=r*r;
+}
+export function cowBody(x,z,angle,scale){
+ // Body and head are a pair of overlapping capsules, scaled as calves grow.
+ return {x,z,sn:Math.sin(angle),cs:Math.cos(angle),scale};
+}
+export function hitsCow(c,x,z,r){
+ const dx=x-c.x,dz=z-c.z,k=c.scale;
+ if(Math.abs(dx)>1.8*k+r||Math.abs(dz)>1.8*k+r)return false;
+ const u=dx*c.cs-dz*c.sn,v=dx*c.sn+dz*c.cs;
+ const b=Math.max(0,-.67*k-v,v-.64*k),h=Math.max(0,.76*k-v,v-1.39*k);
+ return u*u+b*b<=(.426*k+r)**2||u*u+h*h<=(.285*k+r)**2;
+}
+export function cowFits(c,t){
+ for(const offset of [-.67,-.24,.2,.64,1,1.39]){
+  const d=c.scale*offset,x=c.x+c.sn*d,z=c.z+c.cs*d,r=(offset>.7?.285:.426)*c.scale;
+  if(blocked(x,z,r)||t&&hitsTruck(t,x,z,r))return false;
+ }
+ return true;
+}
+export function driveable(t,cows=[]){
+ const {x,z,sn,cs}=t,a=Math.abs(sn),b=Math.abs(cs),ex=width*b+length*a,ez=width*a+length*b;
+ if(!inside(x,z)||Math.abs(x)+ex>=end||z-ez<=back||z+ez>=outer)return false;
+ // SAT on both sets of axes catches a corner clipping a gate while turning.
+ for(const v of walls){
+  if(x<v[0]-ex||x>v[1]+ex||z<v[2]-ez||z>v[3]+ez)continue;
+  const dx=x-(v[0]+v[1])*.5,dz=z-(v[2]+v[3])*.5;
+  const rx=(v[1]-v[0])*.5,rz=(v[3]-v[2])*.5;
+  if(Math.abs(dx*cs-dz*sn)<=width+rx*b+rz*a&&Math.abs(dx*sn+dz*cs)<=length+rx*a+rz*b)return false;
+ }
+ for(const c of cows){
+  if(Math.abs(x-c.x)>5||Math.abs(z-c.z)>5)continue;
+  for(const o of [-.67,-.24,.2,.64,1,1.39]){
+   if(hitsTruck(t,c.x+c.sn*c.scale*o,c.z+c.cs*c.scale*o,c.scale*(o>.7?.285:.426)))return false;
+  }
+ }
+ return true;
+}
+
+export function free(x,z,t,cows=[],r=walkerRadius){
+ if(blocked(x,z,r)||t&&hitsTruck(t,x,z,r))return false;
+ for(const cow of cows)if(hitsCow(cow,x,z,r))return false;
+ return true;
+}
+// Validate the start point as well as the destination. Herd changes, loading
+// an old save or parking over a map marker can invalidate yesterday's pose.
+export function safePoint(x,z,t,cows=[]){
+ if(free(x,z,t,cows))return {x,z};
+ if(Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<70&&Math.abs(z)<40){
+  for(let i=1;i<=36;i++){
+   const count=8+3*i,d=.158*i;
+   for(let j=0;j<count;j++){
+    const a=j*Math.PI*2/count,u=x+d*Math.cos(a),v=z+d*Math.sin(a);
+    if(free(u,v,t,cows,.34)&&(free(u+.49,v,t,cows)||free(u-.49,v,t,cows)||
+     free(u,v-.49,t,cows)||free(u,v+.49,t,cows)))return {x:u,z:v};
+   }
+  }
+ }
+ return courtyard(t,cows);
+}
+export function courtyard(t,cows=[]){
+ for(const x of [0,-4,4,-8])if(free(x,7,t,cows,.62))return {x,z:7};
+ return {x:0,z:10.6};
+}
+export function dismount(t,cows=[]){
+ // Check the path as well as the landing. Don't exit through the thin wall of a building.
+ for(const [u,v] of [[-1.71,.1],[1.71,.1],[-1.71,-1.25],[1.71,-1.25],[0,-3.2],[0,3.2]]){
+  const dx=u*t.cs+v*t.sn,dz=-u*t.sn+v*t.cs,x=t.x+dx,z=t.z+dz;
+  if(!free(x,z,t,cows))continue;
+  let ok=true;
+  for(let i=1;i<=12;i++)if(!free(t.x+dx*i/12,t.z+dz*i/12,null,cows,.2)){ok=false;break}
+  if(ok)return {x,z};
+ }
+ return null;
+}
+export function walkStep(pos,dx,dz,t,cows){
+ const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.085));
+ dx/=n;dz/=n;
+ for(let i=0;i<n;i++){
+  if(free(pos.x+dx,pos.z+dz,t,cows)){pos.x+=dx;pos.z+=dz}
+  else if(dx&&free(pos.x+dx,pos.z,t,cows))pos.x+=dx;
+  else if(dz&&free(pos.x,pos.z+dz,t,cows))pos.z+=dz;
+  else break;
+ }
+}
+export function driveStep(start,distance,turn,cows){
+ // Subdivide by the fastest moving corner, including reverse and pivoting.
+ const n=Math.max(1,Math.ceil((Math.abs(distance)+2.8*Math.abs(turn))/.09)),step=distance/n;
+ let t=start,travel=0;
+ for(let i=0;i<n;i++){
+  const angle=t.angle+turn/n;
+  const next=pickup(t.x+Math.sin(angle)*step,t.z+Math.cos(angle)*step,angle);
+  if(!driveable(next,cows))return {t,travel,stopped:true};
+  t=next;travel+=step;
+ }
+ return {t,travel,stopped:false};
+}
+
+export function restartTruck(route){
+ if(!route)return pickup(6.77,9.34,-1.12);
+ const {east,step}=route;
+ return pickup(east?-12:4,step?bounds.road:10.8,step?(east?1:-1)*Math.PI/2:0);
+}

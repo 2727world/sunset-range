@@ -1,3 +1,5 @@
+import {blocked,free,safePoint,courtyard,dismount,pickup,cowBody,cowFits,hitsCow,driveable,driveStep,walkStep,restartTruck,walkerRadius} from '../core/navigation.js';
+export {blocked} from '../core/navigation.js';
 import {growth} from './herd-detail.js';
 import {Farmland} from './farm.js';
 import {steer,wrapAngle,followAngle} from '../core/steering.js';
@@ -15,7 +17,7 @@ const positionOnLane=t=>t.rotation.y-(Math.round((t.rotation.y-PI/2)/PI)*PI+PI/2
 export const sites={
  farm:{label:'草田',at:[21.28,3.47],spot:[19.22,4.55],yaw:-1.13,target:1.35,reach:3.14},
  garden:{label:'菜园',at:[20.24,8.01],spot:[20.24,11.48],yaw:0,target:1.42,reach:5.76},
- barn:{label:'牛舍',at:[-22,-7],spot:[-21.7,-4.3],yaw:.06,target:1.54,reach:4.7},
+ barn:{label:'牛舍',at:[-22,-7],spot:[-21.18,-4.3],yaw:.28,target:1.54,reach:4.7},
  herd:{label:'围场',at:[-17.51,.38],spot:[-14.4,2.52],yaw:.76,target:1.57,reach:5.9},
  water:{label:'风车井',at:[-14.8,-3.76],spot:[-14.5,-1.96],yaw:.18,target:1.1,reach:3.2},
  prep:{label:'制饼台',at:[-3.11,-3.55],spot:[-3.12,-2.34],yaw:0,target:1.79,reach:2.25},
@@ -28,27 +30,6 @@ export const sites={
  road:{label:'公路',at:[2.24,8.22],spot:[1.28,12.2],yaw:.24,target:2.33,reach:4.25},
  office:{label:'账房',at:[16.92,-8.11],spot:[15.73,-6.98],yaw:-.84,target:1.69,reach:2.07}
 };
-const walls=[
- [-7.17,7.17,-4.94,-4.55],[-7.11,-6.79,-4.88,4.75],[6.77,7.18,-4.88,-3.15],[6.77,7.18,-1.51,4.75],
- [-3.72,-1.5,3.82,4.58],[-7.06,-1.12,4.61,4.98],[1.12,7.06,4.61,4.98],[-4.98,4.98,-1.69,-.42],
- [-6.79,5.62,-4.61,-3.41],[-4.3,-1.875,-.43,.37],[1.875,4.3,-.43,.37],
- [-6.83,-4.506,-.175,4.37],[4.506,6.83,-.175,4.37],[-28.32,-24,-7.51,-6.85],[-20,-15.77,-7.51,-6.85],[-28.19,-27.8,-15.89,-7.38],[-16.19,-15.87,-15.89,-7.38],
- [-28.23,-15.7,-16,-15.64],[-27.89,-24.35,-14.6,-7.42],[-19.63,-15.87,-14.6,-7.42],[-24.58,-19.41,-14.9,-13.49],
- [-34.04,-27.93,7.27,7.57],[-25.04,-17,7.27,7.57],[-14,-9.72,7.27,7.57],[-34.18,-33.84,-6,7.51],
- [-34.09,-24,-5.91,-5.68],[-20,-9.71,-5.91,-5.68],[-9.93,-9.68,1.91,7.49],[-9.93,-9.68,-5.93,-.27],
- [-22.15,-21.87,1.7,7.47],[-22.15,-21.87,-5.9,-1.11],[-33.9,-29,-5,-1.89],
- [-32.96,-29.18,-16.39,-7.52],[-13.38,-10.11,-10.61,-7.59],
- [40.2,47.8,26.94,31.97],[-52.8,-45.2,26.94,31.97],
- [-38,31,-18.2,-17.81],[-38.2,-37.81,-18.24,13.7],[29.79,30.22,-18.23,13.7],
- [-38,-29.97,13.39,13.64],[-26,-16,13.39,13.64],[10,20,13.39,13.64],[23,30,13.39,13.64],
- [11.29,14.02,-5.16,-4.81],[15.98,18.68,-5.16,-4.81],[11.42,11.78,-11,-4.91],[18.24,18.56,-11,-4.91],
- [11.47,18.52,-11.2,-10.84],[12,14,-10,-7.37],[16.89,18.16,-8.87,-5.81],
- [10.51,12.75,6.01,7.06],[-9.42,-7.85,9.79,10.3]
-];
-for(const x of [-26,-15])for(const z of [-3.756,5.97])walls.push([x-1.61,x+1.61,z-.45,z+.45]);
-for(const x of [17.2,20.24,23.28])for(const z of [6.68,9.31])walls.push([x-1.31,x+1.31,z-.94,z+.94]);
-walls.push([25.14,26.83,7.73,8.82],[20.36,22.21,1.76,4.52]);
-export const blocked=(x,z,r=.28)=>walls.some(v=>x>=v[0]-r&&x<=v[1]+r&&z>=v[2]-r&&z<=v[3]+r);
 const height=(x,z)=>Math.abs(x)<7.58&&Math.abs(z)<5.55?.159:Math.abs(x-15)<3.7&&Math.abs(z+6.8)<4.18?.384:
  Math.abs(x+22)<6.25&&Math.abs(z+11.46)<4.5?.136:Math.abs(z-23)<4?.025:.008;
 export function newRenderer(canvas,quality='high'){
@@ -163,41 +144,74 @@ export class Range {
    blob(this.truck,0,.016,0,3.98,7.42,.88);
    this.haul=buildHaul(this.scene,this.truck);this.haul.update(null,0);
    this.wheels=['FL','FR','BL','BR'].map(n=>this.truck.getObjectByName('Wheel'+n));
-   this.care=new Grooming(this.scene);this.guests=[];this.cows=new Map();this.person=new T.Vector3();
+   this.care=new Grooming(this.scene);this.guests=[];this.cows=new Map();this.bodies=[];this.person=new T.Vector3();
    this.view=1;this.yaw=0;this.pitch=-.09;this.wheel=0;this.speed=0;this.driving=false;
    this.cameraYaw=0;this.arm=3.31;this.lookTime=0;this.walk=0;
    this.breathe=0;this.clock=0;this.target=new T.Vector3();this.screen=new T.Vector3();this.sunset=-1;this.quality='high';
    this.farmland=new Farmland(this);
    this.travel('herd');
  }
+ truckBody(){
+  const {position:p,rotation:r}=this.truck;
+  return pickup(p.x,p.z,r.y);
+ }
+ putTruck(t){
+  this.truck.position.set(t.x,height(t.x,t.z),t.z);this.truck.rotation.y=t.angle;
+ }
+ park(){
+  this.putTruck(restartTruck());this.speed=0;
+ }
  resumeHaul(route){
-  const t=this.truck;
-  t.position.set(route.x,height(route.x,route.z),route.z);t.rotation.y=route.angle;
-  this.yaw=t.rotation.y+PI;this.pitch=-.17;
-  this.person.copy(t.position);this.driving=true;this.speed=0;this.view=3;
+  let t=pickup(route.x,route.z,route.angle);
+  if(!driveable(t,this.bodies)){
+   t=restartTruck(route);
+   Object.assign(route,{x:t.x,z:t.z,angle:t.angle,parked:false});
+  }
+  this.putTruck(t);this.yaw=wrapAngle(t.angle+PI);this.pitch=-.17;this.lookTime=0;
+  this.person.copy(this.truck.position);this.driving=true;this.speed=0;this.view=3;
   this.routeEvent='';this.positionCamera(0);
+ }
+ recover(route){
+  this.lookTime=0;this.speed=0;
+  if(route){
+   const {x,z,angle}=restartTruck(route);
+   Object.assign(route,{x,z,angle,parked:false});
+   this.resumeHaul(route);
+   return route.step?'已回到公路交叉口，继续送货':'已回到装货点，继续送货';
+  }
+  if(this.driving){
+   this.park();this.person.copy(this.truck.position);this.yaw=PI+this.truck.rotation.y;
+   this.pitch=-.12;this.positionCamera(0);return '皮卡已回到停车位';
+  }
+  const p=courtyard(this.truckBody(),this.bodies);
+  this.place(p,0,-.09);return '已回到餐厅门前';
+ }
+ place({x,z},yaw,pitch){
+  this.driving=false;this.speed=0;this.lookTime=0;
+  this.yaw=wrapAngle(yaw);this.pitch=pitch;
+  this.person.set(x,height(x,z),z);
+  this.player.root.rotation.y=PI+this.yaw;
+  this.positionCamera(0);
  }
  travel(key){
   const loc=sites[key];if(!loc)return;
-  const [x,z]=loc.spot;
-   this.driving=false;this.speed=0;this.yaw=key==='herd'&&this.camera.aspect<.82?1.087:loc.yaw;this.pitch=['cold','prep','cook','sink'].includes(key)?-.18:-.086;
-  this.person.set(x,height(x,z),z);this.player.root.rotation.y=PI+this.yaw;
-  if(this.truck.position.distanceTo(this.person)<2.26)this.person.z+=2.55;
-  this.positionCamera(0);
+  const spot=safePoint(...loc.spot,this.truckBody(),this.bodies);
+  this.place(spot,key==='herd'&&this.camera.aspect<.82?1.087:loc.yaw,['cold','prep','cook','sink'].includes(key)?-.18:-.086);
+ }
+ besideTruck(){
+  const t=this.truckBody(),p=dismount(t,this.bodies)||safePoint(t.x,t.z,t,this.bodies);
+  this.place(p,Math.atan2(p.x-t.x,p.z-t.z),-.12);
  }
  ride(){
+  const t=this.truckBody();
   if(this.driving){
-    const t=this.truck;let exit;
-    for(const [x,z] of [[-1.66,-.41],[1.66,-.41],[0,-3.05],[0,3.1]]){
-      const p=new T.Vector3(x,0,z).applyAxisAngle(new T.Vector3(0,1,0),t.rotation.y).add(t.position);
-      if(!blocked(p.x,p.z)){exit=p;break}
-    }
-    if(!exit)return '两侧没有下车空间';
-    this.person.copy(exit);this.person.y=height(exit.x,exit.z);this.driving=false;this.speed=0;
-    this.yaw=wrapAngle(t.rotation.y+PI);this.positionCamera(0);return '';
+   const exit=dismount(t,this.bodies);
+   if(!exit)return '旁边没有下车空间，点「脱困」回停车位';
+   this.place(exit,t.angle+PI,-.09);return '';
   }
   if(this.truck.position.distanceTo(this.person)>4.1)return '先走到皮卡旁边';
-  this.driving=true;this.yaw=wrapAngle(this.truck.rotation.y+PI);this.pitch=-.09;this.speed=0;this.lookTime=0;this.positionCamera(0);return '';
+  this.driving=true;this.yaw=wrapAngle(t.angle+PI);this.pitch=-.09;this.speed=0;this.lookTime=0;
+  this.person.copy(this.truck.position);this.positionCamera(0);return '';
  }
  near(){
    if(this.driving)return 'truck';
@@ -212,7 +226,7 @@ export class Range {
    this.cameraYaw=this.yaw;this.lookTime=.84;
  }
  syncHerd(s){
-   const count=[0,0],sizes=[0,0];
+   const count=[0,0],sizes=[0,0];this.bodies.length=0;
    for(const c of s.herd)sizes[c.field]++;
    for(const [id,h] of this.cows){
      const c=s.herd.find(c=>c.id===id);
@@ -237,6 +251,16 @@ export class Range {
      }
      cow.c=cow.animal=c;cow.ox.visible=true;
      growth(cow,c);
+    const ox=cow.ox;
+    const body=cowBody(ox.position.x,ox.position.z,ox.rotation.y,ox.scale.y);
+    if(!cowFits(body)){
+      // An adult may no longer fit the original calf's heading by a trough.
+      for(const a of [0,PI,PI/2,-PI/2]){
+       const alt=cowBody(...cow.home,a,ox.scale.y);
+       if(cowFits(alt)){ox.position.set(alt.x,.008,alt.z);ox.rotation.y=a;Object.assign(body,alt);break}
+      }
+    }
+    cow.body=body;this.bodies.push(body);
      if(cow.coatU)cow.coatU.dust.value=clamp((100-c.clean)/60,0,.9);
    }
  }
@@ -329,6 +353,13 @@ export class Range {
    this.clock+=dt;const t=this.clock;
    const f=(move.forward||0),r=(move.right||0),running=move.run&&s.fatigue<88&&s.hunger>10;
    let walk=0;const pos=this.person,truck=this.truck;
+   this.syncHerd(s);
+   let vehicle=this.truckBody();
+   if(!driveable(vehicle,this.bodies)){
+    if(s.today.route)this.recover(s.today.route);
+    else this.park();
+    vehicle=this.truckBody();
+   }
    this.lookTime=Math.max(0,this.lookTime-dt);
    if(move.tilt)this.pitch=clamp(this.pitch+move.tilt*dt*1.25,-1.36,1.08);
    if(move.center){this.pitch=-.09;this.lookTime=0}
@@ -338,15 +369,15 @@ export class Range {
     if(!r&&Math.abs(positionOnLane(truck))<.32&&truck.position.z>16&&Math.abs(this.speed)>1){
       q=-positionOnLane(truck)*Math.min(1,dt*6.4);
     }
-    const a=truck.rotation.y+q;
-    const x=truck.position.x+Math.sin(a)*this.speed*dt,z=truck.position.z+Math.cos(a)*this.speed*dt;
-    if(Math.abs(x)<63&&z<36&&z>-30&&![-1.65,0,1.65].some(n=>blocked(x+n*Math.sin(a),z+n*Math.cos(a),1.06))&&
-      ![...this.cows.values()].some(c=>Math.hypot(x-c.ox.position.x,z-c.ox.position.z)<3.33)){
-      const gas=Math.abs(this.speed)*dt*.014;
-      if(s.fuel>gas){s.fuel-=gas;s.today.km+=Math.abs(this.speed)*dt*.001;truck.position.set(x,height(x,z),z);truck.rotation.y=a;this.yaw+=q}
-      else {this.speed=0;s.fuel=0}
-    }else this.speed=0;
-    this.wheels.forEach((w,i)=>{w.rotation.x-=this.speed*dt/.46;if(i<2)w.rotation.y=-r*.28});
+    const result=driveStep(vehicle,this.speed*dt,q,this.bodies);
+    const gas=Math.abs(result.travel)*.014;
+    if(s.fuel>=gas){
+      s.fuel-=gas;s.today.km+=Math.abs(result.travel)*.001;
+      this.yaw=wrapAngle(this.yaw+result.t.angle-vehicle.angle);
+      vehicle=result.t;this.putTruck(vehicle);
+      this.wheels.forEach((w,i)=>{w.rotation.x-=result.travel/.46;if(i<2)w.rotation.y=-r*.28});
+      if(result.stopped)this.speed=0;
+    }else {this.speed=0;s.fuel=0}
     pos.copy(truck.position);
     if(!this.lookTime&&(move.center||Math.abs(this.speed)>.35))this.yaw=followAngle(this.yaw,truck.rotation.y+PI,dt,5.5);
    }else{
@@ -354,15 +385,9 @@ export class Range {
     this.yaw=aim.angle;this.player.root.rotation.y=wrapAngle(PI+aim.angle);
     const rate=(running?5.72:3.21)*(s.hunger<18?.75:1)*dt;
     const dx=aim.x*rate,dz=aim.z*rate;
-    const valid=(x,z)=>{
-      if(x<-45||x>39||z<-26||z>33||blocked(x,z))return false;
-      const p=truck.worldToLocal(new T.Vector3(x,0,z));
-      if(Math.abs(p.x)<1.28&&Math.abs(p.z)<2.67)return false;
-      return ![...this.cows.values()].some(c=>Math.hypot(x-c.ox.position.x,z-c.ox.position.z)<.71*c.ox.scale.y);
-    };
-    const ox=pos.x,oz=pos.z;
-    if(dx&&valid(pos.x+dx,pos.z))pos.x+=dx;
-    if(dz&&valid(pos.x,pos.z+dz))pos.z+=dz;
+    const start=safePoint(pos.x,pos.z,vehicle,this.bodies);
+    const ox=pos.x=start.x,oz=pos.z=start.z;
+    if(dx||dz)walkStep(pos,dx,dz,vehicle,this.bodies);
     pos.y=height(pos.x,pos.z);
     const stride=rate?Math.hypot(pos.x-ox,pos.z-oz)/rate:0;
     walk=stride*(running?1.37:.9);
@@ -374,19 +399,21 @@ export class Range {
    this.player.dress(Math.abs(pos.x)>7.32||Math.abs(pos.z)>5.52);
    this.walk=walk;this.player.update(t,walk,move.act||0);
    this.rotor.rotation.z+=dt*(s.weather==='wind'?1.48:.42);
-   this.syncHerd(s);this.syncPeople(s);
+   this.syncPeople(s);
    for(const [id,c] of this.cows){
     const n=roll(id+51),a=t*.295+n*21;
     const near=pos.distanceTo(c.ox.position)<2.52;
     const dx=Math.cos(a)*(c.crowded?.098:.64),dz=Math.sin(a*.84)*(c.crowded?.071:.59);
     const x=c.home[0]+dx,z=c.home[1]+dz;
     const active=!near&&c.c.health>35;
-    if(active){
-     c.ox.position.x+=clamp(x-c.ox.position.x,-dt*.21,dt*.21);
-     c.ox.position.z+=clamp(z-c.ox.position.z,-dt*.16,dt*.16);
+    const px=c.ox.position.x,pz=c.ox.position.z;
+    const nx=px+(active?clamp(x-px,-dt*.21,dt*.21):0),nz=pz+(active?clamp(z-pz,-dt*.16,dt*.16):0);
+    const face=c.crowded?(c.home[1]>5?PI/2:0)+Math.sin(a)*.126:near?Math.atan2(pos.x-px,pos.z-pz):.61+Math.sin(a*.4+n*47)*1.36;
+    const angle=c.ox.rotation.y+Math.sin(face-c.ox.rotation.y)*Math.min(1,dt*2);
+    const body=cowBody(nx,nz,angle,c.ox.scale.y);
+    if(cowFits(body,vehicle)&&!hitsCow(body,pos.x,pos.z,walkerRadius+.012)){
+      c.ox.position.set(nx,.008,nz);c.ox.rotation.y=angle;Object.assign(c.body,body);
     }
-    const face=c.crowded?(c.home[1]>5?Math.PI/2:0)+Math.sin(a)*.126:near?Math.atan2(pos.x-c.ox.position.x,pos.z-c.ox.position.z):.61+Math.sin(a*.4+n*47)*1.36;
-    c.ox.rotation.y+=Math.sin(face-c.ox.rotation.y)*Math.min(1,dt*2);
     c.update(t,active?.26:0,active&&(Math.cos(a*.64)>.68||c.c.fed),near);
    }
    this.register(s);
@@ -427,7 +454,7 @@ export class Range {
    const rot=this.cameraYaw=dt&&this.view===3?followAngle(this.cameraYaw,this.yaw,dt,17):this.yaw;
    const forward=new T.Vector3(-Math.sin(rot),0,-Math.cos(rot));
    cam.rotation.set(this.pitch,rot,0,'YXZ');
-   if(this.view===1){
+   const first=()=>{
     cam.position.copy(pos);
     cam.position.y+=this.driving?1.771:1.629+.024*walk*Math.sin(this.clock*12);
     if(this.driving){
@@ -435,23 +462,31 @@ export class Range {
       cam.position.x+=-.41*Math.cos(a)-.063*Math.sin(a);
       cam.position.z+=.41*Math.sin(a)-.063*Math.cos(a);
     }
-   }else{
+   };
+   if(this.view===1)first();
+   else{
     const center=pos.clone();center.y+=this.driving?1.55:1.26;
+    const tilt=clamp(this.pitch-.155,-1.26,1.02),cos=Math.cos(tilt);
+    const t=this.driving?null:this.truckBody();
     let range=this.driving?6.7:3.31;
-    if(!this.driving){
-      for(let t=.12;t<3.31;t+=.12){
-        if(blocked(pos.x-forward.x*t,pos.z-forward.z*t,.136)){range=Math.max(.12,t-.147);break}
+    for(let d=.09;d<range+.09;d+=.09){
+      if(!free(pos.x-forward.x*d*cos,pos.z-forward.z*d*cos,t,this.bodies,.142)){
+       range=Math.max(0,d-.12);break;
       }
-      // Pull in immediately at a wall, release the spring gently on exiting.
-      this.arm=dt&&range>this.arm?this.arm+(range-this.arm)*(1-Math.exp(-dt*9)):range;
-      range=this.arm;
-      if(range<.85){range=.02;center.y+=.39;this.player.root.visible=false}
     }
-    const tilt=clamp(this.pitch-.155,-1.26,1.02);
-    cam.position.copy(center).addScaledVector(forward,-range*Math.cos(tilt));
-    cam.position.y=Math.max(.44,center.y-range*Math.sin(tilt));
-    if(Math.abs(cam.position.x)<7.53&&Math.abs(cam.position.z)<5.2)cam.position.y=Math.min(cam.position.y,3.09);
-    cam.lookAt(center.addScaledVector(forward,this.driving?2.44:2.07));
+    // A wall must push the camera in immediately. Ease the return, and
+    // retain the player's true pitch when we switch to eyes/cab clearance.
+    this.arm=dt&&range>this.arm?this.arm+(range-this.arm)*(1-Math.exp(-dt*9)):range;
+    range=this.arm;
+    if(range*cos<(this.driving?2.98:.85)){
+      first();this.player.root.visible=false;
+    }else{
+      cam.position.copy(center).addScaledVector(forward,-range*cos);
+      cam.position.y=Math.max(.44,center.y-range*Math.sin(tilt));
+      if(Math.abs(cam.position.x)<7.53&&Math.abs(cam.position.z)<5.2)cam.position.y=Math.min(cam.position.y,3.09);
+      if(Math.abs(cam.position.x-15)<3.7&&Math.abs(cam.position.z+7.9)<3.5)cam.position.y=Math.min(cam.position.y,2.94);
+      cam.lookAt(center.addScaledVector(forward,this.driving?2.44:2.07));
+    }
    }
    cam.updateMatrixWorld();
  }

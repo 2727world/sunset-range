@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {tex,canvasMap,blob} from './assets.js';
+import {bounds} from '../core/navigation.js';
 import {roll,clamp} from '../core/catalog.js';
 
 export const commonGLSL=`
@@ -124,9 +125,11 @@ function ridges(scene){
   });
   for(let j=0;j<8;j++)for(let i=0;i<=n;i++){
     const a=i*Math.PI*2/n,t=j/7;
-    const d=42+27*k+21*t+6*Math.sin(a*5+k)+roll(i%n+k*31+j*74)*2;
+    // The innermost ridge used to cut through the rear field corners.
+    const edge=Math.min((Math.cos(a)<0?35:39)/Math.abs(Math.cos(a)),21/Math.abs(Math.sin(a)));
+    const d=Math.max(edge,42+27*k+6*Math.sin(a*5+k))+21*t+roll(i%n+k*31+j*74)*2;
     const roadZ=Math.sin(a)*d;
-    const corridor=d<84?clamp((Math.abs(roadZ-23)-8)/12,0,1):1;
+    const corridor=d<84?clamp((Math.abs(roadZ-23)-11.5)/11,0,1):1;
     const h=(points[i%n]*Math.pow(t,1.27)+roll(i%n+j*91+k*27)*.75)*corridor-1;
     pos.push(-6+Math.cos(a)*d,h,Math.sin(a)*d);
     uv.push(i*.28+k,h*.24);
@@ -211,7 +214,7 @@ function forest(scene) {
  for(let i=1;i<1490;i++){
   const phi=roll(i*67)*6.283,d=31+roll(i*19)*66;
   let x=d*Math.sin(phi)-5,z=d*Math.cos(phi);
-  if(Math.abs(z-23)<9.8||(x<31&&x>-39&&z<16&&z>-19)||(x>10&&x<40&&z<16&&z>-27))continue;
+  if(Math.abs(z-23)<11.8||(x<32&&x>-40&&z<16&&z>-20)||(x>10&&x<40&&z<16&&z>-27))continue;
   if(i%9===0&&z>18)continue;
   const h=3.65+8.21*roll(i*179),w=h*(.185+.089*roll(i*49));
   const c=new T.Color().setHSL(.099+.19*roll(i*2),.24,.48+roll(i*127)*.38);
@@ -240,8 +243,49 @@ function forest(scene) {
  scene.add(m);
 }
 export function horizon(scene){ridges(scene);forest(scene)}
+// Weathered rails, galvanized caps, amber reflectors and striped barricades.
+// All five runs share a single draw call and the simulation's boundary values.
+function roadside(scene){
+ const {west,east,front,outer,end}=bounds;
+ const pieces=[],obj=new T.Object3D(),color=new T.Color();
+ function rail(x,y,z,w,h,d,tint,slant=0){
+  obj.position.set(x,y,z);obj.rotation.set(slant,0,0);obj.scale.set(w,h,d);obj.updateMatrix();
+  pieces.push([obj.matrix.clone(),color.setHex(tint).multiplyScalar(.78+.3*roll(pieces.length+217)).clone()]);
+ }
+ for(const [a,b,z] of [[-end,west,front],[east,end,front],[-end,end,outer]]){
+  const n=Math.ceil((b-a)/2.57),dx=(b-a)/n;
+  for(let j=0;j<=n;j++){
+   const x=a+dx*j;
+   rail(x,.598,z,.173,1.195,.172,0x836143);
+   rail(x,1.195,z,.179,.044,.18,0xa5aba6);
+   if(j===n)continue;
+   for(const h of [.43,.968]){
+    rail(x+dx/2,h,z,dx+.04,.163,.082,0x997855);
+    rail(x,h,z,.071,.051,.194,0x413224);
+   }
+   if(j%3===0)rail(x,1.087,z,.081,.116,.189,0xffac44);
+  }
+ }
+ for(const x of [-end,end]){
+  const n=7,dz=(outer-front)/n;
+  for(let i=0;i<=n;i++){
+   const z=front+i*dz;
+   rail(x,.659,z,.177,1.31,.176,0x644f39);
+   rail(x,1.32,z,.179,.086,.178,0xffb531);
+   if(i===n)continue;
+   for(const y of [.5,1.067]){
+    rail(x,y,z+dz/2,.105,.286,dz+.016,0xfff6d4);
+    for(let k=0;k<5;k++)rail(x,y,z+dz*(k+.5)/5,.121,.29,.232,0xcd491d,.46);
+   }
+  }
+ }
+ const group=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.84}),pieces.length);
+ pieces.forEach(([m,c],i)=>{group.setMatrixAt(i,m);group.setColorAt(i,c)});
+ group.castShadow=group.receiveShadow=true;
+ scene.add(group);
+}
 export function landscape(scene,U){
- horizon(scene);
+ horizon(scene);roadside(scene);
  shelterBelt(scene);
  // Tapered grass geometry, gusts anchored at the root of each blade.
  const v=[],cs=[],uv=[],indices=[];

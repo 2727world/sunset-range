@@ -3,7 +3,7 @@ import {landKey,gardenHit} from './ui/farm.js';
 import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
-const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide'};
+const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
 const trailCodes={Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
 const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFire',KeyP:'press',KeyL:'lid',KeyT:'probe',KeyR:'lift',
  KeyS:'season/salt',KeyB:'season/black',KeyQ:'inspect',KeyV:'burger',KeyZ:'undo',KeyC:'close',Enter:'deliver',KeyH:'guide'};
@@ -14,6 +14,7 @@ export function bindInput(app){
  offerInput(app);
  const root=document.getElementById('game'),canvas=document.getElementById('view');
  let drag,stick,prevHit=0,prevSlot=-1;
+ app.cancelStick=()=>{stick=null};
  const at=e=>{
   const r=canvas.getBoundingClientRect();
   return [2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height];

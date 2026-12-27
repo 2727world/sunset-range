@@ -107,7 +107,7 @@ class RangeApp{
  }
  resetKeys(){
   if(this.offer){this.offer.finger=null;this.offer.pull=0}
-  this.keys.clear();this.stick.x=this.stick.y=0;this.holding=false;
+  this.keys.clear();this.cancelStick?.();this.stick.x=this.stick.y=0;this.holding=false;
   const knob=document.querySelector('#stick i');if(knob)knob.style.transform='';
  }
  store(server=false){
@@ -337,11 +337,7 @@ class RangeApp{
    if(this.ranch.land){this.ranch.land=null;this.draw()}
   if(id==='truck'){
    if(this.net)return this.go('gas');
-   const t=this.world.truck,w=this.world;
-   w.driving=false;w.speed=0;
-   const x=t.rotation.y;
-   w.person.set(t.position.x-1.86*Math.cos(x),t.position.y,t.position.z+1.86*Math.sin(x));
-   w.yaw=x-Math.PI/2;w.pitch=-.12;w.positionCamera(0);this.toast('按 E 或点「驾驶皮卡」上车');return;
+   this.world.besideTruck();this.toast('按 E 或点「驾驶皮卡」上车');return;
   }
   if(!stay)this.world.travel(id);
   this.ranch.page=id;this.open('ranch');
@@ -413,8 +409,7 @@ class RangeApp{
   }
   if(a.op==='finishHaul'||a.op==='abortHaul'){
    if(a.op==='finishHaul'){this.audio.fx('bell');success=s.log[0].text}
-   this.world.travel('gas');this.world.view=this.previousView||1;
-   this.world.truck.position.set(6.77,.01,9.34);this.world.truck.rotation.y=-1.12;
+   this.world.park();this.world.view=this.previousView||1;this.world.travel('gas');
    this.clearModal();
   }
   if(a.op==='cow'&&a.tag==='all')success=s.log[0]?.text;
@@ -531,6 +526,10 @@ class RangeApp{
   if(this.scene==='feed')return op==='endFeed'?endFeed(this):undefined;
   if(op==='closePanel'){this.clearModal();return}
   if(this.mode==='play'&&this.s.today.route&&['go','map','cowSelect'].includes(op))return this.toast('送货途中，按 E 可以取消委托');
+  if(op==='rescue'&&this.scene==='field'&&!this.ranch.land){
+   this.clearModal();this.resetKeys();
+   this.toast(this.world.recover(this.game.today.route));return;
+  }
   if(op==='map'){this.clearModal();this.open('map');return}
   if(this.scene==='field'&&this.ranch.land&&op!=='go')return landAction(this,op,id);
   if(op==='interact')return this.interact();
