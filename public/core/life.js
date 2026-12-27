@@ -1,4 +1,5 @@
 import {traceService} from './trace.js';
+import {fieldOps,farmStart,farmWork,nextHarvest,takeIngredient} from './farm.js';
 import {prepOps,prepAction,usable} from './prep.js';
 import {reserveGroup,quoteGroup,groupTicket,gradeGroup} from './catering.js';
 import {flow,sold,bulkValue,charges,billTotal,valueOf,cents,closeBooks} from './accounts.js';
@@ -26,7 +27,7 @@ export function createSave(seed=42){
  const s={v:1,seed,day:1,minute:420,weather:'clear',money:540,rep:41,hunger:84,fatigue:7,hygiene:85,
    fuel:34,condition:86,owns:{},prep:null,debt:0,failed:false,arrears:0,stock:stockRoom(8),menu:[],price:1,staff:[],dishes:0,focus:101,
    state:'ranch',k:null,ticket:null,review:null,regulars:{},summary:null,reviews:[],log:[],totals:{guests:0,stars:0,own:0,earned:0},
-   records:[],badges:[],avatar:0,lastPlan:[],...ranchStart()};
+   records:[],badges:[],avatar:0,lastPlan:[],farm:farmStart(),...ranchStart()};
  startMeat(s);resetDay(s);return s;
 }
 export const wholeHour=s=>clock(s.minute);
@@ -91,8 +92,9 @@ export function shiftEstimate(s,plan=servicePlan(s)){
  const food=['sesame','pickle','mustard','american'];
  if(style==='stuff')food.push('cheddar');
  if(style==='okla')food.push('onion');
- const per=cents(cents(valueOf(lot,grams))+sum(food.map(id=>cents(costOf(id)))));
- const items=direct+per*regular;
+ const plate=i=>cents(cents(valueOf(lot,grams))+sum(food.map(id=>cents((s.farm?.produce[id]?.[i]??costOf(id)*100)/100))));
+ const per=plate(0);
+ const items=direct+sum(Array.from({length:regular},(_,i)=>plate(i)));
  const net=estimate(reserved+price*regular,items);
  // An integer menu price, including the same rounded payment fee as closing.
  const receipts=Math.ceil(Math.ceil(cents(costs+items))*100/92);
@@ -120,6 +122,8 @@ export const seasonGoal=s=>[
  ['手作工坊','亲手称重、成型并装盘 20 块肉饼',s.totals.formed||0,20],
  ['公路餐车','让车队领队验收通过一笔团餐',s.totals.convoys||0,1],
  ['独家菜单','保存三款自己设计的肉馅',s.recipes.length-4,3],
+ ['田野收获','亲自收割并处理四捆干草',s.totals.bales||0,4],
+ ['后院菜农','收获 24 份自种蔬菜',s.totals.picked||0,24],
  ['小镇名店','让名气达到 85',Math.round(s.rep),85],
  ['从头到尾','完成一次专业出栏并收到牛肉',s.record.filter(b=>b.arrival<=s.day).length,1]
 ].map(([name,goal,value,limit])=>({name,goal,value,limit,got:s.badges.includes(name)||value>=limit}));
@@ -160,6 +164,12 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    return '';
  }
  if(s.minute>=1440&&!['sleep','closeDay'].includes(a.op))return '已经午夜，回屋休息吧';
+ if(fieldOps.has(a.op)){
+  if(s.minute>=1200)return '天色太暗，明天早晨再来吧';
+  const result=farmWork(s,a);if(typeof result==='string')return result;
+  work(s,result.minutes,1.36);if(result.text)log(s,result.text);
+  return '';
+ }
  if(prepOps.has(a.op)){
   const result=prepAction(s,a);if(typeof result==='string')return result;
   if(result.minutes)work(s,result.minutes,1.12);
@@ -179,6 +189,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(id==='job'&&(s.today.job||s.minute>1260))return '今天没有更多送货委托';
     if(id==='job'&&s.fuel<3)return '皮卡需要 3 升油';
     if(id==='hay'&&s.feedStock>144)return '请给料仓留出 36 份空间';
+    if(id==='muck'&&s.barn>=100)return '今天已经清扫干净';
     if(id==='long'){
       if(s.money<112||s.arrears)return '先还清欠费并备足 $112 托管费';
       const start=s.day;
@@ -190,7 +201,10 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     flow(s,['hay','supplies'].includes(id)?'inventory':'upkeep',-cost);work(s,duration,id==='nap'?0:1.4);
     if(id==='hay')s.feedStock+=36;
     if(id==='pump')s.waterTank=24;
-    if(id==='muck')s.barn=100;
+    if(id==='muck'){
+     if(!s.today.mucked){s.farm.compost=Math.min(12,s.farm.compost+2);s.today.mucked=true}
+     s.barn=100;
+    }
     if(id==='wash'){s.hygiene=100;s.dishes=0;s.today.clean=true}
     if(id==='repair')s.condition=100;
     if(id==='food')s.hunger=100;
@@ -405,10 +419,10 @@ function endDay(s,auto) {
  const day=s.today.pasture;
  if(day)logs.push('放牧 · '+day.ate+' 头采食，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');
  const bills=charges(s,auto);
- nightHerd(s,logs);nightCold(s,logs);
+ nightHerd(s,logs);nightCold(s,logs);nextHarvest(s,logs);
  if(s.day%4===0){
    let lost=0;
-   for(const id in s.stock)if(['veg','bun'].includes(section(id))&&s.stock[id]>0){s.stock[id]--;s.today.spoilage=cents((s.today.spoilage||0)+costOf(id));lost++}
+   for(const id in s.stock)if(['veg','bun'].includes(section(id))&&s.stock[id]>0){s.stock[id]--;s.today.spoilage=cents((s.today.spoilage||0)+takeIngredient(s,id));lost++}
    logs.push('轮换蔬菜和面包，淘汰临期配料 '+lost+' 份。');
  }
  const books=closeBooks(s,logs,bills);

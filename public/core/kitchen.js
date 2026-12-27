@@ -1,6 +1,7 @@
 import {usable,unit,fitsStyle} from './prep.js';
 import {cents,valueOf} from './accounts.js';
 import {has,names,people,styles,pantry,labels,section,costOf,clamp,pick,roll,sum,one} from './catalog.js';
+import {takeIngredient} from './farm.js';
 import {meat,addPatty,press,turn,meatFlaws,taste,slide,charFlavor} from './fire.js';
 
 import {sideRequests,sideOps,doSide,sideText,sideTaste} from './sides.js';
@@ -99,7 +100,7 @@ export function houseOrder(k){
 export const maxLayers=24;
 function used(s,id) {
  if(!has(s.stock,id)||s.stock[id]<1)return false;
- s.stock[id]--;s.k.spent=cents(s.k.spent+costOf(id));return true;
+ s.stock[id]--;s.k.spent=cents(s.k.spent+takeIngredient(s,id));return true;
 }
 function onStack(k,item){
  k.stack.push(item);k.history.push(item.serial);return '';
@@ -194,8 +195,9 @@ export function operate(s,a) {
     if(top||full)return '先揭开面包盖或腾出空间';
     if(group==='bun'&&bun)return '盘中已有面包';
     if(group!=='bun'&&!bun)return '请先放上面包底';
+    const farmCent=s.farm?.produce?.[id]?.[0];
     if(!used(s,id))return '这种食材售罄了';
-    return plate(k,id,{brown:0,amount:group==='sauce'&&a.light?'light':'normal'});
+    return plate(k,id,{brown:0,amount:group==='sauce'&&a.light?'light':'normal',...(farmCent==null?{}:{farmCent})});
   }
   case 'close':
     if(top||!bun)return '没有可盖的面包';
@@ -214,7 +216,9 @@ export function operate(s,a) {
         if(k.toast)return '烘架已占用';
         k.toast={type:layer.type,brown:layer.brown,seconds:layer.toasted??0};
       }else{
-        s.stock[layer.type]++;k.spent=cents(k.spent-costOf(layer.type));
+        s.stock[layer.type]++;
+        if(layer.farmCent!=null)s.farm.produce[layer.type].unshift(layer.farmCent);
+        k.spent=cents(k.spent-(layer.farmCent!=null?layer.farmCent/100:costOf(layer.type)));
       }
     }
     k.history.pop();k.stack.pop();break;

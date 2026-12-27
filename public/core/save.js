@@ -1,5 +1,6 @@
 import {trims,rangeOf,mold} from './prep.js';
 import {validHandwork} from './handwork.js';
+import {farmStart,farmValid,crops} from './farm.js';
 import {cashKeys,billNames,coldDays} from './accounts.js';
 import {validOuting,releaseHerd} from './pasture.js';
 import {cuts,sizes,hotSides,isDrink,upgradeKitchen} from './sides.js';
@@ -50,7 +51,8 @@ const beef=p=>p?.type==='meat'&&has(styles,p.style)&&nums(p.skin,2)&&nums(p.brow
  numbers(p,['serial','g','fat','quality','juice','tender','flavor','seconds','flips','salt','pepper','melt','smoke'])&&
  has(breeds,p.breed)&&str(p.lot,24)&&str(p.name,24)&&(!p.cheese||has(pantry.cheese,p.cheese));
 function validDish(d){
- return list(d.stack,24)&&d.stack.every(it=>it?.type==='meat'?beef(it):it?.type==='top'?has(pantry.bun,it.bun):!!section(it?.type))&&
+ return list(d.stack,24)&&d.stack.every(it=>(it?.farmCent==null||has(crops,it.type)&&integer(it.farmCent,0,100))&&
+  (it?.type==='meat'?beef(it):it?.type==='top'?has(pantry.bun,it.bun):!!section(it?.type)))&&
   list(d.sides,5)&&d.sides.every(x=>has(pantry.side,x?.type)&&numbers(x,['served','crust'])&&
    (x.liquid==null||cup(x))&&(x.down==null||fried(x)));
 }
@@ -104,11 +106,11 @@ export function validSave(s){
  try{
   const r=s?.today?.route;
   if(r&&(!record(r)||![0,1].includes(r.step)||typeof r.east!=='boolean'||!num(r.x,-63,63)||!num(r.z,-30,36)||!num(r.angle)||!num(r.elapsed,0)||s.state!=='ranch'))return false;
-  return isSave(s)&&business(s)&&validOuting(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
+  return isSave(s)&&business(s)&&validOuting(s)&&farmValid(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
-   list(s.record,25)&&s.record.every(validHistory)&&strings(s.badges,12)&&strings(s.menu,15)&&
+   list(s.record,25)&&s.record.every(validHistory)&&strings(s.badges,16)&&strings(s.menu,15)&&
    record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.house||r.last&&str(r.blend,24)&&has(breeds,r.breed)&&r.recipe)&&(!r.recipe||!validateRecipe(r.recipe))&&(!r.last||order(r.last)))&&
    record(s.owns)&&numericDay(s.today)&&(s.totals?.outings==null||num(s.totals.outings,0))&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
    new Set(s.herd.map(c=>c.id)).size===s.herd.length&&s.herd.length+s.herd.filter(c=>c.pregnant).length<=16&&
@@ -129,6 +131,7 @@ export function resumeSave(s){
  if(s?.v===1&&record(s.stock)){
   // v0.2: keep every old lot, loan, and open ticket. No starter items added.
   if(s.prep===undefined)s.prep=null;
+  if(s.farm===undefined)s.farm=farmStart();
   if(s.freezer===undefined)s.freezer=[];
   if(s.arrears===undefined)s.arrears=0;
   if(s.failed===undefined)s.failed=false;

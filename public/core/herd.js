@@ -51,10 +51,15 @@ export function tend(s,c,action,val) {
         s.feedStock--;c.basis=cents(animalCost(c)+feedUnit);c.fed=true;c.feed='hay';c.food=100;c.trust=clamp(c.trust+7);return '';
       }
       const r=rations[val],amount=feedCost(c,r),grass=val==='hay'?0:r.grass*(c.age<6?2.4:5);
-      if(s.feedStock<amount)return '料仓不足，可以采购或放牧';
+      const home=(val==='hay'||val==='mix')&&s.farm?.hay>0?1:0;
+      if(s.feedStock<amount-home)return '料仓不足，可以割草、采购或放牧';
       if(s.grass[c.field]<grass)return '这一片牧草不够，试着换到另一块围场';
       if((c.feed==='pasture'||c.feed==='hay')&&val==='grain')c.calm=clamp(c.calm-14);
-      s.feedStock-=amount;c.basis=cents(animalCost(c)+amount*feedUnit);
+      if(home){
+       s.farm.hay--;c.trust=clamp(c.trust+2);c.calm=clamp(c.calm+2);
+       s.today.hayUsed=(s.today.hayUsed||0)+1;
+      }
+      s.feedStock-=amount-home;c.basis=cents(animalCost(c)+(amount-home)*feedUnit);
       s.grass[c.field]=one(s.grass[c.field]-grass);
       c.food=clamp(c.food+57);c.fed=true;c.feed=val;
       c.trust=clamp(c.trust+4);

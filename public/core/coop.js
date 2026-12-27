@@ -1,4 +1,5 @@
 import {prepOps} from './prep.js';
+import {fieldOps} from './farm.js';
 import {action,createSave,tick} from './life.js';
 import {idName,one,has} from './catalog.js';
 import {hotSides,isDrink,sideOps,sideRequests} from './sides.js';
@@ -10,14 +11,14 @@ import {validSave,scalarTree} from './save.js';
 export const seats=4;
 export const assignments={grill:'主煎台',fry:'炸炉',drink:'饮料',plate:'装配'};
 export const calls=['我去巡栏','我带队放牧','我来补给','我负责绞肉','我来煎肉','我来炸配餐','我接饮料','我来装盘','可以出餐了','等我一下','准备开店','收到'];
-export const spots={field:'围场',trail:'放牧',grill:'煎台',fry:'炸炉',drink:'饮料机',plate:'装配',office:'账房',barn:'牛舍',
+export const spots={field:'围场',farm:'农场',garden:'菜园',tractor:'割草',trail:'放牧',grill:'煎台',fry:'炸炉',drink:'饮料机',plate:'装配',office:'账房',barn:'牛舍',
  water:'水井',gas:'车库',road:'集市',prep:'制饼台',cold:'冷库',start:'菜单',sink:'清洁',house:'木屋',cook:'厨房',herd:'牛群',review:'读评价',report:'日报'};
 const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>roomAlphabet[n%roomAlphabet.length]).join('');
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
 const hostOnly=new Set(['open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set([...prepOps,...trailWords,'convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+const ranchOps=new Set([...prepOps,...fieldOps,...trailWords,'convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
  'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
@@ -91,6 +92,9 @@ function guard(s,a){
   if(op==='limit')return String(s.today.limit||0);
   if(op==='menu')return s.menu.join(',');
   if(op==='aging')return String(s.cuts.find(c=>c.id===a.id)?.aging);
+  if(op==='mow')return [a.i,a.to,s.farm.rows[a.i]?.mask&(1<<a.to)].join('/');
+  if(op==='bale')return JSON.stringify(s.farm.rows[a.i]);
+  if(fieldOps.has(op))return JSON.stringify(s.farm.beds[a.i]);
   if(['slice','crank','loadHopper'].includes(op))return [s.prep?.lot.id,s.prep?.step,s.prep?.knife?.x.length,s.prep?.knife?.z.length,s.prep?.crank?.feeds].join('/');
   if(prepOps.has(op))return [s.serial,s.prep?.lot.id,s.prep?.step,s.prep?.lot.grams,s.prep?.weight?.g,s.prep?.weight?.n].join('/');
   if(op==='convoy')return [s.today.group?.lot,s.today.group?.n,s.serial].join('/');
@@ -127,7 +131,7 @@ function permitted(s,a){
 }
 const coords=z=>Array.isArray(z)&&z.length===4&&z.every(Number.isFinite)&&Math.abs(z[0])<=70&&Math.abs(z[1])<=42&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
 function addWork(p,a){
- if(a.op==='cow'||a.op==='chore'||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
+ if(a.op==='cow'||a.op==='chore'||fieldOps.has(a.op)||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
  if(a.op==='lift')p.work.grill++;
  if(a.op==='cap'||a.op==='takeSide'||a.op==='side'&&!hotSides.includes(a.id)&&!isDrink(a.id))p.work.sides++;
  if(a.op==='close')p.work.plated++;
