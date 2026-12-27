@@ -29,8 +29,9 @@ export function openArena(server,db,allowed){
   const m=r.match;
   if(r.published===m.seq&&!force)return;
   r.published=m.seq;
-  if(m.result&&r.persisted!==m.result.day){
-    r.persisted=m.result.day;
+  const receipt=m.result&&[m.result.run,m.result.day].join('-');
+  if(receipt&&r.persisted!==receipt){
+    r.persisted=receipt;
     const write=db.record(r.key+'-'+r.persisted,[...r.ids],m.result)
      .catch(e=>console.error('Receipt storage failed',e.code||e.name)).finally(()=>writes.delete(write));
     writes.add(write);

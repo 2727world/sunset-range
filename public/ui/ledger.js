@@ -17,7 +17,7 @@ export function facing(s,c){
   c.health<65?'需要先恢复健康。':days?'照当前日粮养，约需 '+days+' 天。':'这头牛已达标。';
  return stats(metric('预计净肉',kg(q.total)),metric('折合 140 g',Math.floor(q.total/140)+' 块'),metric('养殖成本',cash(animalCost(c))))+
   tip(why+' 出栏标准为 17 月龄、440 kg、健康 65，且未孕、当天未就诊。','Info')+
-  row(c.keep?'已留养 · 不计入供货':'纳入出栏接力',c.keep?'保留它继续繁育或照料，解除后才能签约。':'可先留养，防止误签出栏合同。',b('keep',c.keep?'解除留养':'留在牧场','Heart','slim'))+
+  row(c.keep?'已留养 · 不计入供货':'纳入出栏接力',c.keep?'保留它继续繁育或照料，解除后才能签约。':'可先留养，防止误签出栏合同。',b('keep',c.keep?'解除留养':'留在牧场','HandHeart','slim'))+
   title('选一份加工合同','检验、分割与冷运 $62')+
   Object.entries(contracts).map(([id,[name]])=>{
    const part=quoteCow(c,id);
@@ -112,7 +112,8 @@ export function storage(s,u){
 export function forecastFees(s,orders=0){
  const bills=charges(s,false,orders);
  return title('今晚预计账单',money(billTotal(bills)))+
-  '<div class="parts costs">'+Object.entries(bills).map(([k,v])=>'<span>'+billNames[k]+' <b>'+money(v)+'</b></span>').join('')+'</div>';
+  '<div class="parts costs">'+Object.entries(bills).map(([k,v])=>'<span>'+billNames[k]+' <b>'+money(v)+'</b></span>').join('')+'</div>'+
+  '<p class="caption">开店后按预计桌数排班，$8 清洁费加每桌 $7，提前打烊照付。另计实收餐费的 8% 税费与支付成本，小费免计。</p>';
 }
 export function risk(s,actions=false){
  const bill=billTotal(charges(s)),balance=s.money-bill,limit=availableCredit(s);
@@ -154,6 +155,6 @@ export function closing(s){
   Object.entries(f).filter(([,v])=>v).map(([id,n])=>kv(cashKeys[id],money(n))).join('')+
   kv('尚欠本金 / 可借',money(s.debt)+' / '+money(availableCredit(s)))+
   '<p class="caption">盈余按耗用成本估算，库存原料在进货时付款，下锅不再扣钱。购牛、进货、设备和借还本金会改变现金。</p>'+
-  title('牛肉盘点','领用 '+r.used+' g')+
-  kv('修整碎料 / 厨房丢弃',(r.trim||0)+' / '+r.waste+' g')+kv('冷库过期和失水',r.coldWaste+' g');
+  title('牛肉盘点','领用 '+(r.used||0)+' g')+
+  kv('修整碎料 / 厨房丢弃',(r.trim||0)+' / '+r.waste+' g')+kv('冷库过期和失水',(r.coldWaste||0)+' g');
 }

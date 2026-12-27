@@ -1,3 +1,4 @@
+import {cash} from './ledger.js';
 import {unit,packCount} from '../core/prep.js';
 import {teamStrip,teamButton} from './session.js';
 import {breeds,styles,people,traits,pantry,labels,section,clock,sum} from '../core/catalog.js';
@@ -155,6 +156,7 @@ export function review(s,net){
   (r.sideNotes?.length?'<div class="side-feedback">'+r.sideNotes.map(esc).join('<br>')+'</div>':'')+
   (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm'+(v.formed?'<br>手工制饼 · '+v.mm+' mm · '+esc(v.batch):'')+'</small></div>':'')+
   kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv(net?'团队实收':'实收',money(r.earned),'positive')+
+  (r.cost==null?'':kv('本桌领料'+(r.group?'与人工':'')+' / 毛利',cash(r.cost)+' / '+cash(r.margin),r.margin<0?'negative':'positive'))+
   kv('等餐用时',duration(r.seconds))+(r.unsafe?tip('中心温度未达到门店的食品安全要求。下次可以插入探针，用读数复核。','Thermometer'):''),
   {cls:v?'small pass-review':'small',dismiss:null,foot:
    (net?ib('team','Users','协作与分工'):s.served?.stack.some(x=>x.type==='meat')?b('slice','看切面','Search','view-cut'):'')+

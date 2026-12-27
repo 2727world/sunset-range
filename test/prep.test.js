@@ -115,3 +115,19 @@ test('a crew can pass the same tray down the line and stale stage actions are re
  assert.equal(command(m,0,intent(view(m,0),{op:'open'})),'');
  assert.equal(s.ticket.group,8);assert.equal(s.ticket.sides.length,2);assert(isView(view(m,1)));
 });
+
+test('a sold-out convoy books just the driver, and the receipt matches direct kitchen costs',()=>{
+ const s=createSave();
+ s.lots=[];
+ const raw={...cut(s),grams:1120};assert.equal(action(s,raw),'');
+ act(s,'mill',{i:1,value:6});act(s,'weigh',{style:'house',grams:140,i:8});
+ act(s,'form',{value:44});act(s,'pack');
+ const id=s.lots[0].id;
+ act(s,'convoy',{i:8,id});act(s,'open');
+ assert.equal(s.today.orders,1);
+ cook(s);act(s,'deliver');
+ const r=s.review;assert.equal(r.margin,cents(r.earned-r.cost));
+ act(s,'next');assert.equal(s.state,'report');
+ assert.equal(s.summary.bills.shift,15);assert.equal(s.summary.bills.settlement,Math.ceil(r.base*.08));
+ assert.equal(s.summary.margin,r.margin);
+});

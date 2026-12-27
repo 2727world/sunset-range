@@ -215,7 +215,7 @@ export function deliCommand(app,op,id){
 export function convoy(s,u,net){
  const g=s.today.group;
  if(g)return '<div class="crew-job">'+title('首桌 · '+esc(g.name),g.n+' 份 / '+money(g.price))+
-  '<p>用 '+esc(g.lot)+' 做给领队。开店时预扣 '+money(g.fee)+' 和 '+(g.n-1)+' 块肉饼，75 分验收。</p>'+
+  '<p>用 '+esc(g.lot)+' 做给领队。开店时预扣 '+money(g.fee)+' 和 '+(g.n-1)+' 块肉饼，配齐小票且 75 分验收。'+(net?'领队可另点套餐，配餐另计。':'')+'</p>'+
   b('convoy/0','取消团餐','','slim full',!!net?.seat)+'</div>';
  const trays=s.lots.filter(l=>l.fresh>0&&packCount(l)&&['house','smash'].includes(l.form.style));
  const l=trays.find(v=>v.id===u.groupTray)||trays.find(l=>packCount(l)>=u.orderN)||trays[0];
@@ -227,7 +227,8 @@ export function convoy(s,u,net){
    (l?field('选托盘','<select id="groupTray">'+trays.map(v=>opt(v.id,v.id+' · '+styles[v.form.style].name+' × '+packCount(v),u.groupTray)).join('')+'</select>'):'')+
    (q.error?'<p class="caption">'+q.error+'。做满一盘 '+job.n+' 份，每块误差不超过 5 g。</p>'+
     bar(b('planBatch/house','备经典 '+job.n*140+' g','Beef','slim'),b('planBatch/smash','备薄脆 '+job.n*90+' g','','slim')):
-    '<p>预付协作费 '+money(q.fee)+'，含其余 '+(job.n-1)+' 份的配料、人工与包装。领队尝首份，评分低于 75 或肉饼选错，整单无收入。</p>'+
+    '<p>预付协作费 '+money(q.fee)+'，含其余 '+(job.n-1)+' 份的配料、人工与包装。领队尝首份。漏配夹层、评分低于 75 或肉饼选错，整单无收入。</p>'+
+    (net?'<p class="caption">领队另点的配餐单独计价，请伙伴一起备好。</p>':'')+kv('含牛肉的直接成本',cash(q.cost))+kv('验收通过预计毛利',cash(q.price-q.cost))+
     b('convoy/'+job.n,'预订首桌 · '+money(q.price),'Truck','full prime',!!net?.seat)))+'</div>';
 }
 

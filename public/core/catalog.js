@@ -53,7 +53,13 @@ export const pantry={
 };
 export const labels={...Object.assign({},...Object.values(pantry)),salt:'海盐',black:'黑胡椒',meat:'肉饼'};
 export const section=id=>Object.keys(pantry).find(k=>has(pantry[k],id));
-export const costOf=id=>({bun:1.2,cheese:.6,veg:.45,sauce:.22,side:1.1}[section(id)]??.1);
+// Buy by the case, cost each serving at the same unit price.
+export const caseCost=id=>({bun:9,cheese:6,veg:5,sauce:3,side:9}[section(id)]??0);
+export const costOf=id=>caseCost(id)/6;
+export function refill(stock){
+ const ids=Object.keys(stock).filter(k=>stock[k]<4&&caseCost(k));
+ return {ids,cost:sum(ids.map(caseCost))};
+}
 export const traits={bark:'偏爱焦香',juice:'在意多汁',fast:'赶时间',source:'讲究肉源',feel:'看重搭配',smoke:'喜欢炭香'};
 export const people=names([
   ['sam','山姆','夜班司机','bark','跑了五小时山路，闻到你家铁板的味道就停下了。'],

@@ -16,9 +16,9 @@ const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>roomAlphabet[n%roomAlphabet.length]).join('');
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
-const hostOnly=new Set(['open','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
+const hostOnly=new Set(['open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
 const ranchOps=new Set([...prepOps,...trailWords,'convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
- 'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','advance','open','sleep']);
+ 'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
 export const continuous=a=>a?.op==='pose'||a?.op==='lead'&&a.move===true;
@@ -72,9 +72,9 @@ function teamOrder(s){
 }
 function dayEnd(m){
  const s=m.game,r=s.summary;
- if(!r||m.result?.day===r.day)return;
+ if(!r||m.result?.day===r.day&&m.result?.run===(s.run||0))return;
  const score=r.scores.length?Math.round(r.scores.reduce((a,b)=>a+b,0)/r.scores.length):0;
- m.result={day:r.day,orders:r.scores.length,good:r.good,income:r.income,balance:r.balance,score,seconds:one(m.seconds),
+ m.result={run:s.run||0,day:r.day,orders:r.scores.length,good:r.good,income:r.income,balance:r.balance,score,seconds:one(m.seconds),
   members:crew(m).map(i=>({seat:i,name:m.players[i].name,work:{...m.players[i].work}}))};
 }
 // The scope changes on every order and phase. Guards protect the actual
@@ -88,6 +88,7 @@ function guard(s,a){
   if(!s)return '';
   if(op==='cow'&&a.task==='gate')return String(s.herd.find(c=>c.id===a.tag)?.field);
   if(op==='keep')return String(!!s.herd.find(c=>c.id===a.tag)?.keep);
+  if(op==='limit')return String(s.today.limit||0);
   if(op==='menu')return s.menu.join(',');
   if(op==='aging')return String(s.cuts.find(c=>c.id===a.id)?.aging);
   if(prepOps.has(op))return [s.serial,s.prep?.lot.id,s.prep?.step,s.prep?.lot.grams,s.prep?.weight?.g,s.prep?.weight?.n].join('/');
@@ -230,7 +231,7 @@ const displayName=name=>typeof name==='string'&&name.length>0&&name.length<=12;
 const worker=p=>displayName(p.name)&&Object.keys(tally()).every(k=>count(p.work?.[k]));
 const person=p=>p===null||worker(p)&&typeof p.ready==='boolean'&&has(assignments,p.role)&&has(spots,p.spot)&&(!p.pose||coords(p.pose));
 function validResult(r,s){
- return r?.day===s.summary.day&&Array.isArray(r.members)&&r.members.length>=1&&r.members.length<=seats&&
+ return r?.day===s.summary.day&&(r.run??0)===(s.run??0)&&Array.isArray(r.members)&&r.members.length>=1&&r.members.length<=seats&&
   r.members.every(p=>worker(p)&&seatNumber(p.seat))&&['orders','good','income','balance','score','seconds'].every(k=>Number.isFinite(r[k]));
 }
 export function isView(v){

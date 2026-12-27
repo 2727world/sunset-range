@@ -45,7 +45,18 @@ async function shift(pages){
   await all(i=>way(i,'spring'));await allWait('#trNum1.ok');await snap(2,'Spring');
   await all(i=>way(i,'gate'));await allWait('#trNum2.ok');
   await cl('stable');await allWait('.ranch-panel');await snap(0,'Stabled');console.log('all animals returned');
-  await cl('closePanel');await cl('go/start');await cl('open');
+  // Every seat sees one shared workbench. Rotate the job between stations.
+  await all(i=>click(i,'closePanel'));await all(i=>click(i,'go/prep'));
+  await allWait('.prep-surface[data-step="0"]');await click(1,'portion/1120');await click(1,'trim');
+  await allWait('.prep-surface[data-step="1"]');await click(2,'mill');
+  await allWait('.prep-surface[data-step="2"]');await click(3,'qty/8');await click(3,'weigh');
+  await allWait('.prep-surface[data-step="3"]');await click(0,'form');
+  await allWait('.prep-surface[data-step="4"]');await snap(0,'SharedTray');await click(1,'pack');
+  await allWait('[data-c="convoy/8"]');
+  await click(0,'feature/G11');await click(0,'limit/3');
+  await all((i,p)=>p.locator('.lot').filter({hasText:'经典手拍 × 8'}).first().waitFor());
+  console.log('All stations agree on eight hand-formed patties and a short shift');
+  await cl('open');
   const scores=[];
   for(let order=0;order<3;order++){
    await allWait('#lineView');await t(1100);

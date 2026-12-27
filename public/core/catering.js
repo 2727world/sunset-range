@@ -1,6 +1,6 @@
 import {flow,kgCost} from './accounts.js';
 import {packCount,usable} from './prep.js';
-import {styles} from './catalog.js';
+import {styles,costOf,sum} from './catalog.js';
 
 // Cook the lead driver's burger. Reserved patties and a paid packing crew
 // reproduce it for the convoy. Only the sample uses the diner's own garnish.
@@ -15,7 +15,9 @@ export function quoteGroup(s,lot,n){
  if(!job||!lot?.form||!usable(lot))return {error:'请先在制饼台做一盘肉饼'};
  const f=lot.form;
  const unit=Math.round((8+styles[f.style].g*.021+(lot.own?1:0)+(lot.quality>=88?1:0)));
- const fee=(n-1)*6;
+ const fee=(n-1)*9;
+ const cost=Math.round((kgCost(lot)*f.g*n/1000+fee+
+  sum(['sesame','american','pickle','mustard'].map(costOf)))*100)/100;
  const error=s.rep<job.rep?'名气达到 '+job.rep+' 后可接单':
    !['house','smash'].includes(f.style)?'只接受经典手拍或薄脆压堡':
    Math.abs(f.g-styles[f.style].g)>5?'每块重量误差需在 5 g 内':
@@ -23,7 +25,7 @@ export function quoteGroup(s,lot,n){
    s.menu.length&&!s.menu.includes(lot.id)?'请先把这盘肉饼上架':
    !['sesame','american','pickle','mustard'].every(id=>s.stock[id]>0)?'领队试餐需要芝麻包、美式芝士、酸黄瓜与黄芥末':
    s.money<fee?'现金不足以预付包装与人工':'';
- return {n,name:job.name,lot:lot.id,g:f.g,price:unit*n,fee,error};
+ return {n,name:job.name,lot:lot.id,g:f.g,price:unit*n,fee,cost,error};
 }
 export function reserveGroup(s,a){
  if(a.i===0){delete s.today.group;return ''}
@@ -44,10 +46,12 @@ export function groupTicket(s){
 export function gradeGroup(s,r){
  const t=s.ticket;if(!t.group)return;
  r.group=t.group;
- const ok=r.accepted&&r.score>=75&&t.lot===r.lot&&t.style===r.style&&s.k.stack.filter(p=>p.type==='meat').length===1;
+ const plate=s.k.stack;
+ const complete=plate[0]?.type===t.bun&&[t.cheese,...t.veg,...t.sauces].every(id=>plate.some(p=>p.type===id||p.cheese===id));
+ const ok=t.sides.every(id=>s.k.sides.some(side=>side.type===id))&&r.accepted&&r.score>=75&&t.lot===r.lot&&t.style===r.style&&complete&&plate.filter(p=>p.type==='meat').length===1;
  if(!ok){
   r.base=r.tip=r.earned=0;r.accepted=false;
-  r.notes.unshift('整单退回。须用预订的单层肉饼，评分至少 75。');
+  r.notes.unshift('整单退回。须按小票配齐面包、夹层和配餐，用预订的单层肉饼，评分至少 75。');
   s.k.waste+=s.today.group.g*(t.group-1);
  }else{
   r.notes.unshift('领队验收通过，协作厨房已按样品完成 '+t.group+' 份。');

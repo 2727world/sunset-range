@@ -3,7 +3,7 @@ import {reserveGroup,quoteGroup,groupTicket,gradeGroup} from './catering.js';
 import {flow,sold,bulkValue,charges,cents,closeBooks} from './accounts.js';
 import {trailCommand,trailTick,trailWords} from './pasture.js';
 import {startHaul,endHaul} from './route.js';
-import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf} from './catalog.js';
+import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf,caseCost,refill} from './catalog.js';
 import {ranchStart,tend,purchase,processCow,releaseBox,consolidate,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
 import {makeKitchen,heatStep} from './fire.js';
 import {stockRoom,operate,newTicket,remember,houseOrder,judge,clearServed} from './kitchen.js';
@@ -18,7 +18,7 @@ export const chores={
  nap:['小睡一小时',0,60,'恢复精力'],
  gas:['给皮卡加油',18,16,'油箱加至 60 升'],
  job:['快速结算干草委托',0,90,'每日一次，报酬 $58'],
- supplies:['送一箱新鲜配料',48,20,'面包、芝士、蔬菜、酱料和配餐各补 5 份'],
+ supplies:['一键补足低库存',0,20,'库存不足 4 份的配料各进一箱，每箱 6 份'],
  long:['把牧场托管一周',0,0,'每天 $16 另计固定费用，停业七天。若资金不足将提前结束']
 };
 export function createSave(seed=42){
@@ -52,6 +52,24 @@ function resetDay(s) {
 }
 export const readyStock=s=>s.lots.filter(l=>usable(l)&&(!s.menu.length||s.menu.includes(l.id)));
 export const volume=s=>sum(readyStock(s).map(l=>l.grams));
+// Plan a shift from the stock on the menu. A double or a made-to-order
+// extra-thick patty may exhaust a batch earlier. Reserve a convoy first.
+export function servicePlan(s){
+ const lots=readyStock(s),g=s.today.group;
+ let patties=0,stuff=0,onion=0;
+ for(const b of lots){
+  const n=Math.floor(b.grams/(b.form?.g??90));
+  if(b.form?.style==='stuff')stuff+=n;
+  else if(b.form?.style==='okla')onion+=n;
+  else patties+=n;
+ }
+ patties+=Math.min(stuff,s.stock.cheddar)+Math.min(onion,s.stock.onion);
+ const buns=sum(Object.entries(s.stock).map(([id,n])=>section(id)==='bun'?n:0));
+ const capacity=Math.max(0,Math.min(buns,patties-(g?g.n-1:0)));
+ const demand=Math.min(10,guests(s)+Number(!!g));
+ const orders=Math.min(capacity,demand,s.today.limit||10);
+ return {orders,demand,capacity,buns,patties};
+}
 export function work(s,mins,effort=1) {
  if(!Number.isFinite(mins)||mins<0)return;
  const spent=Math.min(1440-s.minute,mins);
@@ -123,7 +141,8 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
   case 'cow':return cowAction(s,a);
   case 'chore':{
     if(!has(chores,id))return '没有这项工作';
-    const [name,cost,duration]=chores[id];
+    const [name,price,duration]=chores[id];
+    const restock=id==='supplies'?refill(s.stock):null,cost=restock?.cost??price;
     if(s.money<cost&&cost>0)return '现金不足，可以替邻居送货';
     if(id==='job'&&(s.today.job||s.minute>1260))return '今天没有更多送货委托';
     if(id==='job'&&s.fuel<3)return '皮卡需要 3 升油';
@@ -135,7 +154,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
       s.summary.logs.unshift('已托管 '+(s.day-start)+' 天。下列收支为最后一天，完整记录见账房。');
       return '';
     }
-    if(id==='supplies'&&Object.values(s.stock).every(n=>n>19))return '冷库已经装满';
+    if(restock&&!restock.ids.length)return '暂无不足四份的配料';
     flow(s,['hay','supplies'].includes(id)?'inventory':'upkeep',-cost);work(s,duration,id==='nap'?0:1.4);
     if(id==='hay')s.feedStock+=36;
     if(id==='pump')s.waterTank=24;
@@ -146,7 +165,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(id==='nap')s.fatigue=clamp(s.fatigue-32);
     if(id==='gas')s.fuel=60;
     if(id==='job'){flow(s,'freight',58);s.today.job=true;s.fuel-=3}
-    if(id==='supplies')for(const key in s.stock)s.stock[key]=Math.min(36,s.stock[key]+5);
+    if(restock)for(const key of restock.ids)s.stock[key]+=6;
     log(s,name);break;
   }
   case 'buy': {
@@ -168,8 +187,8 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
   }
   case 'stock':
     if(!has(s.stock,id)||s.stock[id]>30)return '请为这批货留出空间';
-    if(s.money<Math.ceil(costOf(id)*6))return '现金不足';
-    flow(s,'inventory',-Math.ceil(costOf(id)*6));s.stock[id]+=6;work(s,4);break;
+    if(s.money<caseCost(id))return '现金不足';
+    flow(s,'inventory',-caseCost(id));s.stock[id]+=6;work(s,4);break;
   case 'upgrade':{
     if(!has(upgrades,id)||s.owns[id])return '设备已经安装';
     const u=upgrades[id];if(s.money<u.price)return '余额不足';
@@ -222,6 +241,9 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
       s.menu=s.menu.filter(x=>x!==id);
     }else s.menu.push(id);
     break;
+  case 'limit':
+    if(![0,1,3,5].includes(a.value))return '请选择接待上限';
+    s.today.limit=a.value;break;
   case 'price':
     if(![.85,1,1.15,1.35].includes(a.value))return '价目表无此档';
     s.price=a.value;break;
@@ -245,7 +267,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(!Object.keys(s.stock).some(id=>section(id)==='bun'&&s.stock[id]>0))return '请先补充面包';
     if(s.hygiene<20||s.dishes>11)return '请先清洗台面和餐具';
     if(s.minute<1020)work(s,1020-s.minute,0);
-    s.state='open';s.today.orders=Math.min(10,guests(s)+Number(!!s.today.group));
+    s.state='open';s.today.orders=servicePlan(s).orders;
     s.k=makeKitchen(s.owns.stove&&s.condition>=45);s.review=null;
     s.k.plates=s.k.plates.map(t=>t-(s.condition<45?45:0));
     nextGuest(s);log(s,'开门营业，预计接待 '+s.today.orders+' 桌。');break;
@@ -260,6 +282,7 @@ export function nextGuest(s) {
   if(s.state!=='open')return;
   if(s.today.scores.length>=s.today.orders||s.minute>=1380){finishService(s);return}
   const extra=Number(!!s.today.group),n=s.today.scores.length;
+ s.k.atOrder=s.k.spent;
  if(extra&&!n)s.ticket=groupTicket(s);
  else{
   s.ticket=newTicket({...s,lots:readyStock(s)},n-extra);
@@ -270,6 +293,8 @@ export function nextGuest(s) {
 export function settle(s,r){
  const t=s.ticket;
  gradeGroup(s,r);
+ const cost=cents(s.k.spent-(s.k.atOrder??0)+(t.group?s.today.group.fee:0));
+ r.cost=cost;r.margin=cents(r.earned-cost);
  // Keep the actual food on the service counter for this one review.
  // clearServed swaps out the arrays, so the dish cannot be edited or sold twice.
  s.served=r.lot?{stack:s.k.stack,sides:s.k.sides}:null;
@@ -284,7 +309,7 @@ export function settle(s,r){
  s.today.scores.push(r.score);s.today.income+=r.earned;s.today.tips+=r.tip;
  s.dishes+=1;s.hygiene=clamp(s.hygiene-4);s.condition=clamp(s.condition-1.5);
  s.money+=r.earned;
- const rate=(r.score>87?3:r.score>=69?1:r.score>=44?-2:-5)*(t.person==='lyn'&&s.day%5===0?2:1);
+ const rate=(!r.accepted?-5:r.score>87?3:r.score>=69?1:r.score>=44?-2:-5)*(t.person==='lyn'&&s.day%5===0?2:1);
  s.rep=clamp(s.rep+rate);
  if(r.accepted){
    s.today.good++;s.totals.guests+=t.group||1;s.totals.earned+=r.earned;

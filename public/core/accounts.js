@@ -36,10 +36,11 @@ export function charges(s,auto=false,orders=s.today.orders){
   lease:12,herd:Math.ceil(s.herd.length*.85),
   power:6-(s.owns.solar?4:0),vault:Math.ceil(frozen/32000),
   service:orders?4+Math.ceil(orders*.8):0,
+  shift:orders?8+orders*7:0,settlement:Math.ceil(Math.max(0,s.today.income-s.today.tips)*.08),
   interest:Math.ceil(s.debt*.015),keeper:auto?16:0
  };
 }
-export const billNames={lease:'地租与店租',herd:'围场维护',power:'水电与冷藏',vault:'冷冻仓租',service:'烤台燃气与耗材',interest:'周转利息',keeper:'托管人工'};
+export const billNames={lease:'地租与店租',herd:'围场维护',power:'水电与冷藏',vault:'冷冻仓租',service:'烤台燃气与耗材',shift:'排班与清洁',settlement:'税费与支付',interest:'周转利息',keeper:'托管人工'};
 export const billTotal=b=>sum(Object.values(b));
 export const availableCredit=s=>Math.max(0,creditLimit-s.debt);
 export const danger=s=>s.money-billTotal(charges(s))<40;

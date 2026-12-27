@@ -5,10 +5,10 @@ import {usable,packCount} from '../core/prep.js';
 import {animalCost,kgCost,bulkValue} from '../core/accounts.js';
 import {contributions} from './session.js';
 import {herdPlan,advice,dailyNote} from './pasture.js';
-import {breeds,cuts,styles,pantry,labels,people,rations,upgrades,weatherTable,clock,dateOf,one,clamp,sum,costOf} from '../core/catalog.js';
+import {breeds,cuts,styles,pantry,labels,people,rations,upgrades,weatherTable,clock,dateOf,one,clamp,sum,caseCost,refill} from '../core/catalog.js';
 import {ingredientList} from '../core/kitchen.js';
 import {phase,metrics,siblings,feedCost,capacity,marketPrice,foreignCost,quoteCow} from '../core/herd.js';
-import {chores,volume,guests,seasonGoal,currentEvent} from '../core/life.js';
+import {chores,volume,servicePlan,seasonGoal,currentEvent} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,ico,dialog,title,row,tip,stat,metric,money,kv,field,opt,tabs,groupNames,starRow,set} from './kit.js';
 
 const entries=Object.entries,vals=Object.values;
@@ -26,7 +26,9 @@ const tabGroups=[
  {house:'木屋',gas:'车库',office:'账房',road:'集市'}
 ];
 function job(id,s){
- const [name,cost,mins,info]=chores[id];
+ const [name,price,mins,info]=chores[id];
+ const pack=id==='supplies'?refill(s.stock):null,cost=pack?.cost??price;
+ if(pack)return row(name,info+'。'+(pack.ids.length?'本次 '+pack.ids.length+' 箱 · 20 分钟':'当前库存充足'),b('chore/supplies',cost?money(cost):'备货充足','','slim',!cost),choreIcons[id]);
  const full=id==='job'&&s.today.job||id==='muck'&&s.barn===100||id==='pump'&&s.waterTank===24||id==='wash'&&s.hygiene===100&&!s.dishes||id==='gas'&&s.fuel>=60||id==='repair'&&s.condition===100;
  return row(name,info+(mins?' · '+mins+' 分钟':''),b('chore/'+id,full?'已完成':cost?money(cost):id==='job'?'+$58':id==='long'?'$112':'开始','','slim',full),choreIcons[id]);
 }
@@ -83,7 +85,7 @@ function cattlePanel(s,u){
 function market(s,u){
  let main;
  if(u.market==='stock'){
-  main=tabs(groupNames,u.kind,'supplyKind')+job('supplies',s)+entries(pantry[u.kind]).map(([id,name])=>row(name,'库存 '+s.stock[id]+' 份',b('stock/'+id,'买 6 份 · '+money(Math.ceil(costOf(id)*6)),'Plus','slim',s.stock[id]>30))).join('');
+  main=tabs(groupNames,u.kind,'supplyKind')+job('supplies',s)+entries(pantry[u.kind]).map(([id,name])=>row(name,'库存 '+s.stock[id]+' 份',b('stock/'+id,'买 6 份 · '+money(caseCost(id)),'Plus','slim',s.stock[id]>30))).join('');
  }else if(u.market==='upgrade'){
   main=vals(upgrades).map(v=>row(v.name,v.info,b('upgrade/'+v.id,s.owns[v.id]?'已安装':money(v.price),s.owns[v.id]?'Check':'Hammer','',s.owns[v.id]))).join('');
  }else{
@@ -106,14 +108,20 @@ function book(s,u,net){
  return tabs({overview:'收支',goals:'里程碑',voices:'评价',log:'日志'},u.book,'book')+'<div class="segment">'+body+'</div>'+bar(b('market/upgrade','添置设备','Hammer'),b('account','存档与账号','Save'));
 }
 function dinner(s,net,u){
- const event=currentEvent(s);
+ const event=currentEvent(s),plan=servicePlan(s);
  const all=s.lots.filter(usable);
  const closed=s.minute>=1380;
- return nums(metric('可售牛肉',volume(s)+' g'),metric('预计接单',Math.min(10,guests(s)+Number(!!s.today.group))+' 桌'),metric('卫生',Math.round(s.hygiene)))+
+ return nums(metric('可售牛肉',volume(s)+' g'),metric('预计接单',plan.orders+' 桌'),metric('卫生',Math.round(s.hygiene)))+
   tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
   (s.day===1&&!s.totals.formed?row('冰柜中有两批自养肉','可直接开门，也可以从分切开始亲手做一盘。',jump('prep','去制饼','Beef')):'')+
   (s.prep?row('半成品还在制饼台','可继续操作，保鲜 '+s.prep.lot.fresh+' 天。',jump('prep','继续','Scale')):'')+
   convoy(s,u,net)+
+  title('今晚排班',plan.demand+' 桌客流 · 计划 '+plan.orders+' 桌')+
+  (net?.seat?'<p class="caption">由房主调整接待上限。</p>':
+   bar(...[[0,'正常营业'],[1,s.today.group?'只做预订':'只接一桌'],[3,'最多三桌'],[5,'最多五桌']].map(([n,label])=>
+    b('limit/'+n,label,'','slim '+((s.today.limit||0)===n?'selected':'')))))+
+  (plan.capacity<plan.demand?tip('扣除预订用量后，面包和上架牛肉最多支持共 '+plan.capacity+' 桌。双层或大份会更早售罄。','AlertTriangle'):'')+
+  (refill(s.stock).ids.length?row('配料将售罄',refill(s.stock).ids.length+' 种配料不足四份。',b('market/stock','去补货','ShoppingBasket','slim')):'')+
   (s.regulars.ben?.house?row('班尼的招牌单',breeds[s.regulars.ben.breed].name+' · '+esc(s.regulars.ben.blend),b('remake','重做肉馅','Beef','slim'),'Star'):'')+
   title('上架菜单','主推批次优先点单')+
   (all.map(l=>{
@@ -122,7 +130,7 @@ function dinner(s,net,u){
    '<small>'+(l.form?styles[l.form.style].name+' × '+packCount(l)+' · '+l.form.g+' g / '+l.form.mm+' mm':'现点现做 · 散绞')+' · '+cash(kgCost(l))+' / kg<br>'+breeds[l.breed].name+' · '+esc(l.source)+'<br>含脂 '+l.fat+'% · '+l.grind+' mm · 品质 '+l.quality+' · 保鲜 '+l.fresh+' 天</small>'+
    bar(b('feature/'+l.id,s.feature===l.id&&listed?'今日主推':'设为主推','Star',s.feature===l.id&&listed?'selected':''),b('menu/'+l.id,listed?'下架':'重新上架',listed?'Minus':'Plus','',all.length===1))+'</div>';
   }).join('')||tip('先在制饼台把自养鲜肉绞好、称重、成型，再冷藏上架。'))+
-  forecastFees(s,Math.min(10,guests(s)+Number(!!s.today.group)))+title('全店定价','影响散客与耐心，团餐按合同')+
+  forecastFees(s,plan.orders)+title('全店定价','影响散客与耐心，团餐按合同')+
   tabs({'0.85':'优惠 85%','1.00':'原价','1.15':'+15%','1.35':'+35%'},s.price.toFixed(2),'price')+
   '<p class="caption">'+(closed?'今天已过营业时间。':'17:00 开门，23:00 停止接新客。开门后不能再回到白天。')+'</p>'+
   bar(jump('prep','鲜肉制饼','Beef'),net?b('team','查看分工','Users'):b('practice','试煎','Flame','',!volume(s)));
@@ -260,7 +268,7 @@ export function ranchCommand(app,op,id){
   }
   case 'batch':u.batch=id;app.go('prep');return;
   case 'sellCut':return app.confirm('转售整批原料','将转售 '+id+' 剩余的全部未绞部位，确认后不能取回。',()=>yes({op,id},'已转售'));
-  case 'price':case 'advance':return yes({op,value:Number(id)});
+  case 'limit':case 'price':case 'advance':return yes({op,value:Number(id)});
   case 'sleep':return app.confirm('结束今天的经营','今天不再开门营业，直接结算到明天。',()=>yes({op}));
   case 'open':{
    const waiting=s.herd.filter(c=>!c.fed||c.water<90).length;

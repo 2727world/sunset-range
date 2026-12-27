@@ -111,3 +111,23 @@ test('a single cooperative delivery, concurrent thaw and host-only restart prese
  assert(run('restart',{},1));assert.equal(run('restart'),'');assert(isView(view(m,0)));
  assert.equal(s.day,1);assert.equal(s.debt,0);assert.equal(s.freezer.length,0);
 });
+
+test('replenishment only buys cases we need and the cash book reconciles',()=>{
+ const s=createSave();s.stock.tomato=3;s.stock.sesame=2;s.stock.american=0;
+ const start=s.money;ok(s,'chore',{id:'supplies'});
+ assert.equal(s.money,start-5-9-6);assert.equal(s.stock.tomato,9);
+ assert.equal(s.stock.sesame,8);assert.equal(s.stock.american,6);assert.equal(s.stock.pickle,8);
+ assert(action(s,{op:'chore',id:'supplies'}));
+ ok(s,'sleep');check(s);assert.equal(s.summary.flows.inventory,-20);
+});
+test('only book enough staff for the menu, allow a short shift, and clear the limit after closing',()=>{
+ const s=createSave();
+ assert(action(s,{op:'limit',value:-1}));ok(s,'limit',{value:1});
+ ok(s,'open');assert.equal(s.today.orders,1);ok(s,'end');
+ assert.equal(s.summary.bills.shift,15);check(s);ok(s,'morning');
+ assert.equal(s.today.limit,undefined);
+ for(const k of ['sesame','potato','brioche','rye','whole','wrap'])s.stock[k]=0;
+ s.stock.whole=1;
+ ok(s,'open');assert.equal(s.today.orders,1);
+ ok(s,'end');assert.equal(s.summary.bills.shift,15);
+});

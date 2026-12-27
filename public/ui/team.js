@@ -81,8 +81,9 @@ function startField(app,v){
 }
 function history(app,v){
  const r=v.result;
- if(!r||app.lastResult===r.day)return;
- app.lastResult=r.day;
+ const key=r&&[r.run,r.day].join('-');
+ if(!r||app.lastResult===key)return;
+ app.lastResult=key;
  if(app.platform.info.kind!=='vibe')return;
  const {day,orders,good,income,balance,score,seconds}=r;
  app.history=[{time:Date.now(),day,orders,good,income,balance,score,seconds,crew:r.members.length},...app.history].slice(0,15);
