@@ -73,6 +73,7 @@ function isForm(f){
 }
 function workbench(w){
  if(w==null)return true;
+ if(w.plan!=null&&!has(styles,w.plan))return false;
  if(!has(trims,w.trim)||!nums(w.take,6)||!w.take.every(x=>integer(x,0,8400))||!integer(w.scrap,0,8400)||
    !validLots([w.lot])||w.lot.form||!integer(w.lot.grams,90,8400)||w.lot.grams+w.scrap>w.take.reduce((a,b)=>a+b,0))return false;
  if(!validHandwork(w))return false;

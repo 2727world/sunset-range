@@ -285,7 +285,7 @@ export function ranchCommand(app,op,id){
    const lot=s.cuts.find(x=>x.id===id);if(!lot||s.prep)return app.toast('请先检查制饼台和这包鲜肉',true);
    const grams=Math.min(sum(lot.parts),8400),g=styles[u.size].g;
    u.batch=id;u.shape=u.size;u.grip=targetGrip(u.size);u.trim='whole';u.blend='stock';u.mass=g;
-   u.portions=clamp(Math.floor(grams/g),1,8);u.grams=Math.min(grams,g*u.portions);
+   u.portions=clamp(Math.floor(grams/g),1,8);u.grams=Math.min(grams,g*u.portions);u.targetN=u.portions;
    return app.go('prep');
   }
   case 'coldTab':u.rack=0;u.cold=id;if(u.page!=='cold'||app.overlay!=='ranch')return app.go('cold');break;

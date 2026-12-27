@@ -5,7 +5,8 @@ import {inventory,stockRows,openSource,validBook} from '../public/core/stock.js'
 import {readSave} from '../public/core/save.js';
 import {supply} from '../public/core/herd.js';
 import {cook} from './recipe.js';
-import {byStock} from '../public/core/prep.js';
+import {styles} from '../public/core/catalog.js';
+import {byStock,grossWeight,trims} from '../public/core/prep.js';
 
 const ok=(s,op,args={})=>assert.equal(action(s,{op,...args}),'',op);
 function check(s){
@@ -83,4 +84,22 @@ test('the journal bounds exhausted receipts, retains live orders and rejects inv
  for(let n=1;n<150;n++)openSource(s,{id:'T'+n,breed:'angus',own:false,grams:2400,source:'外采'});
  assert(s.meatBook.length<=64);assert(s.meatBook.some(b=>b.id==='F07'));assert(validBook(s.meatBook));
  s.meatBook[0].bulk=2500;assert(!validBook(s.meatBook));assert.throws(()=>readSave(JSON.stringify(s)));
+});
+
+test('target portions include trim loss and survive a resumed cut and a milling pass',()=>{
+ for(const style in styles)for(const k in trims)for(let n=1;n<=60;n++){
+  const grams=grossWeight(style,n,k);
+  const net=g=>g-Math.round(g*trims[k].loss);
+  assert.equal(net(grams),styles[style].g*n);
+  assert.ok(net(grams-1)<net(grams));
+ }
+ const s=createSave(),b=s.cuts[0],grams=grossWeight('smash',4,'lean');
+ ok(s,'trim',{id:b.id,task:'lean',value:true,style:'smash',grams,recipe:byStock(b)});
+ const copy=readSave(JSON.stringify(s));
+ assert.equal(copy.prep.plan,'smash');assert.equal(copy.prep.lot.grams,360);
+ const id=copy.prep.lot.id;
+ for(const [task,i,value] of [['x',0,250],['x',1,500],['x',2,750],['z',3,500]])ok(copy,'slice',{id,task,i,value});
+ ok(copy,'mill',{value:6,i:1});ok(copy,'crank',{id,i:4});
+ assert.equal(readSave(JSON.stringify(copy)).prep.plan,'smash');
+ copy.prep.plan='nonsense';assert.throws(()=>readSave(JSON.stringify(copy)));
 });
