@@ -76,8 +76,10 @@ export function decorate(material) {
    if(textured.has(k)){m.normalMap=tex(k+'_n');m.normalScale.set(.49,.49)}
  }else if(k==='glass'){
    m.transparent=true;m.depthWrite=false;m.opacity=.17;m.metalness=.7;m.roughness=.11;m.color.setHex(0xb3d2e2);
+ }else if(k==='nose'){
+   m.bumpMap=hairMap();m.bumpScale=.0024;m.roughness=.445;
  }else if(k==='hide'||k==='facepatch'||k==='hair'){
-   m.roughness=.94;m.map=hairMap();m.bumpMap=m.map;m.bumpScale=.007;
+   m.roughness=.94;m.map=hairMap();m.bumpMap=m.map;m.bumpScale=k==='hair'?.0026:.0019;
    m.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
      float fur=pow(1.0-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.6);
@@ -105,10 +107,10 @@ export function decorate(material) {
 function hairMap(){
  if(images.hair)return images.hair;
  const t=canvasMap(512,512,c=>{
-   c.fillStyle='#eedfcd';c.fillRect(0,0,512,512);
+   c.fillStyle='#f8f0e3';c.fillRect(0,0,512,512);
    for(let i=0;i<48000;i++){
     let x=roll(i*11)*512,y=roll(i*13)*512;
-    c.strokeStyle=i%2?'rgba(66,35,20,.35)':'rgba(255,255,252,.55)';
+    c.strokeStyle=i%2?'rgba(69,47,31,.193)':'rgba(255,255,252,.448)';
     c.lineWidth=.4+roll(i*23);
     c.beginPath();c.moveTo(x,y);
     c.lineTo(x+Math.sin(x*.025+y*.008)*6+roll(i*43)*4,y+5+roll(i*31)*7);
@@ -203,27 +205,48 @@ function earTag(rig,id){
 }
 export function makeCow(asset,c){
  const ox=asset.clone(),breed=breeds[c.breed];
- const colors={hide:breed.coat,facepatch:['hereford','simmental'].includes(c.breed)?'#fff6e7':breed.coat};
+ const pale=['hereford','charolais','simmental','shorthorn'].includes(c.breed);
+ const colors={hide:breed.coat,nose:pale?'#d78779':'#514244',lipHide:pale?'#8e5245':'#342926',guardHair:pale?'#ecd4ae':'#796250',
+  lining:pale?'#cf9982':'#92614e',facepatch:['hereford','simmental'].includes(c.breed)?'#fff6e7':breed.coat};
  const rig=paintRig(ox,colors);
  rig.HornL.visible=rig.HornR.visible=['highland','brahman','charolais','shorthorn'].includes(c.breed)&&c.age>9;
  rig.Udder.visible=c.sex==='F'&&c.age>14;
- rig.Forelock.visible=['highland','hereford','simmental','aka'].includes(c.breed);
+ rig.Forelock.visible=c.breed!=='highland';
+ rig.Shag.visible=c.breed==='highland';
+ rig.Hump.visible=c.breed==='brahman';
+ const calf=c.age<7;
+ rig.Head.scale.setScalar(calf?1.11:1);
+ for(const side of ['L','R']){
+  if(c.breed==='highland')rig['Horn'+side].scale.set(1.65,.82,.98);
+  if(c.breed==='brahman')rig['Ear'+side].scale.x=1.22;
+ }
  const size=clamp((c.kg/520)**.335,.5,1.16);
  ox.scale.set(size*(.96+c.fat*.003),size,size);ox.name='cow-'+c.id;
  const freeTag=earTag(rig,c.id);
  const shadow=blob(ox,0,.017,0,2.2,3.65,.82);
- return {ox,rig,shadow,dispose(){this.disposeHide?.();freeTag();shadow.geometry.dispose();shadow.material.dispose()},update(time,speed,graze,focus=false){
-  const f=c.id*3.6+tSlow(time),swing=speed*Math.sin(time*4.82+c.id)*.32;
+ return {ox,rig,shadow,animal:c,dispose(){this.disposeHide?.();freeTag();shadow.geometry.dispose();shadow.material.dispose()},update(time,speed,graze,focus=false){
+  const f=c.id*3.6+tSlow(time),phase=time*4.82+c.id,swing=speed*Math.sin(phase)*.286;
+  const blink=Math.pow(Math.max(0,Math.cos(time*1.41+c.id*2)),246);
+  const chewing=graze?.075:focus?.035:.012;
+  rig.Mandible.rotation.x=(1+Math.sin(time*5.32+c.id))*.32*chewing;
+  rig.Mandible.position.x=.009*Math.cos(time*5.32+c.id);
+  for(const side of ['L','R']){
+   const dir=side==='L'?1:-1;
+   rig['Blink'+side].visible=blink>.07;
+   rig['Blink'+side].scale.y=.14+.93*blink;
+   rig['Knee'+side].rotation.x=Math.max(0,dir*Math.cos(phase))*.381*speed;
+   rig['Hock'+side].rotation.x=Math.min(0,dir*Math.cos(phase))*.226*speed;
+  }
   const head=graze&&!focus?1.02:Math.max(0,Math.sin(f)*.86-.24);
   rig.Head.rotation.x=(focus?-.04:head)+.063*Math.cos(f*2.1);
   rig.Neck.rotation.x=Math.max(0,rig.Head.rotation.x)*.91;
-  rig.Head.rotation.y=.12*Math.sin(f*.79);
+  rig.Head.rotation.y=(focus?.165:0)+.144*Math.sin(f*.79);
   rig.Head.position.y=1.271-Math.max(0,rig.Head.rotation.x)*.51;
   rig.Head.position.z=.908+Math.max(0,rig.Head.rotation.x)*.11;
   rig.ForeL.rotation.x=rig.RearR.rotation.x=swing;
   rig.ForeR.rotation.x=rig.RearL.rotation.x=-swing;
-  rig.EarL.rotation.z=.27*Math.sin(2*f)*Math.pow(Math.abs(Math.cos(1.5*f)),9);
-  rig.EarR.rotation.z=.24*Math.cos(1.4*f)*Math.pow(Math.abs(Math.sin(2.77*f)),9);
+  rig.EarL.rotation.z=(c.breed==='brahman'?.37:0)+.27*Math.sin(2*f)*Math.pow(Math.abs(Math.cos(1.5*f)),9);
+  rig.EarR.rotation.z=(c.breed==='brahman'?-.37:0)+.24*Math.cos(1.4*f)*Math.pow(Math.abs(Math.sin(2.77*f)),9);
   rig.Tail.rotation.z=.24*Math.sin(f*3.13)+.42*Math.pow(Math.sin(f),9);
   rig.Ox.scale.y=1+.004*Math.sin(f*1.8);
  }};

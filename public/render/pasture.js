@@ -1,6 +1,7 @@
 // The pasture has its own camera and materials. Simulation and scoring live in core/pasture.
 import * as T from 'three';
 import {commonGLSL,sky,horizon,precipitation} from './valley.js';
+import {coat} from './care.js';
 import {tex,blob,batchStatic,makeCow,makeHuman} from './assets.js';
 import {box,node,disc,mat,cable} from './food.js';
 import {roll,clamp} from '../core/catalog.js';
@@ -327,7 +328,7 @@ export class Pasture{
    let cow=this.cows.get(v.id);
    if(!cow||cow.key!==key){
     if(cow){cow.dispose();cow.ox.removeFromParent()}
-    cow=makeCow(this.assets.cattle,c);cow.key=key;this.cows.set(v.id,cow);this.scene.add(cow.ox);
+    cow=makeCow(this.assets.cattle,c);coat(cow);cow.key=key;this.cows.set(v.id,cow);this.scene.add(cow.ox);
     cow.ox.position.set(v.x,0,v.z);cow.ox.rotation.y=v.angle;
    }
    pose(cow.ox,v);cow.update(t,Math.min(1.7,v.speed*.57),v.munch||v.drinking);

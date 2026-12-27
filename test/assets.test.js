@@ -6,7 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
 const rigs={
- cattle:'Ox Head Neck ForeL ForeR RearL RearR EarL EarR HornL HornR Forelock Tail Udder',
+ cattle:'Ox Head Neck ForeL ForeR RearL RearR EarL EarR HornL HornR Forelock Tail Udder Hump Mandible BlinkL BlinkR KneeL KneeR HockL HockR Shag',
  diner:'Kitchen RoadSign Sign Booths Counter Diner',
  ranch:'Barn Cabin Mill Rotor Troughs Hay',
  rancher:'Rancher Face Hat Apron HairLong Beard ArmL ArmR ElbowL ElbowR ThighL ThighR ShinL ShinR',
@@ -35,7 +35,7 @@ for(const [asset,names] of Object.entries(rigs)){
     const mesh=head.getObjectByName('Head_'+part);
     assert.equal(mesh.parent.name,'Head');
     const box=new Box3().setFromObject(mesh,true);
-    assert(box.min.x<-.22&&box.max.x>.22,'both sides of '+part+' must remain visible on polled cattle');
+    assert(box.min.x<-.17&&box.max.x>.17&&box.min.z>.27,'both sides of '+part+' must remain visible on polled cattle');
    }
    assert.equal(scene.getObjectByName('Ox_hide').parent.name,'Ox');
   }

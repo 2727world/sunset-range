@@ -16,16 +16,33 @@ export function coat(cow){
     // Meshopt may encode quantized vertices with a local scale and offset.
     // Match the raycast in the unquantized cow's local space.
     o.updateMatrix();
-    const U={hideLocal:{value:o.matrix.clone()},dust:{value:0},cleaned:{value:new T.Vector3()}};
+    const c=cow.animal;
+    const pattern=({hereford:1,simmental:2,shorthorn:3,brahman:4})[c.breed]||0;
+    const U={marking:{value:new T.Vector2(pattern,roll(c.id*7)*44)},hideLocal:{value:o.matrix.clone()},dust:{value:0},cleaned:{value:new T.Vector3()}};
     m.onBeforeCompile=shader=>{
      source.onBeforeCompile(shader);
      Object.assign(shader.uniforms,U);
      shader.vertexShader='uniform mat4 hideLocal;varying vec3 vHide;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHide=(hideLocal*vec4(position,1.)).xyz;');
-     shader.fragmentShader=commonGLSL+'uniform float dust;uniform vec3 cleaned;varying vec3 vHide;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+     shader.fragmentShader=commonGLSL+'uniform float dust;uniform vec2 marking;uniform vec3 cleaned;varying vec3 vHide;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
        #include <color_fragment>
        float zone=mix(mix(cleaned.z,cleaned.y,smoothstep(-.45,-.13,vHide.z)),cleaned.x,smoothstep(.1,.44,vHide.z));
        vec2 st=vHide.zy+vHide.x*.23;
        float d=fb(st*8.+fb(st*4.5));
+       float mottle=fb(3.5*st+marking.y+fb(9.*st)*.39);
+       float isWhite=0.;
+       if(marking.x==1.){
+        isWhite=1.-smoothstep(.69,.725,vHide.y+.36*(mottle-.5));
+        isWhite=max(isWhite,smoothstep(1.035,1.145,vHide.z-.51*(mottle-.5)));
+       }else if(marking.x==2.){
+        isWhite=1.-smoothstep(.44,.49,mottle+.017*(d-.5));
+       }else if(marking.x==3.){
+        float freckle=noise2(st*162.+fb(st*71.)*6.);
+        isWhite=smoothstep(.84,.98,freckle+.32*mottle)*.63;
+       }else if(marking.x==4.){
+        diffuseColor.rgb*=1.-.54*smoothstep(.1,.85,vHide.z+.16*mottle);
+       }
+       vec3 naturalIvory=vec3(.89,.766,.565)*(.67+.53*d);
+       diffuseColor.rgb=mix(diffuseColor.rgb*(.844+.316*mottle),naturalIvory,isWhite);
        float dirt=(1.-smoothstep(.75,1.7,vHide.y))*dust*(1.-zone);
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.193,.092,.036)*(.24+d*1.42),smoothstep(.40,.66,d)*dirt*.69);
        diffuseColor.rgb*=.94+.23*zone;

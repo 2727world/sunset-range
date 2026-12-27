@@ -131,7 +131,7 @@ def txt(c,word,width,m,extrude=.009,bevel=.002,r=(pi/2,0,0),font='impact',height
  deps=bpy.context.evaluated_depsgraph_get();mesh=bpy.data.meshes.new_from_object(obj.evaluated_get(deps))
  add(transform([(v.co.x*sx,v.co.y*sz,v.co.z) for v in mesh.vertices],c,r),[tuple(p.vertices) for p in mesh.polygons],m,True)
  bpy.data.objects.remove(obj,do_unlink=True);bpy.data.meshes.remove(mesh)
-def finish(name):
+def finish(name,tint=None):
  roots={}
  for k,pivot in groups.items():
   node=bpy.data.objects.new(k,None);bpy.context.scene.collection.objects.link(node);node.location=pivot;roots[k]=node
@@ -146,6 +146,10 @@ def finish(name):
    bm=bmesh.new();bm.from_mesh(mesh)
    if len(bm.edges):bmesh.ops.bevel(bm,geom=list(bm.edges),offset=b,segments=2,affect='EDGES',profile=.5,clamp_overlap=True)
    bm.normal_update();bm.to_mesh(mesh);bm.free();mesh.update()
+  if tint and (shade:=tint(g,m)):
+   colors=mesh.color_attributes.new(name='COLOR_0',type='BYTE_COLOR',domain='POINT')
+   for i,v in enumerate(vs):colors.data[i].color=(*shade(*v),1.)
+   mesh.color_attributes.active_color=colors
   uv=mesh.uv_layers.new(name='Surface')
   scale=palette[m][3]
   for poly in mesh.polygons:
@@ -163,6 +167,6 @@ def finish(name):
  bpy.context.scene.world.color=(.65,.71,.85)
  bpy.context.preferences.filepaths.save_version=0
  bpy.ops.wm.save_as_mainfile(filepath=str(ART/(name+'.blend')),compress=True)
- bpy.ops.export_scene.gltf(filepath=str(OUT/(name+'.glb')),export_format='GLB',export_yup=True,export_animations=False,export_materials='EXPORT',export_texcoords=True,export_normals=True)
+ bpy.ops.export_scene.gltf(filepath=str(OUT/(name+'.glb')),export_format='GLB',export_yup=True,export_animations=False,export_materials='EXPORT',export_texcoords=True,export_normals=True,export_vertex_color='ACTIVE' if tint else 'MATERIAL')
  print('Exported',name,'groups',len(roots),'faces',sum(len(x.polygons) for x in bpy.data.meshes),'size',round((OUT/(name+'.glb')).stat().st_size/1024),'KiB')
 group('static')
