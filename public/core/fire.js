@@ -45,7 +45,14 @@ export function press(p){
 }
 export function turn(p){
   p.face=1-p.face;p.flips++;p.lid=false;
-  if(p.cheese){p.melt=0;p.cheese=null}
+}
+// A slice belongs to its patty, not to a burner or a face. A spatula
+// lifts the topping clear on a turn. Cooling never unwinds a melted edge.
+const softness={american:1.2,cheddar:.94,gouda:1,swiss:.9,mozz:1.09,jack:1.05,blue:.83};
+export function meltStep(p,seconds,temperature,covered=false){
+  const heat=clamp((temperature-33)/87,0,1.35);
+  const rate=(softness[p.cheese||p.type]??1)*(.211*heat+(covered?.146:0));
+  p.melt=clamp((p.melt||0)+seconds*rate,0,1);
 }
 function integrate(p,temp,dt,rest=false) {
   if(!rest)p.seconds+=dt;
@@ -77,7 +84,7 @@ function integrate(p,temp,dt,rest=false) {
   p.peak=Math.max(p.peak,p.core);
   const fat=clamp((Math.max(...p.skin)-69)/92,0,1)*p.fat;
   p.oil=clamp(p.oil+fat*.0021*dt,0,1);
-  if(p.cheese)p.melt=clamp(p.melt+dt*((Math.max(p.skin[u],p.core)-32)*.002+(lid?.24:.03)),0,1);
+  if(p.cheese)meltStep(p,dt,Math.max(p.skin[u],p.core,rest?0:p.skin[f]*.67),lid);
   p.smoke=rest?Math.max(0,p.smoke-dt*.2):clamp((p.brown[f]-.65)*.54+(temp-205)*.007+p.oil*.22,0,1);
 }
 // Integrate at <= 50 ms for predictable results on fast and slow displays.
@@ -96,7 +103,16 @@ export function heatStep(k,seconds) {
       integrate(p,t,dt);
       k.grease=clamp(k.grease+dt*p.oil*.75);
     }
-    for(const p of k.stack) if(p.type==='meat')integrate(p,23,dt,true);
+    for(const p of k.stack)if(p.type==='meat')integrate(p,23,dt,true);
+    // Cold slices can also soften in direct contact with a hot patty.
+    for(let i=0;i<k.stack.length;i++){
+      const layer=k.stack[i];
+      if(!Object.hasOwn(softness,layer.type))continue;
+      const below=k.stack[i-1],above=k.stack[i+1];
+      const lower=below?.type==='meat'?Math.max(below.core,below.skin[1-below.face]):0;
+      const upper=above?.type==='meat'?Math.max(above.core,above.skin[above.face]):0;
+      meltStep(layer,dt,Math.max(lower,upper));
+    }
     if(k.toast){
       const t=k.toast;t.seconds+=dt;
       t.brown+=dt*Math.max(0,(k.plates[1]-90)/115)*.096;

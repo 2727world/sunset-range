@@ -113,7 +113,7 @@ function outlet(root){
  const layouts=new Map();
  let current=0,active;
  const temp=new T.Object3D();
- return (dial,size,volume,running,dt)=>{
+ return (dial,size,height,running,dt,fat,passes,key)=>{
   if(current!==size){
    if(active)active.mount.visible=false;
    const {holes,rings,radius}=dieLayout(size);
@@ -134,7 +134,7 @@ function outlet(root){
     part.instanceMatrix.needsUpdate=true;part.computeBoundingSphere();
    }
   }
-  active.run(dial,size,volume,running,dt,active.radius);
+  active.run(dial,size,height,running,dt,active.radius,fat,passes,key);
  };
 }
 function cubes(parent,rawCut,n=18){
@@ -186,7 +186,8 @@ export class HandMill{
    radius:knob,origin,sweep:this.sweep,tray:new T.Vector3(-1.44,.314,.782),mouth:new T.Vector3(bucketX,2.222,.018)};
  }
  step(w,u,dt,motion,finish=false){
-  const p=millPlan(w),fine=p.pass>1;
+  const p=millPlan(w),round=finish?w.lot.passes??1:p.pass,fine=round>1;
+  const fat=w.lot.fat,perPass=p.scoops*teeth;
   const mark=w.lot.id+'-'+p.feeds;
   // The last detent removes w.crank from the saved tray. Keep the actual
   // handwheel angle while the camera lingers instead of replaying every turn.
@@ -204,15 +205,15 @@ export class HandMill{
   const empty=!finish&&!p.loaded;
   const loss=clamp((dial-p.capacity+teeth)/teeth,0,1);
   this.sweep=loss;
-  const serving=finish?1:clamp((dial-(p.pass-1)*teeth*p.scoops)/(teeth*p.scoops),0,1);
+  const progress=Math.max(0,dial-(round-1)*perPass);
   this.flow=motion?this.flow+(dial-this.flow)*(1-Math.exp(-dt*14)):dial;
-  const display=finish?1:clamp((this.flow-(p.pass-1)*teeth*p.scoops)/(teeth*p.scoops),0,1);
+  const display=clamp((this.flow-(round-1)*perPass)/perPass,0,1);
   const size=finish?w.lot.grind:w.crank?.mesh??u.mill;
-  this.bowl.amount(size,display,1.077);
-  this.strands(dial,size,serving,!finish&&(p.loaded||Math.abs(this.flow-dial)>.036),dt);
+  const height=this.bowl.amount(size,display,1.064,fat,round);
+  this.strands(progress,size,height,!finish&&p.loaded,dt,fat,round,w.lot.id+'-'+round);
   const weight=finish?0:p.remaining/w.lot.grams;
   const {cols,rows}=layout(w);
-  this.again.amount(size,fine?weight:0,.806);
+  this.again.amount(size,fine?weight:0,.806,fat);
   this.pieces.forEach((o,i)=>{
    o.visible=!fine&&i<Math.ceil(weight*cols*rows);
    const h=Math.floor(i/12),j=i%12;
@@ -226,12 +227,12 @@ export class HandMill{
    else this.scoop.position.set(-1.37+f*1.176,.44+f*1.93+Math.sin(f*Math.PI)*.64,.822-.645*f);
    this.scoop.rotation.z=u.scoop?-.11:-(clamp((f-.6)/.4,0,1)*1.16);
    for(const o of this.pick)o.visible=!fine;
-   this.loose.amount(size,fine?1:0,.424);
+   this.loose.amount(size,fine?1:0,.424,fat);
   }
   this.hopper.visible=!finish&&!empty&&(!feeding||f>.77);
   this.hopper.position.y=1.993-.201*loss+(feeding?(1-f)*1.68:0);
   this.hopper.rotation.y=-dial*.42;
-  this.ground.amount(size,fine?1-loss:0,.75);
+  this.ground.amount(size,fine?1-loss:0,.75,fat);
   this.chunks.forEach((o,i)=>{
    const a=2.391*i,r=Math.sqrt(i)*.166*(1-.42*loss);
    o.visible=!fine&&i<Math.ceil((1-loss)*9);

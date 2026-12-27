@@ -1,3 +1,5 @@
+import {validCombo} from './letters.js';
+import {restoreBook,validBook} from './stock.js';
 import {trims,rangeOf,mold} from './prep.js';
 import {validHandwork} from './handwork.js';
 import {farmStart,farmValid,crops} from './farm.js';
@@ -38,7 +40,7 @@ const cup=c=>isDrink(c?.type)&&has(sizes,c.size)&&integer(c.ice,0,3)&&num(c.liqu
 const fried=f=>hotSides.includes(f?.type)&&numbers(f,['seconds','crust'])&&
  (f.down===undefined||typeof f.down==='boolean'&&has(cuts,f.cut)&&integer(f.salt,0,3)&&integer(f.turns,0,1e6)&&
  numbers(f,['shakes','shakeAt','drained','serial'])&&['oil','moisture','core','even'].every(a=>num(f[a],0,1)));
-const review=r=>(r?.cost==null||numbers(r,['cost','margin']))&&(r?.sideNotes===undefined||strings(r.sideNotes,5))&&has(people,r?.person)&&strings(r.notes)&&numbers(r,['score','earned','stars','base','tip','day','seconds'])&&
+const review=r=>(r?.letter==null||str(r.letter,12)&&typeof r.stamp==='boolean'&&integer(r.bonus,0,60))&&(r?.cost==null||numbers(r,['cost','margin']))&&(r?.sideNotes===undefined||strings(r.sideNotes,5))&&has(people,r?.person)&&strings(r.notes)&&numbers(r,['score','earned','stars','base','tip','day','seconds'])&&
  num(r.stars,1,5)&&num(r.score,0,100)&&(!r.trace||str(r.trace.name)&&str(r.trace.source)&&has(breeds,r.trace.breed)&&
  has(styles,r.trace.style)&&numbers(r.trace,['count','grams','fat','age','grind']));
 function order(q){
@@ -51,7 +53,7 @@ const beef=p=>p?.type==='meat'&&has(styles,p.style)&&nums(p.skin,2)&&nums(p.brow
  numbers(p,['serial','g','fat','quality','juice','tender','flavor','seconds','flips','salt','pepper','melt','smoke'])&&
  has(breeds,p.breed)&&str(p.lot,24)&&str(p.name,24)&&(!p.cheese||has(pantry.cheese,p.cheese));
 function validDish(d){
- return list(d.stack,24)&&d.stack.every(it=>(it?.farmCent==null||has(crops,it.type)&&integer(it.farmCent,0,100))&&
+ return list(d.stack,24)&&d.stack.every(it=>(it?.melt==null||num(it.melt,0,1))&&(it?.farmCent==null||has(crops,it.type)&&integer(it.farmCent,0,100))&&
   (it?.type==='meat'?beef(it):it?.type==='top'?has(pantry.bun,it.bun):!!section(it?.type)))&&
   list(d.sides,5)&&d.sides.every(x=>has(pantry.side,x?.type)&&numbers(x,['served','crust'])&&
    (x.liquid==null||cup(x))&&(x.down==null||fried(x)));
@@ -72,6 +74,7 @@ function isForm(f){
 }
 function workbench(w){
  if(w==null)return true;
+ if(w.plan!=null&&!has(styles,w.plan))return false;
  if(!has(trims,w.trim)||!nums(w.take,6)||!w.take.every(x=>integer(x,0,8400))||!integer(w.scrap,0,8400)||
    !validLots([w.lot])||w.lot.form||!integer(w.lot.grams,90,8400)||w.lot.grams+w.scrap>w.take.reduce((a,b)=>a+b,0))return false;
  if(!validHandwork(w))return false;
@@ -94,7 +97,14 @@ function validHistory(r){
  return r.sales==null||numbers(r.sales,['patties','grams','pay','visits','ratings'])&&integer(r.sales.visits,1,1e9);
 }
 function business(s){
- const g=s.today?.group;
+ const g=s.today?.group,a=s.today?.letter;
+ if(a!=null&&(!validCombo(a)||!str(a.lot,24)||g))return false;
+ if(s.ticket?.letter!=null&&(!a||s.ticket.letter!==a.title||s.ticket.lot!==a.lot||s.ticket.person!==a.id||
+    !integer(s.ticket.bonus,0,18)))return false;
+ if(s.postcards!=null&&(!record(s.postcards)||Object.entries(s.postcards).some(([key,c])=>
+  !validCombo(c)||c.id!==key||!str(c.lot,24)||!integer(c.day,1,s.day)||!integer(c.best,0,100)||
+  !integer(c.visits,1,1e9)||!has(breeds,c.breed)||!integer(c.grind,3,10)||typeof c.own!=='boolean')))return false;
+ if(s.totals?.letters!=null&&!integer(s.totals.letters,0,1e9))return false;
  if(g!=null&&(!record(g)||![8,16,32,48].includes(g.n)||!str(g.lot,24)||!str(g.name,32)||!integer(g.g,81,220)||!num(g.fee,0)||!num(g.price,0)))return false;
  if(s.ticket?.group!=null&&(!g||s.ticket.group!==g.n||s.ticket.lot!==g.lot))return false;
  return workbench(s.prep)&&list(s.freezer,24)&&s.freezer.every(b=>origin(b)&&b.own&&integer(b.grams,1,350000)&&integer(b.frozen,1,coldDays))&&
@@ -110,7 +120,7 @@ export function validSave(s){
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
-   list(s.record,25)&&s.record.every(validHistory)&&strings(s.badges,16)&&strings(s.menu,15)&&
+   validBook(s.meatBook)&&list(s.record,25)&&s.record.every(validHistory)&&strings(s.badges,16)&&strings(s.menu,15)&&
    record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.house||r.last&&str(r.blend,24)&&has(breeds,r.breed)&&r.recipe)&&(!r.recipe||!validateRecipe(r.recipe))&&(!r.last||order(r.last)))&&
    record(s.owns)&&numericDay(s.today)&&(s.totals?.outings==null||num(s.totals.outings,0))&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
    [s.totals,s.today].every(a=>['bales','picked','handFed','hayUsed'].every(k=>a[k]===undefined||integer(a[k],0,1e9)))&&
@@ -140,6 +150,7 @@ export function resumeSave(s){
   for(const id of ['orange','tea'])if(!Object.hasOwn(s.stock,id))s.stock[id]=6;
   // A personal save can resume only one leader. Return any companions'
   // animals to the player without discarding their progress on the trail.
+  if(s.meatBook===undefined&&validSave(s))restoreBook(s);
   if(s.outing&&validSave(s)){
    for(let i=1;i<s.outing.riders.length;i++)if(s.outing.riders[i])releaseHerd(s,i,0);
   }

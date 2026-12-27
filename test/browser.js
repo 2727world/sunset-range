@@ -5,6 +5,10 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {makeBatch} from './bench-gestures.js';
 
+// The default run reuses two developed solo farms to check isolation.
+// CI can split the slower software WebGL passes across independent runners.
+const suite=process.argv[2]||'all';
+assert(['all','--solo','--team'].includes(suite),'Choose --solo, --team, or omit the flag to exercise both');
 const software=!!process.env.CI||process.env.GL==='software';
 const server=await startServer({port:0,file:':memory:',host:'127.0.0.1',mysql:''});
 const errors=[],pages=[];
@@ -28,10 +32,18 @@ async function open(touch=false){
  const slot=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sunset.v1.slot')));
  return {page,cmd,click,slot};
 }
-try{
- const {page,click,slot,cmd}=await open();
+async function solo(){
+ const desktop=await open(),{page,click,slot,cmd}=desktop;
  await click('start');await page.locator('.field-screen').waitFor();
  assert(await page.locator('#view').evaluate(c=>!!c.getContext('webgl2')&&c.width>0));
+ await click('stockBook');
+ assert.equal(await page.locator('#stockMass').innerText(),'15,600 g');
+ assert.match(await page.locator('.beef-counts').innerText(),/13 块/);
+ await page.selectOption('#stockStyle','smash');
+ assert.match(await page.locator('.beef-counts').innerText(),/21 块/);
+ await click('origin/F07');await click('prepStock/F07');await click('prepQty/4');
+ assert.equal(await page.locator('#gramsSlider').inputValue(),'360');
+ await click('closePanel');await page.keyboard.press('u');
  await click('go/herd');await click('all/check');await click('turnout');
  await page.locator('.trail-screen').waitFor();
  await page.keyboard.press('2');await page.keyboard.press('Space');
@@ -45,11 +57,20 @@ try{
  await click('feedDesk');
  assert((await slot()).herd.every(c=>c.checked&&c.grazed));
  assert((await slot()).herd.every(c=>c.fed&&c.water===100));
- await click('closePanel');await click('go/start');await click('open');
- await click('accept');await click('quick/sesame');await click('drop');
+ await click('closePanel');await click('go/start');await click('inbox');await click('readLetter/jo');
+ await page.fill('#mail-title',' ');assert(await cmd('sendMail').isDisabled());
+ await page.fill('#mail-title','晚风牧场堡');await click('sendMail');
+ assert.equal((await slot()).today.letter.title,'晚风牧场堡');
+ await click('open');await click('accept');await click('quick/sesame');
+ assert.match(await cmd('selectOrder').innerText(),/还能煎 8 块/);
+ await click('drop');assert.match(await cmd('selectOrder').innerText(),/1,060 g · 还能煎 7 块/);
+ const before=(await slot()).stock.american;
+ await click('quick/american');await click('quick/american');
+ assert.match(await cmd('quick/american').innerText(),/煎台 1/);
+ assert.equal((await slot()).stock.american,before-1);
  await page.keyboard.press('s');await page.keyboard.press('f');
  const pan=(await slot()).k.pans[0];
- assert.equal(pan.salt,1);assert.equal(pan.face,1);
+ assert.equal(pan.cheese,'american');assert.equal(pan.salt,1);assert.equal(pan.face,1);
  assert(await page.locator('#probeDisplay').isHidden());
  await click('probe');await page.locator('#probeDisplay').waitFor();
  await page.keyboard.press('Shift+3');
@@ -60,7 +81,12 @@ try{
  assert.match(await cmd('start').innerText(),/继续经营/);
  await click('start');await cmd('lift').waitFor();
  assert.equal((await slot()).k.pans[0].salt,1);
- await click('lift');await click('close');await click('deliver');
+ assert.equal((await slot()).k.pans[0].cheese,'american');
+ await click('inspect');await click('lift');
+ assert.match(await cmd('quick/american').innerText(),/装盘 1 \/ 1/);
+ await click('undo');assert.match(await cmd('quick/american').innerText(),/煎台 1/);
+ await click('lift');assert.equal((await slot()).stock.american,before-1);
+ await click('close');await click('deliver');
  await page.locator('.grade').waitFor();
  assert.equal((await slot()).today.scores.length,1);
  const receipt=await slot();
@@ -112,9 +138,27 @@ try{
  assert(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await mobile.click('pause');await mobile.click('main');
  console.log('Touch, narrow screen and landscape passed');
+ return [desktop,mobile];
+}
+async function startSolo(touch){
+ const user=await open(touch);
+ const {page,click,slot}=user;
+ await click('start');await page.locator('.field-screen').waitFor();
+ await click('go/herd');await click('all/check');
+ if(touch)await click('all/feed');
+ await click('closePanel');await click('pause');await click('main');
+ await page.locator('.front').waitFor();
+ assert((await slot()).herd.every(c=>c.checked));
+ return user;
+}
+async function team(desktop,mobile){
+ const {page,click,slot,cmd}=desktop,b=mobile.page;
+ const cd=await b.context().newCDPSession(b);
  // No shared identities. Open actual WebSockets to the temporary Node judge.
  await b.setViewportSize({width:390,height:844});
  const single=await slot(),personal=await mobile.slot();
+ assert(single&&personal);assert.notDeepEqual(single,personal);
+ console.log('Two separate personal saves ready, starting WebSocket shift');
  await click('coop');await click('create');
  const code=await page.innerText('.match-code strong');
  await mobile.click('coop');await b.fill('#roomCode',code);await mobile.click('join');
@@ -155,8 +199,12 @@ try{
  await click('team');await click('quitRoom');await click('confirmed');
  await b.locator('.front').waitFor();
  assert.deepEqual(await slot(),single);assert.deepEqual(await mobile.slot(),personal);
+ console.log('WS teamwork, touch pouring during frying, receipt persistence and solo isolation passed');
+}
+try{
+ const players=suite==='--team'?[await startSolo(false),await startSolo(true)]:await solo();
+ if(suite!=='--solo')await team(...players);
  assert.deepEqual(errors,[]);
- console.log('Pasture recovery, WS teamwork, touch pouring during frying, receipt persistence and solo isolation passed');
 }catch(e){
  await mkdir('test-results',{recursive:true});
  for(const [i,page] of pages.entries()){

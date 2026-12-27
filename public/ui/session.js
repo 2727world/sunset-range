@@ -1,3 +1,5 @@
+import {patrons} from '../core/letters.js';
+import {brief} from './letters.js';
 import {assignments,calls,spots} from '../core/coop.js';
 import {colors} from './pasture.js';
 import {ingredientList} from '../core/kitchen.js';
@@ -6,15 +8,15 @@ import {button as b,iconBtn as ib,esc,dialog,title,tip,row,metric,kv,ico,money,d
 
 export function meet(s) {
  const t=s.ticket,g=people[t.person];
- const greeting=t.group?'给车队带 '+t.group+' 份，先按小票做一份给我试吃。75 分通过，剩下的由协作厨房照样制作。':t.matchingHouse?'我就等这款招牌！和上次一样，多付四块也值。':t.repeat?'上次的口味很合适，今天还是老样子。':g.line;
+ const greeting=t.letter?patrons[t.person].line:t.group?'给车队带 '+t.group+' 份，先按小票做一份给我试吃。75 分通过，剩下的由协作厨房照样制作。':t.matchingHouse?'我就等这款招牌！和上次一样，多付四块也值。':t.repeat?'上次的口味很合适，今天还是老样子。':g.line;
  return `<aside class="arrival">
-   <div class="docket">
+   <div class="docket"><div class="docket-body">
     <div class="overline">GUEST № ${String(t.id+1).padStart(2,'0')}　/　${String(s.today.orders).padStart(2,'0')}</div>
     <h2>${g.name} <small>${g.job} · ${traits[g.trait]}</small></h2>
-    <p>“${greeting}”</p>
+    <p>“${greeting}”</p>${t.letter?brief(t):''}
     ${t.surprise?'':kv(esc(t.lotName)+' · '+t.lot,styles[t.style].name+' × '+t.patties)}
     <div class="order-list">${ingredientList(t).map(n=>'<span>'+esc(n)+'</span>').join('')}</div>
-    <footer><strong>${money(t.price)}</strong>${b('accept','接单下厨','ChefHat','prime')}</footer>
+    </div><footer><strong>${money(t.price)}</strong>${b('accept','接单下厨','ChefHat','prime')}</footer>
    </div>
    ${ib('pause','Pause','暂停','glass arrivalPause')}
  </aside>`;

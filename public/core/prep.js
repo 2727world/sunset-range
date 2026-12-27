@@ -1,3 +1,4 @@
+import {moveMeat} from './stock.js';
 import {styles,cuts,clamp,sum,has,idName,one} from './catalog.js';
 import {newLot,validateRecipe} from './herd.js';
 import {kgCost} from './accounts.js';
@@ -26,6 +27,11 @@ export function divide(parts,n){
   out[diff.indexOf(Math.max(...diff))]++;
  }
  return out;
+}
+// Smallest gross weight that still gives the target after rounding trim loss.
+export function grossWeight(style,n,mode='whole'){
+ const g=styles[style].g*n,loss=trims[mode].loss;
+ return Math.floor((g-.5)/(1-loss))+1;
 }
 export function byStock(b){
  const mix=divide(b.parts,100);
@@ -83,12 +89,14 @@ export function prepAction(s,a){
  if(a.op==='trim'){
   if(w)return '台上还有一批肉，请先装盘';
   if(s.lots.length>=14)return '分装格已满';
+  if(a.style!==undefined&&!has(styles,a.style))return '请选择肉饼做法';
   const p=cutting(s,a);if(p.error)return p.error;
   const {lot,take,scrap,batch}=p;s.serial++;
   batch.parts=batch.parts.map((x,i)=>x-take[i]);
   if(!sum(batch.parts))s.cuts.splice(s.cuts.indexOf(batch),1);
   s.prep={step:'slicing',lot,take,scrap,trim:a.task,knife:{x:[],z:[]}};
-  s.today.trim=(s.today.trim||0)+scrap;
+  if(a.style)s.prep.plan=a.style;
+  s.today.trim=(s.today.trim||0)+scrap;moveMeat(s,lot,'trim',scrap);
   s.hygiene=clamp(s.hygiene-2);
   return {minutes:1,text:'上砧板 '+a.grams+' g，修去 '+scrap+' g · '+batch.id};
  }
@@ -128,7 +136,7 @@ export function prepAction(s,a){
   if(!Number.isInteger(a.grams)||a.grams<lo||a.grams>hi)return '这一款每份应在 '+lo+' 至 '+hi+' g';
   if(!Number.isInteger(a.i)||a.i<1||a.i>60||a.grams*a.i>l.grams)return '当前肉馅不足，减少分量或份数';
   if(s.lots.length===13&&l.grams-a.grams*a.i>=90)return '只剩一个冷藏格，请整盘分装或全部散装';
-  w.weight={style:a.style,g:a.grams,n:a.i};w.step='weighed';
+  w.plan=a.style;w.weight={style:a.style,g:a.grams,n:a.i};w.step='weighed';
   return {minutes:1+Math.ceil(a.i/6),text:'分称 '+a.grams+' g × '+a.i};
  }
  if(a.op==='reshape'&&['weighed','formed'].includes(w.step)){
@@ -157,7 +165,7 @@ export function prepAction(s,a){
   // A tiny heel cannot make another burger. Its value remains in the tray.
   if(l.grams<90){
    lot.rate=lot.rate*(lot.grams+l.grams)/lot.grams;
-   s.today.trim=(s.today.trim||0)+l.grams;
+   s.today.trim=(s.today.trim||0)+l.grams;moveMeat(s,l,'trim',l.grams);
    s.prep=null;
   }else{w.step='ground';delete w.weight;delete w.form}
   if(s.menu.length)s.menu.push(lot.id);

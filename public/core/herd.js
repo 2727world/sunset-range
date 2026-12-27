@@ -1,3 +1,4 @@
+import {openSource,moveMeat} from './stock.js';
 import {breeds,cuts,formulas,weatherTable,rations,clamp,one,roll,idName,has,sum,dateOf,pick} from './catalog.js';
 
 import {animalCost,cents,kgCost,flow,feedUnit,coldDays,sold,loss} from './accounts.js';
@@ -173,7 +174,7 @@ export function processCow(s,c,plan) {
   if(s.shipments.length+s.cuts.length>=18||s.freezer.length+s.shipments.filter(x=>x.own).length>=24)return '预留仓位不足，请先清理库存';
   const shipment={arrival:s.day+2,id:'F'+s.serial++,breed:c.breed,source:'自养 · '+c.name+' #'+c.id,own:true,
     plan,...quoteCow(c,plan)};
-  flow(s,'care',-62);s.shipments.push(shipment);
+  flow(s,'care',-62);s.shipments.push(shipment);openSource(s,shipment,s.day,c.id);
   s.herd.splice(s.herd.indexOf(c),1);
   s.record.unshift({day:s.day,tag:c.id,kg:c.kg,months:one(c.age),feed:c.feed,basis:animalCost(c),
     sire:c.parent||'',trust:one(c.trust),...shipment});s.record.length=Math.min(s.record.length,25);
@@ -192,7 +193,7 @@ export function orderBeef(s,breed) {
   if(s.money<cost)return '余额不足';
   const merit=Math.round((b.marble+75)/2+roll(s.serial+22)*5-3);
   flow(s,'inventory',-cost);s.shipments.push({rate:cost/2.4,arrival:s.day+1,id:'T'+s.serial++,breed,own:false,source:b.origin,
-    grams:2400,income:0,marble:b.marble,quality:merit,flavor:74+Math.round(roll(s.serial)*15),juice:merit,tender:merit});
+    grams:2400,income:0,marble:b.marble,quality:merit,flavor:74+Math.round(roll(s.serial)*15),juice:merit,tender:merit});openSource(s,s.shipments.at(-1));
   return '';
 }
 export function newLot(batch,recipe,grams,id,day){
@@ -207,7 +208,7 @@ export function startMeat(s) {
   const a=cutBatch({id:'F07',breed:'angus',own:true,source:'自养 · 西坡 #097',grams:10800,income:0,marble:81,flavor:84,tender:80,quality:83,juice:82},-3);
   a.age=4;
   const b=cutBatch({id:'F09',breed:'shorthorn',own:true,source:'自养 · 棕榈 #099',grams:4800,income:0,marble:63,flavor:88,tender:74,quality:77,juice:76},-1);
-  b.age=2;s.cuts.push(a,b);
+  b.age=2;s.cuts.push(a,b);openSource(s,b,0,99);openSource(s,a,0,97);
   for(const [batch,idx,g] of [[a,0,1200],[b,1,800]]){
     const r=structuredClone(formulas[idx]);r.name=idx?'西坡粗绞':'牧场招牌';
     grind(s,batch.id,r,g);
@@ -249,7 +250,7 @@ export function nightCold(s,logs){
   for(const b of s.cuts){
     if(b.aging){
       const old=sum(b.parts);b.age++;b.parts=b.parts.map(x=>Math.floor(x*.984));
-      const shrink=old-sum(b.parts);drying+=shrink;loss(s,b,shrink);
+      const shrink=old-sum(b.parts);drying+=shrink;loss(s,b,shrink);moveMeat(s,b,'dry',shrink);
     }
     b.fresh-=1+outage;
   }
@@ -257,7 +258,7 @@ export function nightCold(s,logs){
   if(s.prep)s.prep.lot.fresh-=1+outage;
   const limit=s.owns.cold?-6:0;
   let waste=0;
-  const expire=(x,g)=>{waste+=g;loss(s,x,g)};
+  const expire=(x,g)=>{waste+=g;loss(s,x,g);moveMeat(s,x,'expired',g)};
   if(s.prep?.lot.fresh<=0){
     expire(s.prep.lot,s.prep.lot.grams);s.prep=null;
     logs.push('制饼台上的半成品已过期。');

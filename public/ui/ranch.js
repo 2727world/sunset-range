@@ -1,9 +1,11 @@
+import {mailButton,letters,mailFooter,mailInput,mailCommand} from './letters.js';
+import {stockLink,mass} from './stock.js';
 import {notebook} from './farm.js';
 import {feedSource} from './offering.js';
 import {rack,storage,finances,closing,risk,facing,refreshSupply,forecastFees,cash} from './ledger.js';
 import {initPrep,grinder,surface,deliInput,deliCommand,convoy,prepFoot} from './deli.js';
 export {refreshGrind,balance} from './deli.js';
-import {usable,packCount} from '../core/prep.js';
+import {usable,packCount,targetGrip} from '../core/prep.js';
 import {animalCost,kgCost,bulkValue} from '../core/accounts.js';
 import {contributions} from './session.js';
 import {herdPlan,advice,dailyNote} from './pasture.js';
@@ -42,7 +44,7 @@ const select=(id,options,cur)=>'<select id="'+id+'">'+entries(options).map(([key
 const jump=(id,txt,ico)=>b('go/'+id,txt,ico,'slim');
 const cowRation=(r,current)=>b('ration/'+r.id,r.name,'','slim '+(r.id===current?'selected':''));
 export function ranchState(){
- return {page:'herd',cow:101,ration:'mix',animal:'care',...initPrep(),size:'house',need:0,cold:'chill',market:'stock',kind:'bun',book:'overview',sire:'angus'};
+ return {page:'herd',cow:101,ration:'mix',animal:'care',...initPrep(),size:'house',need:0,cold:'stock',market:'stock',kind:'bun',book:'overview',sire:'angus'};
 }
 function cattlePanel(s,u){
  const cow=s.herd.find(c=>c.id===u.cow)||s.herd[0];u.cow=cow.id;
@@ -84,7 +86,9 @@ function cattlePanel(s,u){
  return (u.animal==='care'?herdPlan(s):'')+'<div class="tags" id="feedDesk">'+s.herd.map(c=>b('animal/'+c.id,'<strong>'+esc(c.name)+'</strong><small>#'+c.id+' · '+dailyNote(c)+'</small>','',c.id===cow.id?'selected':'')).join('')+'</div>'+
   '<div class="breed-head"><i style="background:'+v.coat+'"></i><div class="flex"><b>'+v.name+' · '+(cow.sex==='F'?'母':'公')+'</b><small>'+phase(cow)+'　'+one(cow.age)+' 月龄 · '+cow.kg+' kg · '+(cow.field?'西栏':'东栏')+'</small></div>'+
   (cow.pregnant?'<span class="stamp">孕期 '+cow.pregnant+' 天</span>':'<span class="stamp">品质 '+m.quality+'</span>')+'</div>'+
-  tabs({care:'日常照料',detail:'档案与繁育',ship:'出栏合同'},u.animal,'animalTab')+'<div class="segment">'+main+'</div>';
+  tabs({care:'日常照料',detail:'档案与繁育',ship:'出栏合同'},u.animal,'animalTab')+
+  (u.animal==='care'?'<p class="caption">按当前体重，预计净肉 '+mass(quoteCow(cow).total)+'，约 '+Math.floor(quoteCow(cow).total/140)+' 块经典。尚未计入库存。</p>':'')+
+  '<div class="segment">'+main+'</div>'+stockLink(s);
 }
 function market(s,u){
  let main;
@@ -94,7 +98,7 @@ function market(s,u){
   main=vals(upgrades).map(v=>row(v.name,v.info,b('upgrade/'+v.id,s.owns[v.id]?'已安装':money(v.price),s.owns[v.id]?'Check':'Hammer','',s.owns[v.id]))).join('');
  }else{
   const live=u.market==='buy';
-  main=tip(live?'购买七月龄小牛。当前牛群 '+s.herd.length+' / '+capacity(s)+' 头，另需为怀孕母牛留出位置。':'外采只用于临时缺货或特色品种。不买也能开店。每批 2.4 kg，次日到货。',live?'Fence':'Truck')+
+  main=(live?'':stockLink(s))+tip(live?'购买七月龄小牛。当前牛群 '+s.herd.length+' / '+capacity(s)+' 头，另需为怀孕母牛留出位置。':'每单 2,400 g（2.4 kg）鲜肉，次日送达。可做 17 块经典，余 20 g，或 26 块薄脆，余 60 g。自养库存足够时可不买。',live?'Fence':'Truck')+
    vals(breeds).map(v=>row(v.name+'<small>'+v.origin+'</small>',v.taste+'　·　油花潜力 '+v.marble,b(u.market+'/'+v.id,money(live?marketPrice(s,v.id):foreignCost(s,v.id)),live?'Plus':'Truck','slim'))).join('');
  }
  return tabs({stock:'补配料',buy:'买牛',source:'可选外采',upgrade:'店铺设备'},u.market,'market')+'<div class="segment">'+main+'</div>';
@@ -116,28 +120,29 @@ function calculator(s,plan){
  if(!p)return '';
  const group=!!s.today.group;
  const line=p.regular?
-  (group?'团餐通过验收，另接 ':'接待 ')+p.regular+' 桌散客，每桌按 '+p.id+' 单层芝士堡估算。':
-  '只做预订，按领队验收通过估算。';
+  (group?'团餐通过验收，另接 ':s.today.letter?'来信首桌成交，另接 ':'接待 ')+p.regular+' 桌散客，每桌按 '+p.id+' 单层芝士堡估算。':
+  group?'只做预订，按领队验收通过估算。':'只做食客来信的首桌，按正常成交估算。';
  return '<div class="shift-budget">'+kv('<b>今晚保本测算</b>',(p.net<0?'差 ':'余 ')+cash(Math.abs(p.net)),p.net<0?'negative':'positive')+
   '<p>'+line+'</p>'+
   (p.regular?
     kv(styles[p.style].name+' '+p.grams+' g · 食材 '+cash(p.per),'售价 '+money(p.price))+
     kv('散客每桌保本价',money(p.minimum),p.price<p.minimum?'negative':'positive'):
-   (p.net<0&&plan.capacity>1&&plan.demand>1?'<b>留几桌给散客试试，团餐毛利还不够付账单。</b>':''))+
+   (p.net<0&&plan.capacity>1&&plan.demand>1?'<b>留几桌给散客试试，这份预订的毛利还不够付账单。</b>':''))+
   '<small>含排班、试煎、当晚账单与 8% 税费。不含小费、配餐、损耗及场外收支。</small></div>';
 }
 function dinner(s,net,u){
+ if(u.mail)return letters(s,u,net);
  const event=currentEvent(s),plan=servicePlan(s);
  const all=s.lots.filter(usable);
  const closed=s.minute>=1380;
  return nums(metric('可售牛肉',volume(s)+' g'),metric('预计接单',plan.orders+' 桌'),metric('卫生',Math.round(s.hygiene)))+
-  tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
+  mailButton(s)+stockLink(s)+tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
   (s.day===1&&!s.totals.formed?row('冰柜中有两批自养肉','可直接开门，也可以从分切开始亲手做一盘。',jump('prep','去制饼','Beef')):'')+
   (s.prep?row('半成品还在制饼台','可继续操作，保鲜 '+s.prep.lot.fresh+' 天。',jump('prep','继续','Scale')):'')+
-  convoy(s,u,net)+
+  (s.today.letter?'':convoy(s,u,net))+
   title('今晚排班',plan.demand+' 桌客流 · 计划 '+plan.orders+' 桌')+
   (net?.seat?'<p class="caption">由房主调整接待上限。</p>':
-   bar(...[[0,'正常营业'],[1,s.today.group?'只做预订':'只接一桌'],[3,'最多三桌'],[5,'最多五桌']].map(([n,label])=>
+   bar(...[[0,'正常营业'],[1,s.today.group||s.today.letter?'只做预订':'只接一桌'],[3,'最多三桌'],[5,'最多五桌']].map(([n,label])=>
     b('limit/'+n,label,'','slim '+((s.today.limit||0)===n?'selected':'')))))+
   calculator(s,plan)+
   (plan.capacity<plan.demand?tip('扣除预订用量后，面包和上架牛肉最多支持共 '+plan.capacity+' 桌。双层或大份会更早售罄。','AlertTriangle'):'')+
@@ -158,6 +163,7 @@ function dinner(s,net,u){
 export function panel(s,u,net){
  const k=u.page,[name,sub]=header[k];
  const group=tabGroups.find(g=>g[k]);
+ const composing=(k==='start'||k==='cook')&&u.mail;
  const head=group?tabs(group,k,'go'):'';
  let content;
  switch(k){
@@ -188,9 +194,9 @@ export function panel(s,u,net){
  const destination=k==='start'||k==='cook'?(s.minute>=1380?jump('house','回屋休息','BedDouble'):volume(s)?
     net?.seat?b('call/10','提醒房主开店','Send','prime'):b('open',s.minute<1020?'到傍晚营业':'开门营业','Store','prime'):jump('prep','先备牛肉','Beef')):
     k==='prep'?prepFoot(s,u):null;
- return dialog(name,sub,(s.arrears&&k!=='office'&&k!=='prep'?risk(s):'')+head+'<div class="segment">'+content+'</div>',{
+ return dialog(composing?'七号公路 · 食客来信':name,sub,(s.arrears&&k!=='office'&&k!=='prep'?risk(s):'')+head+'<div class="segment">'+content+'</div>',{
   outside:k==='prep'?surface(s):k==='cold'?rack(s,u):'',cls:'ranch-panel'+(k==='prep'||k==='cold'?' prep-panel':''),dismiss:'closePanel',side:'<div class="ledger-balance">'+money(s.money)+'<small>'+clock(s.minute)+'</small></div>',
-  foot:bar(b('map','地图','Map'),net?ib('team','Users','伙伴与分工'):'',destination||b('closePanel','回到场景','ArrowRight','prime'))
+  foot:composing?mailFooter(s,u,net):bar(b('map','地图','Map'),net?ib('team','Users','伙伴与分工'):'',destination||b('closePanel','回到场景','ArrowRight','prime'))
  });
 }
 export function report(s,net){
@@ -214,8 +220,9 @@ function statsReport(r,s,avg){
 
 export function ranchInput(s,u,input,event){
  const id=input.id,v=input.value;
+ if(id.startsWith('mail-'))return mailInput(s,u,id,v);
  if(id==='sire'){u.sire=v;return}
- if(id==='sizePlan'){u.size=v;return 'reload'}
+ if(id==='sizePlan'||id==='stockStyle'){u.size=v;return 'reload'}
  if(id==='need'){
   u.need=Math.min(500,Math.max(1,Math.round(+v||1)));
   if(v&&+v!==u.need)input.value=u.need;
@@ -226,6 +233,7 @@ export function ranchInput(s,u,input,event){
 export function ranchCommand(app,op,id){
  const {game:s,ranch:u}=app;
  const yes=(a,txt)=>app.do(a,txt);
+ if(['inbox','closeMail','readLetter','rerun','sendMail','cancelMail'].includes(op))return mailCommand(app,op,id);
  const task=(task,tag=u.cow,value)=>yes({op:'cow',tag,task,value},tag==='all'?null:({check:'巡检完成，今晚患病风险降低',water:'已补水',feed:'已经喂好日粮',groom:'毛发清理好了',walk:'散步归来',gate:'已更换围场',vet:'检查完成',rename:'已更名',mate:'已预约配种'})[task]);
  switch(op){
   case 'go':if(id==='herd')u.animal='care';app.go(id);return;
@@ -245,7 +253,9 @@ export function ranchCommand(app,op,id){
   }
   case 'contract':{
    const c=s.herd.find(c=>c.id===u.cow);
-   return app.confirm('确认出栏合同','签约将扣除 $62，'+c.name+' 会离开围场，加工场将于第 '+(s.day+2)+' 天交货。此操作无法撤回。',()=>yes({op:'contract',tag:c.id,id},'已交由加工场接收'));
+   if(!c)return app.toast('请选择仍在围场的牛',true);
+   const q=quoteCow(c,id);
+   return app.confirm('确认出栏合同',c.name+' #'+c.id+' · 活重 '+c.kg+' kg，预计净肉 '+mass(q.total)+'。自留 '+mass(q.grams)+'，约 '+Math.floor(q.grams/140)+' 块经典。第 '+(s.day+2)+' 天首送 '+mass(Math.min(4200,q.grams))+'，其余代冻。加工费 $62。'+(q.income?'分销回款 $'+q.income+'。':'')+'签约后牛只离场，无法撤回。',()=>yes({op:'contract',tag:c.id,id},'已签约 · 到货和余量可查牛肉账'));
   }
   case 'chore':if(id==='long')return app.confirm('托管七天','每天支付 $16 托管费和店租等账单，鲜肉仍会过期。首次欠费会提前结束。',()=>yes({op:'chore',id}));
    return yes({op:'chore',id},id==='job'?'送货完成，收入 $58':chores[id][0]+' · 已完成');
@@ -267,7 +277,23 @@ export function ranchCommand(app,op,id){
    else parcel.querySelector('button')?.focus({preventScroll:true});
    return;
   }
-  case 'coldTab':u.rack=0;u.cold=id;if(u.page!=='cold')return app.go('cold');break;
+  case 'stockBook':u.rack=0;u.cold='stock';u.stockFilter='all';u.origin=null;return app.go('cold');
+  case 'stockFilter':u.stockFilter=id;u.origin=null;return app.redraw(true);
+  case 'origin':u.origin=u.origin===id?null:id;app.redraw(true);
+   if(u.origin)document.querySelector('.stock-order.expanded')?.scrollIntoView({block:'nearest'});return;
+  case 'findBox':{
+   const i=s.freezer.findIndex(x=>x.id===id);if(i<0)return app.toast('这批冻肉已取完');
+   u.cold='vault';u.rack=Math.floor(i/6);app.redraw();
+   return ranchCommand(app,'rackPick',id);
+  }
+  case 'prepStock':{
+   const lot=s.cuts.find(x=>x.id===id);if(!lot||s.prep)return app.toast('请先检查制饼台和这包鲜肉',true);
+   const grams=Math.min(sum(lot.parts),8400),g=styles[u.size].g;
+   u.batch=id;u.shape=u.size;u.grip=targetGrip(u.size);u.trim='whole';u.blend='stock';u.mass=g;
+   u.portions=clamp(Math.floor(grams/g),1,8);u.grams=Math.min(grams,g*u.portions);u.targetN=u.portions;
+   return app.go('prep');
+  }
+  case 'coldTab':u.rack=0;u.cold=id;if(u.page!=='cold'||app.overlay!=='ranch')return app.go('cold');break;
   case 'shipment':u.cow=+id;u.animal='ship';app.go('herd');return;
   case 'combine':{
    const group=siblings(s,s.cuts.find(b=>b.id===id));
@@ -292,7 +318,7 @@ export function ranchCommand(app,op,id){
   case 'reopen':return app.confirm('重新开始经营？','将用新的四头牛和启动资金重新开店，替换这次破产的进度。',()=>yes({op:'restart'}),'重新开业');
   case 'buy':return app.confirm('购买小牛','支付 '+money(marketPrice(s,id))+'，把一头'+breeds[id].name+'小牛带回围场。',()=>yes({op,id},'新牛已加入围场'));
   case 'upgrade':return app.confirm('安装'+upgrades[id].name,upgrades[id].info+'，费用为 '+money(upgrades[id].price)+'。',()=>yes({op,id},'安装完成'));
-  case 'stock':case 'source':case 'feature':case 'menu':case 'aging':return yes({op,id},({stock:'已补充 6 份',source:'预订成功，明天到货',feature:'已调整主推肉馅',menu:'已更新今晚的菜单',aging:'已调整熟成状态'})[op]);
+  case 'stock':case 'source':case 'feature':case 'menu':case 'aging':return yes({op,id},({stock:'已补充 6 份',source:'预订 2,400 g，明天到货 · 可在牛肉账查看',feature:'已调整主推肉馅',menu:'已更新今晚的菜单',aging:'已调整熟成状态'})[op]);
   case 'remake':{
    const v=s.regulars.ben;if(!v?.house)return;
    const match=s.cuts.find(c=>c.breed===v.breed);

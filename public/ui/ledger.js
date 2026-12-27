@@ -1,3 +1,5 @@
+import {inventory} from '../core/stock.js';
+import {meatDesk,mass} from './stock.js';
 import {stockFor} from '../core/trace.js';
 import {sum,breeds,cuts,styles,rations} from '../core/catalog.js';
 import {timeline} from '../core/forecast.js';
@@ -16,13 +18,13 @@ export function facing(s,c){
  const q=quoteCow(c),days=readyIn(c),can=!c.keep&&days===0&&s.herd.length>1;
  const why=c.pregnant?'还有 '+c.pregnant+' 天产犊，孕期保留。':c.vet?'今天就诊，明天再检查。':s.herd.length<2?'至少保留一头牛，先补栏。':
   c.health<65?'需要先恢复健康。':days?'照当前日粮养，约需 '+days+' 天。':'这头牛已达标。';
- return stats(metric('预计净肉',kg(q.total)),metric('折合 140 g',Math.floor(q.total/140)+' 块'),metric('养殖成本',cash(animalCost(c))))+
+ return stats(metric('预计净肉',kg(q.total),mass(q.total)),metric('折合 140 g',Math.floor(q.total/140)+' 块'),metric('养殖成本',cash(animalCost(c))))+
   tip(why+' 出栏标准为 17 月龄、440 kg、健康 65，且未孕、当天未就诊。','Info')+
   row(c.keep?'已留养 · 不计入供货':'纳入出栏接力',c.keep?'保留它继续繁育或照料，解除后才能签约。':'可先留养，防止误签出栏合同。',b('keep',c.keep?'解除留养':'留在牧场','HandHeart','slim'))+
   title('选一份加工合同','检验、分割与冷运 $62')+
   Object.entries(contracts).map(([id,[name]])=>{
    const part=quoteCow(c,id);
-   return row(name,'自留 '+kg(part.grams)+' · '+Math.floor(part.grams/140)+' 块'+(part.income?' · 回款 '+money(part.income):''),b('contract/'+id,'签约','','slim',!can));
+   return row(name,'自留 '+mass(part.grams)+' · 约 '+Math.floor(part.grams/140)+' 块经典'+(part.income?' · 回款 '+money(part.income):'')+'<br>首包 '+mass(Math.min(4200,part.grams))+' · 代冻 '+mass(Math.max(0,part.grams-4200)),b('contract/'+id,'签约','','slim',!can));
   }).join('')+
   kv('全量分摊 · 每千克',cash(q.rate))+tip('专业加工场检验、去骨分割，第 '+(s.day+2)+' 天送首包 '+kg(Math.min(q.grams,4200))+'，其余分包代冻。签约后无法取回牛只。','Truck')+
   b('coldTab/plan','按每天销量推算供给','Calculator','full');
@@ -105,7 +107,8 @@ export function storage(s,u){
  const v=supply(s),orders=s.shipments.length;
  const tab=u.cold||'chill';
  let content='';
- if(tab==='plan')content=supplyCard(s,u);
+ if(tab==='stock')content=meatDesk(s,u);
+ else if(tab==='plan')content=supplyCard(s,u);
  else if(tab==='vault'){
   content=title('加工场代冻仓','每日 $'+charges(s).vault+' · 每 32 kg 计 $1')+
    (s.freezer.map(x=>{
@@ -139,8 +142,8 @@ export function storage(s,u){
    (v.frozen?b('coldTab/vault','取回自养肉 · '+kg(v.frozen),'Snowflake','prime full'):'')+
    title('供货选择')+line(b('coldTab/plan','自养供给测算','Calculator'),b('market/source','应急与特色外采','Truck','slim'));
  }
- return stats(metric('在店库存',kg(v.ground+v.fresh+v.pending)),metric('代冻仓',kg(v.frozen)),metric('自养占比',v.total?Math.round(v.own/v.total*100)+'%':'—'))+
-  tabs({chill:'冷藏柜',vault:'代冻仓',road:orders?'在途 '+orders:'溯源',plan:'供需推算'},tab,'coldTab')+content;
+ return (tab==='stock'?'':stats(metric('在店库存',kg(v.ground+v.fresh+v.pending)),metric('代冻仓',kg(v.frozen)),metric('自养占比',v.total?Math.round(v.own/v.total*100)+'%':'—')))+
+  '<div class="stock-tabs">'+tabs({stock:'牛肉账',chill:'冷藏',vault:'代冻',road:orders?'在途 '+orders:'合同',plan:'供需推算'},tab,'coldTab')+'</div>'+content;
 }
 
 export function forecastFees(s,orders=0){
@@ -174,7 +177,7 @@ export function finances(s,net){
 export function closing(s){
  const r=s.summary;
  if(!r.bills)return kv('原料估值',money(r.items))+kv('基础费用',money(r.fees));
- const f=r.flows||{};
+ const f=r.flows||{},v=inventory(s);
  return kv('厨房领用 · 含试煎、丢弃',cash(-r.items))+
   (f.crew?kv('团餐人工、配料与包装',money(f.crew)):'')+
   kv('餐厅毛利',cash(r.margin),r.margin<0?'negative':'positive')+
@@ -189,6 +192,8 @@ export function closing(s){
   Object.entries(f).filter(([,v])=>v).map(([id,n])=>kv(cashKeys[id],money(n))).join('')+
   kv('尚欠本金 / 可借',money(s.debt)+' / '+money(availableCredit(s)))+
   '<p class="caption">盈余按耗用成本估算，库存原料在进货时付款，下锅不再扣钱。购牛、进货、设备和借还本金会改变现金。</p>'+
-  title('牛肉盘点','领用 '+(r.used||0)+' g')+
-  kv('修整碎料 / 厨房丢弃',(r.trim||0)+' / '+r.waste+' g')+kv('冷库过期和失水',(r.coldWaste||0)+' g');
+  title('牛肉盘点','今日领用 '+mass(r.used||0))+
+  kv('修整碎料 / 试煎与报废',mass(r.trim||0)+' / '+mass(r.waste))+kv('冷库过期和失水',mass(r.coldWaste||0))+
+  kv('晨间结存 · 含代冻',mass(v.left))+kv('可直接煎 · 经典手拍',v.ready+' 块'+(v.fixed?' · 其他做法 '+v.fixed+' 块':''))+
+  (v.inbound?kv('明早尚在途',mass(v.inbound)):'');
 }

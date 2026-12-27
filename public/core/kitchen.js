@@ -1,3 +1,4 @@
+import {moveMeat} from './stock.js';
 import {usable,unit,fitsStyle} from './prep.js';
 import {cents,valueOf} from './accounts.js';
 import {has,names,people,styles,pantry,labels,section,costOf,clamp,pick,roll,sum,one} from './catalog.js';
@@ -86,7 +87,7 @@ export function houseOrder(k){
  const stack=k.stack,base=stack[0],meat=stack.filter(x=>x.type==='meat');
  const ids=g=>stack.filter(x=>section(x.type)===g).map(x=>x.type);
  const veg=ids('veg'),sauces=ids('sauce'),sides=k.sides.map(s=>s.type);
- const cheese=[...ids('cheese'),...meat.map(x=>x.cheese).filter(Boolean)];
+ const cheese=plateCheeses(k).map(x=>x.cheese||x.type);
  const saucesOnBun=stack.filter(x=>section(x.type)==='sauce');
  const single=xs=>new Set(xs).size===xs.length;
  if(!base||!meat.length||meat.length>2||!meat.every(p=>p.style===meat[0].style&&p.lot===meat[0].lot)||
@@ -98,6 +99,14 @@ export function houseOrder(k){
   amount:saucesOnBun[0].amount,toast:base.type==='wrap'?'none':base.brown>=.66?'dark':base.brown>=.08?'light':'any'};
 }
 export const maxLayers=24;
+export function plateCheeses(k){
+ return k.stack.filter(v=>v.type==='meat'?!!v.cheese:section(v.type)==='cheese');
+}
+export function cheeseStatus(k,id){
+ const plated=plateCheeses(k).filter(x=>(x.cheese||x.type)===id).length;
+ const pans=k.pans.reduce((n,p)=>n+Number(p?.cheese===id),0);
+ return {plated,pans};
+}
 function used(s,id) {
  if(!has(s.stock,id)||s.stock[id]<1)return false;
  s.stock[id]--;s.k.spent=cents(s.k.spent+takeIngredient(s,id));return true;
@@ -143,7 +152,7 @@ export function operate(s,a) {
     const g=unit(l,a.style);
     if(l.grams<g)return '这一批绞肉不够一份';
     if(a.style==='stuff'&&!used(s,'cheddar'))return '夹心缺少切达';
-    l.grams-=g;k.spent=cents(k.spent+valueOf(l,g));k.used=(k.used||0)+g;
+    moveMeat(s,l,'draw',g);l.grams-=g;k.spent=cents(k.spent+valueOf(l,g));k.used=(k.used||0)+g;
     addPatty(k,i,meat(l,a.style,++k.sequence));break;
   }
   case 'transfer':return slide(k,i,a.to);
@@ -172,7 +181,7 @@ export function operate(s,a) {
     }else if(group==='cheese'){
       if(p.cheese)return '肉饼上已经铺了芝士';
       if(!used(s,id))return '这款芝士已用完';
-      p.cheese=id;
+      p.cheese=id;p.melt=0;
     }else return '调料不在料盒中';
     break;
   case 'discard':
@@ -235,6 +244,11 @@ export function ingredientList(t){
   t.cheese?labels[t.cheese]+(t.patties>1?' × '+t.patties:''):'不加芝士',
   ...t.veg,...t.sauces.map(id=>labels[id]+(t.amount==='light'?' · 少量':'')),...t.sides.map(i=>sideText(t,i))].map(i=>labels[i]||i);
 }
+function counted(ids){
+ const counts=new Map();
+ for(const id of ids)counts.set(id,(counts.get(id)||0)+1);
+ return [...counts].map(([id,n])=>labels[id]+(n>1?' × '+n:'')).join('、');
+}
 function mismatches(need,got) {
  const extra=[...got],missing=[];
  for (const id of need){
@@ -276,14 +290,15 @@ export function judge(s) {
    if(ps.length!==t.patties)mark(16,'肉饼数量不对');
    if(bread.type!==t.bun)mark(8,'面包选错了');
    if((t.toast==='light'&&(bread.brown<.08||bread.brown>.82))||(t.toast==='dark'&&bread.brown<.66))mark(6,'面包烘烤程度不合口味');
-   const got=items.filter(p=>['cheese','veg','sauce'].includes(section(p.type))).map(p=>p.type);
-   got.push(...ps.map(p=>p.cheese).filter(Boolean));
+   const got=items.filter(p=>['veg','sauce'].includes(section(p.type))).map(p=>p.type);
+   const slices=plateCheeses(k);
+   got.push(...slices.map(p=>p.cheese||p.type));
    const need=[...t.veg,...t.sauces,...(t.cheese?Array(t.patties).fill(t.cheese):[])];
    const diff=mismatches(need,got);
-   if(diff.missing.length)mark(diff.missing.length*(guest.trait==='feel'?10:7),'少了'+diff.missing.map(x=>labels[x]).join('、'));
-   if(diff.extra.length)mark(diff.extra.length*5,'多放了'+diff.extra.map(x=>labels[x]).join('、'));
+   if(diff.missing.length)mark(diff.missing.length*(guest.trait==='feel'?10:7),'少了'+counted(diff.missing));
+   if(diff.extra.length)mark(diff.extra.length*5,'多放了'+counted(diff.extra));
    if(items.some(x=>section(x.type)==='sauce'&&x.amount!==t.amount))mark(5,'酱量不合口味');
-   if(t.cheese&&ps.some(p=>p.cheese&&p.melt<.18))mark(2,'芝士还没化开');
+   if(t.cheese&&ps.some(p=>p.cheese===t.cheese&&p.melt<.18))mark(2,'芝士还没化开');
  }
  const diff=mismatches(t.sides,k.sides.map(x=>x.type));
  if(diff.missing.length)mark(11*diff.missing.length,'缺少'+diff.missing.map(id=>labels[id]).join('、'));

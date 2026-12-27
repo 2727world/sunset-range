@@ -63,11 +63,11 @@ export function fieldScreen(s,world,prefs,net){
   <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
   ${s.today.route?'<button class="haul glass" data-c="interact"><span id="turn">'+ico('ArrowRight',26)+'</span><span><b id="waypoint"></b><small id="metres"></small></span></button>':''}
   <div id="markers"></div><div id="reticle"></div><div id="context"></div>
-  <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}</div>
+  <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}${b('rescue','脱困','','tiny clear')}</div>
   <div class="field-bottom">
     <button class="needs glass" data-c="go/house"><span>${ico('Utensils',17)} <b title="饱腹" id="hunger"></b></span><span>${ico('HeartPulse',17)} <b title="体力" id="energy"></b></span><span>${ico('Droplets',17)} <b title="卫生" id="clean"></b></span></button>
     <div class="shortcuts glass">
-     ${b('map','地图 <kbd>M</kbd>','Map','clear')}${go('herd','clear')}${go('farm','clear farm-entry')}${go('prep','clear')}${go('start','dinner')}
+     ${b('map','地图 <kbd>M</kbd>','Map','clear')}${go('herd','clear')}${go('farm','clear farm-entry')}${b('stockBook','牛肉账','Scale','clear stock-short')}${go('prep','clear')}${go('start','dinner')}
     </div>
     ${b('view','<span id="pov">'+(world.view===1?'第一人称':'第三人称')+'</span> <kbd>V</kbd>','Camera','glass switch-view')}
   </div>
@@ -151,7 +151,7 @@ export function mapPanel(s,world){
  const event=currentEvent(s);
  return dialog('暮野牧场地图','SUNSET RANGE · ROUTE 07',`
  <div class="map-flex"><div>${chart(world)}<div class="legend"><i></i> 你的位置　　${ico('Truck',16)} 皮卡</div></div><div class="map-links">
- ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}</div></div>
+ ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}${b('rescue','脱困 <kbd>U</kbd>','Map','')}</div></div>
  ${tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunrise')}`,{cls:'atlas'});
 }
 

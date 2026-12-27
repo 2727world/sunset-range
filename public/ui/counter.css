@@ -258,3 +258,13 @@
 
 .hand-tools{display:block;margin-top:7px;line-height:1.4;color:#d4bf99;font-size:.77rem;text-align:center}
 @media(max-height:450px){.hand-tools{display:none}}
+
+.want .cheese-ask small{display:block;font-size:.78rem;font-weight:500;line-height:1.4;color:#8e401c;margin-top:2px}
+.want .cheese-ask.checked small{color:#20654c}
+.counter .want .cheese-ask{grid-column:1/-1}
+
+.pad-stock{display:block;margin-top:4px;font-size:.82rem;line-height:1.4;font-weight:600;font-variant-numeric:tabular-nums}
+.meat-order .pad-stock{color:#265449;border-top:1px dashed #94663761;padding-top:4px}
+.grill .pad-stock{color:#c0dcaa}
+.choose-meat .pad-stock{margin:6px 0 8px}
+@media(max-height:450px){.pad-stock,.choose-meat .pad-stock{font-size:11px;margin:2px 0 3px}}

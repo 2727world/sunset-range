@@ -1,7 +1,7 @@
 import {cuts,breeds,styles,sum,clamp} from '../core/catalog.js';
 import {siblings} from '../core/herd.js';
 import {kgCost} from '../core/accounts.js';
-import {cutting,millResult,mold,packCount,rangeOf,targetGrip,trims,byStock,divide} from '../core/prep.js';
+import {cutting,millResult,mold,packCount,rangeOf,targetGrip,trims,byStock,divide,grossWeight} from '../core/prep.js';
 import {convoys,quoteGroup} from '../core/catering.js';
 import {cash} from './ledger.js';
 import {stationIndex} from '../core/prep.js';
@@ -33,7 +33,7 @@ function material(s,u){
  if(u.blend==='stock')u.recipe=byStock(b);
  u.recipe??=structuredClone(s.recipes[0]);return b;
 }
-const cuttingOrder=u=>({op:'trim',id:u.batch,task:u.trim,value:u.blend==='stock',recipe:u.recipe,grams:u.grams});
+const cuttingOrder=u=>({op:'trim',id:u.batch,task:u.trim,value:u.blend==='stock',recipe:u.recipe,grams:u.grams,style:u.shape});
 function recipeBook(s,u,m){
  const r=u.recipe;
  return field('配方本','<select id="formula">'+opt('-1','自定义',-1)+s.recipes.map((v,i)=>opt(i,v.name,v.name===r.name?i:-1)).join('')+'</select>')+
@@ -51,6 +51,9 @@ function split(s,u){
   bar(b('coldTab/vault','查看代冻仓','Boxes'),b('coldTab/plan','供需推算','Calculator'));
  const max=Math.max(90,Math.min(8400,sum(m.parts)));
  return field('鲜肉来源','<select id="grindBatch">'+s.cuts.map(x=>opt(x.id,x.id+' · '+x.source+' · '+sum(x.parts)+' g',m.id)).join('')+'</select>')+
+  '<div class="cut-yield">'+field('准备做什么','<select id="targetStyle">'+values(styles).map(it=>opt(it.id,it.name+' · '+it.g+' g',u.shape)).join('')+'</select>')+
+  bar(...[2,4,8,16,32].map(n=>b('prepQty/'+n,n+' 块','','tiny',grossWeight(u.shape,n,u.trim)>max)),b('stockBook','牛肉账','','tiny'))+
+  '<p id="leftAfter"></p></div>'+
   metal(m.id,breeds[m.breed].name+' · '+cash(kgCost(m))+' / kg · 熟成 '+m.age+' 天')+
   tabs({stock:'按库存配肉',custom:'自定义配方'},u.blend,'blend')+
   (u.blend==='stock'?'<div class="cut-chart">'+values(cuts).map((v,i)=>'<span><i class="swatch c'+i+'"></i>'+v.name+name('cutW'+i,'')+'</span>').join('')+'</div>':recipeBook(s,u,m))+
@@ -82,6 +85,7 @@ function mill(s,u,w){
    '<div class="hand-note"><b>'+ico(p.loaded?'RotateCw':'ArrowUpFromLine')+
    (p.loaded?'抓住木柄，顺时针摇动':'从左侧托盘取 '+p.next+' g')+'</b><p>'+
    (p.loaded?'绕轮心画圈，松开就停。也可点按下方按钮或空格，每次转 ¼ 圈。':p.pass>1&&p.portion===1?'第一遍已完成，把肉馅重新放进料斗复绞。':'拖到上方料斗，或直接点肉盘。')+'</p></div>'+
+   (p.loaded?b('millView',u.fullMill?'近看出料':'查看整机','Camera','slim full'):'')+
    kv('本遍进度',p.milled+' / '+l.grams+' g')+kv('当前勺次',p.portion+' / '+p.scoops)+
    kv('本勺手轮',p.loaded?turn+' / 4':'等待投料')+kv('刀工均匀度',l.even==null?'—':l.even+'%')+
    tip('料斗空了按 E 投下一勺。绞完最后一圈后移到电子秤。','Hand');
@@ -96,6 +100,13 @@ function mill(s,u,w){
 }
 function scale(u,w){
  const l=w.lot;
+ // A tray may have been resumed on another device or cut by a teammate.
+ const key=l.id+'/'+l.grams;
+ if(u.onScale!==key){
+  u.onScale=key;u.shape=w.plan||u.shape;
+  u.mass=styles[u.shape].g;u.grip=targetGrip(u.shape);
+  u.portions=Math.floor(l.grams/u.mass);
+ }
  const [lo,hi]=rangeOf(u.shape);
  u.mass=clamp(u.mass,lo,hi);
  const max=Math.floor(l.grams/u.mass);
@@ -151,7 +162,9 @@ export function refreshGrind(s,u){
   const r=u.recipe,p=cutting(s,cuttingOrder(u));
   const total=sum(r.mix),take=p.take||divide(r.mix,u.grams);
   set('grams',u.grams+' g');set('mixSum',total+'%');set('mm',r.grind+' mm');
-  set('mixName',s.lots.length>=14?'冷藏格已满，先用掉一些肉饼或肉馅。':p.error||'净重 '+p.lot.grams+' g · 约 '+Math.floor(p.lot.grams/140)+' 块经典 · 含脂 '+p.lot.fat+'% · '+p.minutes+' 分钟');
+  const g=styles[u.shape].g,portions=Math.floor((p.lot?.grams||0)/g);
+  set('leftAfter',p.error?'本包鲜肉 '+sum(m.parts)+' g':'本盘 '+portions+' 块 × '+g+' g，余 '+(p.lot.grams%g)+' g · 原包还剩 '+(sum(m.parts)-u.grams)+' g');
+  set('mixName',s.lots.length>=14?'冷藏格已满，先用掉一些肉饼或肉馅。':p.error||'净重 '+p.lot.grams+' g · '+styles[u.shape].name+' '+portions+' 块 · 含脂 '+p.lot.fat+'% · '+p.minutes+' 分钟');
   r.mix.forEach((n,i)=>{
    set('cut'+i,n+'%');set('want'+i,take[i]+' / '+m.parts[i]+' g');set('cutW'+i,take[i]+'g');
    document.getElementById('want'+i)?.classList.toggle('negative',m.parts[i]<take[i]);
@@ -169,8 +182,10 @@ export function refreshGrind(s,u){
   u.portions=clamp(u.portions,1,Math.max(1,max));
   if(qty){qty.max=Math.max(1,max);qty.value=u.portions}
   set('weightLabel',u.mass+' g');set('countLabel',u.portions+' 份');
-  const finalBin=s.lots.length===13&&w.lot.grams-u.mass*u.portions>=90;
-  set('weightNote',finalBin?'只剩一个冷藏格，请整盘称完或选择全部散装。':max?'本盘 '+u.mass*u.portions+' g · 单块牛肉 '+cash(kgCost(w.lot)*u.mass/1000)+' · 余 '+(w.lot.grams-u.mass*u.portions)+' g':'不够一份，请换小规格或散装。');
+  const heel=w.lot.grams-u.mass*u.portions;
+  const finalBin=s.lots.length===13&&heel>=90;
+  const rest=heel>0&&heel<90?'余 '+heel+' g 计入碎料':heel>0?'余 '+heel+' g 可再称一盘':'整盘用完';
+  set('weightNote',finalBin?'只剩一个冷藏格，请整盘称完或选择全部散装。':max?'本盘 '+u.mass*u.portions+' g · 单块牛肉 '+cash(kgCost(w.lot)*u.mass/1000)+' · '+rest:'不够一份，请换小规格或散装。');
  }else if(w.step==='weighed'){
   const {style,g}=w.weight,f=mold(style,g,u.grip);
   set('gripLabel',u.grip+'%');set('heightNote',f.mm+' mm');
@@ -184,14 +199,22 @@ export function balance(weights){
  return [...divide(res.slice(0,5),100-fat),fat];
 }
 export function deliInput(s,u,id,v){
- if(id==='grindBatch'){u.batch=v;u.grams=Math.min(1400,sum(s.cuts.find(b=>b.id===v).parts));return 'reload'}
+ if(id==='grindBatch'){u.targetN=null;u.batch=v;u.grams=Math.min(1400,sum(s.cuts.find(b=>b.id===v).parts));return 'reload'}
  if(id==='formula'){if(v!=='-1')u.recipe=structuredClone(s.recipes[Number(v)]);return 'reload'}
- if(id==='shape'){u.shape=v;u.mass=styles[v].g;u.grip=targetGrip(v);return 'reload'}
+ if(id==='shape'||id==='targetStyle'){
+  u.shape=v;u.mass=styles[v].g;u.grip=targetGrip(v);
+  if(id==='targetStyle'&&u.targetN){
+   const need=grossWeight(v,u.targetN,u.trim),max=Math.min(8400,sum(material(s,u).parts));
+   u.grams=Math.min(need,max);if(need>max)u.targetN=null;
+  }
+  u.portions=clamp(Math.floor((s.prep?.lot.grams??u.grams)/u.mass),1,60);
+  return 'reload';
+ }
  if(id==='groupTray'){u.groupTray=v;return 'reload'}
  if(/^mix[0-5]$/.test(id))u.recipe.mix[Number(id[3])]=Number(v);
  else if(id==='grind')u.recipe.grind=Number(v);
  else if(id==='recipeName')u.recipe.name=v;
- else if(id==='gramsSlider')u.grams=Number(v);
+ else if(id==='gramsSlider'){u.grams=Number(v);u.targetN=null}
  else if(id==='mesh')u.mill=Number(v);
  else if(id==='mass')u.mass=Number(v);
  else if(id==='qty')u.portions=Number(v);
@@ -206,15 +229,28 @@ export function deliCommand(app,op,id){
   case 'balance':u.recipe.mix=balance(u.recipe.mix);break;
   case 'remaining':u.blend='stock';break;
   case 'blend':u.blend=id;if(id==='custom')u.recipe=structuredClone(s.recipes[0]);break;
-  case 'portion':u.grams=+id;break;
+  case 'prepQty':{
+   const g=styles[u.shape].g,n=Number(id);
+   const grams=grossWeight(u.shape,n,u.trim);
+   if(grams>Math.min(8400,sum(material(s,u).parts)))return app.toast('计入修整后原料不够，请减少块数',true);
+   u.targetN=n;u.grams=grams;u.portions=n;u.mass=g;u.grip=targetGrip(u.shape);break;
+  }
+  case 'portion':u.targetN=null;u.grams=+id;break;
+  case 'millView':u.fullMill=!u.fullMill;break;
   case 'meshPreset':u.mill=+id;break;
   case 'passes':u.passes=+id;break;
   case 'gripTo':u.grip=+id;break;
   case 'adjust':u.mass=Number(id)?u.mass+Number(id):styles[u.shape].g;break;
   case 'qty':u.portions=+id;break;
-  case 'trimMode':u.trim=id;break;
+  case 'trimMode':
+   if(u.targetN){
+    const grams=grossWeight(u.shape,u.targetN,id);
+    if(grams>Math.min(8400,sum(material(s,u).parts)))return app.toast('计入修整后原料不够，请减少块数',true);
+    u.grams=grams;
+   }
+   u.trim=id;break;
   case 'keepRecipe':return act({op:'saveRecipe',recipe:u.recipe},'已收入配方本');
-  case 'trim':return act(cuttingOrder(u));
+  case 'trim':u.targetN=null;return act(cuttingOrder(u));
   case 'knife':case 'mill':case 'loadHopper':case 'crank':return handAction(app,op);
   case 'weigh':return act({op,i:u.portions,style:u.shape,grams:u.mass},'分份上秤完成');
   case 'form':return act({op,value:u.grip},'成型完成，请核对标签');
@@ -224,7 +260,7 @@ export function deliCommand(app,op,id){
   case 'planBatch':{
    if(s.prep){app.go('prep');return app.toast('先完成制饼台上的这批肉，再按团餐备货')}
    const style=id||'house';
-   u.grams=u.orderN*styles[style].g;u.trim='whole';u.blend='stock';
+   u.targetN=u.orderN;u.grams=u.orderN*styles[style].g;u.trim='whole';u.blend='stock';
    u.shape=style;u.mass=styles[style].g;u.portions=u.orderN;u.grip=targetGrip(style);
    const fits=s.cuts.filter(x=>sum(x.parts)>=u.grams).sort((a,b)=>a.fresh-b.fresh);
    if(fits.length){u.batch=fits[0].id;return app.go('prep')}
