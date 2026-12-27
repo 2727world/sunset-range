@@ -279,6 +279,7 @@ export function makeHuman(asset,index,player=false){
  root.scale.set(player?1:[1.03,.946,.98,.924,1.146,.975,.995,.965][i],player?1:[1.02,.955,1,1.024,1,.984,1.03,.967][i],player?1:i===4?1.21:1);
  const shadow=blob(root,0,.018,0,1.13,1.13,.73);
  return {root,rig,dispose(){shadow.geometry.dispose();shadow.material.dispose()},update(t,speed=0,act=0,sitting=false,happy=true){
+   shadow.visible=!sitting;
    const blink=Math.min(1,1.77*Math.pow(Math.max(0,Math.cos(t*1.6+i*3.7)),219));
    rig.Smile.visible=happy;rig.Frown.visible=!happy;
    for(const side of ['L','R']){

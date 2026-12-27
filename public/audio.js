@@ -66,7 +66,11 @@ export class Sound{
     if(id==='stable')this.fx('bell');break;
    case 'cow':case 'groom':
     play(121,81,1.44,.105,'triangle');play(242,162,1.4,.026,'sine',.058);play(385,171,1.2,.018,'sine',.098);break;
-   case 'water':case 'pump':case 'wash':
+   case 'mow':
+    play(2190,391,.256,.141,'noise');play(133,61,.122,.07,'triangle');break;
+   case 'plant':case 'pickCrop':case 'compost':case 'bale':
+    play(1680,326,.215,.158,'noise');play(236,84,.124,.132,'triangle',.085);break;
+   case 'waterBed':case 'water':case 'pump':case 'wash':
     for(let i=0;i<7;i++)play(393+i*55,671+i*99,.16,.037,'sine',i*.061);
     play(1011,4740,.77,.11,'noise');break;
    case 'ice':
@@ -116,7 +120,7 @@ export class Sound{
   if(!this.ctx)return;
   for(const loop of [this.wind,this.rain,this.motor,this.hiss,this.tap])loop.set(0,.066);
  }
- frame(s,world,dt,moving){
+ frame(s,world,dt,moving,land){
   if(!this.ctx||!this.enabled)return;
   this.cool-=dt;if(this.cool>0)return;
   const elapsed=.07-this.cool;this.cool=.07;
@@ -128,9 +132,13 @@ export class Sound{
   this.wind.set(wind*(1+.33*Math.sin(t*.618)));
   this.wind.filter.frequency.setTargetAtTime(311+86*Math.cos(t*.81),t,.12);
   this.rain.set(outside&&rain?(indoors?.019:.056):0);
-  const driving=outside&&!s.outing&&world?.driving;
-  this.motor.set(driving?.14:0,.052);
-  if(driving)this.motor.src.frequency.setTargetAtTime(43+Math.abs(world.speed)*6.1+Math.sin(t*11),t,.063);
+  const mowing=outside&&land?.kind==='tractor'&&s.fuel>=.1&&s.minute<1200;
+  const driving=outside&&!s.outing&&(world?.driving||mowing);
+  this.motor.set(mowing?(land.low?.122:.075):driving?.14:0,.052);
+  if(driving){
+   const rpm=mowing?51+Math.abs(land.speed)*8+(land.low?20:0):43+Math.abs(world.speed)*6.1;
+   this.motor.src.frequency.setTargetAtTime(rpm+Math.sin(t*11),t,.063);
+  }
   if(outside&&!driving){
    this.moos-=elapsed;
    if(this.moos<0&&world?.person.x< -9){this.fx('cow');this.moos=13+Math.random()*26}

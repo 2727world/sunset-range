@@ -39,7 +39,7 @@ test('weather, feed storage caps, sale and crop rotation have economic consequen
  reject(s,'waterBed',{i:3});
  for(let to=0;to<lanes;to++)apply(s,'mow',{i:0,to});
  s.farm.hay=60;reject(s,'bale',{i:0,task:'keep'});
- apply(s,'bale',{i:0,task:'sell'});assert.equal(s.today.flows.trade,4);
+ apply(s,'bale',{i:0,task:'sell'});assert.equal(s.today.flows.trade,2);
  const logs=[];nextHarvest(s,logs);assert.equal(r[0].growth,55);
  assert.ok(bedReady(s.farm.beds[3]));assert.ok(bedReady(s.farm.beds[1]));
  assert.ok(logs.some(msg=>msg.includes('新成熟')));

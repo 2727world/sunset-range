@@ -1,4 +1,5 @@
 import {stationGestures} from './ui/deli.js';
+import {landKey,gardenHit} from './ui/farm.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide'};
@@ -75,6 +76,7 @@ export function bindInput(app){
    e.preventDefault();
    if(e.repeat)return;
    if(app.overlay)dispatch('back');
+   else if(app.scene==='field'&&app.ranch.land)dispatch('exitLand');
    else if(app.scene==='slice')dispatch('closeSlice');
    else if(app.scene==='brush')dispatch('stopBrush');
    else if(app.scene==='counter'&&app.station.bay)dispatch('bay/grill');
@@ -109,7 +111,7 @@ export function bindInput(app){
   app.keys.add(e.code);
   if(e.repeat)return;
   let cmd;
-  if(app.scene==='field')cmd=fieldKeys[e.code];
+  if(app.scene==='field')cmd=app.ranch.land?landKey(app,e.code):fieldKeys[e.code];
   if(app.scene==='pasture')cmd=trailCodes[e.code];
   if(app.scene==='counter'&&e.shiftKey&&/^Digit[123]$/.test(e.code)){
    e.preventDefault();transfer(app.station.i,Number(e.code.at(-1))-1);return;
@@ -133,6 +135,9 @@ export function bindInput(app){
   if(!active()||drag||e.button!==0)return;
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,move:0};
+  if(app.scene==='field'&&app.ranch.land?.kind==='garden'){
+   drag.bed=gardenHit(app,...at(e));return;
+  }
   if(app.scene==='counter'&&app.station.bay){
    const side=app.stage.side,c=app.game.k.cup,f=app.game.k.fryer;
    const hit=side?.hit(...at(e));
@@ -178,7 +183,7 @@ export function bindInput(app){
   }
   const sens=app.prefs.sensitivity*(e.pointerType==='touch'?1.42:1);
   if(app.scene==='slice')app.stage.board.drag(dx*sens,dy*sens);
-  else if(app.scene==='field')app.world.look(dx*sens,dy*sens);
+  else if(app.scene==='field'&&!app.ranch.land)app.world.look(dx*sens,dy*sens);
   else if(app.scene==='counter'&&app.station.inspect>=0)app.stage.bench.angle-=dx*.009;
   else if(onMeat(drag)&&!drag.pressed&&drag.move>=11){
    clearTimeout(drag.timer);
@@ -191,6 +196,15 @@ export function bindInput(app){
  canvas.addEventListener('pointerup',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const grip=drag,click=grip.move<9;clearGrip();
+  if(app.scene==='field'&&app.ranch.land){
+   if(active()&&grip.bed>=0&&app.ranch.land.kind==='garden'){
+    if(click)dispatch('bed/'+grip.bed);
+    else if(grip.y0-e.clientY>28&&app.game.farm.beds[grip.bed]?.crop){
+     app.ranch.land.i=grip.bed;dispatch('crop/store');
+    }
+   }
+   return;
+  }
   if(grip.handle)return;
   if(grip.bay){
    if(!active()||grip.bay!==app.station.bay||app.scene!=='counter'||!grip.hit)return;

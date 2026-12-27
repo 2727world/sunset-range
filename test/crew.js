@@ -45,6 +45,19 @@ async function shift(pages){
   await all(i=>way(i,'spring'));await allWait('#trNum1.ok');await snap(2,'Spring');
   await all(i=>way(i,'gate'));await allWait('#trNum2.ok');
   await cl('stable');await allWait('.ranch-panel');await snap(0,'Stabled');console.log('all animals returned');
+  // Leave two players watching the ledger while the others share a harvest.
+  await all(i=>click(i,'closePanel'));await all(i=>click(i,'go/farm'));
+  await Promise.all([cl('go/tractor'),click(1,'go/garden')]);
+  await cl('blade');await host.keyboard.down('w');
+  try{
+   await click(1,'crop/store');await click(1,'sow/lettuce');await click(1,'gardenWater');
+   await cmd(0,'bale/keep').waitFor({timeout:28000});
+  }finally{await host.keyboard.up('w')}
+  await cl('bale/keep');await snap(0,'Harvest');
+  await Promise.all([cl('go/farm'),click(1,'go/farm')]);
+  await all((i,p)=>p.locator('.garden-stock').filter({hasText:'番茄 7'}).waitFor());
+  await all((i,p)=>p.locator('.ranch-panel .numbers').filter({hasText:/[4-6] \/ 60/}).first().waitFor());
+  console.log('separate drivers and gardeners agree on stored hay and tomatoes');
   // Every seat sees one shared workbench. Rotate the job between stations.
   await all(i=>click(i,'closePanel'));await all(i=>click(i,'go/prep'));
   await allWait('.prep-surface[data-step="0"]');await click(1,'portion/1120');await click(1,'trim');

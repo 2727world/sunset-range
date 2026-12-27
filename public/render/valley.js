@@ -144,12 +144,74 @@ function ridges(scene){
   scene.add(new T.Mesh(geo,mat));
  }
 }
+// Give the first belt of trees real crowns. From a tractor's overhead
+// view, two vertical cutouts would collapse into long intersecting lines.
+function shelterBelt(scene){
+ const vertices=[],colors=[],normals=[];
+ const leaf=new T.IcosahedronGeometry(1,1);
+ const points=leaf.attributes.position;
+ function crown(x,y,z,rx,ry,rz,c,key){
+  for(let j=0;j<points.count;j++){
+   const a=points.getX(j),b=points.getY(j),d=points.getZ(j);
+   const wobble=.978+.111*Math.sin(a*11+b*7+d*3+key)+.038*Math.sin(b*19+d*19+key);
+   vertices.push(x+a*wobble*rx,y+b*wobble*ry,z+d*wobble*rz);
+   normals.push(a,b+.22,d);
+   const l=(.99+.24*b)*(.93+.12*roll(key+Math.floor(j/3)*31.771));
+   colors.push(c.r*l,c.g*l,c.b*l);
+  }
+ }
+ const trunks=new T.InstancedMesh(new T.CylinderGeometry(.084,.217,1,7),new T.MeshStandardMaterial({color:0x503421,roughness:.99}),34);
+ const m=new T.Object3D();
+ for(let i=0;i<34;i++){
+  const x=32.32+roll(i+78.1)*5.67,z=-27.31+1.21*i+roll(i+83.3)*.93;
+  const h=3.86+roll(i*.62+17)*6.81;
+  const c=new T.Color().setHSL(.161+.077*roll(i+8.9),.466+.219*roll(i+7.4),.268+.154*roll(i+4.71));
+  m.position.set(x,h*.36-.1,z);m.scale.set(h/8,h*.72,h/8);
+  m.rotation.z=(roll(i*.382)-.5)*.103;
+  m.updateMatrix();trunks.setMatrixAt(i,m.matrix);
+  const base=h*.148;
+  for(let j=0;j<13;j++){
+   const a=j*2.4+i*.61,f=j/12;
+   const r=base*(1.18-.64*f)*(.74+.4*roll(i+j*51.6));
+   const offset=(1-f)*base*.99;
+   crown(x+offset*Math.sin(a),h*(.441+.559*f),z+offset*Math.cos(a),r,r*1.31,r,c,i*12.4+j*.88);
+  }
+  if(i%2){
+   const xx=30.59+roll(i+22)*1.226;
+   for(let k=0;k<6;k++){
+    const r=.388+.599*roll(i*11+k);
+    crown(xx+Math.sin(k*1.66)*.58,r*.57,z+Math.cos(k*1.66),r,r*1.06,r,c,i*3+k);
+   }
+  }
+ }
+ leaf.dispose();
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.normalizeNormals();
+ const foliage=new T.MeshLambertMaterial({vertexColors:true});
+ foliage.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 vLeaf;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLeaf=position;');
+  shader.fragmentShader=commonGLSL+'varying vec3 vLeaf;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec2 p=vLeaf.xz+vec2(.41,-.74)*vLeaf.y;
+   float clusters=fb(4.5*p);
+   float leaf=noise2(p*22.+clusters*4.5);
+   if(clusters+.49*leaf<.43)discard;
+   diffuseColor.rgb*=.26+1.54*smoothstep(.27,.73,clusters*.56+leaf*.44);
+   diffuseColor.rgb+=vec3(.122,.143,.029)*smoothstep(.62,.94,leaf)*clusters;
+  `);
+ };
+ const trees=new T.Mesh(g,foliage);
+ trees.receiveShadow=true;trees.castShadow=true;
+ scene.add(trees,trunks);
+}
 function forest(scene) {
  const pos=[],indices=[],uv=[],colors=[];
  for(let i=1;i<1490;i++){
   const phi=roll(i*67)*6.283,d=31+roll(i*19)*66;
   let x=d*Math.sin(phi)-5,z=d*Math.cos(phi);
-  if(Math.abs(z-23)<9.8||(x<31&&x>-39&&z<16&&z>-19))continue;
+  if(Math.abs(z-23)<9.8||(x<31&&x>-39&&z<16&&z>-19)||(x>10&&x<40&&z<16&&z>-27))continue;
   if(i%9===0&&z>18)continue;
   const h=3.65+8.21*roll(i*179),w=h*(.185+.089*roll(i*49));
   const c=new T.Color().setHSL(.099+.19*roll(i*2),.24,.48+roll(i*127)*.38);
@@ -180,12 +242,13 @@ function forest(scene) {
 export function horizon(scene){ridges(scene);forest(scene)}
 export function landscape(scene,U){
  horizon(scene);
+ shelterBelt(scene);
  // Tapered grass geometry, gusts anchored at the root of each blade.
  const v=[],cs=[],uv=[],indices=[];
  let count=0;
  for(let j=0;j<29127;j++){
   const x=roll(j*83+1)*85-47,z=roll(j*37+5)*56-31;
-  if(Math.abs(z-23)<5.2||(Math.abs(x)<8.6&&Math.abs(z)<14.6)||(Math.abs(z-10)<2.5&&x>-34&&x<17)||
+  if((x>19.9&&x<29&&z>-13&&z<1.66)||(x>15.79&&x<26.9&&z>5.56&&z<10.41)||Math.abs(z-23)<5.2||(Math.abs(x)<8.6&&Math.abs(z)<14.6)||(Math.abs(z-10)<2.5&&x>-34&&x<17)||
      (Math.abs(x-15)<4&&z>-12&&z<10)||(Math.abs(x+22)<6.2&&z<-6.9&&z>-16)||(x<-10&&x>-34&&Math.abs(z)<6.9&&roll(j*31)<.6))continue;
   const hue=roll(j*558),meadow=(x<-10&&x>-34&&Math.abs(z)<7.5);
   const c=new T.Color().setHSL(.13+.086*roll(j*57),.48,.246+hue*.19);

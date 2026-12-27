@@ -48,7 +48,7 @@ export class Stage{
    this.world.camera.aspect=this.aspect;this.world.camera.updateProjectionMatrix();
   }
  }
- ranch(s,dt,motion,panel,cowId){
+  ranch(s,dt,motion,panel,cowId,land,net){
   this.lastTarget='world';
   const w=this.world,cam=w.camera;
    w.step(s,dt,motion,this.prefs.motion);
@@ -57,6 +57,7 @@ export class Stage{
   const greeting=s.awaitGuest||s.review;
   const fov=served?47:greeting?(this.aspect<=1?46:38):63;
   if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
+   w.farmland.step(s,land,dt,net,this.prefs.motion);
   let focus=0;
   if(w.care.cow){focus=w.care.camera(w,dt,this.aspect)}
   else if(panel==='herd'&&innerWidth>740){

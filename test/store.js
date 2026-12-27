@@ -110,7 +110,28 @@ async function bankruptcy({p,slot,step,command,body,t,ss}){
  assert.equal(end.run,1);assert.equal(end.day,1);assert.equal(end.money,540);assert.equal(end.herd.length,4);assert.equal(end.debt,0);
  await ss('Back');console.log('bankruptcy warning, reload, cancel and restart tested');
 }
+async function fieldwork({p,slot,step,active,t,ss}){
+ await step('start','go/farm','go/tractor','blade');
+ await p.keyboard.down('w');
+ try{await active('bale/keep').waitFor()}finally{await p.keyboard.up('w')}
+ await step('bale/later','go/garden','crop/store','sow/fries','gardenWater','gardenFood');
+ await t(800);await ss('Planted');
+ const s=await slot();
+ assert.equal(s.farm.rows[0].mask,255);assert.equal(s.fuel,33.2);
+ assert.equal(s.farm.produce.tomato.length,7);
+ assert.deepEqual(s.farm.beds[0],{crop:'fries',age:0,wet:true,rich:true});
+ await p.evaluate(()=>localStorage.removeItem('sunset.v1.slot'));
+ await p.reload({waitUntil:'networkidle'});
+ await step('start','go/farm','go/tractor');
+ assert.deepEqual((await slot()).farm,s.farm);
+ await ss('SavedBale');
+ await step('bale/keep','exitLand','go/herd','all/feed');
+ const result=await slot();assert(result.farm.hay<6);
+ assert.equal(result.farm.rows[0].mask,0);
+ console.log('recovered a bale, harvested stock and planted crop from SQLite');
+}
 try{
+ await run('farm',fieldwork);
  await run('desktop',fromFarm);
  await run('phone',fromFarm,true);
  await run('failure',bankruptcy);

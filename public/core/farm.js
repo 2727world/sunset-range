@@ -17,6 +17,7 @@ export const bedReady=b=>!!b.crop&&b.age>=crops[b.crop].days;
 export const cropCount=b=>b.crop?crops[b.crop].count+(b.rich?2:0):0;
 export const yieldHay=(s,row)=>row.yield||Math.max(2,(row.growth===100?6:4)-(s.weather==='rain'?2:s.weather==='frost'?1:0));
 export const cutCount=row=>row.mask.toString(2).replaceAll('0','').length;
+export const haySale=row=>Math.max(1,Math.floor(row.yield*.7));
 export const pastureReady=row=>row.growth>=70&&row.mask!==finished;
 export const farmStart=()=>({
  rows:[100,82,100,43].map(growth=>({growth,mask:0,yield:0,end:-1})),
@@ -69,11 +70,12 @@ export function farmWork(s,a){
   if(!['keep','sell'].includes(a.task))return '请选择干草的去向';
   const keep=a.task==='keep',n=row.yield;
   if(keep&&f.hay+n>60)return '干草棚最多存 60 份，可出售或先喂牛';
-  if(keep)f.hay+=n;else flow(s,'trade',n);
+  const price=haySale(row);
+  if(keep)f.hay+=n;else flow(s,'trade',price);
   s.today.bales=(s.today.bales||0)+1;
   s.totals.bales=(s.totals.bales||0)+1;
   f.rows[a.i]={growth:0,mask:0,yield:0,end:-1};
-  return {minutes:5,text:keep?'干草入棚 '+n+' 份 · 喂干草或混饲时优先使用':'草捆交给收购站 · 收入 $'+n};
+  return {minutes:5,text:keep?'干草入棚 '+n+' 份 · 喂干草或混饲时优先使用':'草捆交给收购站 · 收入 $'+price};
  }
  const b=f.beds[a.i];
  if(!b)return '没有这块菜畦';

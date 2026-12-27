@@ -1,4 +1,5 @@
 import {growth} from './herd-detail.js';
+import {Farmland} from './farm.js';
 import {steer,wrapAngle,followAngle} from '../core/steering.js';
 import {Grooming,coat} from './care.js';
 import * as T from 'three';
@@ -12,6 +13,8 @@ import {clamp,roll,people} from '../core/catalog.js';
 const PI=Math.PI;
 const positionOnLane=t=>t.rotation.y-(Math.round((t.rotation.y-PI/2)/PI)*PI+PI/2);
 export const sites={
+ farm:{label:'草田',at:[21.28,3.47],spot:[19.22,4.55],yaw:-1.13,target:1.35,reach:3.14},
+ garden:{label:'菜园',at:[20.24,8.01],spot:[20.24,11.48],yaw:0,target:1.42,reach:5.76},
  barn:{label:'牛舍',at:[-22,-7],spot:[-21.7,-4.3],yaw:.06,target:1.54,reach:4.7},
  herd:{label:'围场',at:[-17.51,.38],spot:[-14.4,2.52],yaw:.76,target:1.57,reach:5.9},
  water:{label:'风车井',at:[-14.8,-3.76],spot:[-14.5,-1.96],yaw:.18,target:1.1,reach:3.2},
@@ -43,6 +46,8 @@ const walls=[
  [10.51,12.75,6.01,7.06],[-9.42,-7.85,9.79,10.3]
 ];
 for(const x of [-26,-15])for(const z of [-3.756,5.97])walls.push([x-1.61,x+1.61,z-.45,z+.45]);
+for(const x of [17.2,20.24,23.28])for(const z of [6.68,9.31])walls.push([x-1.31,x+1.31,z-.94,z+.94]);
+walls.push([25.14,26.83,7.73,8.82],[20.36,22.21,1.76,4.52]);
 export const blocked=(x,z,r=.28)=>walls.some(v=>x>=v[0]-r&&x<=v[1]+r&&z>=v[2]-r&&z<=v[3]+r);
 const height=(x,z)=>Math.abs(x)<7.58&&Math.abs(z)<5.55?.159:Math.abs(x-15)<3.7&&Math.abs(z+6.8)<4.18?.384:
  Math.abs(x+22)<6.25&&Math.abs(z+11.46)<4.5?.136:Math.abs(z-23)<4?.025:.008;
@@ -162,6 +167,7 @@ export class Range {
    this.view=1;this.yaw=0;this.pitch=-.09;this.wheel=0;this.speed=0;this.driving=false;
    this.cameraYaw=0;this.arm=3.31;this.lookTime=0;this.walk=0;
    this.breathe=0;this.clock=0;this.target=new T.Vector3();this.screen=new T.Vector3();this.sunset=-1;this.quality='high';
+   this.farmland=new Farmland(this);
    this.travel('herd');
  }
  resumeHaul(route){
@@ -174,7 +180,7 @@ export class Range {
  travel(key){
   const loc=sites[key];if(!loc)return;
   const [x,z]=loc.spot;
-  this.driving=false;this.speed=0;this.yaw=loc.yaw;this.pitch=['cold','prep','cook','sink'].includes(key)?-.18:-.086;
+   this.driving=false;this.speed=0;this.yaw=key==='herd'&&this.camera.aspect<.82?1.087:loc.yaw;this.pitch=['cold','prep','cook','sink'].includes(key)?-.18:-.086;
   this.person.set(x,height(x,z),z);this.player.root.rotation.y=PI+this.yaw;
   if(this.truck.position.distanceTo(this.person)<2.26)this.person.z+=2.55;
   this.positionCamera(0);

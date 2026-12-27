@@ -1,3 +1,4 @@
+import {notebook} from './farm.js';
 import {rack,storage,finances,closing,risk,facing,refreshSupply,forecastFees,cash} from './ledger.js';
 import {initPrep,grinder,surface,deliInput,deliCommand,convoy,prepFoot} from './deli.js';
 export {refreshGrind,balance} from './deli.js';
@@ -13,6 +14,7 @@ import {button as b,iconBtn as ib,esc,ico,dialog,title,row,tip,stat,metric,money
 
 const entries=Object.entries,vals=Object.values;
 const header={
+ farm:['东坡农场','HOMESTEAD · 13'],
  herd:['牛群照料','CATTLE · 01'],barn:['牛舍与料仓','BARN · 02'],water:['风车井','WINDMILL · 03'],
  house:['山坡木屋','HOMESTEAD · 04'],office:['经营账房','LEDGER · 05'],gas:['加油与委托','GARAGE · 06'],
  road:['小镇集市','MARKET · 07'],prep:['鲜肉制饼台','BUTCHER · 08'],cold:['冷库与熟成','COLD ROOM · 09'],
@@ -21,7 +23,7 @@ const header={
 const choreIcons={hay:'Wheat',pump:'Droplets',muck:'Brush',wash:'ShowerHead',repair:'Hammer',food:'Utensils',nap:'BedDouble',
  gas:'Fuel',job:'Truck',supplies:'ShoppingBasket',long:'Clock'};
 const tabGroups=[
- {herd:'围场',barn:'牛舍',water:'水井',road:'集市'},
+ {herd:'围场',farm:'农场',barn:'牛舍',water:'水井',road:'集市'},
  {cold:'冷库',prep:'制饼',sink:'清洁',start:'菜单'},
  {house:'木屋',gas:'车库',office:'账房',road:'集市'}
 ];
@@ -51,7 +53,7 @@ function cattlePanel(s,u){
   main='<div class="animal-advice">'+ico('HeartPulse',17)+'<span>'+advice(cow,s)+'</span></div>'+
     stats(stat('饱腹',cow.food,50),stat('饮水',cow.water,50),stat('健康',cow.health),stat('心情',cow.calm),
     stat('清洁',cow.clean),stat('信任',cow.trust,10))+
-    title('今日饲喂','余粮 '+s.feedStock+' 份 · 清水 '+s.waterTank+' 份')+
+    title('今日饲喂','日粮 '+s.feedStock+' · 自收草 '+s.farm.hay+' · 清水 '+s.waterTank)+
     bar(b('tend/check',cow.checked?'今日已巡检':'检查这头','ClipboardCheck','',cow.checked),b('tend/vet',cow.vet?'已就诊':'兽医 $24','HeartPulse','',cow.vet))+
     (cow.age<3?tip('未断奶的牛犊留栏喂代乳料，每天消耗 1 份日粮。','Milk'):
     '<div class="ration">'+vals(rations).map(r=>cowRation(r,u.ration)).join('')+'</div>'+
@@ -157,12 +159,13 @@ export function panel(s,u,net){
  const head=group?tabs(group,k,'go'):'';
  let content;
  switch(k){
+  case 'farm':content=notebook(s);break;
   case 'herd':content=cattlePanel(s,u);break;
   case 'water':content=nums(metric('水罐',s.waterTank+' / 24'),metric('气温',weatherTable[s.weather].temp+'°C'),metric('需水量','×'+weatherTable[s.weather].water))+
     job('pump',s)+tip('让风车提水装满水罐。热浪天耗水更多，添置浮球饮水槽后可每日自动补水。','Droplets')+
     bar(b('all/water','给全群补水','Droplets','prime'),jump('herd','查看牛群','Fence'));break;
   case 'barn':content=nums(metric('料仓',s.feedStock+' 份'),metric('牛舍清洁',Math.round(s.barn)),metric('栏位',s.herd.length+' / '+capacity(s)))+
-    job('muck',s)+job('hay',s)+title('围场草量')+stats(stat('东围场',s.grass[0]),stat('西围场',s.grass[1]))+
+    job('muck',s)+job('hay',s)+row('自收干草 '+s.farm.hay+' 份','清扫牛舍可获得 2 袋堆肥，现有 '+s.farm.compost+' 袋。',jump('farm','去农场','Tractor'))+title('围场草量')+stats(stat('东围场',s.grass[0]),stat('西围场',s.grass[1]))+
     tip('放牧前可以把牛换到另一块围场。喂草、混饲和谷饲消耗的鲜草量不同，草地会在夜间生长。','Leaf')+
     bar(jump('herd','管理牛群','Fence'),b('market/buy','购买小牛','Plus'));break;
   case 'house':content=nums(metric('体力',Math.round(100-s.fatigue)),metric('饱腹',Math.round(s.hunger)),metric('现金',money(s.money)))+
