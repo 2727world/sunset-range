@@ -1,3 +1,4 @@
+import {herdDetail} from './herd-detail.js';
 import {Butcher} from './butcher.js';
 import {Pasture} from './pasture.js';
 import {SideBench} from './sidebench.js';
@@ -116,6 +117,7 @@ export class Stage{
     w.renderer.toneMappingExposure=1.12;
     w.lights.hidden[2].intensity*=.57;
   }
+  herdDetail(w.cows,cam,w.care.cow||(panel==='herd'&&w.cows.get(cowId)));
   this.film.render(w.scene,cam,{focus,bloom:.164,off:this.prefs.quality!=='high'});
  }
  prepare(s,u,dt){

@@ -69,3 +69,35 @@ test('both expanded pens have sixteen distinct unobstructed positions',async()=>
   }
  }
 });
+
+test('distant herd shares its growth, coat and pivots, returning the full face at close range',async()=>{
+ const {detail,loadSilhouette,growth}=await import('../public/render/herd-detail.js');
+ async function read(name){
+  const file=await readFile(new URL('../public/models/'+name+'.glb',import.meta.url));
+  return (await loader.parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),'')).scene;
+ }
+ const ox=await read('cattle'),rig={};
+ ox.traverse(o=>{if(o.name&&!o.isMesh)rig[o.name]=o});
+ const c={breed:'charolais',age:5,sex:'F',kg:150,fat:7},cow={animal:c,ox,rig};
+ growth(cow,c);const small=ox.scale.x;
+ assert(!rig.HornL.visible&&!rig.Udder.visible&&rig.Head.scale.y>1);
+ c.age=9.1;c.kg=356;c.fat=12;growth(cow,c);
+ assert(ox.scale.x>small&&rig.HornL.visible&&!rig.Udder.visible&&rig.Head.scale.y===1);
+ c.age=14.1;growth(cow,c);assert(rig.Udder.visible);
+ detail(cow,26);assert(!cow.far,'network fallback');
+ loadSilhouette(await read('cattle-far'));
+ function load(){
+  let draws=0,tris=0;
+  ox.traverseVisible(o=>{if(o.isMesh){draws++;tris+=o.geometry.index.count/3}});
+  return {draws,tris};
+ }
+ const near=load();detail(cow,26);const far=load();
+ assert(far.draws<near.draws*.53&&far.tris<near.tris*.34);
+ assert(ox.getObjectByName('Ox_hide').visible&&!ox.getObjectByName('Head_nose').visible);
+ assert(cow.layers.low.some(o=>o.parent===rig.Head));
+ const layer=cow.layers;
+ detail(cow,11*ox.scale.y);assert(cow.far);
+ detail(cow,2);assert(!cow.far);assert.deepEqual(load(),near);
+ detail(cow,11*ox.scale.y);assert(!cow.far);
+ detail(cow,19);assert.equal(cow.layers,layer);
+});

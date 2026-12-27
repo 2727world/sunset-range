@@ -1,3 +1,4 @@
+import {growth} from './herd-detail.js';
 import {Grooming,coat} from './care.js';
 import * as T from 'three';
 import {buildHaul} from './haul.js';
@@ -206,7 +207,7 @@ export class Range {
    for(const c of s.herd)sizes[c.field]++;
    for(const [id,h] of this.cows){
      const c=s.herd.find(c=>c.id===id);
-     if(!c||c.breed!==h.breed||Math.abs(c.kg-h.kg)>14||c.sex!==h.sex||Math.floor(c.age/4)!==h.age){
+     if(!c||c.breed!==h.breed){
        h.ox.removeFromParent();h.dispose();this.cows.delete(id);
      }
    }
@@ -217,7 +218,7 @@ export class Range {
      let cow=this.cows.get(c.id);
      if(!cow){
        cow=makeCow(this.assets.cattle,c);coat(cow);
-       Object.assign(cow,{breed:c.breed,kg:c.kg,sex:c.sex,age:Math.floor(c.age/4)});
+       cow.breed=c.breed;
        this.cows.set(c.id,cow);this.scene.add(cow.ox);
      }
      if(cow.key!==key){
@@ -225,7 +226,8 @@ export class Range {
        cow.crowded=crowded;cow.home=grazingSpot(c.field,j,crowded);
        cow.ox.position.set(cow.home[0],.008,cow.home[1]);cow.ox.rotation.y=c.field?.24:.72;
      }
-     cow.c=c;cow.ox.visible=true;
+     cow.c=cow.animal=c;cow.ox.visible=true;
+     growth(cow,c);
      if(cow.coatU)cow.coatU.dust.value=clamp((100-c.clean)/60,0,.9);
    }
  }

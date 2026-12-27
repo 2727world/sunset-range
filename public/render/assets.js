@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {growth,loadSilhouette} from './herd-detail.js';
 import previews from './previews.json' with {type:'json'};
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {breeds,clamp,roll} from '../core/catalog.js';
@@ -135,6 +136,7 @@ export async function loadWorld(progress) {
  // Stream the foreground alongside the models.
  for(const key of ['grass_ground','dirt','dirt_n','gravel_road'])tex(key);
  await Promise.all(assets.map(async k=>{await loadModel(k);progress?.(++count/5)}));
+ loadModel('cattle-far').then(loadSilhouette).catch(()=>console.warn('Using full cattle models at all distances'));
  return Object.fromEntries(await Promise.all(assets.map(async k=>[k,await models[k]])));
 }
 // Compact rigged meshes once per pivot and material. The pivot node remains live.
@@ -209,19 +211,15 @@ export function makeCow(asset,c){
  const colors={hide:breed.coat,nose:pale?'#d78779':'#514244',lipHide:pale?'#8e5245':'#342926',guardHair:pale?'#ecd4ae':'#796250',
   lining:pale?'#cf9982':'#92614e',facepatch:['hereford','simmental'].includes(c.breed)?'#fff6e7':breed.coat};
  const rig=paintRig(ox,colors);
- rig.HornL.visible=rig.HornR.visible=['highland','brahman','charolais','shorthorn'].includes(c.breed)&&c.age>9;
- rig.Udder.visible=c.sex==='F'&&c.age>14;
+ growth({rig,ox},c);
  rig.Forelock.visible=c.breed!=='highland';
  rig.Shag.visible=c.breed==='highland';
  rig.Hump.visible=c.breed==='brahman';
- const calf=c.age<7;
- rig.Head.scale.setScalar(calf?1.11:1);
  for(const side of ['L','R']){
   if(c.breed==='highland')rig['Horn'+side].scale.set(1.65,.82,.98);
   if(c.breed==='brahman')rig['Ear'+side].scale.x=1.22;
  }
- const size=clamp((c.kg/520)**.335,.5,1.16);
- ox.scale.set(size*(.96+c.fat*.003),size,size);ox.name='cow-'+c.id;
+ ox.name='cow-'+c.id;
  const freeTag=earTag(rig,c.id);
  const shadow=blob(ox,0,.017,0,2.2,3.65,.82);
  return {ox,rig,shadow,animal:c,dispose(){this.disposeHide?.();freeTag();shadow.geometry.dispose();shadow.material.dispose()},update(time,speed,graze,focus=false){
