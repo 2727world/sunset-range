@@ -55,7 +55,7 @@ class RangeApp{
   const initial=await this.platform.connect(()=>{
    set('accountName',this.platform.info.label);
    if(this.overlay==='account'||this.overlay==='lobby')this.redraw(true);
-  });
+  },remote=>this.mode==='home'&&(!this.s||JSON.stringify(this.s)===JSON.stringify(remote)));
   if(initial&&!this.s&&this.mode==='home'&&validSave(initial)){
    this.s=initial;write('slot',this.s);this.draw();
   }
@@ -111,6 +111,7 @@ class RangeApp{
   const knob=document.querySelector('#stick i');if(knob)knob.style.transform='';
  }
  store(server=false){
+  if(server)clearTimeout(this.workTimer);
   if(!this.s||this.mode==='net')return;
   if(!validSave(this.s)){this.toast('当前进度无法写入，原有存档已保留',true);return}
   const success=write('slot',this.s);
@@ -122,6 +123,17 @@ class RangeApp{
     else this.savedText='保留本机进度，服务器上有其他存档';
    }).catch(e=>{this.savedText=note(e,'仅保存在本机，服务器写入未完成')});
   }
+ }
+ storeWork(finished){
+  // The workbench pauses the day clock, so periodic saves alone would
+  // leave a partial cut or a half-turn out of the server backup indefinitely.
+  this.store(finished);
+  if(finished||this.mode!=='play'||this.platform.info.kind!=='node')return;
+  clearTimeout(this.workTimer);
+  const slot=this.s;
+  this.workTimer=setTimeout(()=>{
+   if(this.mode==='play'&&slot===this.s)this.store(true);
+  },400);
  }
  async ensureStage(onlyKitchen=false){
   const show=(msg,progress)=>{$('hud').innerHTML=loading(msg,progress)};
@@ -376,7 +388,7 @@ class RangeApp{
    notifyLand(this,former,s.farm);
    this.audio.fx(a.op);
    if(a.op!=='mow')this.toast(s.log[0]?.text||'已完成');
-   this.store(a.op!=='mow'||s.farm.rows[a.i]?.end>=0);
+   this.storeWork(a.op!=='mow'||s.farm.rows[a.i]?.end>=0);
    return;
   }
   if(a.op==='lead')return;
@@ -434,7 +446,7 @@ class RangeApp{
     if(!manual)this.draw();
     this.redraw(!['thaw','trim','mill','weigh','form','reshape','pack','packLoose'].includes(a.op)&&
      !(manual&&['cut','ground'].includes(s.prep?.step)));
-    this.store(!manual||['cut','ground'].includes(s.prep?.step));
+    this.storeWork(!manual||['cut','ground'].includes(s.prep?.step));
   }
  }
  async click(cmd){

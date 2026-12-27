@@ -1,6 +1,6 @@
 // Run on a machine with hardware WebGL after npm run build:local.
-// Every click goes through the normal UI. The only storage mutation is
-// clearing our disposable browser's local copy to verify server recovery.
+// Every click goes through the normal UI. Clear the disposable slot on
+// a same-origin static page after the game has run its pagehide handler.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
@@ -13,6 +13,26 @@ const args=['--enable-gpu','--ignore-gpu-blocklist','--enable-unsafe-swiftshader
 if(process.platform==='win32')args.push('--use-angle=d3d11');
 const server=await startServer({port:0,file:':memory:',mysql:''});
 const browser=await chromium.launch({channel:'chromium',args}).catch(async e=>{await server.close();throw e});
+
+async function recoverDatabase(p,select){
+ const local=await p.evaluate(()=>JSON.parse(localStorage.getItem('sunset.v1.slot')));
+ // Check the actual backup before pagehide/visibilitychange can write again.
+ const backup=await p.evaluate(async()=>{
+  const id=JSON.parse(localStorage.getItem('sunset.v1.credential'));
+  const r=await fetch('./api/save',{headers:{Authorization:'Bearer '+id},cache:'no-store'});
+  return (await r.json()).save;
+ });
+ assert(backup);assert.deepEqual(select(backup),select(local));
+ await p.goto(new URL('/licenses.txt',server.url).href);
+ await p.evaluate(()=>{
+  localStorage.removeItem('sunset.v1.slot');
+  localStorage.removeItem('sunset.v1.revision');
+ });
+ await p.goto(server.url,{waitUntil:'networkidle'});
+ await p.waitForFunction(()=>!!localStorage.getItem('sunset.v1.slot'));
+ const restored=await p.evaluate(()=>JSON.parse(localStorage.getItem('sunset.v1.slot')));
+ assert.deepEqual(select(restored),select(local));
+}
 
 async function run(name,test,mobile=false){
  const p=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1536,height:864},isMobile:mobile,hasTouch:mobile});
@@ -81,9 +101,7 @@ async function fromFarm({p,slot,step,command,active,body,t,mobile,ss}){
  assert.equal(s.summary.used,1120);assert.equal(s.totals.own,8);assert.equal(s.summary.margin,r.margin);assert.equal(s.summary.bills.shift,15);
  assert(!/undefined|NaN/.test(await body()));await step('morning');await t(1900);
  assert.equal((await slot()).day,4);
- await p.evaluate(()=>localStorage.removeItem('sunset.v1.slot'));
- await p.reload({waitUntil:'networkidle'});
- await p.waitForFunction(()=>JSON.parse(localStorage.getItem('sunset.v1.slot'))?.day===4);await command('start');
+ await recoverDatabase(p,s=>[s.day,s.record,s.totals]);await command('start');
  assert.equal((await slot()).day,4);
  const verified=await slot();assert.equal(verified.record[0].sales.patties,8);assert.equal(verified.totals.traced,8);
  await step('go/start','go/cold','coldTab/road');await ss('Origin');assert((await body()).includes('售出肉饼 8 块'));
@@ -120,8 +138,7 @@ async function fieldwork({p,slot,step,active,t,ss}){
  assert.equal(s.farm.rows[0].mask,255);assert.equal(s.fuel,33.2);
  assert.equal(s.farm.produce.tomato.length,7);
  assert.deepEqual(s.farm.beds[0],{crop:'fries',age:0,wet:true,rich:true});
- await p.evaluate(()=>localStorage.removeItem('sunset.v1.slot'));
- await p.reload({waitUntil:'networkidle'});
+ await recoverDatabase(p,s=>s.farm);
  await step('start','go/farm','go/tractor');
  assert.deepEqual((await slot()).farm,s.farm);
  await ss('SavedBale');
@@ -135,8 +152,7 @@ async function fieldwork({p,slot,step,active,t,ss}){
  };
  await offer(0);await t(740);await ss('Feeding');
  assert.equal((await slot()).farm.hay,5);
- await p.evaluate(()=>localStorage.removeItem('sunset.v1.slot'));
- await p.reload({waitUntil:'networkidle'});
+ await recoverDatabase(p,s=>[s.herd[0].manger,s.farm.hay]);
  await step('start','go/herd','handFeed');await offer(1);await offer(2);
  await p.locator('.feeding.meal-done .feed-dock [data-c="endFeed"]').waitFor();
  assert.equal((await slot()).farm.hay,5);assert.equal((await slot()).today.handFed,1);
@@ -145,7 +161,37 @@ async function fieldwork({p,slot,step,active,t,ss}){
  assert.equal(result.farm.rows[0].mask,0);
  console.log('recovered a bale, harvested stock and planted crop from SQLite');
 }
+async function handwork({p,slot,step,active,t,ss}){
+ const recover=async()=>{
+  const before=await slot();
+  await t(900);
+  await recoverDatabase(p,s=>s.prep);
+  assert.deepEqual((await slot()).prep,before.prep);
+  await step('start','go/prep');
+ };
+ await step('start','go/prep','portion/1120','trim');
+ await p.keyboard.press('Space');
+ assert.deepEqual((await slot()).prep.knife,{x:[250],z:[]});
+ await recover();
+ for(let i=0;i<3;i++)await p.keyboard.press('Space');
+ await step('meshPreset/4','passes/2');
+ await p.keyboard.press('e');await p.keyboard.press('Space');await p.keyboard.press('Space');
+ assert.deepEqual((await slot()).prep.crank,{mesh:4,passes:2,feeds:1,turns:2});
+ await recover();
+ await p.locator('.wheel-guide[style]').waitFor();await ss('RecoveredHalfTurn');
+ for(let n=2;n<16;n++){
+  if(n%4===0)await p.keyboard.press('e');
+  await p.keyboard.press('Space');
+ }
+ await active('weigh').waitFor();
+ const s=await slot();assert.equal(s.today.made,1120);
+ assert.equal(s.prep.lot.grind,4);assert.equal(s.prep.lot.passes,2);
+ await step('qty/8','weigh','form','pack');
+ assert.equal((await slot()).lots.at(-1).grams,1120);
+ console.log('restored a single knife cut and a half-turn from SQLite, then completed the second pass');
+}
 try{
+ await run('handwork',handwork);
  await run('farm',fieldwork);
  await run('desktop',fromFarm);
  await run('phone',fromFarm,true);
