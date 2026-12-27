@@ -91,7 +91,7 @@ export function shiftEstimate(s,plan=servicePlan(s)){
  const food=['sesame','pickle','mustard','american'];
  if(style==='stuff')food.push('cheddar');
  if(style==='okla')food.push('onion');
- const per=cents(valueOf(lot,grams)+sum(food.map(costOf)));
+ const per=cents(cents(valueOf(lot,grams))+sum(food.map(id=>cents(costOf(id)))));
  const items=direct+per*regular;
  const net=estimate(reserved+price*regular,items);
  // An integer menu price, including the same rounded payment fee as closing.

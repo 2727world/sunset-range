@@ -145,6 +145,7 @@ test('a second freezer parcel traces back to the actual steer across recall, coo
  const refused=readSave(JSON.stringify(s));act(refused,'refuse');assert(!refused.record[0].sales);
  cook(s);act(s,'deliver');
  const r=s.review;
+ assert.equal(r.cost,s.today.group.cost);
  assert.equal(r.trace.batch,b.id);assert.equal(r.trace.order,order.id);
  assert.equal(r.trace.tag,102);assert.equal(r.trace.grade,order.quality);
  assert.deepEqual(order.sales,{grams:1120,patties:8,pay:r.earned,visits:1,ratings:r.score});

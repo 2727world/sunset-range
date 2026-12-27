@@ -1,4 +1,4 @@
-import {flow,kgCost} from './accounts.js';
+import {cents,flow,kgCost} from './accounts.js';
 import {packCount,usable} from './prep.js';
 import {styles,costOf,sum} from './catalog.js';
 
@@ -16,8 +16,10 @@ export function quoteGroup(s,lot,n){
  const f=lot.form;
  const unit=Math.round((8+styles[f.style].g*.021+(lot.own?1:0)+(lot.quality>=88?1:0)));
  const fee=(n-1)*9;
- const cost=Math.round((kgCost(lot)*f.g*n/1000+fee+
-  sum(['sesame','american','pickle','mustard'].map(costOf)))*100)/100;
+ // The packing crew and the lead sample are two distinct withdrawals.
+ const patty=kgCost(lot)*f.g/1000;
+ const cost=cents(cents(patty*(n-1))+cents(patty)+fee+
+  sum(['sesame','american','pickle','mustard'].map(id=>cents(costOf(id)))));
  const error=s.rep<job.rep?'名气达到 '+job.rep+' 后可接单':
    !['house','smash'].includes(f.style)?'只接受经典手拍或薄脆压堡':
    Math.abs(f.g-styles[f.style].g)>5?'每块重量误差需在 5 g 内':
