@@ -1,4 +1,5 @@
 import {herdDetail} from './herd-detail.js';
+import {Chiller} from './chiller.js';
 import {Butcher} from './butcher.js';
 import {Pasture} from './pasture.js';
 import {SideBench} from './sidebench.js';
@@ -73,6 +74,11 @@ export class Stage{
     if(motion.act)cow.rig.Head.rotation.x+=.4*motion.act;
     focus=dist*.86;
    }
+  }else if(panel==='start'&&s.state==='ranch'){
+   cam.position.set(-.19,1.69,-3.24);
+   cam.lookAt(this.aspect>1?-1.62:-.4,1.44,1.55);cam.updateMatrixWorld();
+   w.player.root.visible=false;
+   w.renderer.toneMappingExposure=1.07;
   }else if(served){
     const portrait=this.aspect<=1;
     const bias=Math.atan(.435*this.aspect*.319);
@@ -119,6 +125,13 @@ export class Stage{
   }
   herdDetail(w.cows,cam,w.care.cow||(panel==='herd'&&w.cows.get(cowId)));
   this.film.render(w.scene,cam,{focus,bloom:.164,off:this.prefs.quality!=='high'});
+ }
+ chill(s,u,dt){
+  this.chiller??=new Chiller(this.env);
+  const fridge=this.chiller;
+  fridge.step(s,u,dt,this.prefs.motion);
+  this.lastTarget='chiller';this.renderer.toneMappingExposure=.97;
+  this.film.render(fridge.scene,fridge.camera,{bloom:.06,off:this.prefs.quality!=='high'});
  }
  prepare(s,u,dt){
   this.butcher??=new Butcher(this.env);

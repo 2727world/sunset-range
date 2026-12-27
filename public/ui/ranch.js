@@ -1,4 +1,4 @@
-import {storage,finances,closing,risk,facing,refreshSupply,forecastFees,cash} from './ledger.js';
+import {rack,storage,finances,closing,risk,facing,refreshSupply,forecastFees,cash} from './ledger.js';
 import {initPrep,grinder,surface,deliInput,deliCommand,convoy,prepFoot} from './deli.js';
 export {refreshGrind,balance} from './deli.js';
 import {usable,packCount} from '../core/prep.js';
@@ -184,7 +184,7 @@ export function panel(s,u,net){
     net?.seat?b('call/10','提醒房主开店','Send','prime'):b('open',s.minute<1020?'到傍晚营业':'开门营业','Store','prime'):jump('prep','先备牛肉','Beef')):
     k==='prep'?prepFoot(s,u):null;
  return dialog(name,sub,(s.arrears&&k!=='office'&&k!=='prep'?risk(s):'')+head+'<div class="segment">'+content+'</div>',{
-  outside:k==='prep'?surface(s):'',cls:'ranch-panel'+(k==='prep'?' prep-panel':''),dismiss:'closePanel',side:'<div class="ledger-balance">'+money(s.money)+'<small>'+clock(s.minute)+'</small></div>',
+  outside:k==='prep'?surface(s):k==='cold'?rack(s,u):'',cls:'ranch-panel'+(k==='prep'||k==='cold'?' prep-panel':''),dismiss:'closePanel',side:'<div class="ledger-balance">'+money(s.money)+'<small>'+clock(s.minute)+'</small></div>',
   foot:bar(b('map','地图','Map'),net?ib('team','Users','伙伴与分工'):'',destination||b('closePanel','回到场景','ArrowRight','prime'))
  });
 }
@@ -248,7 +248,21 @@ export function ranchCommand(app,op,id){
   case 'supplyKind':u.kind=id;break;
   case 'book':u.book=id;break;
   case 'need':u.need=+id;app.redraw(true);return;
-  case 'coldTab':u.cold=id;if(u.page!=='cold')return app.go('cold');break;
+  case 'rackPage':u.rack=(u.rack||0)+Number(id);app.redraw(true);return;
+  case 'rackPick':{
+   if(u.cold!=='vault'){
+    if(!s.cuts.some(x=>x.id===id))return app.toast('该包鲜肉已取用',true);
+    u.batch=id;return app.go('prep');
+   }
+   const parcel=document.getElementById('parcel-'+id);
+   if(!parcel)return;
+   parcel.scrollIntoView({block:'center'});
+   const input=parcel.querySelector('input');
+   if(input){input.focus({preventScroll:true});input.select()}
+   else parcel.querySelector('button')?.focus({preventScroll:true});
+   return;
+  }
+  case 'coldTab':u.rack=0;u.cold=id;if(u.page!=='cold')return app.go('cold');break;
   case 'shipment':u.cow=+id;u.animal='ship';app.go('herd');return;
   case 'combine':{
    const group=siblings(s,s.cuts.find(b=>b.id===id));

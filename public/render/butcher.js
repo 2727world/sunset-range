@@ -68,7 +68,7 @@ function butcherBlock(p){
  for(const z of [.487,.704,.93])disc(knife,.074,.059,z,.022,.009,chrome);
  return knife;
 }
-function rawCut(fat,seed){
+export function rawCut(fat,seed){
  const m=new T.MeshStandardMaterial({roughness:.46,bumpMap:tinyTexture('bun'),bumpScale:.004});
  m.onBeforeCompile=shader=>{
   shader.uniforms.uMarble={value:fat};shader.uniforms.uMark={value:seed};

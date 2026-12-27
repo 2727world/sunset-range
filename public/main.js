@@ -241,6 +241,7 @@ class RangeApp{
     if(s.today.route&&this.paused)return;
     if(this.net)world.team(this.net,dt,this.scene==='field'&&!this.overlay);
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
+    else if(this.overlay==='ranch'&&this.ranch.page==='cold')this.stage.chill(s,this.ranch,dt);
     else{
       this.stage.ranch(s,dt,move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow);
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');

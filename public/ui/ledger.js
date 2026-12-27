@@ -90,6 +90,17 @@ function sourceCard(s,x){
   line(prep?jump('prep','继续制饼','Beef'):part?b('batch/'+part.id,'用这批制饼','Beef','slim'):'',
     frozen?b('coldTab/vault','取冻肉','Snowflake','slim'):'',ready?jump('start','去开店','Store'):'')+'</div>';
 }
+export function rack(s,u){
+ const cold=u.cold==='vault',src=cold?s.freezer:s.cuts;
+ const total=Math.ceil(src.length/6);
+ const page=u.rack=Math.max(0,Math.min(u.rack||0,total-1));
+ const hint=src.length?(cold?'点选冻肉，填写取回克数':s.prep?'点选继续台上的工序':'点选鲜肉开始制饼'):
+  cold?'暂无代冻肉':'暂无冷藏鲜肉';
+ return '<div class="rack-area">'+
+  src.slice(6*page,6*page+6).map(x=>'<button class="rack-pick" data-c="rackPick/'+esc(x.id)+'" aria-label="'+esc(x.source)+' '+esc(x.id)+(cold?' 取肉':' 制饼')+'"></button>').join('')+
+  '<div class="rack-hint">'+(total>1?b('rackPage/-1','','ArrowLeft','clear',page===0):'')+
+   '<span>'+hint+(total>1?'　'+(page+1)+' / '+total:'')+'</span>'+(total>1?b('rackPage/1','','ArrowRight','clear',page+1===total):'')+'</div></div>';
+}
 export function storage(s,u){
  const v=supply(s),orders=s.shipments.length;
  const tab=u.cold||'chill';
@@ -99,7 +110,7 @@ export function storage(s,u){
   content=title('加工场代冻仓','每日 $'+charges(s).vault+' · 每 32 kg 计 $1')+
    (s.freezer.map(x=>{
     const options=boxes.slice(0,Math.min(boxes.length,boxes.filter(n=>n<x.grams).length+1));
-    return '<div class="lot">'+kv('<b>'+x.id+' · '+esc(x.source)+'</b>',kg(x.grams))+
+    return '<div class="lot" id="parcel-'+esc(x.id)+'">'+kv('<b>'+esc(x.id)+' · '+esc(x.source)+'</b>',kg(x.grams))+
      '<small>可代冻 '+x.frozen+' 天 · '+cash(kgCost(x))+' / kg · '+Math.floor(x.grams/140)+' 块经典</small>'+
      line(...options.map(n=>b('thaw/'+x.id+'-'+n,kg(Math.min(x.grams,n)),'','slim')))+
      (x.grams>90?'<div class="pick-weight"><label>按需取肉 <input id="take-'+x.id+'" aria-label="取货克数" type="number" inputmode="numeric" step="10" min="90" max="'+Math.min(x.grams,8400)+'" value="'+Math.min(x.grams,8400,Math.max(90,Math.round((u.need||supplySettings(s))*styles[u.size].g/10)*10))+'"> g</label>'+b('pickup/'+x.id,'取回','Scale','slim')+'</div>':'')+
