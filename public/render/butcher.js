@@ -4,6 +4,7 @@ import {node,box,mat,oval,disc,rim,lathe,mesh,cable,burgerMeat,tinyTexture} from
 import {canvasMap,tex,batchStatic,blob} from './assets.js';
 import {roll,clamp,styles} from '../core/catalog.js';
 import {CutBoard} from './cutting.js';
+import {millPlan} from '../core/handwork.js';
 import {HandMill} from './mill.js';
 import {mince} from './mince.js';
 import {mold,stationIndex} from '../core/prep.js';
@@ -155,7 +156,7 @@ function scale(p){
    c.textAlign='right';c.fillText(g,486,109);c.font='bold 60px monospace';c.fillText('g',565,94);
    c.font='32px monospace';c.textAlign='left';c.fillText('NET',22,51);screen.needsUpdate=true;prior=g;
   }
-  ball.amount(l.grind,1,.973*Math.cbrt(g/140));
+  ball.amount(l.grind,1,.973*Math.cbrt(g/140),l.fat,l.passes);
  };
 }
 function press(p){
@@ -303,15 +304,17 @@ export class Butcher{
   const center=i*4.6;
   cam.setViewOffset(width,height,0,0,W,H);
   const active=i===0&&!!w?.knife;
-  const [x,y,z,h]=active?[.242,4.63,2.248,.294]:positions[i];
-  const d=Math.max(i===1?.912:active?.9:1,(i===1?1.314:active?1.211:1.324)/aspect);
-  const goal=new T.Vector3(center+x*d,h+(y-h)*d,z*d+(i===1?.32:0));
+  const detail=i===1&&!u.fullMill&&(showLast||w?.crank&&millPlan(w).loaded);
+  const [x,y,z,h]=detail?[.058,1.941,3.235,.847]:active?[.242,4.63,2.248,.294]:positions[i];
+  const d=detail?Math.max(1,1.374/aspect):Math.max(i===1?.912:active?.9:1,(i===1?1.314:active?1.211:1.324)/aspect);
+  const aim=new T.Vector3(center+(detail?.485:0),h,detail?1.057:i===1?.32:0);
+  const goal=aim.clone().add(new T.Vector3(x*d,(y-h)*d,z*d));
   const mix=reset||!motion?1:1-Math.exp(-dt*10.45);
-  this.cur.lerp(goal,mix);this.look.lerp(new T.Vector3(center,h,i===1?.32:0),mix);
+  this.cur.lerp(goal,mix);this.look.lerp(aim,mix);
   this.light.target.position.copy(this.look);this.light.position.copy(this.look).add(new T.Vector3(-3.66,5.49,2.51));
   this.edge.target.position.copy(this.look);this.edge.position.copy(this.look).add(new T.Vector3(2.86,4.25,-4.42));
   cam.position.copy(this.cur);cam.lookAt(this.look);cam.updateMatrixWorld();
-  this.stations.forEach(({root},n)=>{root.visible=n===i||Math.abs(this.look.x-n*4.6)<4.44});
+  this.stations.forEach(({root},n)=>{root.visible=n===i||Math.abs(this.look.x-n*4.6)<3.91});
   const part=this.stations[i].parts;
   if(!i){
    part.knife.visible=!active;part.cutting.root.visible=active;
@@ -327,7 +330,7 @@ export class Butcher{
   }else if(i===2)part(w.lot,u.mass,u.shape);
   else if(i===3)part(w.lot,w.weight,u.grip);
   else part(w.lot,w.weight,w.form);
-  if(!showLast&&Math.abs(this.look.x-center)<.15)this.guides(u,w,i);
+  if(!showLast&&Math.abs(this.look.x-aim.x)<.15)this.guides(u,w,i);
   else this.points=null;
  }
 }

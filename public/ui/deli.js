@@ -85,6 +85,7 @@ function mill(s,u,w){
    '<div class="hand-note"><b>'+ico(p.loaded?'RotateCw':'ArrowUpFromLine')+
    (p.loaded?'抓住木柄，顺时针摇动':'从左侧托盘取 '+p.next+' g')+'</b><p>'+
    (p.loaded?'绕轮心画圈，松开就停。也可点按下方按钮或空格，每次转 ¼ 圈。':p.pass>1&&p.portion===1?'第一遍已完成，把肉馅重新放进料斗复绞。':'拖到上方料斗，或直接点肉盘。')+'</p></div>'+
+   (p.loaded?b('millView',u.fullMill?'近看出料':'查看整机','Camera','slim full'):'')+
    kv('本遍进度',p.milled+' / '+l.grams+' g')+kv('当前勺次',p.portion+' / '+p.scoops)+
    kv('本勺手轮',p.loaded?turn+' / 4':'等待投料')+kv('刀工均匀度',l.even==null?'—':l.even+'%')+
    tip('料斗空了按 E 投下一勺。绞完最后一圈后移到电子秤。','Hand');
@@ -219,6 +220,7 @@ export function deliCommand(app,op,id){
    u.grams=grams;u.portions=n;u.mass=g;u.grip=targetGrip(u.shape);break;
   }
   case 'portion':u.grams=+id;break;
+  case 'millView':u.fullMill=!u.fullMill;break;
   case 'meshPreset':u.mill=+id;break;
   case 'passes':u.passes=+id;break;
   case 'gripTo':u.grip=+id;break;
