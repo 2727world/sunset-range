@@ -1,3 +1,4 @@
+import {cashKeys,billNames,coldDays} from './accounts.js';
 import {validOuting,releaseHerd} from './pasture.js';
 import {cuts,sizes,hotSides,isDrink,upgradeKitchen} from './sides.js';
 import {isSave} from './life.js';
@@ -22,7 +23,8 @@ const strings=(xs,n=128)=>list(xs,n)&&xs.every(x=>str(x,500));
 const logEntry=entry=>record(entry)&&num(entry.day)&&str(entry.time)&&str(entry.text,500);
 const validTrip=p=>!p||numbers(p,['count','ate','drank','seconds','bonus'])&&nums(p.used,2)&&
  typeof p.abort==='boolean'&&typeof p.full==='boolean';
-const numericDay=d=>validTrip(d?.pasture)&&numbers(d,['start','fed','made','income','tips','good','lost','km','orders','house','waste','items'])&&
+const amounts=(x,types)=>x===undefined||record(x)&&Object.entries(x).every(([k,v])=>has(types,k)&&num(v));
+const numericDay=d=>amounts(d?.flows,cashKeys)&&amounts(d?.bills,billNames)&&['items','tradeCost','spoilage','coldWaste','used','profit','margin'].every(k=>d?.[k]===undefined||num(d[k]))&&validTrip(d?.pasture)&&numbers(d,['start','fed','made','income','tips','good','lost','km','orders','house','waste','items'])&&
  list(d.scores,10)&&d.scores.every(x=>num(x,0,100))&&num(d.orders,0,10);
 const integer=(x,min,max)=>Number.isInteger(x)&&num(x,min,max);
 const validExtras=extras=>extras===undefined||record(extras)&&Object.entries(extras).every(([id,q])=>record(q)&&(
@@ -63,11 +65,19 @@ const validLots=lots=>list(lots,14)&&lots.every(b=>has(breeds,b.breed)&&str(b.na
  numbers(b,['fresh','grams','fat','quality','flavor','tender','juice','age'])&&num(b.grind,3,10));
 const validStock=stock=>record(stock)&&Object.values(pantry).every(g=>Object.keys(g).every(key=>Number.isInteger(stock[key])&&num(stock[key],0,100)));
 const validTicket=q=>order(q)&&has(people,q.person)&&has(breeds,q.breed)&&str(q.lot,24)&&str(q.lotName,24)&&numbers(q,['id','price','time','patience']);
+const rated=b=>b.rate===undefined||num(b.rate,0,1e5);
+const origin=b=>has(breeds,b.breed)&&str(b.id,24)&&str(b.source)&&numbers(b,['quality','flavor','tender','juice','marble'])&&rated(b);
+function business(s){
+ return list(s.freezer,24)&&s.freezer.every(b=>origin(b)&&b.own&&integer(b.grams,1,350000)&&integer(b.frozen,1,coldDays))&&
+  integer(s.arrears,0,2)&&typeof s.failed==='boolean'&&s.failed===(s.arrears===2)&&(!s.failed||s.state==='report')&&
+  (s.run==null||integer(s.run,0,1e9))&&num(s.debt,0)&&s.cuts.every(rated)&&s.lots.every(rated)&&s.shipments.every(rated)&&
+  s.herd.every(c=>c.basis===undefined||num(c.basis,0,1e7));
+}
 export function validSave(s){
  try{
   const r=s?.today?.route;
   if(r&&(!record(r)||![0,1].includes(r.step)||typeof r.east!=='boolean'||!num(r.x,-63,63)||!num(r.z,-30,36)||!num(r.angle)||!num(r.elapsed,0)||s.state!=='ranch'))return false;
-  return isSave(s)&&validOuting(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
+  return isSave(s)&&business(s)&&validOuting(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
@@ -90,6 +100,10 @@ export function validSave(s){
 // These are the only additions to the v1 pantry. Do not refill existing bins.
 export function resumeSave(s){
  if(s?.v===1&&record(s.stock)){
+  // v0.2: keep every old lot, loan, and open ticket. No starter items added.
+  if(s.freezer===undefined)s.freezer=[];
+  if(s.arrears===undefined)s.arrears=0;
+  if(s.failed===undefined)s.failed=false;
   for(const id of ['orange','tea'])if(!Object.hasOwn(s.stock,id))s.stock[id]=6;
   // A personal save can resume only one leader. Return any companions'
   // animals to the player without discarding their progress on the trail.

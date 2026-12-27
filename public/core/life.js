@@ -1,7 +1,8 @@
+import {flow,sold,bulkValue,charges,cents,closeBooks} from './accounts.js';
 import {trailCommand,trailTick,trailWords} from './pasture.js';
 import {startHaul,endHaul} from './route.js';
 import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf} from './catalog.js';
-import {ranchStart,tend,purchase,processCow,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
+import {ranchStart,tend,purchase,processCow,releaseBox,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
 import {makeKitchen,heatStep} from './fire.js';
 import {stockRoom,operate,newTicket,remember,houseOrder,judge,clearServed} from './kitchen.js';
 
@@ -16,11 +17,11 @@ export const chores={
  gas:['给皮卡加油',18,16,'油箱加至 60 升'],
  job:['快速结算干草委托',0,90,'每日一次，报酬 $58'],
  supplies:['送一箱新鲜配料',48,20,'面包、芝士、蔬菜、酱料和配餐各补 5 份'],
- long:['把牧场托管一周',0,0,'支付 $112，连续七天自动照料，餐厅歇业。生鲜仍会过期']
+ long:['把牧场托管一周',0,0,'每天 $16 另计固定费用，停业七天。若资金不足将提前结束']
 };
 export function createSave(seed=42){
  const s={v:1,seed,day:1,minute:420,weather:'clear',money:540,rep:41,hunger:84,fatigue:7,hygiene:85,
-   fuel:34,condition:86,owns:{},debt:0,stock:stockRoom(8),menu:[],price:1,staff:[],dishes:0,focus:101,
+   fuel:34,condition:86,owns:{},debt:0,failed:false,arrears:0,stock:stockRoom(8),menu:[],price:1,staff:[],dishes:0,focus:101,
    state:'ranch',k:null,ticket:null,review:null,regulars:{},summary:null,reviews:[],log:[],totals:{guests:0,stars:0,own:0,earned:0},
    records:[],badges:[],avatar:0,lastPlan:[],...ranchStart()};
  startMeat(s);resetDay(s);return s;
@@ -45,7 +46,7 @@ export function guests(s) {
  return clamp(Math.round(base*weatherTable[s.weather].demand*(2-s.price)),2,10);
 }
 function resetDay(s) {
- s.today={start:s.money,fed:0,made:0,income:0,tips:0,good:0,scores:[],lost:0,job:false,km:0,clean:false,orders:0,house:0,waste:0,items:0};
+ s.today={start:s.money,flows:{},tradeCost:0,coldWaste:0,spoilage:0,fed:0,made:0,income:0,tips:0,good:0,scores:[],lost:0,job:false,km:0,clean:false,orders:0,house:0,waste:0,items:0};
 }
 export const readyStock=s=>s.lots.filter(l=>l.fresh>0&&l.grams>=90&&(!s.menu.length||s.menu.includes(l.id)));
 export const volume=s=>sum(readyStock(s).map(l=>l.grams));
@@ -119,12 +120,14 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(id==='job'&&s.fuel<3)return '皮卡需要 3 升油';
     if(id==='hay'&&s.feedStock>144)return '请给料仓留出 36 份空间';
     if(id==='long'){
-      if(s.money<112)return '一周托管费需要 $112';
-      for(let i=0;i<7;i++)endDay(s,true);
+      if(s.money<112||s.arrears)return '先还清欠费并备足 $112 托管费';
+      const start=s.day;
+      for(let i=0;i<7;i++){endDay(s,true);if(s.arrears)break}
+      s.summary.logs.unshift('已托管 '+(s.day-start)+' 天。下列收支为最后一天，完整记录见账房。');
       return '';
     }
     if(id==='supplies'&&Object.values(s.stock).every(n=>n>19))return '冷库已经装满';
-    s.money-=cost;work(s,duration,id==='nap'?0:1.4);
+    flow(s,['hay','supplies'].includes(id)?'inventory':'upkeep',-cost);work(s,duration,id==='nap'?0:1.4);
     if(id==='hay')s.feedStock+=36;
     if(id==='pump')s.waterTank=24;
     if(id==='muck')s.barn=100;
@@ -133,7 +136,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(id==='food')s.hunger=100;
     if(id==='nap')s.fatigue=clamp(s.fatigue-32);
     if(id==='gas')s.fuel=60;
-    if(id==='job'){s.money+=58;s.today.job=true;s.fuel-=3}
+    if(id==='job'){flow(s,'freight',58);s.today.job=true;s.fuel-=3}
     if(id==='supplies')for(const key in s.stock)s.stock[key]=Math.min(36,s.stock[key]+5);
     log(s,name);break;
   }
@@ -152,12 +155,24 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
   case 'stock':
     if(!has(s.stock,id)||s.stock[id]>30)return '请为这批货留出空间';
     if(s.money<Math.ceil(costOf(id)*6))return '现金不足';
-    s.money-=Math.ceil(costOf(id)*6);s.stock[id]+=6;work(s,4);break;
+    flow(s,'inventory',-Math.ceil(costOf(id)*6));s.stock[id]+=6;work(s,4);break;
   case 'upgrade':{
     if(!has(upgrades,id)||s.owns[id])return '设备已经安装';
     const u=upgrades[id];if(s.money<u.price)return '余额不足';
-    s.money-=u.price;s.owns[id]=true;if(id==='sign')s.rep=clamp(s.rep+5);
+    flow(s,'equipment',-u.price);s.owns[id]=true;if(id==='sign')s.rep=clamp(s.rep+5);
     work(s,26);log(s,'已添置'+u.name);break;
+  }
+  case 'thaw':{
+    if(s.minute>1340)return '留出至少 100 分钟取货与低温解冻';
+    const err=releaseBox(s,id,a.grams);if(err)return err;
+    const pack=s.cuts.at(-1);
+    work(s,100,.35);log(s,pack.source+' · 取货解冻 '+pack.grams+' g，入柜 '+pack.id);break;
+  }
+  case 'repay':{
+    if(!s.debt||s.money<1)return '没有可偿还的本金或余额不足';
+    if(![30,60,180].includes(a.value))return '还款数额无效';
+    const paid=Math.min(s.money,s.debt,a.value);
+    s.debt-=paid;flow(s,'repay',-paid);log(s,'主动归还周转金 $'+paid);break;
   }
   case 'grind':{
     const err=grind(s,id,a.recipe,a.grams);if(err)return err;
@@ -170,11 +185,12 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(!b)return '批次已用完';
     b.aging=!b.aging;break;
   }
-  case 'sellCut':{
-    const b=s.cuts.find(c=>c.id===id);
+  case 'sellFrozen':case 'sellCut':{
+    const storage=a.op==='sellCut'?s.cuts:s.freezer;
+    const b=storage.find(c=>c.id===id);
     if(!b)return '批次不存在';
-    const earned=Math.round(sum(b.parts)*(.0017+b.quality*.000023));
-    s.money+=earned;s.cuts=s.cuts.filter(x=>x!==b);log(s,'转售批次 '+b.id+'，收到 $'+earned);break;
+    const grams=b.parts?sum(b.parts):b.grams,earned=bulkValue(b,grams);
+    sold(s,b,grams,earned);storage.splice(storage.indexOf(b),1);log(s,'转售批次 '+b.id+'，收到 $'+earned);break;
   }
   case 'feature':
     if(!s.lots.some(x=>x.id===id&&x.grams>=90))return '该批库存不足';
@@ -283,7 +299,7 @@ export function serve(s) {
 export function finishService(s){
  if(!s.k)return;
  const k=s.k;
- s.today.items+=k.spent;s.today.waste+=k.waste+sum(k.pans.map(p=>p?.g||0))+sum(k.stack.map(x=>x.g||0));
+ s.today.items=cents(s.today.items+k.spent);s.today.used=(s.today.used||0)+(k.used||0);s.today.waste+=k.waste+sum(k.pans.map(p=>p?.g||0))+sum(k.stack.map(x=>x.g||0));
  s.hygiene=clamp(s.hygiene-k.grease*.09);
  s.k=null;s.ticket=null;s.review=null;s.served=null;
  if(s.state==='tasting'){s.state='ranch';return}
@@ -292,27 +308,24 @@ export function finishService(s){
 function endDay(s,auto) {
  const logs=[];
  if(auto){
-   s.money-=16;
    for(const c of s.herd){c.food=100;c.water=100;c.clean=94;c.calm=clamp(c.calm+4);c.fed=true}
    s.barn=100;s.hygiene=86;s.dishes=0;
  }
  if(!auto&&s.herd.some(c=>!c.fed||c.water<40))logs.push('有牛没有吃饱或喝足水，明天记得巡栏。');
  const day=s.today.pasture;
  if(day)logs.push('放牧 · '+day.ate+' 头采食，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');
- const fees=auto?0:7+Math.ceil(s.herd.length*.85)-(s.owns.solar?4:0);
- s.money-=fees;
+ const bills=charges(s,auto);
  nightHerd(s,logs);nightCold(s,logs);
  if(s.day%4===0){
    let lost=0;
-   for(const id in s.stock)if(['veg','bun'].includes(section(id))&&s.stock[id]>0){s.stock[id]--;lost++}
+   for(const id in s.stock)if(['veg','bun'].includes(section(id))&&s.stock[id]>0){s.stock[id]--;s.today.spoilage=cents((s.today.spoilage||0)+costOf(id));lost++}
    logs.push('轮换蔬菜和面包，淘汰临期配料 '+lost+' 份。');
  }
- if(s.money<25&&!auto){s.money+=145;s.debt+=160;logs.push('供应社垫付 $145，后续每日有余款时扣还 $20。')}
- if(s.money>200&&s.debt>0){const payment=Math.min(s.debt,20);s.debt-=payment;s.money-=payment}
+ const books=closeBooks(s,logs,bills);
  for(const m of seasonGoal(s))if(m.got&&!s.badges.includes(m.name)){s.badges.push(m.name);logs.push('里程碑 · '+m.name)}
  const balance=s.money-s.today.start;
- s.summary={day:s.day,...structuredClone(s.today),cash:s.money,fees,balance,logs,auto,weather:s.weather};
- s.records.unshift({day:s.day,good:s.today.good,balance,rep:s.rep,cash:s.money});s.records.length=Math.min(35,s.records.length);
+ s.summary={day:s.day,...structuredClone(s.today),cash:s.money,...books,balance,logs,auto,weather:s.weather};
+ s.records.unshift({day:s.day,good:s.today.good,balance,profit:books.profit,income:s.today.income,grams:s.today.used||0,rep:s.rep,cash:s.money});s.records.length=Math.min(35,s.records.length);
  for(const text of logs)log(s,text);
  s.day++;s.weather=weatherAt(s.day,s.seed);
  s.fatigue=clamp(s.fatigue-68);
@@ -322,6 +335,12 @@ function endDay(s,auto) {
 export function action(s,a,seat=0,seats=[0]) {
  if(!a||typeof a.op!=='string')return '操作缺失';
  if(s.state==='report'){
+  if(s.failed){
+   if(a.op!=='restart')return '牧场已破产，请重新开业';
+   const next=createSave(s.seed);next.avatar=s.avatar??0;next.run=(s.run||0)+1;
+   for(const key of Object.keys(s))delete s[key];
+   Object.assign(s,next);return '';
+  }
   if(a.op!=='morning')return '先读完日报';
   s.summary=null;s.state='ranch';return '';
  }

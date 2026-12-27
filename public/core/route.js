@@ -1,3 +1,4 @@
+import {flow} from './accounts.js';
 import {clamp} from './catalog.js';
 
 // Truck is modelled facing +Z. The same coordinate system drives the compass,
@@ -30,6 +31,6 @@ export function endHaul(s){
  const r=s.today.route;
  if(!r||!r.parked||r.step!==1||distance(r)>=5.1)return '需要停在收货点附近';
  const reward=r.elapsed<=75?96:78;
- s.today.job=true;s.today.route=null;s.money+=reward;
+ s.today.job=true;s.today.route=null;flow(s,'freight',reward);
  return '';
 }

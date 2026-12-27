@@ -1,3 +1,4 @@
+import {cents,valueOf} from './accounts.js';
 import {has,names,people,styles,pantry,labels,section,costOf,clamp,pick,roll,sum,one} from './catalog.js';
 import {meat,addPatty,press,turn,meatFlaws,taste,slide,charFlavor} from './fire.js';
 
@@ -94,7 +95,7 @@ export function houseOrder(k){
 export const maxLayers=24;
 function used(s,id) {
  if(!has(s.stock,id)||s.stock[id]<1)return false;
- s.stock[id]--;s.k.spent=one(s.k.spent+costOf(id));return true;
+ s.stock[id]--;s.k.spent=cents(s.k.spent+costOf(id));return true;
 }
 function onStack(k,item){
  k.stack.push(item);k.history.push(item.serial);return '';
@@ -136,7 +137,7 @@ export function operate(s,a) {
     const g=styles[a.style].g;
     if(l.grams<g)return '这一批绞肉不够一份';
     if(a.style==='stuff'&&!used(s,'cheddar'))return '夹心缺少切达';
-    l.grams-=g;k.spent=one(k.spent+g*.018);
+    l.grams-=g;k.spent=cents(k.spent+valueOf(l,g));k.used=(k.used||0)+g;
     addPatty(k,i,meat(l,a.style,++k.sequence));break;
   }
   case 'transfer':return slide(k,i,a.to);
@@ -208,7 +209,7 @@ export function operate(s,a) {
         if(k.toast)return '烘架已占用';
         k.toast={type:layer.type,brown:layer.brown,seconds:layer.toasted??0};
       }else{
-        s.stock[layer.type]++;k.spent=one(k.spent-costOf(layer.type));
+        s.stock[layer.type]++;k.spent=cents(k.spent-costOf(layer.type));
       }
     }
     k.history.pop();k.stack.pop();break;

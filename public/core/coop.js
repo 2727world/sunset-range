@@ -15,9 +15,9 @@ const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>roomAlphabet[n%roomAlphabet.length]).join('');
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
-const hostOnly=new Set(['open','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','contract','sellCut','advance']);
+const hostOnly=new Set(['open','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','contract','sellCut','sellFrozen','repay','restart','advance']);
 const ranchOps=new Set([...trailWords,'cow','chore','buy','contract','source','stock','upgrade',
- 'grind','saveRecipe','aging','sellCut','feature','menu','price','advance','open','sleep']);
+ 'thaw','repay','sellFrozen','grind','saveRecipe','aging','sellCut','feature','menu','price','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
 export const continuous=a=>a?.op==='pose'||a?.op==='lead'&&a.move===true;
@@ -79,7 +79,7 @@ function dayEnd(m){
 // The scope changes on every order and phase. Guards protect the actual
 // object being edited, allowing a pour, a flip and a garnish to run concurrently.
 function scope(s){
- return !s?'lobby':[s.day,s.state,s.outing?'trail':s.review?'review':'active',s.today.scores.length].join('/');
+ return !s?'lobby':[s.run||0,s.day,s.state,s.outing?'trail':s.review?'review':'active',s.today.scores.length].join('/');
 }
 function guard(s,a){
  const k=s?.k,op=a.op;
@@ -88,6 +88,8 @@ function guard(s,a){
   if(op==='cow'&&a.task==='gate')return String(s.herd.find(c=>c.id===a.tag)?.field);
   if(op==='menu')return s.menu.join(',');
   if(op==='aging')return String(s.cuts.find(c=>c.id===a.id)?.aging);
+  if(['thaw','sellFrozen'].includes(op))return [s.serial,s.freezer.find(v=>v.id===a.id)?.grams].join(',');
+  if(op==='repay')return [s.money,s.debt].join(',');
   if(['stock','source','buy','chore','grind','upgrade','contract','sellCut'].includes(op))return [s.money,s.serial,s.nextTag,s.stock[a.id],s.feedStock,s.waterTank,s.barn,s.hygiene].join(',');
   if(op==='splitHerd'||op==='roundUp')return s.outing?.herd.map(v=>v.leader).join(',')??'';
   if(op==='stayCow'){
@@ -112,7 +114,7 @@ export function intent(v,a){
  return {...a,at:scope(v.game),guard:guard(v.game,clean)};
 }
 function permitted(s,a){
- if(s.state==='report')return a.op==='morning';
+ if(s.state==='report')return a.op===(s.failed?'restart':'morning');
  if(s.state==='ranch')return ranchOps.has(a.op)&&!(a.op==='chore'&&a.id==='long');
  return s.state==='open'&&kitchenOps.has(a.op)&&(!s.review||['next','end'].includes(a.op));
 }
@@ -183,7 +185,7 @@ export function command(m,i,raw){
   for(const q of m.players)if(q)q.spot=q.role;
  }
  if(s.review||!s.k||s.k.time<startTime)m.tap=null;
- if(op==='morning'){
+ if(op==='morning'||op==='restart'){
   m.result=null;m.call=null;m.seconds=0;
   for(const q of m.players)if(q){q.work=tally();q.spot='field';q.pose=null}
  }
