@@ -9,7 +9,7 @@ const rigs={
  cattle:'Ox Head Neck ForeL ForeR RearL RearR EarL EarR HornL HornR Forelock Tail Udder Hump Mandible BlinkL BlinkR KneeL KneeR HockL HockR Shag',
  diner:'Kitchen RoadSign Sign Booths Counter Diner',
  ranch:'Barn Cabin Mill Rotor Troughs Hay',
- rancher:'Rancher Face Hat Apron HairLong Beard ArmL ArmR ElbowL ElbowR ThighL ThighR ShinL ShinR',
+ rancher:'Rancher Face Hat Cap Apron HairLong Crown SideLocks Fringe Beard Stache Frames Studs Bandana Freckles Bun BlinkL BlinkR BrowL BrowR Smile Frown ArmL ArmR ElbowL ElbowR HandL HandR ThighL ThighR ShinL ShinR',
  truck:'Truck WheelFL WheelFR WheelBL WheelBR'
 };
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -24,6 +24,21 @@ for(const [asset,names] of Object.entries(rigs)){
    assert.ok(part&&!part.isMesh&&part.children.length,'missing pivot '+key);
    const box=new Box3().setFromObject(part,true);
    assert(!box.isEmpty()&&[...box.min,...box.max].every(Number.isFinite),key);
+  }
+  if(asset==='rancher'){
+   const face=scene.getObjectByName('Face');
+   const skin=face.getObjectByName('Face_skin');
+   assert.ok(skin.geometry.getAttribute('color'),'retain cheek/eye contour shading');
+   for(const k of ['Smile','Frown','BrowL','BrowR','BlinkL','BlinkR','Frames','Hat','Cap']){
+    assert.equal(scene.getObjectByName(k).parent,face,k+' follows the head');
+   }
+   const size=new Box3().setFromObject(scene,true);
+   assert.ok(size.min.y>-.04&&size.min.y<.05&&size.max.y>1.8&&size.max.y<2);
+   for(const side of ['L','R']){
+    const hand=scene.getObjectByName('Hand'+side);
+    assert.equal(hand.parent.name,'Elbow'+side);
+    assert.equal(hand.parent.parent.name,'Arm'+side);
+   }
   }
   if(asset==='cattle'){
    const head=scene.getObjectByName('Head');

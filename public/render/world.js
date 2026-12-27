@@ -208,7 +208,7 @@ export class Range {
    const ids=s.state==='open'?[s.ticket?.person||s.review?.person,...s.reviews.slice(s.review?1:0,s.review?4:3).map(r=>r.person)].filter(Boolean):[];
    if(this.guestKey===ids.join(','))return;
    this.guestKey=ids.join(',');
-   for(const h of this.guests)h.root.removeFromParent();this.guests=[];
+   for(const h of this.guests){h.root.removeFromParent();h.dispose()}this.guests=[];
    ids.forEach((id,i)=>{
     const human=makeHuman(this.assets.rancher,Object.keys(people).indexOf(id));
     this.scene.add(human.root);human.time=this.clock;
@@ -216,7 +216,7 @@ export class Range {
      const side=i===1?-1:1;
      human.root.position.set(side*5.73,.68,(i===3?.95:3.25)+.69);
      human.root.rotation.y=PI;
-    }else{human.root.position.set(.11,.16,4.16);human.root.rotation.y=PI}
+    }else{human.root.position.set(.09,.16,1.98);human.root.rotation.y=PI}
     this.guests.push(human);
    });
  }
@@ -332,8 +332,9 @@ export class Range {
     c.update(t,active?.26:0,active&&(Math.cos(a*.64)>.68||c.c.fed),near);
    }
    this.guests.forEach((g,i)=>{
-     if(!i){g.root.position.z=Math.max(.896,4.16-(t-g.time)*1.87)}
-     g.update(t+i,!i&&g.root.position.z>.91?.8:0,i?.56:0,!!i);
+     const age=t-g.time;
+     if(!i)g.root.position.z=Math.max(-.176,1.98-age*1.59);
+     g.update(t+i,!i&&g.root.position.z>-.17?.87:0,i?.56:0,!!i,i!==0||!s.review||s.review.accepted);
    });
    this.positionCamera(walk);
    this.light(s.minute,s.weather,t);

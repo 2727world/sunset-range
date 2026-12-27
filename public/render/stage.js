@@ -52,7 +52,8 @@ export class Stage{
   w.step(s,dt,motion);
   const served=s.review&&s.served;
   this.pass.update(served,dt,this.prefs.motion);
-  const fov=served?47:63;
+  const greeting=s.awaitGuest||s.review;
+  const fov=served?47:greeting?(this.aspect<=1?46:38):63;
   if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
   let focus=0;
   if(w.care.cow){focus=w.care.camera(w,dt,this.aspect)}
@@ -92,12 +93,28 @@ export class Stage{
      g.rig.Face.rotation.y=this.prefs.motion&&!s.review.accepted?.48*beat:.02;
      g.rig.ElbowL.rotation.x=-.64;g.rig.ElbowR.rotation.x=-.53;
     }
-  }else if(s.awaitGuest||s.review){
-    const portrait=this.aspect<1;
-    cam.position.set(-.15,portrait?1.65:1.57,-2.33);
-    cam.rotation.set(portrait?-.38:-.09,Math.PI-(portrait?-.035:Math.atan(.574*this.aspect*.32)),0,'YXZ');
+  }else if(greeting){
+    // Stay on the till side of the counter. Frame the face beside the
+    // ticket on desktop and above it when the receipt docks at the bottom.
+    const portrait=this.aspect<=1,g=w.guests[0];
+    if(g){
+     const age=w.clock-g.time;
+     if(!this.prefs.motion||s.review)g.root.position.z=-.176;
+     const stop=Math.min(1,Math.max(0,(age-1.04)*3.2));
+     const nod=this.prefs.motion?Math.sin(Math.max(0,Math.min(1,(age-1.38)*1.56))*Math.PI):0;
+     g.rig.Face.rotation.x+=nod*.184+.04;
+     g.rig.Face.rotation.y+=portrait?-.006:-.122;
+     g.rig.ElbowL.rotation.x-=stop*.42+nod*.37;
+     g.rig.ElbowR.rotation.x-=stop*.63;
+     g.rig.ArmR.rotation.x-=stop*.18;
+    }
+    cam.position.set(portrait?.09:.44,1.735,portrait?-2.118:-1.99);
+    const bias=portrait?0:Math.atan(.344*this.aspect*.35)+Math.atan(.35/1.814);
+    cam.rotation.set(portrait?-.169:-.07,Math.PI-bias,0,'YXZ');
     cam.updateMatrixWorld();w.player.root.visible=false;
-    focus=3.69;
+    focus=(g?.root.position.z??-.176)+1.92;
+    w.renderer.toneMappingExposure=1.12;
+    w.lights.hidden[2].intensity*=.57;
   }
   this.film.render(w.scene,cam,{focus,bloom:.164,off:this.prefs.quality!=='high'});
  }
