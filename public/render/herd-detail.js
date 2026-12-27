@@ -7,9 +7,10 @@ import {clamp} from '../core/catalog.js';
 export function growth({rig,ox},c){
  rig.HornL.visible=rig.HornR.visible=c.age>9&&['highland','brahman','charolais','shorthorn'].includes(c.breed);
  rig.Udder.visible=c.sex==='F'&&c.age>14;
- rig.Head.scale.setScalar(c.age<7?1.11:1);
+ const calf=clamp((10-c.age)/8,0,1),beef=c.breed==='charolais'||c.breed==='angus';
+ rig.Head.scale.set(1+.136*calf+(beef?.033:0),1+.113*calf,1-.078*calf);
  const size=clamp((c.kg/520)**.335,.5,1.16);
- ox.scale.set(size*(.96+c.fat*.003),size,size);
+ ox.scale.set(size*(.96+c.fat*.003+(beef?.05:0)-.085*calf),size*(1+.066*calf),size*(1-.06*calf));
 }
 
 const farMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.9});
