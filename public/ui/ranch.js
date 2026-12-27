@@ -1,3 +1,4 @@
+import {mailButton,letters,mailFooter,mailInput,mailCommand} from './letters.js';
 import {stockLink,mass} from './stock.js';
 import {notebook} from './farm.js';
 import {feedSource} from './offering.js';
@@ -119,28 +120,29 @@ function calculator(s,plan){
  if(!p)return '';
  const group=!!s.today.group;
  const line=p.regular?
-  (group?'团餐通过验收，另接 ':'接待 ')+p.regular+' 桌散客，每桌按 '+p.id+' 单层芝士堡估算。':
-  '只做预订，按领队验收通过估算。';
+  (group?'团餐通过验收，另接 ':s.today.letter?'来信首桌成交，另接 ':'接待 ')+p.regular+' 桌散客，每桌按 '+p.id+' 单层芝士堡估算。':
+  group?'只做预订，按领队验收通过估算。':'只做食客来信的首桌，按正常成交估算。';
  return '<div class="shift-budget">'+kv('<b>今晚保本测算</b>',(p.net<0?'差 ':'余 ')+cash(Math.abs(p.net)),p.net<0?'negative':'positive')+
   '<p>'+line+'</p>'+
   (p.regular?
     kv(styles[p.style].name+' '+p.grams+' g · 食材 '+cash(p.per),'售价 '+money(p.price))+
     kv('散客每桌保本价',money(p.minimum),p.price<p.minimum?'negative':'positive'):
-   (p.net<0&&plan.capacity>1&&plan.demand>1?'<b>留几桌给散客试试，团餐毛利还不够付账单。</b>':''))+
+   (p.net<0&&plan.capacity>1&&plan.demand>1?'<b>留几桌给散客试试，这份预订的毛利还不够付账单。</b>':''))+
   '<small>含排班、试煎、当晚账单与 8% 税费。不含小费、配餐、损耗及场外收支。</small></div>';
 }
 function dinner(s,net,u){
+ if(u.mail)return letters(s,u,net);
  const event=currentEvent(s),plan=servicePlan(s);
  const all=s.lots.filter(usable);
  const closed=s.minute>=1380;
  return nums(metric('可售牛肉',volume(s)+' g'),metric('预计接单',plan.orders+' 桌'),metric('卫生',Math.round(s.hygiene)))+
-  stockLink(s)+tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
+  mailButton(s)+stockLink(s)+tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
   (s.day===1&&!s.totals.formed?row('冰柜中有两批自养肉','可直接开门，也可以从分切开始亲手做一盘。',jump('prep','去制饼','Beef')):'')+
   (s.prep?row('半成品还在制饼台','可继续操作，保鲜 '+s.prep.lot.fresh+' 天。',jump('prep','继续','Scale')):'')+
-  convoy(s,u,net)+
+  (s.today.letter?'':convoy(s,u,net))+
   title('今晚排班',plan.demand+' 桌客流 · 计划 '+plan.orders+' 桌')+
   (net?.seat?'<p class="caption">由房主调整接待上限。</p>':
-   bar(...[[0,'正常营业'],[1,s.today.group?'只做预订':'只接一桌'],[3,'最多三桌'],[5,'最多五桌']].map(([n,label])=>
+   bar(...[[0,'正常营业'],[1,s.today.group||s.today.letter?'只做预订':'只接一桌'],[3,'最多三桌'],[5,'最多五桌']].map(([n,label])=>
     b('limit/'+n,label,'','slim '+((s.today.limit||0)===n?'selected':'')))))+
   calculator(s,plan)+
   (plan.capacity<plan.demand?tip('扣除预订用量后，面包和上架牛肉最多支持共 '+plan.capacity+' 桌。双层或大份会更早售罄。','AlertTriangle'):'')+
@@ -161,6 +163,7 @@ function dinner(s,net,u){
 export function panel(s,u,net){
  const k=u.page,[name,sub]=header[k];
  const group=tabGroups.find(g=>g[k]);
+ const composing=(k==='start'||k==='cook')&&u.mail;
  const head=group?tabs(group,k,'go'):'';
  let content;
  switch(k){
@@ -191,9 +194,9 @@ export function panel(s,u,net){
  const destination=k==='start'||k==='cook'?(s.minute>=1380?jump('house','回屋休息','BedDouble'):volume(s)?
     net?.seat?b('call/10','提醒房主开店','Send','prime'):b('open',s.minute<1020?'到傍晚营业':'开门营业','Store','prime'):jump('prep','先备牛肉','Beef')):
     k==='prep'?prepFoot(s,u):null;
- return dialog(name,sub,(s.arrears&&k!=='office'&&k!=='prep'?risk(s):'')+head+'<div class="segment">'+content+'</div>',{
+ return dialog(composing?'七号公路 · 食客来信':name,sub,(s.arrears&&k!=='office'&&k!=='prep'?risk(s):'')+head+'<div class="segment">'+content+'</div>',{
   outside:k==='prep'?surface(s):k==='cold'?rack(s,u):'',cls:'ranch-panel'+(k==='prep'||k==='cold'?' prep-panel':''),dismiss:'closePanel',side:'<div class="ledger-balance">'+money(s.money)+'<small>'+clock(s.minute)+'</small></div>',
-  foot:bar(b('map','地图','Map'),net?ib('team','Users','伙伴与分工'):'',destination||b('closePanel','回到场景','ArrowRight','prime'))
+  foot:composing?mailFooter(s,u,net):bar(b('map','地图','Map'),net?ib('team','Users','伙伴与分工'):'',destination||b('closePanel','回到场景','ArrowRight','prime'))
  });
 }
 export function report(s,net){
@@ -217,6 +220,7 @@ function statsReport(r,s,avg){
 
 export function ranchInput(s,u,input,event){
  const id=input.id,v=input.value;
+ if(id.startsWith('mail-'))return mailInput(s,u,id,v);
  if(id==='sire'){u.sire=v;return}
  if(id==='sizePlan'||id==='stockStyle'){u.size=v;return 'reload'}
  if(id==='need'){
@@ -229,6 +233,7 @@ export function ranchInput(s,u,input,event){
 export function ranchCommand(app,op,id){
  const {game:s,ranch:u}=app;
  const yes=(a,txt)=>app.do(a,txt);
+ if(['inbox','closeMail','readLetter','rerun','sendMail','cancelMail'].includes(op))return mailCommand(app,op,id);
  const task=(task,tag=u.cow,value)=>yes({op:'cow',tag,task,value},tag==='all'?null:({check:'巡检完成，今晚患病风险降低',water:'已补水',feed:'已经喂好日粮',groom:'毛发清理好了',walk:'散步归来',gate:'已更换围场',vet:'检查完成',rename:'已更名',mate:'已预约配种'})[task]);
  switch(op){
   case 'go':if(id==='herd')u.animal='care';app.go(id);return;

@@ -1,3 +1,4 @@
+import {specialBoard} from './special.js';
 import {blocked,free,safePoint,courtyard,dismount,pickup,cowBody,cowFits,hitsCow,driveable,driveStep,walkStep,restartTruck,walkerRadius} from '../core/navigation.js';
 export {blocked} from '../core/navigation.js';
 import {growth} from './herd-detail.js';
@@ -132,7 +133,7 @@ export class Range {
    this.weather=precipitation(this.scene);
    this.scene.add(assets.diner,assets.ranch);
    this.doors=['DoorL','DoorR','Chime'].map(k=>assets.diner.getObjectByName(k));
-   this.doorAngle=0;this.register=till(assets.diner);
+   this.doorAngle=0;this.register=till(assets.diner);this.special=specialBoard(this.scene);
    this.rotor=assets.ranch.getObjectByName('Rotor');
    addContacts(this.scene);
    this.glowing=new Set();
@@ -270,7 +271,7 @@ export class Range {
    const ids=s.state==='open'&&current?[current,...new Set(seen.map(r=>r.person))].slice(0,4):[];
    const n=s.ticket?.id||0;
    const waiting=s.day===1&&s.awaitGuest&&n+1<s.today.orders?
-    ['sam','jo','tom'][n+(s.today.group?0:1)]:null;
+    ['sam','jo','tom'][n+(s.today.group||s.today.letter?0:1)]:null;
    const line=waiting&&!ids.includes(waiting);
    const key=[s.day,s.today.scores.length-(s.review?1:0),...ids,line?waiting:''].join(',');
    if(this.guestKey===key)return;

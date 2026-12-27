@@ -1,3 +1,5 @@
+import {patrons} from '../core/letters.js';
+import {brief,signatureLine} from './letters.js';
 import {cash} from './ledger.js';
 import {unit,packCount} from '../core/prep.js';
 import {teamStrip,teamButton} from './session.js';
@@ -52,7 +54,8 @@ function receipt(s,u){
  return `<div class="stub">
   <div class="check-head"><b>GUEST CHECK</b><span>№ ${String(t.id+1).padStart(2,'0')}</span></div>
   <div class="guest"><div><h2>${guest.name}${t.repeat?'<small>熟客</small>':''}</h2><small>${guest.job} · ${traits[guest.trait]}</small></div><strong>${money(t.price)}</strong></div>
-  <p class="quote">“${t.group?'车队团餐 '+t.group+' 份，先做一份给我试吃。75 分验收。':t.matchingHouse?'招牌单，还是上次的味道。加价 $4 已算进小票。':t.repeat?'上次的搭配很好，今天还是老样子。':guest.line}”</p>
+  <p class="quote">“${t.letter?patrons[t.person].line:t.group?'车队团餐 '+t.group+' 份，先做一份给我试吃。75 分验收。':t.matchingHouse?'招牌单，还是上次的味道。加价 $4 已算进小票。':t.repeat?'上次的搭配很好，今天还是老样子。':guest.line}”</p>
+  ${t.letter?brief(t):''}
   ${!t.surprise?'<button class="meat-order" data-c="selectOrder" title="选择这款肉馅和工艺"><div>'+ico('Beef',18)+' <b>'+q+'</b></div><span>'+esc(t.lotName)+' · '+t.lot+'</span><small>'+breeds[t.breed].name+' / 每块 '+(s.lots.find(x=>x.id===t.lot)?.form?.g??styles[t.style].g)+' g</small></button>':tip('汉堡由你设计，试试搭配夹层和酱料。配餐按小票准备。','ChefHat')}
   <div class="want">
   ${t.surprise?'':ask(t.bun,({light:' · 微烤',dark:' · 烤脆'}[t.toast]||''))+
@@ -122,7 +125,22 @@ function finishButtons(s){
   b('deliver',tasting?'品尝':'出餐','HandPlatter','hot',tasting?!meat:!top)+'</div>';
 }
 
+// In close-up, follow the food across transfers, plating and undo, even when
+// another player made the move. Selecting a different view releases the lock.
+export function followPatty(k,u){
+ const prev=u.focusMeat;
+ if(prev&&prev.slot===u.inspect){
+  const pan=k.pans.findIndex(p=>p?.serial===prev.serial);
+  const stacked=k.stack.some(x=>x.type==='meat'&&x.serial===prev.serial);
+  if(pan>=0)u.i=u.inspect=pan;
+  else if(stacked)u.inspect=4;
+  else if(!k.stack.length&&u.inspect===4)u.inspect=-1;
+ }
+ const meat=u.inspect===4?k.stack.findLast(x=>x.type==='meat'):k.pans[u.inspect];
+ u.focusMeat=meat?{slot:u.inspect,serial:meat.serial}:null;
+}
 export function counter(s,u,net){
+ followPatty(s.k,u);
  if(u.bay)return sideBoard(s,u,net);
  const k=s.k;
  const head=  '<span class="kclock">'+ico('Clock',18)+' <b id="dinnerTime">'+clock(s.minute)+'</b></span><span class="register">'+money(s.money)+'</span>';
@@ -159,7 +177,7 @@ export function review(s,net){
  const next=last?'打烊结账':'接待下一桌';
  return dialog(guest.name+' · '+(r.accepted?'用餐结束':'未成交'),'TABLE '+String(s.today.scores.length).padStart(2,'0')+' · '+guest.job,
   '<div class="grade">'+starRow(r.stars)+'<span>'+r.score+' <small>/ 100</small></span></div>'+
-  '<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
+  signatureLine(r)+'<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
   (r.sideNotes?.length?'<div class="side-feedback">'+r.sideNotes.map(esc).join('<br>')+'</div>':'')+
   (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm'+(v.formed?'<br>手工制饼 · '+v.mm+' mm · '+esc(v.batch):'')+(v.order?'<br>'+esc(v.order)+'　出栏 '+v.animalKg+' kg · 牧场品质 '+v.grade:'')+'</small></div>':'')+
   kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv(net?'团队实收':'实收',money(r.earned),'positive')+
@@ -228,7 +246,9 @@ export function kitchenCommand(app,op,id){
     u.i=onGrill;if(u.inspect>=0)u.inspect=onGrill;
     moveTab('tools');app.toast('芝士在 '+(onGrill+1)+' 号烤位，随肉饼装盘');
    }else{
-    const slot=p&&!p.cheese?i:k.pans.findIndex(x=>x&&!x.cheese&&!x.lid&&x.lot===t.lot);
+    const accepts=x=>x&&!x.cheese&&!x.lid&&x.lot===t.lot;
+    const slot=accepts(p)?i:k.pans.findIndex(accepts);
+    if(slot<0&&k.pans.some(x=>x?.lid&&!x.cheese&&x.lot===t.lot))return app.toast('先揭开锅盖，再铺芝士。');
     if(slot>=0)return doIt('season',{i:slot,id});
     return doIt('add',{id});
    }

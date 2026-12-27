@@ -264,7 +264,7 @@ class RangeApp{
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
     else if(this.overlay==='ranch'&&this.ranch.page==='cold')this.stage.chill(s,this.ranch,dt);
     else{
-       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer);
+       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.mail);
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');
      }
     if(s.today.route){
@@ -332,7 +332,7 @@ class RangeApp{
    this.open('ranch');
  }
  go(id,stay=false){
-  this.clearModal();this.hintUntil=0;
+  this.ranch.mail=null;this.clearModal();this.hintUntil=0;
    if(['tractor','garden'].includes(id))return enterLand(this,id);
    if(this.ranch.land){this.ranch.land=null;this.draw()}
   if(id==='truck'){
@@ -439,7 +439,7 @@ class RangeApp{
     if(a.op==='cow'&&a.task==='rename')this.ranch.animal='detail';
     const manual=['crank','slice','loadHopper'].includes(a.op);
     if(!manual)this.draw();
-    this.redraw(!['thaw','trim','mill','weigh','form','reshape','pack','packLoose'].includes(a.op)&&
+    this.redraw(!['invite','thaw','trim','mill','weigh','form','reshape','pack','packLoose'].includes(a.op)&&
      !(manual&&['cut','ground'].includes(s.prep?.step)));
     this.storeWork(!manual||['cut','ground'].includes(s.prep?.step));
   }

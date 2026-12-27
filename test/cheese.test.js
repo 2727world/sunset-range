@@ -69,3 +69,14 @@ test('rendered cheese is continuous through a flip and has a matching half in cu
   half.free();
  }
 });
+
+test('the kitchen close-up follows the patty through plating and undo, but respects new manual views',async()=>{
+ const {followPatty}=await import('../public/ui/counter.js');
+ const {k,action:a}=setup(),u={i:0,inspect:0};
+ a('season',0,'american');followPatty(k,u);
+ a('lift');followPatty(k,u);assert.equal(u.inspect,4);
+ a('undo');followPatty(k,u);assert.equal(u.inspect,0);
+ assert.equal(operate({k},{op:'transfer',i:0,to:2}),'');followPatty(k,u);assert.equal(u.inspect,2);
+ u.inspect=-1;followPatty(k,u);a('lift',2);followPatty(k,u);
+ assert.equal(u.inspect,-1);assert.equal(k.stack.at(-1).cheese,'american');
+});

@@ -49,10 +49,11 @@ export class Stage{
    this.world.camera.aspect=this.aspect;this.world.camera.updateProjectionMatrix();
   }
  }
-  ranch(s,dt,motion,panel,cowId,land,net,offer){
+  ranch(s,dt,motion,panel,cowId,land,net,offer,preview){
   this.lastTarget='world';
   const w=this.world,cam=w.camera;
    w.step(s,dt,motion,this.prefs.motion);
+   const board=w.special(s,panel==='start'?preview:null);
   const served=s.review&&s.served;
   this.pass.update(served,dt,this.prefs.motion);
   const greeting=s.awaitGuest||s.review;
@@ -83,8 +84,15 @@ export class Stage{
     focus=dist*.86;
    }
   }else if(panel==='start'&&s.state==='ranch'){
-   cam.position.set(-.19,1.69,-3.24);
-   cam.lookAt(this.aspect>1?-1.62:-.4,1.44,1.55);cam.updateMatrixWorld();
+   if(board){
+    const tight=this.aspect<1.5;
+    cam.position.set(tight?.53:.132,1.699,-3.32);
+    cam.lookAt(tight?.095:-.493,1.494,1.55);
+   }else{
+    cam.position.set(-.19,1.69,-3.24);
+    cam.lookAt(this.aspect>1?-1.62:-.4,1.44,1.55);
+   }
+   cam.updateMatrixWorld();
    w.player.root.visible=false;
    w.renderer.toneMappingExposure=1.07;
   }else if(served){
