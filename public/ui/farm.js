@@ -1,4 +1,5 @@
-import {crops,bedReady,cropCount,cropSale,cutCount,pastureReady,finished,lanes,plotX,plotZ,gardenAt,yieldHay,haySale} from '../core/farm.js';
+import {patchScreen,patchFrame,patchClick,patchMove,taskName,beginPatch,resumeTask} from './gardening.js';
+import {worked,crops,bedReady,cropCount,cropSale,cutCount,pastureReady,finished,lanes,plotX,plotZ,gardenAt,yieldHay,haySale} from '../core/farm.js';
 import {newDriver,alignRow,faceBundle,mowerStep} from '../core/mower.js';
 import {clock,weatherTable,one} from '../core/catalog.js';
 import {button as b,iconBtn as ib,ico,metric,tip,title,set,money} from './kit.js';
@@ -38,6 +39,7 @@ export function enterLand(app,kind){
  app.hintUntil=0;app.draw();
 }
 export function landScreen(app){
+ if(app.ranch.land.hands)return patchScreen(app);
  const s=app.game,u=app.ranch.land,isGarden=u.kind==='garden';
  const left=ico(isGarden?'Leaf':'Tractor',23)+'<span>'+(isGarden?'餐厅菜园':'东坡割草')+'<small id="farmTime"></small></span>';
  const top='<div class="skyline"><div class="glass farm-title">'+left+'</div><div class="sky-right">'+
@@ -68,20 +70,25 @@ function gardenUI(s,u,w){
   const ripe=bedReady(plant);
   target.classList.toggle('ripe',ripe);target.classList.toggle('chosen',j===u.i);
   const mark=!plant.crop?'Plus':ripe?'ShoppingBasket':plant.wet||rain?'Check':'Droplets';
-  const label=plant.crop?crops[plant.crop].name:'空畦';
+  const label=plant.hands?taskName(plant.hands):plant.crop?crops[plant.crop].name:'空畦';
   paint(id,'<em>'+(j+1)+'</em>'+label+ico(mark,15));
  }
  const i=u.i,bed=f.beds[i],crop=crops[bed.crop];
  let text,tools,hint;
  const dark=s.minute>=1200;
- if(!crop){
+ if(bed.hands){
+  const h=bed.hands;
+  text='第 '+(i+1)+' 畦 · '+taskName(h)+' '+worked(h.mask)+'/6';
+  hint='进度已保存，整畦完成才结算。收起工具可重新选择。';
+  tools=b('resumePatch','继续'+taskName(h),'Hand','prime',dark)+b('resetBed','收起工具','Undo2','',dark);
+ }else if(!crop){
   text='第 '+(i+1)+' 畦 · 选择种子';
   hint='种下后浇水，每个有水的夜晚长一天';
   tools=Object.entries(crops).map(([k,c])=>b('sow/'+k,'<span>'+c.name+' $'+c.cost+'<small>'+c.days+' 天 · '+c.count+' 份</small></span>','','slim',dark||s.money<c.cost)).join('');
  }else if(bedReady(bed)){
   const n=cropCount(bed),full=s.stock[bed.crop]+n>36;
   text=crop.name+'成熟 · 可收 '+n+' 份';
-  hint=full?'冷藏格空间不足，可卖给收购站':'往上拖起植株，或点采收入厨 · '+crop.to+'库存 '+s.stock[bed.crop]+'/36';
+  hint=full?'冷藏格空间不足，可卖给收购站':'进畦后向上拔起植株 · '+crop.to+'库存 '+s.stock[bed.crop]+'/36';
   tools=b('crop/store','采收入厨','ShoppingBasket','prime',full||dark)+b('crop/sell','出售 $'+cropSale(bed),'Coins','',dark);
  }else{
   text=crop.name+' · 还要 '+(crop.days-bed.age)+' 个生长日';
@@ -124,6 +131,7 @@ function tractorUI(s,u,w){
 
 export function landFrame(app){
  const {game:s,world:w}=app,u=app.ranch.land;
+ if(u?.hands)return patchFrame(app);
  if(!u||!el('landDock'))return;
  set('farmTime',clock(s.minute)+' · '+weatherTable[s.weather].name);
  if(u.kind==='garden')gardenUI(s,u,w);
@@ -131,6 +139,7 @@ export function landFrame(app){
 }
 export function landMove(app,move,dt,now){
  const w=app.world,u=app.ranch.land;
+ if(u.hands)return patchMove(app,dt);
  if(u.kind!=='tractor')return;
  const cmd=mowerStep(u,app.game,move,dt,now);
  w.person.set(u.x,.01,u.z);w.yaw=u.yaw;
@@ -150,6 +159,7 @@ export function notifyLand(app,before,after){
 }
 export function landAction(app,op,id){
  const u=app.ranch.land,s=app.game;
+ if(u.hands)return patchClick(app,op,id);
  if(op==='exitLand'){
   app.ranch.land=null;
   app.world.travel(u.kind==='garden'?'garden':'farm');app.draw();return;
@@ -171,15 +181,23 @@ export function landAction(app,op,id){
  if(u.kind==='garden'){
   if(op==='bed'&&s.farm.beds[+id])u.i=+id;
   const i=u.i;
-  if(op==='sow')return app.do({op:'plant',i,id});
-  if(op==='crop')return app.do({op:'pickCrop',i,task:id});
-  if(op==='gardenFood')return app.do({op:'compost',i});
-  if(op==='gardenWater')return app.do({op:'waterBed',i});
+  if(op==='resetBed')return app.do({op,i});
+  if(op==='resumePatch'&&s.farm.beds[i].hands)return beginPatch(app,resumeTask(s.farm.beds[i],i));
+  if(op==='sow')return beginPatch(app,{op:'plant',i,id});
+  if(op==='crop')return beginPatch(app,{op:'pickCrop',i,task:id});
+  if(op==='gardenFood')return beginPatch(app,{op:'compost',i});
+  if(op==='gardenWater')return beginPatch(app,{op:'waterBed',i});
  }
  landFrame(app);
 }
 export function landKey(app,code){
  const u=app.ranch.land,tractor=u.kind==='tractor';
+ if(u.hands){
+  if(/^Digit[1-6]$/.test(code))return 'patchChoose/'+(Number(code.at(-1))-1);
+  if(code==='Space'||code==='KeyE')return 'patchDo';
+  if(code==='KeyH')return 'guide';
+  return;
+ }
  if(code==='KeyM')return 'map';
  if(code==='KeyH')return 'guide';
  if(/^Digit[1-6]$/.test(code)){
@@ -191,7 +209,7 @@ export function landKey(app,code){
   if(code==='Space'||code==='KeyE')return u.showBundle<0?'blade':'bale/keep';
  }else if(code==='Space'||code==='KeyE'){
   const bed=app.game.farm.beds[u.i];
-  return !bed.crop?'sow/lettuce':bedReady(bed)?'crop/store':'gardenWater';
+  return bed.hands?'resumePatch':!bed.crop?'sow/lettuce':bedReady(bed)?'crop/store':'gardenWater';
  }
 }
 // Hit testing uses the same projected garden as the WebGL camera. The

@@ -1,3 +1,4 @@
+import {patchInput} from './ui/gardening.js';
 import {discInput} from './ui/disc.js';
 import {bindShed,groundWalk} from './ui/barn.js';
 import {stationGestures} from './ui/deli.js';
@@ -13,7 +14,7 @@ const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
 export function bindInput(app){
  const dispatch=cmd=>app.click(cmd).catch(e=>{console.error(e);app.toast('这次操作没有完成，请重试',true)});
  stationGestures(app,dispatch);
- offerInput(app);bindShed(app);discInput(app);
+ offerInput(app);bindShed(app);discInput(app);patchInput(app);
  const root=document.getElementById('game'),canvas=document.getElementById('view');
  let drag,stick,prevHit=0,prevSlot=-1;
  app.cancelStick=()=>{stick=null};
@@ -149,7 +150,7 @@ export function bindInput(app){
   if(e.cancelable&&active()&&app.scene==='counter')e.preventDefault();
  },{passive:false});
  canvas.addEventListener('pointerdown',e=>{
-  if(!active()||drag||e.button!==0)return;
+  if(!active()||drag||e.button!==0||app.ranch.land?.hands)return;
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,move:0};
   if(app.scene==='field'&&app.ranch.land?.kind==='garden'){

@@ -1,7 +1,7 @@
 import {barnOps,barnGuard} from './barn.js';
 import {streetLimit} from './highway.js';
 import {prepOps} from './prep.js';
-import {fieldOps} from './farm.js';
+import {fieldOps,plantOps} from './farm.js';
 import {action,createSave,tick} from './life.js';
 import {idName,one,has} from './catalog.js';
 import {hotSides,isDrink,sideOps,sideRequests} from './sides.js';
@@ -102,6 +102,10 @@ function guard(s,a){
   if(op==='aging')return String(s.cuts.find(c=>c.id===a.id)?.aging);
   if(op==='mow')return [a.i,a.to,s.farm.rows[a.i]?.mask&(1<<a.to)].join('/');
   if(op==='bale')return JSON.stringify(s.farm.rows[a.i]);
+  if(plantOps.has(op)){
+   const b=s.farm.beds[a.i];
+   return [b?.crop,b?.age,b?.wet,b?.rich,a.to,(b?.hands?.mask||0)&(1<<a.to)].join('/');
+  }
   if(fieldOps.has(op))return JSON.stringify(s.farm.beds[a.i]);
   if(['slice','crank','loadHopper'].includes(op))return [s.prep?.lot.id,s.prep?.step,s.prep?.knife?.x.length,s.prep?.knife?.z.length,s.prep?.crank?.feeds].join('/');
   if(prepOps.has(op))return [s.serial,s.prep?.lot.id,s.prep?.step,s.prep?.lot.grams,s.prep?.weight?.g,s.prep?.weight?.n].join('/');

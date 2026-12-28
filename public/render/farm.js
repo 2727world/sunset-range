@@ -2,7 +2,7 @@ import * as T from 'three';
 import {node} from './food.js';
 import {hayfield,vegetablePatch} from './plots.js';
 import {tractor} from './tractor.js';
-import {plotX,plotZ} from '../core/farm.js';
+import {plotX,plotZ,gardenAt} from '../core/farm.js';
 import {followAngle} from '../core/steering.js';
 
 const {PI}=Math;
@@ -33,6 +33,7 @@ export class Farmland{
   this.drivers.clear();
   // Allow the camera frustum to cull individual plots. Hiding the whole
   // farm at a fixed x position also hid remote drivers across the road.
+  if(plot)u.portrait=cam.aspect<.79;
   this.field(s.farm);this.garden(s,t,u);
   const local=net?.seat||0;
   let seen=false;
@@ -55,7 +56,12 @@ export class Farmland{
   const a=cam.aspect,focus=new T.Vector3();
   if(plot){
    w.player.root.visible=false;
-   if(a<.82){
+   if(u.hands){
+    const [x,z]=gardenAt(u.i),phone=a<.79;
+    focus.set(x,.41,z);
+    const d=phone?Math.max(3.27,1.86/a):Math.max(2.92,2.98/a);
+    cam.position.set(x+(phone?d*.474:0),.41+d*(phone?.881:.827),z+(phone?0:d*.563));
+   }else if(a<.82){
     // Put the long axis of the plot along the phone rather than shrinking
     // the six planting beds into a thin strip across the screen.
     const d=Math.max(12.94,5.438/a);

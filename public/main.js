@@ -7,7 +7,7 @@ import {atBay,legacy,distance} from './core/route.js';
 import {trailClick,trailScreen,trailFrame,trailKeys} from './ui/pasture.js';
 import {controls} from './core/steering.js';
 import {startFeed,endFeed,offerFrame} from './ui/offering.js';
-import {fieldOps} from './core/farm.js';
+import {fieldOps,plantOps} from './core/farm.js';
 import {landScreen,landAction,landMove,landFrame,enterLand,notifyLand} from './ui/farm.js';
 import {createSave,action,tick} from './core/life.js';
 import {clamp,idName,clock} from './core/catalog.js';
@@ -115,6 +115,7 @@ class RangeApp{
  }
  resetKeys(){
   releaseShed(this);this.windup=null;
+  if(this.ranch.land?.hands)this.ranch.land.hands.pointer=null;
   if(this.offer){this.offer.finger=null;this.offer.pull=0}
   this.keys.clear();this.cancelStick?.();this.stick.x=this.stick.y=0;this.holding=false;
   const knob=document.querySelector('#stick i');if(knob)knob.style.transform='';
@@ -426,6 +427,10 @@ class RangeApp{
   }
   if(former){
    notifyLand(this,former,s.farm);
+   if(plantOps.has(a.op)&&s.farm.beds[a.i].hands){
+    this.audio.fx(a.op==='pickCrop'?'pluck':a.op==='waterBed'?'spray':'toss');
+    this.storeWork(false);return;
+   }
    this.audio.fx(a.op);
    if(a.op!=='mow')this.toast(s.log[0]?.text||'已完成');
    this.storeWork(a.op!=='mow'||s.farm.rows[a.i]?.end>=0);

@@ -1,3 +1,4 @@
+import {workPatch} from './garden-input.js';
 // Optional end-to-end demonstration with four real Chromium contexts.
 // No seeded food or injected room state. Use hardware WebGL for this test.
 import {mkdir} from 'node:fs/promises';
@@ -63,7 +64,7 @@ async function shift(pages){
   await Promise.all([cl('go/tractor'),click(1,'go/garden')]);
   await cl('blade');await host.keyboard.down('w');
   try{
-   await click(1,'crop/store');await click(1,'sow/lettuce');await click(1,'gardenWater');
+   for(const key of ['crop/store','sow/lettuce','gardenWater'])await workPatch(pages[1],key);
    await cmd(0,'bale/keep').waitFor({timeout:28000});
   }finally{await host.keyboard.up('w')}
   await cl('bale/keep');await snap(0,'Harvest');

@@ -1,3 +1,4 @@
+import {workPatch} from './garden-input.js';
 // Run on a machine with hardware WebGL after npm run build:local.
 // Every click goes through the normal UI. Clear the disposable slot on
 // a same-origin static page after the game has run its pagehide handler.
@@ -134,7 +135,8 @@ async function fieldwork({p,slot,step,active,t,ss}){
  await step('start','go/farm','go/tractor','blade');
  await p.keyboard.down('w');
  try{await active('bale/keep').waitFor()}finally{await p.keyboard.up('w')}
- await step('bale/later','go/garden','crop/store','sow/fries','gardenWater','gardenFood');
+ await step('bale/later','go/garden');
+ for(const key of ['crop/store','sow/fries','gardenWater','gardenFood'])await workPatch(p,key);
  await t(800);await ss('Planted');
  const s=await slot();
  assert.equal(s.farm.rows[0].mask,255);assert.equal(s.fuel,33.2);
