@@ -22,7 +22,7 @@ function stationSignature(k,u){
  if(u.bay==='drink')return JSON.stringify([active,tray,drink?.serial,drink?.type,drink?.ice,drink?.running,drink?.slow]);
  return JSON.stringify([active,tray,k.stack.map(v=>v.serial),k.pans.map(v=>v&&
   [v.serial,v.flips,v.lid,v.salt,v.pepper,v.pressed,v.cheese,v.onions]),k.heat,k.coal,
-  k.toast?.type,fry?.serial,drink?.serial,k.waste,k.sequence]);
+  k.toast?.type,fry?.serial,drink?.serial,drink?.type,k.waste,k.sequence]);
 }
 function prepareStation(app,s,role){
  const u=app.station=kitchenState(),t=s.ticket;

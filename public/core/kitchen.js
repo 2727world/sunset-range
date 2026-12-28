@@ -107,6 +107,19 @@ export function cheeseStatus(k,id){
  const pans=k.pans.reduce((n,p)=>n+Number(p?.cheese===id),0);
  return {plated,pans};
 }
+// The guest check is also a set of shortcuts. Resolve counts again on the
+// authority so two cooks tapping the same ticket cannot spend a second helping.
+// The full pantry remains available for intentional extras.
+export function itemCount(k,id){
+ const kind=section(id);
+ if(kind==='cheese'){
+  const {plated,pans}=cheeseStatus(k,id);
+  return {plated,working:pans};
+ }
+ const plated=(kind==='side'?k.sides:k.stack).filter(x=>x.type===id).length;
+ const working=Number(k.toast?.type===id||k.fryer?.type===id||k.cup?.type===id);
+ return {plated,working};
+}
 function used(s,id) {
  if(!has(s.stock,id)||s.stock[id]<1)return false;
  s.stock[id]--;s.k.spent=cents(s.k.spent+takeIngredient(s,id));return true;
@@ -132,6 +145,11 @@ function plate(k,id,data={}){
 export function operate(s,a) {
  const k=s.k;
  if(!k||!a||typeof a.op!=='string')return '工位尚未开放';
+ if(a.quick&&s.ticket&&['add','season','side','toast'].includes(a.op)&&section(a.id)){
+  const {plated,working}=itemCount(k,a.id);
+  const need=s.ticket.cheese===a.id?s.ticket.patties:1;
+  if(plated+working>=need)return '这份已准备，额外加量请用自选配料';
+ }
  if(sideOps.has(a.op))return doSide(s,a,used);
  const i=Number.isInteger(a.i)&&a.i>=0&&a.i<3?a.i:-1;
  const p=k.pans[i],id=a.id;

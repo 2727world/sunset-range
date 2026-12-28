@@ -171,6 +171,7 @@ export function command(m,i,raw){
  if(i!==0&&hostOnly.has(op))return '请让房主确认此步骤';
  if(raw.at!==scope(s)||raw.guard!==guard(s,{...raw,seat:i}))return '队友刚完成了操作，已同步最新状态';
  const a={op};
+ if(raw.quick===true)a.quick=true;
  for(const k of ['value','i','to','x','z','serial','tag','grams','run','light','grill','id','task','style','lot','size','cut']){
   const v=raw[k];
   if(v===null||typeof v==='boolean'||Number.isFinite(v)||typeof v==='string'&&v.length<=56)a[k]=v;

@@ -1,15 +1,15 @@
-import {patrons} from '../core/letters.js';
+import {slip} from './slip.js';
 import {brief,signatureLine} from './letters.js';
 import {cash} from './ledger.js';
 import {unit,packCount} from '../core/prep.js';
 import {portions} from '../core/stock.js';
 import {mass} from './stock.js';
 import {teamStrip,teamButton} from './session.js';
-import {breeds,styles,people,traits,pantry,labels,section,clock,sum} from '../core/catalog.js';
+import {breeds,styles,people,traits,pantry,labels,section,clock} from '../core/catalog.js';
 import {displayProbe} from '../core/fire.js';
-import {cheeseStatus} from '../core/kitchen.js';
-import {ico,button as b,iconBtn as ib,esc,set,dialog,title,row,tip,kv,metric,starRow,money,opt,tabs,groupNames,groupIcons,duration} from './kit.js';
-import {preference,isDrink,hotSides} from '../core/sides.js';
+import {cheeseStatus,itemCount} from '../core/kitchen.js';
+import {ico,button as b,iconBtn as ib,esc,set,dialog,tip,kv,metric,starRow,money,opt,tabs,duration} from './kit.js';
+import {isDrink,hotSides} from '../core/sides.js';
 import {sideBoard,sideFrame,bayActions,chooseBay,shortcutBay} from './sidebench.js';
 const entries=Object.entries;
 const bar=(...a)=>'<div class="bar">'+a.join('')+'</div>';
@@ -23,13 +23,14 @@ const itemColor={
 };
 const dot=id=>'<i class="sample" style="--sample:'+itemColor[id]+'"></i>';
 export function kitchenState(){
- return {i:0,bay:null,cut:'classic',flavour:'cola',size:'regular',fryType:'fries',lot:null,style:'house',category:'bun',light:false,tab:'order',key:'',toast:false,cheese:'hot',inspect:-1};
+ return {i:0,bay:null,cut:'classic',flavour:'cola',size:'regular',fryType:'fries',lot:null,style:'house',category:'bun',light:false,tab:'order',key:'',toast:false,cheese:'hot',inspect:-1,pantry:null,check:false};
 }
 export function firstStation(s,u){
  const k=s.k;
  if(!k)return;
  if(s.ticket&&u.key!==s.day+'/'+s.ticket.id){
   u.key=s.day+'/'+s.ticket.id;u.lot=s.ticket.lot;u.style=s.ticket.style;
+  if(u.style==='fire'&&!k.pans.some(Boolean))u.i=2;
  }
  if(!s.lots.some(l=>l.id===u.lot))u.lot=s.lots.find(l=>l.id===s.feature)?.id||s.lots[0]?.id;
  if(k.pans[u.i]||k.pans.every(x=>!x))return;
@@ -44,94 +45,121 @@ function balance(l,style){
  const n=portions(l,style);
  return '<span class="pad-stock" data-batch="'+esc(l.id)+'">本批余 '+mass(l.grams)+' · '+(n?'还能煎 '+n+' 块':l.grams?'不足一块':'已用完')+'</span>';
 }
-function receipt(s,u){
- const t=s.ticket,k=s.k;
- if(!t)return '<div class="stub"><div class="check-head"><b>TASTE TEST</b>'+ico('ChefHat',34)+'</div><h2>打样试煎</h2>'+
-  '<p>自由选择配方、工艺和炉具。把肉饼放在面包底上，就能品尝并记入日志。</p><p>使用冷库的实际库存，试煎不收款。</p>'+
-  tip('点击台面切换烤位，双击或按 Q 拉近。火候凭观察，也可手动测温。','Thermometer')+'</div>';
+function request(r){
+ const {id,kind,detail,need,plated,working,done}=r;
+ const hot=kind==='cheese',busy=!done&&working>0;
+ const state=done?'Check':busy?(hot?'Flame':kind==='bun'?'ArrowUpFromLine':'Clock'):'Plus';
+ const count=hot?'装盘 '+plated+' / '+need+(working?' · 煎台 '+working:''):detail;
+ const status=busy&&!hot?kind==='bun'?'取面包':kind==='side'?'制作中':'':'';
+ const cue=done?'已装盘':busy?'查看进度':kind==='side'?'准备配餐':'添加';
+ return b('quick/'+id,dot(id)+'<span>'+labels[id]+(need>1?' × '+need:'')+(count?'<small>'+count+'</small>':'')+'</span>'+
+  (status?'<em>'+status+'</em>':'')+ico(state,16),'','request '+(hot?'cheese-ask ':'')+(done?'checked':busy?'working':''),false,labels[id]+'　'+cue);
+}
+function receipt(s,u,v){
+ const t=s.ticket;
+ if(!t)return '<div class="stub"><div class="check-head"><b>TASTE TEST</b>'+ico('ChefHat',30)+'</div><h2>打样试煎</h2>'+
+  '<p>自选肉馅和做法。先放面包底，煎好肉饼再装盘品尝。</p><p>试煎消耗实际库存，结果会记入日志。</p>'+
+  tip('点烤位切换，双击或按 Q 拉近。用探针测温，火候自己掌握。','Thermometer')+'</div>';
  const guest=people[t.person],source=s.lots.find(x=>x.id===t.lot);
- const ask=(id,extra='',n=1)=>{
-   if(section(id)==='cheese'){
-    const {plated,pans}=cheeseStatus(k,id);
-    const heat=pans?' · 煎台 '+pans:'';
-    const state=plated>=n?'Check':pans+plated>=n?'Flame':'Plus';
-    return b('quick/'+id,dot(id)+'<span>'+labels[id]+'<small>装盘 '+plated+' / '+n+heat+'</small></span>'+ico(state,16),'','request cheese-ask '+(plated>=n?'checked':''));
-   }
-   const got=section(id)==='side'?k.sides.filter(x=>x.type===id).length:k.stack.filter(x=>x.type===id).length;
-   return b('quick/'+id,dot(id)+'<span>'+labels[id]+extra+'</span>'+(n>1?'<b>× '+n+'</b>':'')+ico(got>=n?'Check':'Plus',15),'','request '+(got>=n?'checked':''));
- };
- const q=t.surprise?'自选搭配':styles[t.style].name+' × '+t.patties;
+ const ready=v.placed>=t.patties;
+ const state='装盘 '+v.placed+' / '+t.patties+(v.working?' · 煎台 '+v.working:'');
+ const note=t.letter?brief(t):t.group?'<div class="slip-wish">车队 '+t.group+' 份 · 先做一份，75 分验收</div>':t.matchingHouse?'<div class="slip-wish">熟客招牌 · 餐费已含 $4 加价</div>':'';
+ const fillings=v.rows.filter(r=>r.kind!=='side'),sides=v.rows.filter(r=>r.kind==='side');
  return `<div class="stub">
-  <div class="check-head"><b>GUEST CHECK</b><span>№ ${String(t.id+1).padStart(2,'0')}</span></div>
-  <div class="guest"><div><h2>${guest.name}${t.repeat?'<small>熟客</small>':''}</h2><small>${guest.job} · ${traits[guest.trait]}</small></div><strong>${money(t.price)}</strong></div>
-  <p class="quote">“${t.letter?patrons[t.person].line:t.group?'车队团餐 '+t.group+' 份，先做一份给我试吃。75 分验收。':t.matchingHouse?'招牌单，还是上次的味道。加价 $4 已算进小票。':t.repeat?'上次的搭配很好，今天还是老样子。':guest.line}”</p>
-  ${t.letter?brief(t):''}
-  ${!t.surprise?'<button class="meat-order" data-c="selectOrder" title="选择这款肉馅和工艺"><div>'+ico('Beef',18)+' <b>'+q+'</b></div><span>'+esc(t.lotName)+' · '+t.lot+'</span><small>'+breeds[t.breed].name+' / 每块 '+(source?.form?.g??styles[t.style].g)+' g</small>'+balance(source,t.style)+'</button>':tip('汉堡由你设计，试试搭配夹层和酱料。配餐按小票准备。','ChefHat')}
-  <div class="want">
-  ${t.surprise?'':ask(t.bun,({light:' · 微烤',dark:' · 烤脆'}[t.toast]||''))+
-    (t.cheese?ask(t.cheese,'',t.patties):'<small>不加芝士</small>')+
-    t.veg.map(id=>ask(id)).join('')+t.sauces.map(id=>ask(id,t.amount==='light'?' · 少量':'')).join('')}
-  ${t.sides.length?'<small class="dashed">配餐</small>'+t.sides.map(id=>ask(id,preference(t,id)?' · '+preference(t,id):'')).join(''):''}
-  </div>
-  <div class="check-foot">${ico('Clock',16)} 已等待 <b id="waited"></b><span class="flex"></span>${b('refuse','谢绝','','clear tiny')}</div>
+  <div class="check-head"><b>点菜单 <span>№ ${String(t.id+1).padStart(2,'0')}</span></b>
+   <span class="wait">${ico('Clock',14)} <span id="waited"></span></span></div>
+  <div class="guest"><h2>${guest.name}<small>${t.repeat?'熟客 · ':''}${traits[guest.trait]}</small></h2><strong>${money(t.price)}</strong></div>
+  ${note}
+  ${t.surprise?tip('汉堡由你搭配，配餐按单准备。','ChefHat'):`<button class="meat-order ${ready?'checked':v.working?'working':''}" data-c="selectOrder" title="选择小票上的肉馅和做法">
+   <div>${ico('Beef',18)}<b>${styles[t.style].name} × ${t.patties}</b>${ico(ready?'Check':'ChevronRight',17)}</div>
+   <span>${esc(t.lotName)} · ${esc(t.lot)} · ${source?.form?.g??styles[t.style].g} g/块</span>
+   <small>${state}</small>${balance(source,t.style)}</button>`}
+  ${fillings.length?'<div class="slip-section"><b>汉堡</b><span>'+(t.cheese?'点配料添加':'不加芝士')+'</span></div><div class="want">'+fillings.map(request).join('')+'</div>':''}
+  ${sides.length?'<div class="slip-section"><b>配餐</b><span>已上托盘 '+(sides.length-v.sides.length)+' / '+sides.length+'</span></div><div class="want sides-want">'+sides.map(request).join('')+'</div>':''}
+  <div class="check-foot">${b('auditSlip','核对 <b>'+v.done+' / '+v.total+'</b>','ClipboardCheck','clear tiny')}
+  ${b('refuse','谢绝','','clear tiny')}</div>
  </div>`;
 }
-function assembled(s){
+function assembled(s,v){
  const k=s.k;
- const layers=k.stack.slice().reverse();
  const line=x=>x.type==='meat'?esc(x.name)+' '+x.g+' g'+(x.cheese?' + '+labels[x.cheese]:''):x.type==='top'?'面包盖':labels[x.type]+(x.amount==='light'?' · 少量':'');
- return `<div class="plated"><div class="bar-title">装配盘 <b>${k.stack.length} 层</b></div>
- ${layers.length?'<div class="layer-list">'+layers.map(x=>'<span>'+line(x)+'</span>').join('<i> / </i>')+'</div>':'<p>把面包底放到盘中，再加入肉饼和配料。</p>'}
+ const headline=v.ready?v.top?'食材齐了':s.state==='tasting'?'可品尝':'可盖面包':v.extra.length?'核对配方':v.bread?'待装 '+(v.total-v.done)+' 份':'待放面包底';
+ const layers=k.stack.map((x,i)=>'<span><i>'+String(i+1).padStart(2,'0')+'</i>'+line(x)+'</span>');
+ return `<div class="plated">
+ <div class="bar-title">${ico('Layers3',17)} 装配盘 <b>${headline}</b></div>
+ ${layers.length?'<div class="layer-list">'+layers.join('')+'</div>':'<p>'+(k.toast?'从烘架取回面包底。':v.custom?'从配料里选一只面包。':'点小票上的面包，放底或送上烘架。')+'</p>'}
  ${k.sides.length?'<p class="sides">'+ico('CupSoda',15)+'　'+k.sides.map(line).join(' · ')+'</p>':''}
+ ${v.extra.length?'<p class="wrong">'+v.extra.join(' · ')+'</p>':''}
  <div class="bar plateExtras">${k.stack.some(x=>x.type==='meat')?b('probeStack','测中心温度','Thermometer','tiny'):''}${k.sides.length?b('removeSide','撤配餐','','tiny'):''}</div>
  </div>`;
 }
 function stations(s,u){
  return '<div class="stations">'+s.k.pans.map((p,i)=>b('slot/'+i,
-  '<em>'+(i+1)+'</em><span>'+['左铁板','右铁板','炭烤网'][i]+'<small>'+(p?p.cheese?labels[p.cheese]:esc(p.name):'空位')+'</small></span>','',i===u.i?'active':'')).join('')+'</div>';
+  '<em>'+(i+1)+'</em><span>'+['左铁板','右铁板','炭烤网'][i]+'<small>'+(p?p.lid?'已加盖':p.cheese?labels[p.cheese]:esc(p.name):'空位')+'</small></span>','',(i===u.i?'active ':'')+(p?'occupied':''))).join('')+'</div>';
 }
 function heat(s,u){
  const k=s.k,grill=u.i===2,value=grill?k.coal:k.heat;
- return '<div class="heat">'+ico('Flame',19)+'<span>'+(grill?'炭火':'铁板')+'</span>'+
+ return '<div class="heat">'+ico('Flame',19)+'<span>'+(grill?'炭火':'双板')+'</span>'+
   [0,1,2,3,4,5].map(n=>b('heat/'+n,n||'关','',n===value?'power':'' )).join('')+'</div>';
 }
-function tools(s,u){
+function tools(s,u,v){
  const k=s.k,p=k.pans[u.i];
  const lot=s.lots.find(l=>l.id===u.lot);
  if(lot?.form)u.style=lot.form.style;
  const lots=s.lots.map(v=>opt(v.id,v.id+' '+v.name+' · '+(v.form?packCount(v)+' 块':v.grams+' g'),u.lot)).join('');
  const recipes=entries(styles).filter(([id])=>!lot?.form||id===lot.form.style).map(([id,v])=>opt(id,v.name+' · '+(lot?.form?.g??v.g)+'g',u.style)).join('');
  const style=styles[u.style],weight=lot?unit(lot,u.style):style.g;
- return '<div class="grill">'+stations(s,u)+heat(s,u)+(p?
-  '<div class="bar-title"><span>'+esc(p.name)+' · '+styles[p.style].name+'</span>'+ib('discard','Trash2','丢弃这块肉饼','tiny clear')+'</div>'+
-  '<div class="meat-details">'+esc(p.lot)+' · '+p.g+'g · 盐 '+p.salt+' · 胡椒 '+p.pepper+(p.cheese?' · '+labels[p.cheese]:'')+balance(s.lots.find(l=>l.id===p.lot),p.style)+'</div>'+
-  bar(b('flip','翻面','FlipVertical2','hot'),b('lift','装盘','HandPlatter','prime'))+
-  bar(b('press',p.pressed?'已压':'压肉','ArrowDownToLine','',p.pressed||p.lid),b('lid',p.lid?'揭盖':'加盖','CookingPot'),b('probe','测温','Thermometer'))+
-  bar(b('season/salt','海盐'),b('season/black','黑胡椒'),b('season/onion','洋葱丝','',p.onions?'selected':'',p.onions))+
-  (u.inspect<0?'<small class="hand-tools">长按压肉 · 上划翻面 · 拖至空烤位或装配盘</small>':''):
+ const key=v=>'<kbd>'+v+'</kbd>';
+ const stock=(l,mode)=>l?.id===s.ticket?.lot&&mode===s.ticket?.style&&!v.custom?'<div class="same-batch">'+balance(l,mode)+'</div>':balance(l,mode);
+ const selected=p?s.lots.find(l=>l.id===p.lot):lot;
+ const stockInfo=stock(selected,p?.style||u.style);
+ const cheese=p?.cheese?labels[p.cheese]:'';
+ const method=p?styles[p.style]:style;
+ const facts=p?esc(p.lot)+' · '+p.g+' g · 翻面 '+p.flips+' 次'+(cheese?' · '+cheese:''):'';
+ return '<div class="grill"><div class="bench-title">'+ico('Flame',17)+' 煎台 <small>'+(u.i===2?'炭火独立调节':'左右共用火力')+'</small></div>'+stations(s,u)+heat(s,u)+(p?
+  '<div class="on-heat"><div class="bar-title"><span>'+esc(p.name)+' · '+method.name+'</span>'+ib('discard','Trash2','丢弃这块肉饼','tiny clear')+'</div>'+
+  '<div class="meat-details">'+facts+'</div>'+stockInfo+'</div>'+
+  '<div class="bar main-tools">'+b('flip','翻面'+key('F'),'FlipVertical2','hot')+b('lift','装盘'+key('R'),'HandPlatter','prime')+'</div>'+
+  bar(b('press',p.pressed?'已压':'压肉','ArrowDownToLine','',p.pressed||p.lid,'压肉 (P)'),b('lid',p.lid?'揭盖':'加盖','CookingPot',p.lid?'selected':'',false,p.lid?'揭盖 (L)':'加盖 (L)'),b('probe','测温','Thermometer','',false,'手动测温 (T)'))+
+  '<div class="seasoning"><span>调味</span>'+
+   b('season/salt','海盐 <b>'+p.salt+'</b>','',p.salt?'flavoured':'',p.lid||p.salt>=5,'加海盐 (S)')+
+   b('season/black','黑胡椒 <b>'+p.pepper+'</b>','',p.pepper?'flavoured':'',p.lid||p.pepper>=5,'加黑胡椒 (B)')+
+   b('season/onion','洋葱丝'+(p.onions?ico('Check',14):''),'',p.onions?'flavoured':'',p.onions||p.lid||!s.stock.onion)+'</div>':
   '<div class="choose-meat"><label><span>牛肉</span><select id="lot">'+lots+'</select></label>'+
   '<label><span>做法</span><select id="style">'+recipes+'</select></label>'+
-  '<small>'+style.info+'</small>'+balance(lot,u.style)+'</div>'+
-  b('drop','下肉 · '+weight+' g','Flame','hot full',!lot||!portions(lot,u.style)))+'</div>';
+  '<small>'+style.info+'</small>'+stockInfo+'</div>'+
+  b('drop','下肉 · '+weight+' g'+key('F'),'Flame','hot full',!lot||!portions(lot,u.style)))+
+  (u.inspect<0?'<small class="hand-tools">'+(p?'长按压肉 · 上划翻面 · 拖动移锅':'点选烤位 · 双击近看')+'</small>':'')+'</div>';
 }
-function toppings(s,u){
- const k=s.k,cat=u.category;
- const options=entries(pantry[cat]).map(([id,label])=>b('item/'+id,dot(id)+'<span>'+label+'</span><small>'+s.stock[id]+'</small>','','supply',s.stock[id]<1)).join('');
- return '<div class="toppings">'+tabs(tabsOf,cat,'category')+
-  (cat==='bun'?bar(b('toastMode/off','直接放底','',!u.toast?'selected':''),b('toastMode/on','送烘架','',u.toast?'selected':'')):
+function toppings(s,u,v){
+ const cat=u.category,expand=u.pantry??v.custom;
+ const options=entries(pantry[cat]).map(([id,label])=>{
+  const wanted=v.rows.find(r=>r.id===id);
+  return b('item/'+id,dot(id)+'<span>'+label+'</span>'+(wanted&&!wanted.done?' <i title="小票需要">'+ico('Star',13)+'</i>':'')+'<small>'+s.stock[id]+'</small>','','supply',s.stock[id]<1);
+ }).join('');
+ const extra=cat==='bun'?bar(b('toastMode/off','直接放底','',!u.toast?'selected':''),b('toastMode/on','送烘架','',u.toast?'selected':'')):
   cat==='cheese'?bar(b('cheeseMode/hot','铺到肉饼','',u.cheese==='hot'?'selected':''),b('cheeseMode/cold','冷放夹层','',u.cheese==='cold'?'selected':'')):
-  cat==='sauce'?bar(b('amount/normal','标准量','',!u.light?'selected':''),b('amount/light','少量','',u.light?'selected':'')):'')+
-  '<div class="supply-list">'+options+'</div></div>';
+  cat==='sauce'?bar(b('amount/normal','标准量','',!u.light?'selected':''),b('amount/light','少量','',u.light?'selected':'')):'';
+ return '<div class="toppings '+(expand?'expanded':'')+'">'+
+  '<button class="bench-title" data-c="shelf" aria-expanded="'+expand+'">'+ico('Salad',18)+' 自选配料 <small>'+(expand?'收起':'加量或修改搭配')+ico('ChevronDown',15)+'</small></button>'+
+  tabs(tabsOf,cat,'category')+'<div class="supply-items">'+extra+'<div class="supply-list">'+options+'</div></div></div>';
 }
 function basket(k){
  return '<div class="baskets">'+(k.toast?'<div><span>烘架 · '+labels[k.toast.type]+'</span>'+b('takeToast','取面包','ArrowUpFromLine','tiny prime')+ib('binToast','Trash2','丢弃面包','tiny clear')+'</div>':'')+'</div>';
+}
+function audit(v,tasting){
+ const missing=v.missing.length?'<p>缺 '+v.missing.join('、')+'</p>':'';
+ const extra=v.extra.length?'<p>'+v.extra.join(' · ')+'</p>':'';
+ return '<div class="pass-check'+(v.ready?' complete':'')+'">'+
+  '<div>'+ico(v.ready?'CheckCircle2':'ClipboardList',17)+' '+(v.ready?'用料已齐':'出餐核对')+ib('dismissCheck','X','收起核对','clear tiny')+'</div>'+
+  missing+extra+(v.ready?'<p>'+(v.top?'已盖面包。':tasting?'':'请盖上面包。')+'火候请自行确认。</p>':v.top&&(!v.sides.length||v.missing.length>v.sides.length||v.extra.length)?'<p>点「揭面包」可以继续加料。</p>':'')+'</div>';
 }
 function finishButtons(s){
  const k=s.k,top=k.stack.at(-1)?.type==='top',tasting=s.state==='tasting',meat=k.stack.some(x=>x.type==='meat');
  return '<div class="finish">'+
   ib('clear','Trash2','清空装配盘和配餐','clear')+
-  b('undo','撤一层','Undo2','line-btn',!k.stack.length)+
-  b('close','盖面包','Sandwich','line-btn',top||!meat)+
+  b('undo',top?'揭面包':'撤一层','Undo2','line-btn',!k.stack.length)+
+  b('close',top?'已盖好':'盖面包','Sandwich','line-btn',top||!meat)+
   b('deliver',tasting?'品尝':'出餐','HandPlatter','hot',tasting?!meat:!top)+'</div>';
 }
 
@@ -152,7 +180,8 @@ export function followPatty(k,u){
 export function counter(s,u,net){
  followPatty(s.k,u);
  if(u.bay)return sideBoard(s,u,net);
- const k=s.k;
+ const k=s.k,v=slip(k,s.ticket);
+ const prompt=v.ready?'用料已齐':v.extra.length?'用料有差异':v.sides.length&&v.top?'缺 '+v.sides.length+' 份配餐':'已装 '+v.done+' / '+v.total;
  const head=  '<span class="kclock">'+ico('Clock',18)+' <b id="dinnerTime">'+clock(s.minute)+'</b></span><span class="register">'+money(s.money)+'</span>';
  return `<section id="counter" class="counter tab-${u.tab} ${u.inspect>=0?'zoomed':''}">
   <header class="service">
@@ -171,13 +200,11 @@ export function counter(s,u,net){
    ${u.inspect<0?'<div class="pad-labels"><span data-pad="3">烘架</span><span data-pad="4">装配盘</span><span data-pad="5">炸炉</span></div>':''}
    <div class="instruments">${basket(k)}</div>
   </div>
-  <nav class="mobile-tabs">${tabs({order:'小票',tools:'煎台',items:'配菜',plate:'装配盘'},u.tab,'workTab')}</nav>
-  <aside class="check scroll" data-scroll="order">${receipt(s,u)}${assembled(s)}</aside>
-  <aside class="controls scroll" data-scroll="tools">${tools(s,u)}${toppings(s,u)}</aside>
+  <nav class="mobile-tabs">${tabs({order:s.ticket?'小票 <em>'+v.done+'/'+v.total+'</em>':'试煎',tools:'煎台',items:'配料',plate:'装配盘'},u.tab,'workTab')}</nav>
+  <aside class="check scroll" data-scroll="order">${u.check?audit(v,s.state==='tasting'):''}${receipt(s,u,v)}${assembled(s,v)}</aside>
+  <aside class="controls scroll" data-scroll="tools">${tools(s,u,v)}${toppings(s,u,v)}</aside>
   <div class="bill">
-   <div class="pile">${k.stack.length?'<span>'+ico('Layers3',17)+' '+k.stack.length+' 层</span>':'装配盘空着'}
-   ${k.stack.some(x=>x.type==='meat')?b('probeStack','测中心温度','Thermometer','clear tiny'):''}
-   ${k.sides.length?b('removeSide','撤配餐','','clear tiny'):''}</div>${finishButtons(s)}
+   <div class="pile">${b('audit',prompt,'ClipboardCheck','clear tiny tally '+(v.ready?'ready':v.extra.length||v.top?'alert':''),false,'核对小票和装配盘')}</div>${finishButtons(s)}
   </div>
  </section>`;
 }
@@ -223,8 +250,13 @@ export function kitchenCommand(app,op,id){
  const doIt=(op,props={})=>app.do({op,i,...props});
  const t=s.ticket,p=k.pans[i];
  const moveTab=key=>{u.tab=key};
- const pickTab=key=>{u.category=key;moveTab('items')};
+ const pickTab=key=>{u.category=key;u.pantry=true;moveTab('items')};
  if(op==='workTab')moveTab(id);
+ else if(op==='shelf'){
+  u.pantry=!(u.pantry??(!t||t.surprise));moveTab(u.pantry?'items':'tools');
+ }else if(op==='audit'||op==='auditSlip'||op==='dismissCheck'){
+  u.check=!u.check;moveTab('order');
+ }
  else if(op==='slot'){u.i=Number(id);if(u.inspect>=0)u.inspect=u.i;moveTab('tools')}
  else if(op==='category')pickTab(id);
  else if(op==='amount')u.light=id==='light';
@@ -232,25 +264,40 @@ export function kitchenCommand(app,op,id){
  else if(op==='cheeseMode')u.cheese=id;
  else if(op==='heat')return doIt(op,{grill:i===2,value:Number(id)});
  else if(op==='selectOrder'){
-  if(t){u.lot=t.lot;u.style=t.style;moveTab('tools');app.toast('已选 '+t.lotName+' · '+styles[t.style].name)}
+  if(t){
+   u.lot=t.lot;u.style=t.style;
+   const match=x=>x&&x.lot===t.lot&&x.style===t.style;
+   const slot=k.pans.findIndex(match);
+   const missing=t.patties-k.stack.filter(match).length-k.pans.filter(match).length;
+   if(missing>0&&k.pans.includes(null)){
+    if(t.style==='fire'&&!k.pans[2])u.i=2;
+    else if(p)u.i=k.pans.findIndex(x=>!x);
+   }else if(slot>=0)u.i=slot;
+   if(u.inspect>=0)u.inspect=u.i;
+   moveTab('tools');
+  }
  }else if(['inspect','burger','backZoom'].includes(op)){
   const x=op==='inspect'?i:op==='burger'?4:-1;
   u.inspect=u.inspect===x?-1:x;
  }else if(op==='item'||op==='quick'){
   const cat=section(id),quick=op==='quick';
+  const add=(action,props)=>doIt(action,{...props,quick});
+  if(quick&&cat!=='cheese'&&itemCount(k,id).plated){
+   return app.toast(labels[id]+'已装盘，已跳过重复添加');
+  }
   if(cat==='bun'){
    if(k.toast&&k.toast.type===id&&quick)return doIt('takeToast');
    const toast=id!=='wrap'&&(quick?(t.toast==='light'||t.toast==='dark'):u.toast);
-   return doIt(toast?'toast':'add',{id});
+   return add(toast?'toast':'add',{id});
   }
   if(cat==='side'){
     if(isDrink(id))return chooseBay(app,'drink',id);
     if(hotSides.includes(id))return chooseBay(app,'fry',id);
-    return doIt('side',{id});
+    return add('side',{id});
   }
   if(cat==='cheese'&&quick&&t&&!t.surprise){
    const counts=cheeseStatus(k,id);
-   if(counts.plated>=t.patties)return app.toast('盘中已有足够的'+labels[id]+'。加量可在配菜栏选择。');
+   if(counts.plated>=t.patties)return app.toast('盘中已有足够的'+labels[id]+'。额外加量请用自选配料。');
    const onGrill=k.pans.findIndex(x=>x?.cheese===id);
    if(onGrill>=0&&counts.pans+counts.plated>=t.patties){
     u.i=onGrill;if(u.inspect>=0)u.inspect=onGrill;
@@ -259,29 +306,35 @@ export function kitchenCommand(app,op,id){
     const accepts=x=>x&&!x.cheese&&!x.lid&&x.lot===t.lot;
     const slot=accepts(p)?i:k.pans.findIndex(accepts);
     if(slot<0&&k.pans.some(x=>x?.lid&&!x.cheese&&x.lot===t.lot))return app.toast('先揭开锅盖，再铺芝士。');
-    if(slot>=0)return doIt('season',{i:slot,id});
-    return doIt('add',{id});
+    if(slot>=0)return add('season',{i:slot,id});
+    return add('add',{id});
    }
-  }else if(cat==='cheese'&&(quick?!!p:u.cheese==='hot'))return doIt('season',{id});
-  else return doIt('add',{id,light:quick?t.amount==='light':u.light});
+  }else if(cat==='cheese'&&(quick?!!p:u.cheese==='hot'))return add('season',{id});
+  else return add('add',{id,light:quick?t.amount==='light':u.light});
  }else if(op==='removeSide'){
-  return doIt('removeSide',{i:k.sides.length-1});
+  const part=k.sides.at(-1);
+  if(!part)return;
+  return app.confirm('撤掉最后一份配餐','丢弃'+labels[part.type]+'，原料不会退回。',()=>doIt('removeSide',{i:k.sides.indexOf(part),serial:part.serial}));
  }else if(op==='probeStack')return doIt('probe',{i:-1});
  else if(op==='quickFire')return kitchenCommand(app,p?'flip':'drop');
  else if(simple.has(op)){
   const go=()=>doIt(op,{id,lot:u.lot,style:u.style});
   if(op==='end'&&app.net)return app.click('quitRoom');
   if(op==='end')return app.confirm(s.state==='tasting'?'结束试煎':'提前打烊','未出餐的食材不会退回库存。',go);
-  if(op==='deliver'&&app.net&&t){
-   const missing=t.sides.filter(id=>!k.sides.some(it=>it.type===id));
-   if(missing.length)return app.confirm('还有配餐没做好','托盘还缺'+missing.map(id=>labels[id]).join('、')+'。可以等队友做好后再出餐。',()=>doIt('deliver',{partial:true}),'仍然出餐');
+  if(op==='deliver'&&t){
+   const missing=slip(k,t).sides.map(r=>r.id);
+   if(missing.length)return app.confirm('还有配餐没做好','托盘还缺'+missing.map(id=>labels[id]).join('、')+(app.net?'。可以等队友做好后再出餐。':'。回到小票点配餐，可以继续制作。'),()=>doIt('deliver',{partial:true}),'仍然出餐');
   }
   if(op==='refuse')return app.confirm('谢绝本桌','本单记作未成交，装配盘中的食材将被清空。',go);
   if(op==='clear')return app.confirm('清空装配盘','当前盘中的汉堡与配餐将被丢弃。',go);
   if(op==='discard')return app.confirm('丢弃肉饼','移除选中烤位的肉饼，肉馅不会退回库存。',go);
   return go();
  }else return;
- app.drawCounter(op!=='category'&&op!=='workTab');
+ // Keep the other column where it was when selecting a tab or a burner.
+ app.drawCounter();
+ if(['audit','auditSlip','dismissCheck','workTab'].includes(op))document.querySelector('.check')?.scrollTo(0,0);
+ if(['slot','selectOrder','workTab','quick'].includes(op))document.querySelector('.controls')?.scrollTo(0,0);
+ if(op==='category'||op==='shelf'&&u.pantry)document.querySelector('.toppings')?.scrollIntoView({block:'nearest'});
 }
 export function benchClick(app,slot,double){
  const {game:s,station:u}=app;

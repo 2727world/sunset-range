@@ -63,6 +63,11 @@ async function solo(){
  assert.equal((await slot()).today.letter.title,'晚风牧场堡');
  await click('open');await click('accept');await click('quick/sesame');
  assert.match(await cmd('selectOrder').innerText(),/还能煎 8 块/);
+ const savedBuns=(await slot()).stock.sesame;await click('quick/sesame');
+ assert.equal((await slot()).stock.sesame,savedBuns);
+ await click('auditSlip');await page.locator('.pass-check').waitFor();
+ assert.match(await page.locator('.pass-check').innerText(),/经典手拍/);await click('dismissCheck');
+ await click('category/veg');await cmd('item/pickle').waitFor();await click('shelf');
  await click('drop');assert.match(await cmd('selectOrder').innerText(),/1,060 g · 还能煎 7 块/);
  const before=(await slot()).stock.american;
  await click('quick/american');await click('quick/american');
@@ -70,6 +75,8 @@ async function solo(){
  assert.equal((await slot()).stock.american,before-1);
  await page.keyboard.press('s');await page.keyboard.press('f');
  const pan=(await slot()).k.pans[0];
+ assert.match(await cmd('season/salt').innerText(),/海盐\s*1/);
+ assert.match(await cmd('selectOrder').innerText(),/煎台 1/);
  assert.equal(pan.cheese,'american');assert.equal(pan.salt,1);assert.equal(pan.face,1);
  assert(await page.locator('#probeDisplay').isHidden());
  await click('probe');await page.locator('#probeDisplay').waitFor();

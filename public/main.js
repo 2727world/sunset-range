@@ -220,9 +220,12 @@ class RangeApp{
  }
  drawCounter(keep=true){
   if(!this.game?.k)return;
-  const pos=keep?[...document.querySelectorAll('[data-scroll]')].map(el=>el.scrollTop):[0,0];
-  $('hud').innerHTML=counter(this.game,this.station,this.net);
-  [...document.querySelectorAll('[data-scroll]')].forEach((el,i)=>el.scrollTop=pos[i]||0);
+  const hud=$('hud'),focus=hud.contains(document.activeElement)?document.activeElement.dataset.c:null;
+  const pos=new Map();
+  if(keep)for(const el of hud.querySelectorAll('[data-scroll]'))pos.set(el.dataset.scroll,el.scrollTop);
+  hud.innerHTML=counter(this.game,this.station,this.net);
+  for(const el of hud.querySelectorAll('[data-scroll]'))el.scrollTop=pos.get(el.dataset.scroll)||0;
+  if(keep&&focus)hud.querySelector('[data-c="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});
   this.stage.resize();
  }
 
@@ -383,7 +386,7 @@ class RangeApp{
  }
  do(a,success=''){
   if(this.mode==='net'){
-    if(a.op==='lift')this.station.tab='items';
+    if(a.op==='lift')this.station.tab=this.game.ticket?'order':'items';
     if(a.op==='drop')this.station.tab='tools';
     if(a.op==='cow'&&a.task==='rename')this.ranch.animal='detail';
     if(a.op==='contract'||a.op==='buy')this.ranch.animal='care';
@@ -448,7 +451,7 @@ class RangeApp{
     if(sample)this.showSample(sample,0,true);
   }else if(s.k){
     if(a.op==='takeSide'||a.op==='cap'){this.toast('已放到配餐托盘');this.audio.fx('bell')}
-    if(a.op==='lift')this.station.tab='items';
+    if(a.op==='lift')this.station.tab=this.game.ticket?'order':'items';
     if(a.op==='drop')this.station.tab='tools';
     this.drawCounter();this.store();
   }else{
