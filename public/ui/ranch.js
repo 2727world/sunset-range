@@ -200,7 +200,7 @@ export function panel(s,u,net){
     bar(b('enterBarn/fillTrough','去水槽 · 缺水 '+barnReport(s).thirst+' 头','Waves','prime'),jump('herd','查看牛群','Fence'));break;
   case 'barn':content=nums(metric('料仓',s.feedStock+' 份'),metric('牛舍清洁',Math.round(s.barn)),metric('栏位',s.herd.length+' / '+capacity(s)))+
     b('enterBarn',s.today.bedding&&!s.today.mucked?'回牛舍继续整理':'进入牛舍 · 亲手打扫','Shovel','prime full')+
-    tip('铲走旧垫料 → 运到堆肥口 → 抱草、铺回原位。进度随时保存。','Warehouse')+feederSwitch(s,net)+job('hay',s)+row('自收干草 '+s.farm.hay+' 份','清扫牛舍可获得 2 袋堆肥，现有 '+s.farm.compost+' 袋。',jump('farm','去农场','Tractor'))+title('围场草量')+stats(stat('东围场',s.grass[0]),stat('西围场',s.grass[1]))+
+    tip('铲走旧垫料 → 运到堆肥口 → 抱草、铺回原位。进度随时保存。','Warehouse')+feederSwitch(s,net)+job('hay',s)+row('自收干草 '+s.farm.hay+' 份','清扫牛舍可获得 2 袋堆肥，现有 '+s.farm.compost+' 袋。',jump('farm','去农场','Tractor'))+title('围场草量')+stats(stat('东坡牧草',s.grass[0]),stat('西坡苜蓿',s.grass[1]))+
     tip('手喂用自收干草和料仓存粮。只有亲自放牧才消耗草坡上的鲜草，已吃饱的牛只散步、饮水。两坡每晚长草。','Leaf')+
     bar(jump('herd','管理牛群','Fence'),b('market/buy','购买小牛','Plus'));break;
   case 'house':content=nums(metric('体力',Math.round(100-s.fatigue)),metric('饱腹',Math.round(s.hunger)),metric('现金',money(s.money)))+

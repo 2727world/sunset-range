@@ -554,8 +554,10 @@ class RangeApp{
     this.s.awaitGuest=false;this.station=kitchenState();this.draw();this.store(true);return;
   }
   if(op==='guide'||op==='manual'){
-   this.chapter=op==='manual'?id:this.scene==='counter'?'grill':this.scene==='pasture'?'trail':
-    this.scene==='field'&&this.game?.today.route?'haul':this.scene==='feed'?'ranch':'start';
+   this.chapter=op==='manual'?id:this.scene==='counter'?'grill':this.scene==='pasture'?
+    (this.game.outing.riders[this.net?.seat||0]?.hello||this.game.outing.riders[this.net?.seat||0]?.picnic?'ramble':'trail'):
+    this.scene==='shed'||this.scene==='utility'||this.ranch.land?.kind==='garden'?'shed':
+    this.scene==='yard'||this.scene==='field'&&this.game?.today.route?'haul':this.scene==='feed'?'ranch':'start';
    return this.open('guide');
   }
   if(op==='settings'||op==='account')return this.open(op);
