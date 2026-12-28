@@ -28,7 +28,11 @@ export function ico(name,size=20,cls=''){
 export const button=(action,label,icon,cls='',disabled=false,hint='')=>`<button type="button" data-c="${esc(action)}" class="btn ${cls}" ${disabled?'disabled':''}${hint?' title="'+esc(hint)+'" aria-label="'+esc(hint)+'"':''}>${ico(icon)}${label}</button>`;
 export const iconBtn=(cmd,icon,hint,cls='')=>button(cmd,'',icon,'solo '+cls,false,hint);
 export const set=(id,s)=>{const e=document.getElementById(id);if(e&&e.textContent!==String(s))e.textContent=String(s)};
-export const money=n=>(n<0?'−':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-US');
+const dollars=new Intl.NumberFormat('en-US'),change=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+export const money=n=>{
+ const pennies=Math.round(n*100);
+ return (pennies<0?'−':'')+'$'+(pennies%100?change:dollars).format(Math.abs(pennies)/100);
+};
 export const starRow=n=>'<span class="stars">'+Array.from({length:5},(_,i)=>ico('Star',19,i<n?'filled':'empty')).join('')+'</span>';
 export const metric=(title,v,foot='')=>`<div class="metric"><small>${title}</small><b>${v}</b>${foot?'<small>'+foot+'</small>':''}</div>`;
 export const stat=(title,v,bad=25)=>`<div class="stat ${v<bad?'warning':''}"><div><span>${title}</span><b>${Math.round(v)}</b></div><i><s style="width:${Math.max(0,Math.min(v,100))}%"></s></i></div>`;

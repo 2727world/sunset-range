@@ -38,8 +38,8 @@ function job(id,s){
  const [name,price,mins,info]=chores[id];
  const pack=id==='supplies'?refill(s.stock):null,cost=pack?.cost??price;
  if(pack)return row(name,info+'。'+(pack.ids.length?'本次 '+pack.ids.length+' 箱 · 20 分钟':'当前库存充足'),b('chore/supplies',cost?money(cost):'备货充足','','slim',!cost),choreIcons[id]);
- const full=id==='job'&&s.today.job||id==='muck'&&s.barn===100||id==='pump'&&s.waterTank===24||id==='wash'&&s.hygiene===100&&!s.dishes||id==='gas'&&s.fuel>=60||id==='repair'&&s.condition===100;
- return row(name,info+(mins?' · '+mins+' 分钟':''),b('chore/'+id,full?'已完成':cost?money(cost):id==='job'?'+$58':id==='long'?'$112':'开始','','slim',full),choreIcons[id]);
+ const full=id==='job'&&(s.today.job||!s.today.load&&s.minute>1260)||id==='muck'&&s.barn===100||id==='pump'&&s.waterTank===24||id==='wash'&&s.hygiene===100&&!s.dishes||id==='gas'&&s.fuel>=60||id==='repair'&&s.condition===100;
+ return row(name,info+(mins?' · '+mins+' 分钟':''),b('chore/'+id,full?id==='job'&&!s.today.packed?s.today.job?'已选自驾':'已收单':'已完成':cost?money(cost):id==='job'?s.today.load?'继续装车':'+$58':id==='long'?'$112':'开始','','slim',full),choreIcons[id]);
 }
 const bar=(...items)=>'<div class="bar">'+items.join('')+'</div>';
 const nums=(...items)=>'<div class="numbers">'+items.join('')+'</div>';
@@ -206,7 +206,7 @@ export function panel(s,u,net){
     job('food',s)+job('nap',s)+title('休息到稍晚')+bar(...[30,60,120,240].map(n=>b('advance/'+n,n>=60?n/60+' 小时':'半小时','','slim')))+
     (net?'':job('long',s))+title('结束这一天')+tip('过夜会结算牧草、繁育、冷链和成本。若还没营业，今天将暂停接客。','BedDouble')+
     b('sleep',net?.seat?'请房主结束今天':'睡到明天','BedDouble','prime full',!!net?.seat);break;
-  case 'gas':content=net?tip('多人牧场使用供应社的送货服务，驾驶委托可在单人牧场体验。','Truck')+job('job',s)+job('gas',s):nums(metric('余油',one(s.fuel)+' L'),metric('今日里程',s.today.km.toFixed(2)+' km'))+job('gas',s)+freightBoard(s)+job('job',s)+
+  case 'gas':content=net?tip('大家可以一起码放货物和固定绑带。自驾长途送货可在单人牧场体验。','Truck')+job('job',s)+job('gas',s):nums(metric('余油',one(s.fuel)+' L'),metric('今日里程',s.today.km.toFixed(2)+' km'))+job('gas',s)+(s.today.load?tip('装车委托进行中。清空货斗可改接自驾单。','Truck'):freightBoard(s))+job('job',s)+
     tip('可步行到皮卡旁按 E 上车。W / S 加减速，A / D 转向，空格制动，V 切换视角。','Truck')+b('go/truck','前往皮卡','Truck','prime full');break;
   case 'office':content=book(s,u,net);break;
   case 'road':content=market(s,u);break;
@@ -289,7 +289,7 @@ export function ranchCommand(app,op,id){
    return app.confirm('确认出栏合同',c.name+' #'+c.id+' · 活重 '+c.kg+' kg，预计净肉 '+mass(q.total)+'。自留 '+mass(q.grams)+'，约 '+Math.floor(q.grams/140)+' 块经典。第 '+(s.day+2)+' 天首送 '+mass(Math.min(4200,q.grams))+'，其余代冻。加工费 $62。'+(q.income?'分销回款 $'+q.income+'。':'')+'签约后牛只离场，无法撤回。',()=>yes({op:'contract',tag:c.id,id},'已签约 · 到货和余量可查牛肉账'));
   }
   case 'chore':if(id==='long')return app.confirm('托管七天','每天支付 $16 托管费和店租等账单，鲜肉仍会过期。首次欠费会提前结束。',()=>yes({op:'chore',id}));
-   return yes({op:'chore',id},id==='job'?'送货完成，收入 $58':chores[id][0]+' · 已完成');
+   return yes({op:'chore',id},chores[id][0]+' · 已完成');
   case 'livestock':u.livestock=id;break;
   case 'openNursery':app.go('herd');return breedCommand(app,'nursery');
   case 'heifers':u.market='buy';u.livestock='heifer';return app.go('road');

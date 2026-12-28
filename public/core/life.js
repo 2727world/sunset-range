@@ -1,3 +1,4 @@
+import {yardOps,yardWork} from './yard.js';
 import {barnOps,barnWork} from './barn.js';
 import {invite,quoteLetter,letterTicket,gradeLetter,letterHistory} from './letters.js';
 import {moveMeat} from './stock.js';
@@ -22,8 +23,8 @@ export const chores={
  repair:['保养烤台',12,28,'恢复铁板的蓄热效率'],
  food:['做一份员工餐',5,20,'补足饱腹感'],
  nap:['小睡一小时',0,60,'恢复精力'],
- gas:['给皮卡加油',18,16,'油箱加至 60 升'],
- job:['快速结算干草委托',0,90,'每日一次，报酬 $58'],
+ gas:['给皮卡加油',0,0,'每升 $0.30，按实际加油量收费'],
+ job:['帮邻场装车',0,90,'亲自码放 6 组货物、拉紧两根绑带。与自驾送货每日二选一'],
  supplies:['一键补足低库存',0,20,'库存不足 4 份的配料各进一箱，每箱 6 份'],
  long:['把牧场托管一周',0,0,'每天 $16 另计固定费用，停业七天。若资金不足将提前结束']
 };
@@ -138,6 +139,7 @@ export const seasonGoal=s=>[
  ['手作工坊','亲手称重、成型并装盘 20 块肉饼',s.totals.formed||0,20],
  ['公路餐车','让车队领队验收通过一笔团餐',s.totals.convoys||0,1],
  ['独家菜单','保存三款自己设计的肉馅',s.recipes.length-4,3],
+ ['装车能手','完成 3 次邻场装车交接',s.totals.packed||0,3],
  ['田野收获','亲自收割并处理四捆干草',s.totals.bales||0,4],
  ['后院菜农','收获 24 份自种蔬菜',s.totals.picked||0,24],
  ['掌心日粮','完成 6 次亲手饲喂',s.totals.handFed||0,6],
@@ -190,6 +192,11 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    return '';
  }
  if(s.minute>=1440&&!['sleep','closeDay'].includes(a.op))return '已经午夜，回屋休息吧';
+ if(yardOps.has(a.op)){
+  const result=yardWork(s,a);if(typeof result==='string')return result;
+  work(s,result.minutes,1.1);if(result.text)log(s,result.text);
+  return '';
+ }
  if(barnOps.has(a.op)){
   const result=barnWork(s,a);if(typeof result==='string')return result;
   work(s,result.minutes,1.48);if(result.text)log(s,result.text);
@@ -224,8 +231,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     const [name,price,duration]=chores[id];
     const restock=id==='supplies'?refill(s.stock):null,cost=restock?.cost??price;
     if(s.money<cost&&cost>0)return '现金不足，可以替邻居送货';
-    if(id==='job'&&(s.today.job||s.minute>1260))return '今天没有更多送货委托';
-    if(id==='job'&&s.fuel<3)return '皮卡需要 3 升油';
+    if(id==='job'||id==='gas')return '请在车库装车或加油';
     if(id==='hay'&&s.feedStock>144)return '请给料仓留出 36 份空间';
     if(id==='muck'||id==='pump')return '请到牛舍里使用工具';
     if(id==='long'){
@@ -242,8 +248,6 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(id==='repair')s.condition=100;
     if(id==='food')s.hunger=100;
     if(id==='nap')s.fatigue=clamp(s.fatigue-32);
-    if(id==='gas')s.fuel=60;
-    if(id==='job'){flow(s,'freight',58);s.today.job=true;s.fuel-=3}
     if(restock)for(const key of restock.ids)s.stock[key]+=6;
     log(s,name);break;
   }
@@ -287,10 +291,10 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     work(s,100,.35);log(s,pack.source+' · 取货解冻 '+pack.grams+' g，入柜 '+pack.id);break;
   }
   case 'repay':{
-    if(!s.debt||s.money<1)return '没有可偿还的本金或余额不足';
+    if(!s.debt||s.money<.01)return '没有可偿还的本金或余额不足';
     if(![30,60,180].includes(a.value))return '还款数额无效';
     const paid=Math.min(s.money,s.debt,a.value);
-    s.debt-=paid;flow(s,'repay',-paid);log(s,'主动归还周转金 $'+paid);break;
+    s.debt=cents(s.debt-paid);flow(s,'repay',-paid);log(s,'主动归还周转金 $'+paid);break;
   }
   case 'grind':{
     const err=grind(s,id,a.recipe,a.grams);if(err)return err;

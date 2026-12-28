@@ -1,3 +1,4 @@
+import {manifest} from '../public/core/yard.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,action} from '../public/core/life.js';
@@ -73,7 +74,9 @@ test('finite credit, warning, rescue, and an actual game over that cannot be byp
  }while(!s.arrears&&i<50);
  assert.equal(s.arrears,1);assert.equal(s.debt,creditLimit);assert(!s.failed);
  const rescued=readSave(JSON.stringify(s));ok(rescued,'morning');
- ok(rescued,'chore',{id:'job'});ok(rescued,'sleep');check(rescued);
+ for(const [i,p] of manifest(rescued).entries())ok(rescued,'placeLoad',{i,...p.hint});
+ for(const i of [0,1])ok(rescued,'tieLoad',{i});
+ ok(rescued,'sleep');check(rescued);
  assert.equal(rescued.arrears,0);assert(rescued.money>=0);
  ok(s,'morning');ok(s,'sleep');check(s);assert(s.failed);
  const closed=readSave(JSON.stringify(s));assert(action(closed,{op:'morning'}));

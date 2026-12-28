@@ -79,6 +79,10 @@ export class Sound{
     play(566,366,.145,.19,'triangle');play(6130,886,.218,.245,'noise');
     play(330,186,.98,.065,'triangle',.125);play(195,126,.64,.039,'sawtooth',.35);
     play(312,47,.266,.157,'noise',1.24);break;
+   case 'placeLoad':case 'takeLoad':case 'tieLoad':case 'clearLoad':
+    play(380,76,.212,.224,'noise');play(660,168,.1,.07,'triangle');break;
+   case 'refuel':
+    play(1680,470,.17,.17,'noise');play(811,805,.26,.065,'sine',.165);break;
    case 'pluck':
     play(272,688,.09,.105,'triangle');play(1654,610,.147,.112,'noise');break;
    case 'spray':

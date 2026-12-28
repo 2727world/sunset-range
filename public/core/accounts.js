@@ -15,10 +15,10 @@ export const cashKeys={
  fees:'每日账单',loan:'新增借款',repay:'偿还本金'
 };
 export function flow(s,key,amount){
- s.money+=amount;
+ s.money=cents(s.money+amount);
  if(!s.today||!amount)return;
  const flows=s.today.flows??={};
- flows[key]=(flows[key]||0)+amount;
+ flows[key]=cents((flows[key]||0)+amount);
 }
 export function sold(s,b,g,amount){
  flow(s,'trade',amount);
@@ -42,18 +42,18 @@ export function charges(s,auto=false,orders=s.today.orders){
 }
 export const billNames={lease:'地租与店租',herd:'围场维护',power:'水电与冷藏',vault:'冷冻仓租',service:'烤台燃气与耗材',shift:'排班与清洁',settlement:'税费与支付',interest:'周转利息',keeper:'托管人工'};
 export const billTotal=b=>sum(Object.values(b));
-export const availableCredit=s=>Math.max(0,creditLimit-s.debt);
+export const availableCredit=s=>Math.max(0,cents(creditLimit-s.debt));
 export const danger=s=>s.money-billTotal(charges(s))<40;
 export function closeBooks(s,logs,bills){
  const fees=billTotal(bills);
  flow(s,'fees',-fees);
  if(s.money<0&&availableCredit(s)){
-  const draw=Math.min(availableCredit(s),Math.max(60,30-s.money));
-  flow(s,'loan',draw);s.debt+=draw;
+  const draw=Math.min(availableCredit(s),Math.max(60,cents(30-s.money)));
+  flow(s,'loan',draw);s.debt=cents(s.debt+draw);
   logs.push('动用周转金 $'+draw+'，剩余额度 $'+availableCredit(s)+'。');
  }else if(s.money>75&&s.debt>0){
-  const paid=Math.min(15,s.money-75,s.debt);
-  flow(s,'repay',-paid);s.debt-=paid;
+  const paid=Math.min(15,cents(s.money-75),s.debt);
+  flow(s,'repay',-paid);s.debt=cents(s.debt-paid);
  }
  s.arrears=s.money<0?Math.min(2,(s.arrears||0)+1):0;
  if(s.arrears===2){
