@@ -5,7 +5,7 @@ import {coverGLSL,wildflowers} from './wildflowers.js';
 import {commonGLSL,horizon} from './valley.js';
 import {tex,batchStatic,canvasMap} from './assets.js';
 import {node,box,mat,disc,mesh,cable,oval} from './food.js';
-import {heightAt,creek,hinge,mouth} from '../core/range.js';
+import {heightAt,creek,hinge,mouth,gateOffset} from '../core/range.js';
 import {roll} from '../core/catalog.js';
 const pi=Math.PI;
 const trailGLSL=`
@@ -238,7 +238,7 @@ function backdrop(scene,assets){
  // Sliding bar and braces. Each leaf has its own hinge.
  const gates=[];
  for(const side of [-1,1]){
-  const x=side*hinge,pivot=node(scene,x,0,mouth);
+  const x=side*hinge,pivot=node(scene,x,0,mouth-gateOffset);
   box(yard,x,1.12,mouth,.284,2.28,.28,timber);
   box(yard,x,2.25,mouth,.32,.09,.32,iron);
   const panel=node(pivot,-side*2.515,0,0);
@@ -249,19 +249,24 @@ function backdrop(scene,assets){
    box(panel,side*2.053,y,.151,.82,.11,.023,iron);
    for(const dx of [1.728,1.86,2.133,2.36])disc(panel,dx*side,y,.185,.032,.022,dark,8).rotation.x=pi/2;
    disc(panel,2.48*side,y,.119,.064,.373,iron,12);
+   box(yard,x,y,mouth-.102,.152,.163,.288,iron,.016);
   }
   box(panel,-side*2.297,1.15,.146,.313,.186,.18,dark);
   box(panel,-side*2.294,1.142,.257,.171,.036,.079,0xe8bb66);
   batchStatic(pivot,{all:true});gates.push({pivot,side});
  }
- const start=mouth-.56;
+ const start=mouth+.142;
  for(const side of [-1,1]){
   // A painted height mark on each gatepost.
   for(let i=0;i<3;i++)box(yard,side*hinge,1.73+.104*i,mouth+.15,.22,.052,.03,0xffd080);
  }
  const marker=(x,z,word,sub,color,angle=0)=>{
   const r=node(yard,x,heightAt(x,z),z);r.rotation.y=angle;
-  box(r,0,1.12,0,.157,2.37,.151,timber);
+  for(const sign of [-1,1]){
+   box(r,sign*1.116,1.16,0,.13,2.447,.15,timber);
+   box(r,sign*1.116,2.363,.004,.149,.079,.168,iron,.006);
+   for(const y of [1.561,2.297])disc(r,sign*1.116,y,.156,.027,.038,iron,8).rotation.x=pi/2;
+  }
   box(r,0,1.941,.085,2.94,1.045,.127,pale,.028);
   const map=canvasMap(768,264,(ctx,w,h)=>{
    ctx.fillStyle=color;ctx.fillRect(0,0,w,h);
@@ -272,8 +277,8 @@ function backdrop(scene,assets){
   });
   mesh(r,new T.PlaneGeometry(2.84,.96),new T.MeshBasicMaterial({map,toneMapped:false}),0,1.94,.155);
  };
- marker(-6.91,start,'WEST CLOVER','01   /   WEST MEADOW','#2d5846',.31);
- marker(7,start,'WHITE CREEK','03   /   RIVER WALK','#325c64',-.38);
+ marker(-7.49,start,'WEST CLOVER','01   /   WEST MEADOW','#2d5846');
+ marker(7.49,start,'WHITE CREEK','03   /   RIVER WALK','#325c64');
  marker(-20,-33.31,'PINE RIDGE','04   /   LOOKOUT','#6e3324');
  marker(7.66,-33.64,'EAST FIELD','02   /   NATIVE GRASSES','#6e522b');
  const barn=assets.ranch.getObjectByName('Barn').clone();

@@ -16,7 +16,7 @@ import {blob,makeCow,makeHuman} from './assets.js';
 import {node} from './food.js';
 import {makeMeadow} from './meadow.js';
 import {clamp} from '../core/catalog.js';
-import {creek,heightAt,gateLift,dist,safeTarget} from '../core/range.js';
+import {creek,heightAt,gateTurn,dist,safeTarget} from '../core/range.js';
 import {followAngle} from '../core/steering.js';
 
 const pi=Math.PI,herb=[0xfac768,0x99e3d6,0xf6967c,0xc5b1ff];
@@ -154,8 +154,8 @@ export class Pasture{
   if(t-this.shadow>.093){this.sun.shadow.needsUpdate=true;this.shadow=t}
   if(motion)this.land.rotor.rotation.z+=dt*(s.weather==='wind'?1.61:.58);
   this.land.birds(t,!!my.race);this.stockWork(p,seat,lens,t);
-  const lift=gateLift(p);
-  for(const {pivot,side} of this.land.gates)pivot.rotation.y=-side*3.048*lift*lift*(3-2*lift);
+  const lift=gateTurn(p);
+  for(const {pivot,side} of this.land.gates)pivot.rotation.y=-side*lift;
   this.rain.visible=motion&&(rain||cold);
   this.rain.material.uniforms.t.value=t;this.rain.material.uniforms.f.value=Number(cold);
   const blend=!this.ready||!motion?1:1-Math.exp(-dt*18);
