@@ -1,3 +1,4 @@
+import {bindShed,groundWalk} from './ui/barn.js';
 import {stationGestures} from './ui/deli.js';
 import {landKey,gardenHit} from './ui/farm.js';
 import {offerInput,releaseOffer} from './ui/offering.js';
@@ -11,7 +12,7 @@ const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
 export function bindInput(app){
  const dispatch=cmd=>app.click(cmd).catch(e=>{console.error(e);app.toast('这次操作没有完成，请重试',true)});
  stationGestures(app,dispatch);
- offerInput(app);
+ offerInput(app);bindShed(app);
  const root=document.getElementById('game'),canvas=document.getElementById('view');
  let drag,stick,prevHit=0,prevSlot=-1;
  app.cancelStick=()=>{stick=null};
@@ -80,6 +81,7 @@ export function bindInput(app){
    if(e.repeat)return;
    if(app.overlay)dispatch('back');
    else if(app.scene==='field'&&app.ranch.land)dispatch('exitLand');
+   else if(app.scene==='shed')dispatch('shedExit');
    else if(app.scene==='pasture'&&app.lens)dispatch('lens');
    else if(app.scene==='slice')dispatch('closeSlice');
    else if(app.scene==='brush')dispatch('stopBrush');
@@ -117,6 +119,7 @@ export function bindInput(app){
   if(e.repeat)return;
   let cmd;
   if(app.scene==='field')cmd=app.ranch.land?landKey(app,e.code):fieldKeys[e.code];
+  if(app.scene==='shed')cmd=({KeyE:'shedGo/next',KeyV:'shedWide',Digit1:'shedGo/pumpWell',Digit2:'shedGo/fillTrough',KeyH:'guide'})[e.code];
   if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
   if(app.scene==='pasture'){
    if(app.lens)cmd=({KeyP:'lens',Space:'shutter',Enter:'shutter',KeyA:'lensStep/-1',KeyD:'lensStep/1',KeyW:'zoom/-1',KeyS:'zoom/1'})[e.code];
@@ -258,7 +261,8 @@ export function bindInput(app){
   if(app.scene==='counter'){
    const slot=app.stage.bench.hit(nx,ny),now=performance.now();
    benchClick(app,slot,slot===prevSlot&&now-prevHit<310);prevHit=now;prevSlot=slot;
-  }else if(app.scene==='pasture'){
+  }else if(app.scene==='shed')groundWalk(app,nx,ny);
+  else if(app.scene==='pasture'){
    if(app.lens)return;
    const tag=app.stage.meadow?.pickCow(nx,ny);
    if(tag)return dispatch('stayCow/'+tag);

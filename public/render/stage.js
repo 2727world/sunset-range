@@ -1,3 +1,4 @@
+import {Barn} from './barn.js';
 import {FeedingStation} from './offering.js';
 import {herdDetail} from './herd-detail.js';
 import {Chiller} from './chiller.js';
@@ -154,6 +155,13 @@ export class Stage{
   board.step(s,u,dt,this.prefs.motion,this.lastTarget!=='butcher');
   this.lastTarget='butcher';this.renderer.toneMappingExposure=.98;
   this.film.render(board.scene,board.camera,{bloom:.064,off:this.prefs.quality!=='high'});
+ }
+ shed(s,u,net,dt){
+  this.barn??=new Barn(this.world.assets,this.env);
+  const room=this.barn;
+  room.step(s,u,net,dt,this.aspect,this.prefs.motion,this.lastTarget!=='shed');
+  this.lastTarget='shed';this.renderer.toneMappingExposure=1;
+  this.film.render(room.scene,room.camera,{bloom:.088,off:this.prefs.quality!=='high'});
  }
  pasture(s,dt,seat,close,lens){
   this.meadow??=new Pasture(this.world.assets,this.env);

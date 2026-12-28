@@ -11,6 +11,7 @@ import {usable,packCount,targetGrip} from '../core/prep.js';
 import {animalCost,kgCost,bulkValue} from '../core/accounts.js';
 import {contributions} from './session.js';
 import {herdPlan,advice,dailyNote} from './pasture.js';
+import {barnReport} from '../core/barn.js';
 import {breeds,cuts,styles,pantry,labels,people,rations,upgrades,weatherTable,clock,dateOf,one,clamp,sum,caseCost,refill} from '../core/catalog.js';
 import {ingredientList} from '../core/kitchen.js';
 import {phase,metrics,siblings,capacity,nursery,lotSex,serviceFee,marketPrice,foreignCost,quoteCow} from '../core/herd.js';
@@ -181,10 +182,12 @@ export function panel(s,u,net){
   case 'farm':content=notebook(s);break;
   case 'herd':content=cattlePanel(s,u);break;
   case 'water':content=nums(metric('水罐',s.waterTank+' / 24'),metric('气温',weatherTable[s.weather].temp+'°C'),metric('需水量','×'+weatherTable[s.weather].water))+
-    job('pump',s)+tip('让风车提水装满水罐。热浪天耗水更多，添置浮球饮水槽后可每日自动补水。','Droplets')+
-    bar(b('all/water','给全群补水','Droplets','prime'),jump('herd','查看牛群','Fence'));break;
+    b('enterBarn/pumpWell','进牛舍 · 压井泵','Droplets','prime full')+
+    tip('风车井接到牛舍，手压一次打 4 份水。拧开水槽阀门，每头喝 1 份。也可带牛群去溪边，或安装浮球饮水槽。','Droplets')+
+    bar(b('enterBarn/fillTrough','去水槽 · 缺水 '+barnReport(s).thirst+' 头','Waves','prime'),jump('herd','查看牛群','Fence'));break;
   case 'barn':content=nums(metric('料仓',s.feedStock+' 份'),metric('牛舍清洁',Math.round(s.barn)),metric('栏位',s.herd.length+' / '+capacity(s)))+
-    job('muck',s)+job('hay',s)+row('自收干草 '+s.farm.hay+' 份','清扫牛舍可获得 2 袋堆肥，现有 '+s.farm.compost+' 袋。',jump('farm','去农场','Tractor'))+title('围场草量')+stats(stat('东围场',s.grass[0]),stat('西围场',s.grass[1]))+
+    b('enterBarn',s.today.bedding&&!s.today.mucked?'回牛舍继续整理':'进入牛舍 · 亲手打扫','Shovel','prime full')+
+    tip('铲走旧垫料 → 运到堆肥口 → 抱草、铺回原位。进度随时保存。','Warehouse')+job('hay',s)+row('自收干草 '+s.farm.hay+' 份','清扫牛舍可获得 2 袋堆肥，现有 '+s.farm.compost+' 袋。',jump('farm','去农场','Tractor'))+title('围场草量')+stats(stat('东围场',s.grass[0]),stat('西围场',s.grass[1]))+
     tip('放牧前可以把牛换到另一块围场。喂草、混饲和谷饲消耗的鲜草量不同，草地会在夜间生长。','Leaf')+
     bar(jump('herd','管理牛群','Fence'),b('market/buy','购买小牛','Plus'));break;
   case 'house':content=nums(metric('体力',Math.round(100-s.fatigue)),metric('饱腹',Math.round(s.hunger)),metric('现金',money(s.money)))+

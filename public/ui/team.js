@@ -60,14 +60,15 @@ export function sendPose(app,move,now){
  const v=app.net,w=app.world;
  if(!v||v.phase!=='playing'||!app.connection)return;
  const p=v.players[v.seat];
- const spot=app.scene==='field'?(app.overlay==='ranch'?app.ranch.page:app.ranch.land?.kind||'field'):
+ const spot=app.scene==='shed'?'shed':app.scene==='field'?(app.overlay==='ranch'?app.ranch.page:app.ranch.land?.kind||'field'):
   app.scene==='feed'||app.scene==='brush'?'herd':app.scene==='pasture'?'trail':app.scene==='counter'?app.station.bay||(app.station.tab==='items'||app.station.tab==='plate'?'plate':'grill'):null;
  if(spot&&p.spot!==spot&&(!app.lastSpot||app.lastSpot.key!==spot||now-app.lastSpot.sent>2100)){
   app.lastSpot={key:spot,sent:now};app.connection.send({op:'spot',id:spot});
  }else if(spot===p.spot)app.lastSpot=null;
- if(app.scene!=='field'||now<(app.nextPose||0))return;
- const r=w.player.root.rotation.y;
- const values=[w.person.x,w.person.z,Math.atan2(Math.sin(r),Math.cos(r)),spot==='tractor'?Math.abs(app.ranch.land.speed)/2.3:w.walk||0].map(x=>Math.round(x*1000)/1000);
+ if(!['field','shed'].includes(app.scene)||now<(app.nextPose||0))return;
+ const shed=app.scene==='shed'?app.shed:null,who=shed||w.person;
+ const r=shed?shed.angle:w.player.root.rotation.y;
+ const values=[who.x,who.z,Math.atan2(Math.sin(r),Math.cos(r)),shed?shed.speed/2.9:spot==='tractor'?Math.abs(app.ranch.land.speed)/2.3:w.walk||0].map(x=>Math.round(x*1000)/1000);
  app.nextPose=now+90;
  if(!p.pose||p.pose.some((x,i)=>x!==values[i])||now-(app.sentPose||0)>1500){
   app.sentPose=now;app.connection.send({op:'pose',value:values});
@@ -124,7 +125,7 @@ export function receiveTeam(app,v,code){
   for(const [i,p] of prev.players.entries())if(p&&!v.players[i])app.toast(p.name+' 离开了，其他人可继续经营');
  }
  if(edge){
-  app.clearModal();app.resetKeys();app.world.care.close();app.ranch.land=null;
+  app.clearModal();app.resetKeys();app.world.care.close();app.ranch.land=null;app.shed=null;
   app.closeTrail=true;app.lens=null;app.lastSpot=null;app.nextPose=0;
   if(s.state==='ranch'&&!s.outing){
    startField(app,v);

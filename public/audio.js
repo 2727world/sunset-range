@@ -55,6 +55,17 @@ export class Sound{
   if(!this.ctx||!this.enabled)return;
   const play=(...args)=>this.burst(...args);
   switch(id){
+   case 'start_fork':case 'start_takeStraw':case 'start_bedStall':
+    play(1150,2700,.24,.135,'noise');play(5300,1400,.53,.18,'noise',.099);break;
+   case 'fork':case 'takeStraw':case 'bedStall':
+    play(370,91,.19,.21,'noise');play(2470,550,.37,.145,'noise');break;
+   case 'start_tipCart':case 'start_pumpWell':
+    play(425,795,.175,.052,'triangle');play(2560,717,.15,.092,'noise');break;
+   case 'tipCart':
+    play(620,116,.45,.19,'noise');play(227,66,.26,.17,'triangle',.26);break;
+   case 'start_fillTrough':case 'pumpWell':case 'fillTrough':
+    play(2530,775,.37,.154,'noise');
+    for(let i=0;i<6;i++)play(465+103*i,1099+121*i,.064,.046,'sine',i*.046);break;
    case 'chime':
     for(const [f,d] of [[2123,0],[1918,.106],[2500,.245]])play(f,f*.986,.408,.054,'sine',d);
     play(630,170,.326,.113,'noise');break;
