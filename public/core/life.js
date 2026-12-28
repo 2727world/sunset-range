@@ -1,3 +1,4 @@
+import {wear,keepClothes} from './wardrobe.js';
 import {clockRun,courseNames,gradeOf,medal} from './barrels.js';
 import {collection,wildlife} from './wildlife.js';
 import {packLunch,eatLunch,lunches} from './picnic.js';
@@ -203,6 +204,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    }
    return '';
  }
+ if(a.op==='wear')return wear(s,a,seat);
  if(s.minute>=1440&&!['sleep','closeDay'].includes(a.op))return '已经午夜，回屋休息吧';
  if(cleaningOps.has(a.op)){
   const result=utilityWork(s,a);if(typeof result==='string')return result;
@@ -532,7 +534,7 @@ export function action(s,a,seat=0,seats=[0]) {
  if(s.state==='report'){
   if(s.failed){
    if(a.op!=='restart')return '牧场已破产，请重新开业';
-   const next=createSave(s.seed);next.avatar=s.avatar??0;next.run=(s.run||0)+1;
+   const next=createSave(s.seed);keepClothes(next,s);next.avatar=s.avatar??0;next.run=(s.run||0)+1;
    for(const key of Object.keys(s))delete s[key];
    Object.assign(s,next);return '';
   }

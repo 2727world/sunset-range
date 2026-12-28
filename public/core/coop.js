@@ -1,3 +1,4 @@
+import {clothingGuard} from './wardrobe.js';
 import {cleaningOps,utilityGuard} from './utility.js';
 import {yardOps,yardGuard} from './yard.js';
 import {barnOps,barnGuard,validGesture} from './barn.js';
@@ -22,7 +23,7 @@ export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
 const hostOnly=new Set(['invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set([...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+const ranchOps=new Set(['wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
  'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
@@ -91,6 +92,7 @@ function guard(s,a){
  const k=s?.k,op=a.op;
  if(!k){
   if(!s)return '';
+  if(op==='wear')return clothingGuard(s,a.seat);
   if(cleaningOps.has(op))return utilityGuard(s,a);
   if(yardOps.has(op))return yardGuard(s,a);
   if(barnOps.has(op))return barnGuard(s,a);
