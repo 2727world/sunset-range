@@ -120,3 +120,40 @@ test('a quicker time with a fault and a slower clean gold ride preserve both acc
   best.wonGold='gold';assert.ok(!validSave(s));
  }
 });
+
+test('a standing horse accelerates, turns, finishes and stops at an obstacle at real display rates',()=>{
+ // 19.95 Hz leaves a 0.125 ms tail in each tick. The final case switches
+ // between short and long frames without restarting the simulation.
+ for(const rates of [[15],[19.95],[60],[104],[120],[144],[165],[240],[360],[144,27,360,104,19.95,60,240]]){
+  const s=createSave(38);
+  go(s,'turnout');go(s,'unlatch');go(s,'saddle');
+  const p=s.outing,r=p.riders[0],h=r.horse;
+  let frame=0;
+  const run=(limit,done=()=>false,before=()=>{})=>{
+   const start=p.time;
+   while(!done()&&p.time<start+limit){
+    before();
+    trailTick(s,1/rates[frame++%rates.length]);
+   }
+  };
+  run(8,()=>h.mode==='ride');assert.equal(h.mode,'ride',String(rates));
+  go(s,'barrel',{id:'right'});
+  const q=r.race;
+  run(12,()=>q.mode==='ready');assert.equal(q.mode,'ready',String(rates));
+  assert.equal(r.speed,0);
+  const metres=h.metres;
+  let next=p.time;
+  run(19,()=>q.mode==='finish',()=>{
+   if(p.time>=next){go(s,'lead',{...raceGoal(q),run:true});next+=.29}
+  });
+  assert.equal(q.mode,'finish',String(rates));
+  assert.equal(q.faults,0);assert.equal(q.splits.length,3);
+  assert(q.result.time>1100&&q.result.time<1550);
+  assert(h.metres-metres>77&&h.metres-metres<93);
+  assert(validSave(s));
+  go(s,'barrel',{id:'right'});run(6,()=>r.race.mode==='ready');
+  go(s,'lead',{...barrels[0],run:true});run(5);
+  const blocked=h.metres;
+  run(1);assert.equal(r.race.faults,1);assert(h.metres-blocked<.002);
+ }
+});

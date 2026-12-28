@@ -138,9 +138,10 @@ export function spaceHerd(p,animals,hands,dt){
 // Only completed movement winds the odometer. A blocked horse no longer
 // accumulates distance or kicks up dust by pushing against a barrel.
 export function measureStride(animals,hands,dt){
+ if(!(dt>0))return;
  for(const b of animals){
   const v=b.v,moved=dist(v,b);
-  v.speed=moved<.002?0:Math.min(7.5,moved/dt);
+  v.speed=moved<.04*dt?0:Math.min(7.5,moved/dt);
   if(!v.waiting)v.walk+=v.speed*dt;
   b.x=v.x;b.z=v.z;
  }
@@ -148,8 +149,10 @@ export function measureStride(animals,hands,dt){
   const v=b.v,moved=dist(v,b);
   if(b.kind==='horse'&&mounted(b.owner)){
    const actual=b.riding?Math.min(v.speed*dt,moved):0;
-   v.speed=b.owner.speed=actual<.001?0:actual/dt;
+   // Mounted acceleration starts with a step of a*dt². A distance dead
+   // zone cancels every stride at high refresh rates or on a short substep.
+   v.speed=b.owner.speed=actual/dt;
    v.metres+=actual;
-  }else if(!b.locked)v.speed=moved<.001?0:Math.min(v.speed,moved/dt);
+  }else if(!b.locked)v.speed=moved<.02*dt?0:Math.min(v.speed,moved/dt);
  }
 }
