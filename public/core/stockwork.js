@@ -62,8 +62,27 @@ export function cutInfo(p,r,ox=null){
  const flank=!arrived&&dot<-.07;
  const side=(r.x-v.x)*dz-(r.z-v.z)*dx>0?1:-1;
  const keep=arrived?4.18:flank?.31:3.28;
- const behind=boundPoint(v.x-dx*keep+(flank?dz*side*4.64:0),
+ let behind=boundPoint(v.x-dx*keep+(flank?dz*side*4.64:0),
   Math.min(mouth-1.85,v.z-dz*keep-(flank?dx*side*4.64:0)),1.18);
+ // Another rider may be standing on the ideal pressure line. Offer a
+ // clear approach to one side so the horse needn't push through a friend.
+ const block=pt=>{
+  let cost=0;
+  for(const u of p.riders)if(u&&u!==r){
+   if(u.horse)cost+=Math.max(0,2.98-dist(pt,u.horse));
+   if(!mounted(u))cost+=Math.max(0,(u.picnic?2.91:2.03)-dist(pt,u));
+  }
+  return cost;
+ };
+ let best=block(behind);
+ if(best>0&&!arrived&&!flank){
+  for(const offset of [1,-1,2,-2,3,-3,4,-4,5,-5]){
+   const a=offset*.243,tx=dx*Math.cos(a)+dz*Math.sin(a),tz=dz*Math.cos(a)-dx*Math.sin(a);
+   const pt=boundPoint(v.x-tx*keep,Math.min(mouth-1.85,v.z-tz*keep),1.18);
+   const cost=block(pt)+Math.abs(a)*.31+dist(pt,r)*.045;
+   if(cost<best){behind=pt;best=cost}
+  }
+ }
  return {v,dest,left,d,dx,dz,dot,behind,arrived,flank};
 }
 export function moveCut(s,p,r,v,c,dt,stride){

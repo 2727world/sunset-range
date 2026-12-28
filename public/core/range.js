@@ -36,8 +36,12 @@ export function trailAim(p,v,x,z,radius){
  if(across||Math.abs(v.z-mouth)<1.18&&Math.abs(v.x)<hinge){
   if(gateLift(p)<.9&&inside)return boundPoint(x,Math.max(z,mouth+radius+.5),radius);
   if(across&&(Math.abs(v.x)>width||Math.abs(x)>width||Math.abs(v.z-mouth)>1.35)){
-   const t=Math.abs(v.x)>width?2.4:-1.64;
-   return {x:clamp(.22*x+.48*v.x,-width+.17,width-.17),z:mouth+(inside?t:-t)};
+   // Near a jamb leave enough space to turn a full-length animal.
+   // Asking it to reverse to a fixed staging line causes a back-and-forth
+   // when a second animal is already waiting at the other end.
+   const t=Math.abs(v.x)>width?clamp(Math.abs(v.z-mouth),radius+.89,2.4):-1.64;
+   const margin=radius>.45?.91:.39;
+   return {x:clamp(.22*x+.48*v.x,-width+margin,width-margin),z:mouth+(inside?t:-t)};
   }
  }
  return boundPoint(x,z,radius);
