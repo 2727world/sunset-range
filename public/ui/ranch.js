@@ -1,3 +1,4 @@
+import {nurseryLink,maternity,breedCommand} from './nursery.js';
 import {mailButton,letters,mailFooter,mailInput,mailCommand} from './letters.js';
 import {stockLink,mass} from './stock.js';
 import {notebook} from './farm.js';
@@ -48,6 +49,7 @@ export function ranchState(){
 }
 function cattlePanel(s,u){
  const cow=s.herd.find(c=>c.id===u.cow)||s.herd[0];u.cow=cow.id;
+ if(u.animal==='breed')return maternity(s,u,cow);
  const m=metrics(cow),v=breeds[cow.breed];
  const fed=s.herd.filter(c=>c.fed).length,wet=s.herd.filter(c=>c.water>89).length;
  const ration=rations[u.ration];
@@ -78,15 +80,14 @@ function cattlePanel(s,u){
     kv('繁育状态',cow.pregnant?'预计 '+cow.pregnant+' 天后产犊':cow.sex==='M'?'公牛':'未孕')+
     field('牧场名','<div class="rename"><input id="cowName" maxlength="8" value="'+esc(cow.name)+'">'+b('rename','改名','','slim')+'</div>')+
     row('兽医出诊','治疗和预防疾病，今天暂停出栏。',b('tend/vet',cow.vet?'已就诊':'$24','HeartPulse','',cow.vet))+
-    (cow.sex==='F'&&!cow.pregnant?field('选择种源',select('sire',Object.fromEntries(vals(breeds).map(r=>[r.id,r.name])),u.sire))+b('tend/mate','预约配种 · $48','HandHeart','full'):'')+
-    tip('成年母牛健康达到 72、心情达到 50，且有预留栏位时可预约配种。妊娠跨度为 84 个游戏日。');
+    b('animalTab/breed','查看繁育条件与预产日','HandHeart','full');
  }else{
   main=facing(s,cow);
  }
- return (u.animal==='care'?herdPlan(s):'')+'<div class="tags" id="feedDesk">'+s.herd.map(c=>b('animal/'+c.id,'<strong>'+esc(c.name)+'</strong><small>#'+c.id+' · '+dailyNote(c)+'</small>','',c.id===cow.id?'selected':'')).join('')+'</div>'+
+ return (u.animal==='care'?nurseryLink(s)+herdPlan(s):'')+'<div class="tags" id="feedDesk">'+s.herd.map(c=>b('animal/'+c.id,'<strong>'+esc(c.name)+'</strong><small>#'+c.id+' · '+dailyNote(c)+'</small>','',c.id===cow.id?'selected':'')).join('')+'</div>'+
   '<div class="breed-head"><i style="background:'+v.coat+'"></i><div class="flex"><b>'+v.name+' · '+(cow.sex==='F'?'母':'公')+'</b><small>'+phase(cow)+'　'+one(cow.age)+' 月龄 · '+cow.kg+' kg · '+(cow.field?'西栏':'东栏')+'</small></div>'+
-  (cow.pregnant?'<span class="stamp">孕期 '+cow.pregnant+' 天</span>':'<span class="stamp">品质 '+m.quality+'</span>')+'</div>'+
-  tabs({care:'日常照料',detail:'档案与繁育',ship:'出栏合同'},u.animal,'animalTab')+
+  (cow.pregnant?'<span class="stamp">还剩 '+cow.pregnant+' 晚</span>':'<span class="stamp">品质 '+m.quality+'</span>')+'</div>'+
+  tabs({care:'照料',breed:'繁育',detail:'档案',ship:'出栏'},u.animal,'animalTab')+
   (u.animal==='care'?'<p class="caption">按当前体重，预计净肉 '+mass(quoteCow(cow).total)+'，约 '+Math.floor(quoteCow(cow).total/140)+' 块经典。尚未计入库存。</p>':'')+
   '<div class="segment">'+main+'</div>'+stockLink(s);
 }
@@ -221,7 +222,7 @@ function statsReport(r,s,avg){
 export function ranchInput(s,u,input,event){
  const id=input.id,v=input.value;
  if(id.startsWith('mail-'))return mailInput(s,u,id,v);
- if(id==='sire'){u.sire=v;return}
+ if(id==='sire'){u.sire=v;return 'reload'}
  if(id==='sizePlan'||id==='stockStyle'){u.size=v;return 'reload'}
  if(id==='need'){
   u.need=Math.min(500,Math.max(1,Math.round(+v||1)));
@@ -245,7 +246,9 @@ export function ranchCommand(app,op,id){
   case 'ration':u.ration=id;break;
   case 'rename':return task('rename',u.cow,document.getElementById('cowName').value);
   case 'handBrush':return app.startBrush();
-  case 'tend':return task(id,u.cow,id==='feed'?u.ration:id==='mate'?u.sire:undefined);
+  case 'nursery':case 'nurse':return breedCommand(app,op,id);
+  case 'tend':if(id==='mate')return breedCommand(app,op,id);
+   return task(id,u.cow,id==='feed'?u.ration:undefined);
   case 'all':return task(id,'all',u.ration);
   case 'keep':{
    const c=s.herd.find(c=>c.id===u.cow);if(!c)return;
@@ -339,6 +342,6 @@ export function ranchCommand(app,op,id){
   case 'startHaul':case 'practice':case 'morning':return yes({op});
   default:return deliCommand(app,op,id);
  }
- app.redraw(['ration','balance','remaining','animal','animalTab'].includes(op));
- if(op==='animalTab'||op==='animal')document.getElementById('feedDesk')?.scrollIntoView({block:'start'});
+ app.redraw(u.animal!=='breed'&&['ration','balance','remaining','animal','animalTab'].includes(op));
+ if(u.animal!=='breed'&&(op==='animalTab'||op==='animal'))document.getElementById('feedDesk')?.scrollIntoView({block:'start'});
 }
