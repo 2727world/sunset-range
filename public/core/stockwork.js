@@ -93,7 +93,7 @@ export function moveCut(s,p,r,v,c,dt,stride){
  const z=(v.z-r.z)/Math.max(.02,q.d)*(1-aim)+q.dz*aim;
  const tx=v.x+x*5,tz=Math.min(mouth-2.1,v.z+z*5);
  stride(p,v,tx,tz,(c.age<6?3.36:3.96)*pressure,dt,.62);
- v.walk+=v.speed*dt;v.look=1;c.checked=true;
+ v.look=1;c.checked=true;
 }
 export function endCut(p){for(const r of p.riders)if(r)delete r.cut}
 export function flowerTitle(field){return (field?grounds.west:grounds.east).title.slice(0,2)+'花甸'}

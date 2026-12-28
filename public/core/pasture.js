@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {bodies,spaceHerd} from './flock.js';
 import {picnic,restTick} from './picnic.js';
 import {cutCommand,endCut,moveCut,validCut,validHerded} from './stockwork.js';
 import {hitch,mounted,boarding,horseTick,saddleCommand,validHorse} from './horse.js';
@@ -38,7 +39,7 @@ function start(s,seats,a){
  dog.stats={...(s.today.dogPlay??discTallies())};
  s.outing={v:2,time:0,opened:null,walk,dog,riders,herd:cows.map((c,i)=>{
    const side=i%2?1:-1;
-   const z=21.1+Math.floor(i/4)*2.79+(i%2)*.42;
+   const z=[20.89,26.12,28.55,30.98][Math.floor(i/4)]+(i%2)*.18;
    const x=side*(1.51+Math.floor(i%4/2)*3.42)+(roll(c.id*72)-.5)*.66;
    return {id:c.id,leader:seats[i%seats.length],x,z,angle:Math.PI+side*.27,speed:0,...tagState(c),prefer:(i+s.day+Math.floor(i/3))%2,
     missed:false,waiting:false,parked:false,walk:0,drinking:false,munch:false};
@@ -106,6 +107,9 @@ function finish(s,abort){
 }
 // Local newspaper commissions. Composition uses the observer's real position
 // and the current behaviour of a tagged animal, never client-supplied points.
+// Animals can drink along the entire shallow reach, not from a second
+// line several metres behind the bank. Keep the same boundary for photos.
+const atSpring=v=>Math.abs(v.z-grounds.spring.z)<12.9&&v.x>creek(v.z)-2.27;
 const stories=[
  ['草尖上的早餐','拍到低头采食的牛','graze'],
  ['溪水清凉','拍到在溪畔喝水或歇脚的牛','water'],
@@ -130,7 +134,7 @@ export function photoQuote(s,seat,tag){
  const d=dist(v,r);
  if(d<1.65||d>15)return {error:d<1.65?'退后两步，留出画面':'靠近牛群，15 米内拍摄'};
  const pair=p.herd.some(u=>u!==v&&dist(u,v)<5.9);
- const story={graze:v.munch&&v.field!==-1||v.munch&&v.plot!==-1,water:near(v,grounds.spring)&&v.drank||v.drinking,
+ const story={graze:v.munch&&v.field!==-1||v.munch&&v.plot!==-1,water:(near(v,grounds.spring)||atSpring(v))&&v.drank||v.drinking,
   dog:dist(p.dog,v)<5,ridge:near(v,grounds.shade),pair}[id];
  if(!story)return {error:hint};
  const light=s.minute<585||s.minute>=959;
@@ -257,7 +261,7 @@ function graze(s,p,v,c,dt){
  const j=westEast.findIndex(key=>near(v,grounds[key]));
  if(!v.ate&&j!==v.plot){v.plot=j;v.graze=0}
  if(v.speed>.67)return;
- if(near(v,grounds.spring)&&v.x>creek(v.z)-5.7){
+ if(atSpring(v)){
   if(!v.drank){
    v.drinking=true;
    v.sip=Math.min(1,v.sip+dt/(s.weather==='heat'?4.15:3.15));
@@ -313,7 +317,7 @@ function dogStep(p,dt){
  }
  stride(p,dog,x,z,v?(dog.stats?.caught>=trainedAt?10.3:8.52):Math.min(mounted(r)?10.45:6.11,Math.max(2.12,dist(dog,r)*1.44)),dt,.27);
 }
-function step(s,p,dt){
+function step(s,p,dt,animals){
  p.time+=dt;
  for(const r of p.riders)if(r){
   if(r.picnic){restTick(s,r);continue}
@@ -323,25 +327,31 @@ function step(s,p,dt){
  }
  dogStep(p,dt);
  const weather=s.weather==='rain'?.9:1,open=gateLift(p)>.9;
+ // Respect the order of approach rather than ear-tag order. Crossing
+ // lanes is particularly hard when a mounted rider is watching the bank.
+ const order=p.herd.slice().sort((a,b)=>a.z-b.z||a.id-b.id);
  for(let i=0;i<p.herd.length;i++){
-  const v=p.herd[i],r=p.riders[v.leader],c=s.herd.find(c=>c.id===v.id);
-  if(r.cut?.tag===v.id){moveCut(s,p,r,v,c,dt,stride);continue}
+  const v=p.herd[i],r=p.riders[v.leader],c=animals[i].stock;
+  animals[i].driven=r.cut?.tag===v.id;
+  if(animals[i].driven){moveCut(s,p,r,v,c,dt,stride);continue}
   const to=dist(v,r),recall=p.time-r.call<12,dog=p.dog.tag===v.id&&p.dog.bark>=p.dog.at;
   const free=r.free&&!dog;
   if(open&&!free&&!v.parked&&!recall&&!dog&&to>13+c.trust*.065&&c.age<9&&r.pace&&r.speed>4.5)v.missed=true;
   v.waiting=r.rest||v.missed||!!v.parked;
   if(!open||v.waiting){
-   v.speed=0;graze(s,p,v,c,dt);continue;
+   v.speed=0;continue;
   }
   const a=i*2.39996+.67,rad=1.56+2.74*Math.sqrt(i/p.herd.length);
   const site=free?destination(s,p,v,c):'';
   const atWater=free?site==='spring':dist(r,grounds.spring)<4.55;
   let x=r.x+Math.sin(a)*rad,z=r.z+Math.cos(a)*rad;
   if(atWater){
-   // Space noses along the bank, with an overflow row for a large herd.
-   const len=Math.min(8,p.herd.length),lane=i%8-(len-1)*.5;
-   z=grounds.spring.z+lane*1.46;
-   x=creek(z)-(i>=8?4.63:1.45);
+   // Even sixteen cows get their own stretch of bank. A calf's
+   // muzzle reaches less far, so it steps a little closer.
+   const lane=order.indexOf(v)-(p.herd.length-1)*.5;
+   z=grounds.spring.z+lane*1.53;
+   x=creek(z)-(c.age<6?1.02:1.31);
+   if(v.x>12&&Math.abs(v.z-z)>2.6&&v.x<19)x=18.65;
   }else if(free){
    if(site==='exit'){x=Math.sin(a)*3.1;z=12.4}
    else if(site==='pause'){x=v.x;z=v.z}
@@ -377,11 +387,18 @@ function step(s,p,dt){
    const reach=rider.picnic?2.78:mounted(rider)?2.24:1.21;
    if(d<reach){sx+=(v.x-rider.x)*(reach-d)/d;sz+=(v.z-rider.z)*(reach-d)/d}
   }
+  // Cattle peel away from a halted handler as soon as there is
+  // reachable grass. Do not make them fight the horse for a fixed slot.
+  const patch=r.speed<.44&&!r.picnic&&!free&&!dog&&!p.walk&&!atWater&&to<6.83&&v.visited&&
+   westEast.find(key=>near(r,grounds[key])&&near(v,grounds[key])&&s.grass[grounds[key].field]>=forage(c));
+  const browsing=patch&&(!v.ate||v.field===grounds[patch].field&&p.time<v.relaxUntil+5);
   const slow=free&&v.visited&&dist(v,{x,z})<5.2;
   const max=(2.27+roll(c.id*71)*.56+c.trust*.007+(recall?1.07:0)+(dog?1.94:0))*
    (c.age<6?.82:1)*weather*(slow?.57:1);
-  stride(p,v,x,z,max,dt,.62,sx*.8,sz*.8);
-  v.walk+=v.speed*dt;
+  const prior=v.angle,atBank=atWater&&Math.hypot(x-v.x,z-v.z)<2.57;
+  if(browsing)v.speed=0;
+  else stride(p,v,x,z,atBank?Math.min(max,1.54):max,dt,.62,sx*.8,sz*.8);
+
   if(v.z<mouth-1.9)v.visited=true;
   if(v.visited&&v.z<mouth-1.45){
    if(to<7.6){
@@ -397,16 +414,19 @@ function step(s,p,dt){
    const delta=want-v.angle;
    v.angle+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-dt*.72,dt*.72);
   }
-  if(atWater&&v.speed<.57){
+  if(atWater&&(atBank||v.speed<.57)){
+   v.angle=prior;
    const bend=Math.PI/2-v.angle;
    v.angle+=clamp(Math.atan2(Math.sin(bend),Math.cos(bend)),-dt*2.3,dt*2.3);
   }
-  graze(s,p,v,c,dt);
  }
+ spaceHerd(p,animals,dt);
+ for(const b of animals)if(!b.driven)graze(s,p,b.v,b.stock,dt);
 }
 export function trailTick(s,seconds){
  const p=s.outing;if(!p||!Number.isFinite(seconds)||seconds<=0)return;
- for(let left=Math.min(seconds,120);left>1e-7;left-=.05)step(s,p,Math.min(.05,left));
+ const animals=bodies(s);
+ for(let left=Math.min(seconds,120);left>1e-7;left-=.05)step(s,p,Math.min(.05,left),animals);
 }
 
 // Scale v0.6 paddock visits in place. Already eaten grass, tags, pending
