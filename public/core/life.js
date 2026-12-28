@@ -159,6 +159,7 @@ function cowAction(s,a){
  }
  if(!count)return err;
  work(s,({check:6,gate:3,water:4,groom:9,brush:9,walk:13,feed:8,vet:30,mate:25,rename:0}[a.task]??6)*count,1.55);
+ if(a.task==='mate')log(s,'#'+animals[0].id+' '+animals[0].name+' 配种成功，预计第 '+(s.day+animals[0].pregnant)+' 天产犊。');
  if(a.tag==='all')log(s,'本次照料 '+count+' / '+animals.length+' 头。');
  return '';
 }

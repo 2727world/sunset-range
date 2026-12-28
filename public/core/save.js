@@ -126,7 +126,9 @@ export function validSave(s){
    [s.totals,s.today].every(a=>['bales','picked','handFed','hayUsed'].every(k=>a[k]===undefined||integer(a[k],0,1e9)))&&
    new Set(s.herd.map(c=>c.id)).size===s.herd.length&&s.herd.length+s.herd.filter(c=>c.pregnant).length<=16&&
    s.herd.every(c=>has(breeds,c.breed)&&str(c.name,16)&&num(c.kg,25,850)&&num(c.age,0)&&Number.isSafeInteger(c.id)&&num(c.id,1)&&list(c.history,14)&&c.history.every(h=>nums(h,3))&&
-     numbers(c,['genes','grass','pregnant'])&&(!c.sire||has(breeds,c.sire))&&['F','M'].includes(c.sex)&&
+     numbers(c,['genes','grass'])&&integer(c.pregnant,0,84)&&(!c.pregnant||c.sex==='F')&&
+     (c.term==null||integer(c.term,Math.max(1,c.pregnant),84))&&(c.dam==null||integer(c.dam,1,s.nextTag-1))&&
+     (c.born==null||integer(c.born,1,s.day))&&(!c.sire||has(breeds,c.sire))&&['F','M'].includes(c.sex)&&
      (c.manger===undefined||c.fed===true&&record(c.manger)&&integer(c.manger.bites,1,2)&&typeof c.manger.home==='boolean')&&
      [0,1].includes(c.field)&&has(rations,c.feed)&&['food','water','clean','fat','calm','health','trust'].every(k=>num(c[k],0,100)))&&
    list(s.recipes,16)&&s.recipes.length>=4&&s.recipes.every(r=>str(r?.name,24)&&!validateRecipe(r))&&
