@@ -8,6 +8,7 @@ const motionKeys=['minute','hunger','fatigue'];
 const panKeys=['seconds','contact','brown','skin','marks','core','peak','oil','melt','smoke','water'];
 const cowKeys=['food','water','calm','fed','feed','checked','trust'];
 const oxKeys=['x','z','speed','angle','graze','sip','walk','waiting','missed','munch','drinking','ate','drank','field','plot','visited','look','rested','bond','parked','relaxUntil','forageX','forageZ','next'];
+const faunaKeys=['x','z','tx','tz','speed','angle','flight','phase','next'];
 const riderKeys=['x','z','tx','tz','speed','angle','pace','rest','heading','free','horse','cut'];
 const access=(o,keys)=>o?keys.map(k=>o[k]??null):null;
 function merge(o,keys,values){
@@ -35,6 +36,7 @@ export function sample(m){
  }else if(p){
   msg.trip={trail:m.players.map(p=>p?.work.trail??null),time:p.time,dog:p.dog,used:p.used,fed:s.today.fed,grass:s.grass,herd:p.herd.map(v=>access(v,oxKeys)),
    farm:s.herd.map(c=>access(c,cowKeys)),riders:p.riders.map(v=>access(v,riderKeys))};
+  if(p.fauna)msg.trip.fauna=p.fauna.map(v=>access(v,faunaKeys));
   if(s.today.herded)msg.trip.herded=s.today.herded;
   if(s.totals.herded!=null)msg.trip.drives=s.totals.herded;
  }else if(s.state==='ranch')msg.poses=m.players.map(p=>p?.pose??null);
@@ -59,6 +61,7 @@ export function applySample(prev,msg){
     if(d.drives!==undefined)s.totals={...s.totals,herded:d.drives};
     s.herd=zip(s.herd,cowKeys,d.farm);
     s.outing={...p,time:d.time,dog:d.dog,used:d.used,herd:zip(p.herd,oxKeys,d.herd),riders:zip(p.riders,riderKeys,d.riders)};
+    if(p.fauna)s.outing.fauna=zip(p.fauna,faunaKeys,d.fauna);
    }else if(s.state==='ranch')v.players=v.players.map((p,i)=>p?{...p,pose:msg.poses[i]}:null);
   }
   if(isView(v))return v;

@@ -134,6 +134,7 @@ function guard(s,a){
   }
   if(op==='cutCow')return String(s.outing?.riders[a.seat]?.cut?.tag??0);
   if(op==='saddle')return s.outing?.riders[a.seat]?.horse?.mode??'stay';
+  if(op==='observe')return JSON.stringify(s.sightings?.[a.id]??null);
   if(op==='throwDisc')return String(s.outing?.dog.stats?.throws||0);
   if(op==='roam')return String(s.outing?.riders[a.seat]?.free);
   if(op==='waitHerd')return String(s.outing?.riders[a.seat]?.rest);
@@ -161,6 +162,7 @@ function permitted(s,a){
 const coords=z=>Array.isArray(z)&&z.length===4&&z.every(Number.isFinite)&&Math.abs(z[0])<=streetLimit(z[0])&&z[1]>=-48&&z[1]<=96&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
 function addWork(p,a){
  if(a.op==='cow'||a.op==='chore'||cleaningOps.has(a.op)||yardOps.has(a.op)||barnOps.has(a.op)||fieldOps.has(a.op)||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
+ if(a.op==='observe')p.work.trail++;
  if(a.op==='lift')p.work.grill++;
  if(a.op==='cap'||a.op==='takeSide'||a.op==='side'&&!hotSides.includes(a.id)&&!isDrink(a.id))p.work.sides++;
  if(a.op==='close')p.work.plated++;

@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {startWild,roamWild,recordWild,validWild} from './wildlife.js';
 import {approach,greetCommand,validHello} from './greet.js';
 import {bodies,spaceHerd} from './flock.js';
 import {picnic,restTick} from './picnic.js';
@@ -12,7 +13,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=c=>c.fed?0:c.age<6?3.3:6.2;
-export const trailWords=new Set(['turnout','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture']);
+export const trailWords=new Set(['turnout','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -38,7 +39,7 @@ function start(s,seats,a){
  for(const c of s.herd)c.checked??=false;
  const dog=dogAt(riders[seats[0]],seats[0]);
  dog.stats={...(s.today.dogPlay??discTallies())};
- s.outing={v:2,time:0,opened:null,walk,dog,riders,herd:cows.map((c,i)=>{
+ s.outing={v:2,time:0,opened:null,walk,dog,riders,fauna:startWild(s),herd:cows.map((c,i)=>{
    const side=i%2?1:-1;
    const z=[20.89,26.12,28.55,30.98][Math.floor(i/4)]+(i%2)*.18;
    const x=side*(1.51+Math.floor(i%4/2)*3.42)+(roll(c.id*72)-.5)*.66;
@@ -172,6 +173,11 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    if(a.z<mouth&&p.opened==null)return '按 E 或点「打开木门」先放牛';
    const goal=safeTarget(p,a.x,a.z);
    rider.pace=Number(a.run===true);
+   if(a.id==='track'){
+    // Quietly leave cattle to graze. Keep any individually parked cattle still.
+    delete rider.cut;rider.free=true;rider.rest=false;rider.pace=0;
+    for(const v of mine)v.missed=false;
+   }
    if(a.id==='guide'){delete rider.cut;rider.free=false;rider.rest=false}
    const horse=rider.horse;
    if(boarding(rider)||horse?.mode==='call'){
@@ -189,6 +195,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    return '';
   }
   case 'throwDisc':return throwDisc(s,a,seat);
+  case 'observe':return recordWild(s,seat,a.id,a.value);
   case 'picture':
    if(s.today.picture)return '今天已经登报，可以继续拍照留念';
    if(!Number.isSafeInteger(a.tag))return '选一头牛再拍';
@@ -451,6 +458,7 @@ function step(s,p,dt,animals){
   }
  }
  spaceHerd(p,animals,dt);
+ roamWild(s,p,dt);
  for(const b of animals)if(!b.driven)graze(s,p,b.v,b.stock,dt);
 }
 export function trailTick(s,seconds){
@@ -462,7 +470,9 @@ export function trailTick(s,seconds){
 // Scale v0.6 paddock visits in place. Already eaten grass, tags, pending
 // mouthfuls and whistle ownership survive a mid-visit update.
 export function migrateOuting(s){
- const p=s.outing;if(!p||p.v!==undefined||!validOuting(s))return;
+ const p=s.outing;if(!p||!validOuting(s))return;
+ p.fauna??=startWild(s);
+ if(p.v!==undefined)return;
  p.v=2;p.walk=false;p.opened=-2;
  for(const [id,r] of p.riders.entries())if(r){
   r.horse=hitch(id);
@@ -477,7 +487,7 @@ export function migrateOuting(s){
  });
 }
 export function validOuting(s){
- if(!validHerded(s)||!validHello(s))return false;
+ if(!validWild(s)||!validHerded(s)||!validHello(s))return false;
  const p=s.outing;if(p==null)return true;
  const old=p.v===undefined;
  const finite=(v,keys)=>keys.every(k=>Number.isFinite(v?.[k]));

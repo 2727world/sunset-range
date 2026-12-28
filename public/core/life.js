@@ -1,3 +1,4 @@
+import {collection,wildlife} from './wildlife.js';
 import {packLunch,eatLunch,lunches} from './picnic.js';
 import {cleaningOps,utilityWork} from './utility.js';
 import {yardOps,yardWork} from './yard.js';
@@ -134,6 +135,7 @@ export const seasonGoal=s=>[
  ['干草清香','亲手铲运并铺完 3 次牛舍',s.totals.barns||0,3],
  ['老朋友','与牛群慢走同行 8 头次',s.totals.bonds||0,8],
  ['随行摄影师','为小镇报社拍 3 张牧场照片',s.totals.pictures||0,3],
+ ['山谷博物志','拍下四种野生动物各自的招牌瞬间',collection(s).gold,4],
  ['自家招牌','卖出 8 份自养牛肉汉堡',s.totals.own,8],
  ['牧场主','培养出一头综合品质 88 以上的牛',Math.max(0,...s.herd.map(c=>metrics(c).quality),...s.record.map(c=>c.quality)),88],
  ['值得绕路','收获 15 次五星评价',s.totals.stars,15],
@@ -183,6 +185,10 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    const walk=s.outing?.walk,previous=walk?s.today.ramble:s.today.pasture;
    const error=trailCommand(s,a,seat,seats);
    if(error)return error;
+   if(a.op==='observe'){
+    const w=wildlife[a.id];
+    log(s,'山谷手记 · '+w.name+' · '+(s.today.finds.at(-1).gold?w.habit+'（金边）':'初见'));
+   }
    if(a.op==='picture'){
     const q=s.today.picture;
     flow(s,'press',q.pay);log(s,'小镇报社选中「'+q.title+'」，收到稿费 $'+q.pay);
@@ -491,6 +497,10 @@ function endDay(s,auto) {
   logs.push('和麦粒玩飞盘 · 凌空接住 '+d.caught+' / '+d.throws+' 次'+(d.record?'，最远 '+d.record+' 米。':'。'));
  }
  if(s.today.petted?.length)logs.push('回应呼唤 · '+s.today.petted.length+' 头牛走近你，接受了抚摸。');
+ if(s.today.finds?.length){
+  const book=collection(s);
+  logs.push('山谷手记 · '+s.today.finds.map(f=>wildlife[f.id][f.gold?'habit':'name']).join('、')+' · 已集 '+book.total+'/8 枚印记。');
+ }
  if(s.today.picture)logs.push('小镇报社 · 「'+s.today.picture.title+'」稿费 $'+s.today.picture.pay+'。');
  if(s.today.handFed)logs.push('亲手喂完 '+s.today.handFed+' 头牛，增进心情和信任。');
  const bills=charges(s,auto);
