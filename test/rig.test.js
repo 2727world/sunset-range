@@ -160,3 +160,127 @@ test('the actual soles stay planted throughout a turn and a crouch on flat groun
   }
  }
 });
+
+test('authored hand follows all three touch targets while the moving muzzle clears the torso and both ear tags remain visible',async()=>{
+ const T=await import('three');
+ const {heightAt}=await import('../public/core/range.js');
+ const {createSave,action}=await import('../public/core/life.js');
+ const {armLength}=await import('../public/core/greet.js');
+ const {nature}=await import('../public/core/friend.js');
+ const {meet,resetReach}=await import('../public/render/greet.js');
+ const [cow,actor]=await Promise.all([rig('cattle'),rig('rancher')]);
+ cow.root=cow.ox;actor.root=actor.ox;
+ const {rig:ox}=cow,{rig:h}=actor;
+ const renderer={riders:[actor],cows:new Map([[101,cow]])};
+ const s=createSave();action(s,{op:'turnout'});
+ const p=s.outing,r=p.riders[0],c=s.herd[0],v=p.herd[0];
+ r.hello={tag:101,since:0,n:1,last:1,spot:1};p.time=1.3;
+ const pnt=new T.Vector3();
+ const profile=[];
+ for(const ob of [ox.Head,ox.Mandible])for(const n of ob.children)if(n.isMesh&&(/nose|lipHide/.test(n.name))){
+  const a=n.geometry.attributes.position;
+  n.updateWorldMatrix(true,false);
+  for(let i=0;i<a.count;i++){
+   const pt=ox.Head.worldToLocal(n.localToWorld(pnt.fromBufferAttribute(a,i))).clone();
+   if(pt.z>.679)profile.push(pt);
+  }
+ }
+ const delta=new T.Matrix4();
+ assert(profile.length>500);
+ for(const kg of [72,118,217,366,492,527,640,790]){
+  for(let i=0;i<36;i++)for(const spot of [0,1,2]){
+   Object.assign(c,{kg,age:kg<120?3:kg<280?7:kg<420?12:22,breed:['angus','charolais','highland','hereford'][i%4]});
+   growth(cow,c);const x=i<9?0:-14+Math.cos(i*2)*13,z=i<9?10:-11+Math.sin(i*3)*14;
+   const reach=armLength(c);
+   const a=i*2.8141,pad=[-.065,.059,0][Math.floor(i/3)%3];
+   const len=reach+pad;
+   Object.assign(r,{x,z,angle:a});
+   Object.assign(v,{x:x+len*Math.sin(a),z:z+len*Math.cos(a),angle:a+Math.PI-.157});
+   actor.root.position.set(x,heightAt(x,z),z);actor.root.rotation.y=a;actor.palm=1;
+   cow.root.position.set(v.x,heightAt(v.x,v.z),v.z);cow.root.rotation.set(0,v.angle,0,'YXZ');
+   const u=Math.cos(v.angle)*.58,b=Math.sin(v.angle)*.58;
+   cow.root.rotation.x=Math.atan2(heightAt(v.x-b,v.z-u)-heightAt(v.x+b,v.z+u),1.16);
+   cow.root.rotation.z=Math.atan2(heightAt(v.x+u,v.z-b)-heightAt(v.x-u,v.z+b),1.16);
+   Object.assign(r.hello,{spot,n:i%3===0?3:i%3,found:spot===nature(c).spot});
+   if(!r.hello.found)delete r.hello.found;
+   p.time=1+i%8/10;
+   for(const k of ['EarL','EarR'])ox[k].rotation.z=0;
+   meet(renderer,s,0,i*.39,.05);
+   assert.ok(renderer.greetAim&&actor.palm>.99);
+   actor.root.updateMatrixWorld();cow.root.updateMatrixWorld();
+   const tip=h.HandR.localToWorld(new T.Vector3(-.032,-.064,.016));
+   const error=renderer.greetAim.distanceTo(tip);
+   delta.copy(h.Rancher.matrixWorld).invert().multiply(ox.Head.matrixWorld);
+   let clearance=99;
+   for(const point of profile){
+    const pt=pnt.copy(point).applyMatrix4(delta);
+    const width=pt.y>1.06?.17:.15;
+    const forward=pt.y>1.06?.131:.148;
+    const lateral=Math.max(0,Math.abs(pt.x)-.045);
+    clearance=Math.min(clearance,Math.hypot(lateral/width,pt.z/forward)*forward-forward);
+   }
+   const label=kg+' kg / '+spot+' / '+i;
+   assert(error<.017,label+' palm gap '+error);
+   assert(clearance>0,label+' muzzle clearance '+clearance);
+   for(const joint of [ox.EarL,ox.EarR,h.HandR])assert(joint.matrixWorld.elements.every(Number.isFinite));
+  }
+ }
+ resetReach(actor);assert.equal(h.Rancher.position.x,0);
+});
+
+test('a knotted band, bell and clover stay fitted through grazing, distance switches and a new save',async()=>{
+ const {cowBell}=await import('../public/render/bell.js');
+ const far=await rig('cattle-far');loadSilhouette(far.ox);
+ for(const [id,breed] of ['highland','brahman','angus','hereford'].entries()){
+  const cow=await rig('cattle'),c=cow.animal={id:101+id,kg:210+117*id,breed,age:19,fat:18};
+  growth(cow,c);
+  let first,plain;
+  for(const days of [0,1,2,3,6,7,9,0]){
+   if(days)c.friend={first:1,last:days,days};
+   else delete c.friend;
+   const prev=cow.tack;
+   cowBell(cow,c,9.35,1.27);
+   if(prev&&prev!==cow.tack)assert.equal(prev.root.parent,null);
+   if(!days){assert.ok(!cow.tack);continue}
+   const {strap,bell,root,tier}=cow.tack;
+   assert.equal(!!bell,days>=3);assert.equal(tier,days>=7?3:days>=3?2:1);
+   if(first)assert.equal(first,strap.geometry);
+   if(days===3)plain=bell.geometry.attributes.position.count;
+   if(days>=7)assert(bell.geometry.attributes.position.count>plain);
+   first=strap.geometry;
+   for(const bend of [0,.67,1.04]){
+    cow.rig.Neck.rotation.x=bend;
+    detail(cow,41);assert.equal(root.visible,false);
+    detail(cow,1);assert.equal(root.visible,true);
+    assert.ok(strap.visible&&!cow.layers.near.includes(strap));
+    root.updateWorldMatrix(true,true);
+    for(const part of root.children)assert.ok(part.matrixWorld.elements.every(Number.isFinite));
+    if(bell){
+     assert.ok(bell.position.y>.49&&bell.position.y<.72);
+     assert.ok(Math.abs(bell.rotation.z)<.25);
+    }
+   }
+  }
+ }
+});
+
+test('a portrait temporarily hides only intruding bodies, including a head extending beyond the centre line',async()=>{
+ const T=await import('three');
+ const {portraitCast,clearPortrait,restorePortrait,handSide}=await import('../public/render/portrait.js');
+ const node=(x,z)=>{const n=new T.Group();n.position.set(x,0,z);return n};
+ const cow=node(0,0),intruder=node(-1.52,1.7),horse=node(0,2.6),absent=node(0,2.32);
+ const subject={root:node(0,1)},other={root:node(-3,2.2)},dog=node(0,-1.5);
+ absent.visible=false;intruder.rotation.y=Math.PI/2;
+ const scene={camera:{position:new T.Vector3(0,1.26,3)},cows:new Map([[1,{ox:cow}],[2,{ox:intruder}]]),
+  riders:[subject,other],horses:[{root:horse},{root:absent}],dog:{root:dog}};
+ const cast=portraitCast(scene,1,subject);
+ const aim=new T.Vector3(0,1.25,0);
+ assert.ok(Number.isFinite(handSide(cast,{angle:0},aim,3)));
+ clearPortrait(scene,cast,aim);clearPortrait(scene,cast,aim);
+ assert.equal(scene.masked.length,2);
+ for(const item of [horse,intruder])assert.equal(item.visible,false);
+ for(const item of [cow,subject.root,other.root,dog])assert.equal(item.visible,true);
+ restorePortrait(scene);restorePortrait(scene);
+ assert.equal(scene.masked.length,0);assert.equal(absent.visible,false);
+ for(const item of [horse,intruder])assert.equal(item.visible,true);
+});

@@ -3,6 +3,7 @@ import * as T from 'three';
 import {barrelField,arenaView} from './barrels.js';
 import {animal} from '../core/wildlife.js';
 import {Wilds,wildView} from './wildlife.js';
+import {portraitCast,clearPortrait,restorePortrait} from './portrait.js';
 import {resetReach,meet,greetView} from './greet.js';
 import {blanket,teaView} from './picnic.js';
 import {stockMarkers} from './stockwork.js';
@@ -142,6 +143,7 @@ export class Pasture{
   return p.z>1||p.z< -1?null:{x:(1+p.x)*.5,y:(1-p.y)*.5};
  }
  step(s,dt,aspect,seat,close,motion,lens,aim){
+  restorePortrait(this);
   const U=this.atm.U,p=s.outing,my=p.riders[seat]||p.riders[0];
   const t=this.t+=dt,rain=s.weather==='rain',cold=s.weather==='frost';
   U.uClock.value=motion?t:0;U.uWeather.value=rain||s.weather==='wind'?1:0;
@@ -235,6 +237,10 @@ export class Pasture{
   this.wild.tick(p,my,dt,lens,this.track,!this.ready);
   meet(this,s,seat,t,dt);
   this.frame(p,my,aspect,seat,close,lens,dt,motion,aim);
+  if(lens?.focus){
+   const subject=new T.Vector3(0,0,-lens.focus).applyMatrix4(this.camera.matrixWorld);
+   clearPortrait(this,portraitCast(this,lens.wild?null:lens.tag),subject);
+  }
   this.land.track(this.camera,close,lens,my.x,heightAt(my.x,my.z),my.z,saddleHeight(p,my.horse));
   herdDetail(this.cows,this.camera,lens&&this.cows.get(lens.tag));
   this.atm.m.position.copy(this.camera.position);

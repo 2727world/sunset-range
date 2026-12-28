@@ -4,7 +4,9 @@ import {dist,mouth,creek} from './range.js';
 import {wrapAngle} from './steering.js';
 export const strokes=3,gentle=.56;
 export const stature=c=>clamp((c.kg/520)**.335,.5,1.16);
-const armLength=c=>.694+1.191*stature(c);
+// The muzzle passes beside the handler’s right hip, leaving room for a
+// bent elbow. The smallest calf still needs its full collision radius.
+export const armLength=c=>Math.max(1.24,.46+1.29*stature(c));
 const walker=r=>r&&!r.cut&&!r.picnic&&(!r.horse||r.horse.mode==='stay');
 export function companion(s,seat,tag){
  const p=s.outing,r=p?.riders[seat];
@@ -105,7 +107,7 @@ export function approach(p,r,v,c,dt,stride){
  if(dist(v,{x,z})<.072)v.speed=0;
  else stride(p,v,x,z,close?.96:1.95+c.trust*.014,dt,.62);
  if(close){
-  const look=Math.atan2(r.x-v.x,r.z-v.z);
+  const look=Math.atan2(r.x-v.x,r.z-v.z)-.157*clamp(gap+1-dist(v,r),0,1);
   v.angle=wrapAngle(prev+clamp(wrapAngle(look-prev),-dt*3.1,dt*3.1));
  }
 }
