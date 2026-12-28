@@ -35,7 +35,10 @@ export class Stage{
   this.renderer.shadowMap.enabled=this.prefs.quality!=='low';
   this.renderer.shadowMap.needsUpdate=true;
   if(this.world)this.world.lights.sun.shadow.needsUpdate=true;
-  this.factor=1;this.resize();
+  // Changing rooms on the same device shouldn't discard a useful
+  // resolution estimate. Explicit quality changes get a new estimate.
+  if(this.previousQuality!==this.prefs.quality)this.factor=1;
+  this.previousQuality=this.prefs.quality;this.resize();
  }
  resize(){
   const target=document.getElementById('lineView'),box=target?.getBoundingClientRect();

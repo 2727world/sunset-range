@@ -95,7 +95,7 @@ class RangeApp{
   let html='';
   if(which==='photos')html=album();
   if(which==='team'&&this.net)html=teamBoard(this.net);
-  if(which==='ranch')html=panel(this.game,this.ranch,this.net);
+  if(which==='ranch'){this.redrawStage=true;html=panel(this.game,this.ranch,this.net)}
   if(which==='receipt')html=receipt(this.game.today.freight);
   if(which==='map')html=mapPanel(this.game,this.world);
   if(which==='pause')html=pause(this.s);
@@ -267,6 +267,17 @@ class RangeApp{
    if(still&&this.mode==='play'){
      this.audio.muteAmbience();
      if(!this.redrawStage)return;
+   }
+   // Keep the shared clock, labels and room connection live while a
+   // static ledger is open. Only the 3D preview can sleep. The cutting
+   // board and cold room have interactive cameras and keep animating.
+   const snapshot=this.scene==='field'&&this.overlay==='ranch'&&this.prefs.quality==='low'&&
+    !this.ranch.land&&!['prep','cold'].includes(this.ranch.page);
+   if(snapshot&&!this.redrawStage&&this.stage.lastTarget==='world'){
+    if(this.net&&now>=this.nextUI){
+     updateGoal(s);updateField(s,world,false);sendPose(this,{},now);this.nextUI=now+125;
+    }
+    return;
    }
    const moving=!this.paused&&!this.overlay&&['field','pasture','shed'].includes(this.scene);
    const move=moving?controls(this.keys,this.stick):{};
