@@ -140,7 +140,7 @@ export const seasonGoal=s=>[
  ['手作工坊','亲手称重、成型并装盘 20 块肉饼',s.totals.formed||0,20],
  ['公路餐车','让车队领队验收通过一笔团餐',s.totals.convoys||0,1],
  ['独家菜单','保存三款自己设计的肉馅',s.recipes.length-4,3],
- ['默契牧手','把牛赶进花甸，松开距离让它停稳 6 次',s.totals.herded||0,6],
+ ['默契牧手','把牛赶进花甸，退开让它停稳 6 次',s.totals.herded||0,6],
  ['马背巡牧','与伙伴们累计骑行 500 米',s.totals.ridden||0,500],
  ['装车能手','完成 3 次邻场装车交接',s.totals.packed||0,3],
  ['田野收获','亲自收割并处理四捆干草',s.totals.bales||0,4],

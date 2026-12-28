@@ -1,7 +1,7 @@
 import {fieldSummary} from './farm.js';
 import {teamStrip,teamButton} from './session.js';
 import {needsCare} from './pasture.js';
-import {availableCow} from '../core/pasture.js';
+import {availableCow,forage} from '../core/pasture.js';
 import {dashboard,updateDash} from './freight.js';
 import {trip,highwayStart} from '../core/highway.js';
 import {clock,dateOf,weatherTable,breeds} from '../core/catalog.js';
@@ -21,18 +21,18 @@ export function agenda(s){
  const n=s.herd.length,fed=s.herd.filter(c=>c.fed).length,watered=s.herd.filter(c=>c.water>=90).length;
  if(s.arrears)return ['office','今晚还清欠费','破产预警 · 查看账单和补救办法'];
  if(s.minute>=1380)return ['house','今天该收工了','回木屋休息，查看今日账单'];
- if(s.minute>=1020&&volume(s)&&s.hygiene>=20&&s.dishes<=11)return ['start','餐厅营业时间','今晚的菜单已经可以开门'];
+ if(s.minute>=1020&&volume(s)&&s.hygiene>=20&&s.dishes<=11&&s.condition>=10)return ['start','餐厅营业时间','今晚的菜单已经可以开门'];
  const infant=s.herd.find(c=>c.age<3&&!c.fed);
  if(infant)return ['herd','给牛犊喂奶','#'+infant.id+' '+infant.name+' 在栏里等你喂代乳料'];
  const hungry=s.herd.filter(c=>availableCow(c)&&!c.fed);
- if(!s.today.pasture&&s.minute<=1230&&hungry.length)return ['herd','开门放牧','让 '+hungry.length+' 头牛自己找草和水 · 近身慢走可巡检'];
+ if(!s.today.pasture&&s.minute<=1230&&hungry.some(c=>forage(c)<=Math.max(...s.grass)))return ['herd','开门放牧','让 '+hungry.length+' 头牛自己找草和水 · 近身慢走可巡检'];
  if(fed<n)return ['herd','给牛群喂食',fed+' / '+n+'　今天已喂食'];
  if(watered<n&&!s.waterTank)return ['water','去风车井打水','水罐已空'];
  if(watered<n)return ['water','给牛群补水','进牛舍拧开水槽 · 还有 '+(n-watered)+' 头缺水'];
  const care=s.herd.find(needsCare);
  if(care)return ['herd','归栏护理',care.name+(care.health<60&&!care.vet?' 健康偏低，预约兽医':' 被毛较脏，去刷毛')];
  if(s.barn<78)return ['barn','进牛舍换垫草','铲运、堆肥、铺草 · 清洁度 '+Math.round(s.barn)+'%'];
- if(s.hygiene<32||s.dishes>9||s.condition<12)return ['sink','整理厨房','洗手、清洗餐具和养护炉具'];
+ if(s.hygiene<32||s.dishes>9||s.condition<12)return ['sink','整理厨房','用海绵刷洗、开水冲净，刮掉铁板焦垢'];
  if(s.prep)return ['prep','制饼台还有半成品',s.prep.lot.name+' · 剩 '+s.prep.lot.grams+' g'];
  const {ripe,ready,packed,dry}=fieldSummary(s);
  if(s.minute<1020&&(ripe||packed||ready||dry)&&!s.today.bales&&!s.today.picked)

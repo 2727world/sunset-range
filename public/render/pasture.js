@@ -56,8 +56,29 @@ function contour(obj,x,z,yaw){
  obj.rotation.x=Math.atan2(heightAt(x-s,z-c)-heightAt(x+s,z+c),1.16);
  obj.rotation.z=Math.atan2(heightAt(x+c,z-s)-heightAt(x-c,z+s),1.16);
 }
-function swing(lens,facing){
- lens.base??=facing+1.14;
+// Start a portrait on the face side, checking both shoulders for a
+// foreground cow (or parked horse) before selecting the viewing angle.
+function swing(lens,p,subject,facing,d){
+ if(lens.base==null){
+  let best=Infinity;
+  for(const side of [1,-1])for(const bearing of [1.016,.704,1.36,.38]){
+   const a=facing+bearing*side,dx=Math.sin(a),dz=Math.cos(a);
+   let cost=Math.abs(bearing-1.016)*.74;
+   const obstruction=(o,radius)=>{
+    const x=o.x-subject.x,z=o.z-subject.z;
+    const fraction=(x*dx+z*dz)/d;
+    if(fraction<.022||fraction>1.16)return;
+    const side=Math.abs(x*dz-z*dx);
+    cost+=Math.max(0,1-side/(radius+.47*(1-fraction)))*(2.7+fraction);
+   };
+   for(const v of p.herd)if(v.id!==lens.tag)obstruction(v,1.24);
+   for(const rider of p.riders)if(rider?.horse)obstruction(rider.horse,1.37);
+   const cx=subject.x+d*dx,cz=subject.z+d*dz;
+   if(cx< -35||cx>creek(cz)+1||cz< -30||cz>30)cost+=.8;
+   if(Math.abs(cz-18.1)<1.46&&Math.abs(cx)>4.6)cost+=2;
+   if(cost<best){best=cost;lens.base=a}
+  }
+ }
  return lens.base+lens.pan;
 }
 const base=new T.Plane(new T.Vector3(0,1,0),0);
@@ -211,9 +232,11 @@ export class Pasture{
    const model=this.cows.get(lens.tag);
    const q=model.ox.position;
    const d=Math.max(a<1?4.9:3.94,Math.min(15,Math.hypot(q.x-my.x,q.z-my.z)));
-   const angleTo=swing(lens,model.ox.rotation.y);
+   const angleTo=swing(lens,p,q,model.ox.rotation.y,d);
    const x=q.x+Math.sin(angleTo)*d,z=q.z+Math.cos(angleTo)*d;
-   const from=new T.Vector3(x,Math.max(heightAt(x,z)+1.26,q.y+.84)+d*.68*Math.sin(lens.rise),z);
+   const floor=heightAt(x,z);
+   const from=new T.Vector3(x,Math.max(floor+.44,
+    Math.max(floor+1.26,q.y+.84)+d*.68*Math.sin(lens.rise)),z);
    const target=q.clone();target.y+=model.ox.scale.y*.93;
    const delta=target.clone().sub(from);
    const angle=Math.atan2(delta.x,delta.z);

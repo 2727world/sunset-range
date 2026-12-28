@@ -70,12 +70,12 @@ export function feedPlan(s,c,val){
  if(val==='pasture')return {error:'鲜草要到牧场开门放养，留栏可手喂干草或混合日粮'};
  const milk=c.age<3,r=rations[val];
  const amount=milk?1:feedCost(c,r);
- const grass=milk||val==='hay'?0:r.grass*(c.age<6?2.4:5);
+ // Feed-bin roughage is already part of the ration. Only grazing
+ // in the valley may debit a slope. r.grass describes its nutritional mix.
  const home=!milk&&(val==='hay'||val==='mix')&&s.farm?.hay>0?1:0;
  const stock=amount-home;
- const error=s.feedStock<stock?(milk?'料仓不足，幼犊需要一份代乳料':'料仓不足，可以割草、采购或放牧'):
-  s.grass[c.field]<grass?'这一片牧草不够，试着换到另一块围场':'';
- return {milk,home,stock,grass:one(grass),error};
+ const error=s.feedStock<stock?(milk?'料仓不足，幼犊需要一份代乳料':'料仓不足，可以割草、采购或放牧'):'';
+ return {milk,home,stock,error};
 }
 export function tend(s,c,action,val) {
   if(!c) return '未找到这头牛';
@@ -85,7 +85,7 @@ export function tend(s,c,action,val) {
       c.checked=true;c.trust=clamp(c.trust+2);return '';
     }
     case 'feed': {
-      const {milk,stock,home,grass,error}=feedPlan(s,c,val);
+      const {milk,stock,home,error}=feedPlan(s,c,val);
       if(error)return error;
       if(milk){
         s.feedStock-=stock;c.basis=cents(animalCost(c)+feedUnit);c.fed=true;c.feed='hay';c.food=100;c.trust=clamp(c.trust+7);return '';
@@ -96,7 +96,6 @@ export function tend(s,c,action,val) {
        s.today.hayUsed=(s.today.hayUsed||0)+1;
       }
       s.feedStock-=stock;c.basis=cents(animalCost(c)+stock*feedUnit);
-      s.grass[c.field]=one(s.grass[c.field]-grass);
       c.food=clamp(c.food+57);c.fed=true;c.feed=val;
       c.trust=clamp(c.trust+4);
       break;

@@ -28,7 +28,7 @@ export function herdPlan(s){
  const hungry=ready.filter(c=>!c.fed),infant=left.find(c=>c.age<3&&!c.fed);
  const need=Math.ceil(hungry.reduce((a,c)=>a+forage(c),0));
  const first=Math.min(...hungry.map(forage)),dry=hungry.length>0&&Math.max(...s.grass)<first;
- const care=infant||s.herd.find(needsCare)||left[0]||s.herd.find(c=>!c.fed);
+ const care=infant||s.herd.find(needsCare)||left.find(c=>!c.fed)||s.herd.find(c=>!c.fed);
  const weather=weatherTable[s.weather],out=ready.length>0&&s.minute<=1230;
  const walk=!!day||!hungry.length;
  const summary=day?'今天有 '+(day.fresh??day.ate)+' 头吃鲜草 · 东坡用草 '+day.used[0]+' · 西坡 '+day.used[1]:
@@ -37,7 +37,7 @@ export function herdPlan(s){
   '约需 '+need+' 份鲜草，可省 '+hungry.length+' 份干草。'+(s.weather==='heat'?'热天记得去松林歇脚。':'西坡更添风味，东坡采食快。');
  const feed=care?b('cowSelect/'+care.id,infant?'去喂奶':'去照料','HandHeart','slim prime'):
   wet<n?b('enterBarn/fillTrough','去水槽','Waves','slim prime'):b('feedDesk','看牛只','HandHeart','slim');
- const step=fed<n&&out&&!walk&&!dry?0:fed<n||wet<n||care?1:s.barn<75?2:3;
+ const step=fed<n&&out&&!walk&&!dry?0:fed<n||wet<n||care?1:s.barn<78?2:3;
  const trip=out?b(walk?'turnout/walk':'turnout',walk?'带群散步':'开门放牧','Footprints',walk||dry?'slim':'prime'):b('feedDesk','去手喂','Milk','slim');
  const desk=[
   [walk?'陪牛走走':'山谷放养',out?'可出门 '+ready.length+' 头 · 东坡 '+Math.floor(s.grass[0])+' / 西坡 '+Math.floor(s.grass[1]):ready.length?'天色已晚，留栏护理':'今天牛只需要留栏照料',!!day?.full||!!ramble?.full,trip],

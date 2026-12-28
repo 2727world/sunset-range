@@ -62,7 +62,7 @@ function cattlePanel(s,u){
     stats(stat('饱腹',cow.food,50),stat('饮水',cow.water,50),stat('健康',cow.health),stat('心情',cow.calm),
     stat('清洁',cow.clean),stat('信任',cow.trust,10))+
     title(cow.fed?'已领取日粮':'留栏手喂','料仓 '+s.feedStock+' · 自收草 '+s.farm.hay+' · 清水 '+s.waterTank)+
-    (cow.fed?tip(cow.manger?'日粮已经放好，继续手喂不再扣料。':cow.grazed?'今天已吃鲜草，手喂不再扣料。':cow.age<3?'今天已喝过奶。':'已吃过'+rations[cow.feed].name+'，出门只散步和喝水。','Check'):
+    (cow.fed?tip(cow.manger?'日粮已经放好，继续手喂不再扣料。':cow.grazed?'今天在草坡吃饱了，省下了一份干草。再出门只散步、喝水。':cow.age<3?'今天已喝过奶。':'已吃过'+rations[cow.feed].name+'，出门只散步和喝水。','Check'):
      cow.age<3?tip('未断奶的牛犊留栏喂代乳料，每天消耗 1 份日粮。','Milk'):
     '<div class="ration">'+vals(rations).filter(r=>r.id!=='pasture').map(r=>cowRation(r,u.ration)).join('')+'</div>'+
     '<p class="caption">'+ration.info+' · '+feedSource(s,cow,ration.id)+'</p>'+
@@ -200,7 +200,7 @@ export function panel(s,u,net){
   case 'barn':content=nums(metric('料仓',s.feedStock+' 份'),metric('牛舍清洁',Math.round(s.barn)),metric('栏位',s.herd.length+' / '+capacity(s)))+
     b('enterBarn',s.today.bedding&&!s.today.mucked?'回牛舍继续整理':'进入牛舍 · 亲手打扫','Shovel','prime full')+
     tip('铲走旧垫料 → 运到堆肥口 → 抱草、铺回原位。进度随时保存。','Warehouse')+feederSwitch(s,net)+job('hay',s)+row('自收干草 '+s.farm.hay+' 份','清扫牛舍可获得 2 袋堆肥，现有 '+s.farm.compost+' 袋。',jump('farm','去农场','Tractor'))+title('围场草量')+stats(stat('东围场',s.grass[0]),stat('西围场',s.grass[1]))+
-    tip('混饲和谷饲需从本栏割取部分鲜草。放养时牛自己找草，吃过日粮的牛只会散步、饮水。草场每晚恢复。','Leaf')+
+    tip('手喂用自收干草和料仓存粮。只有亲自放牧才消耗草坡上的鲜草，已吃饱的牛只散步、饮水。两坡每晚长草。','Leaf')+
     bar(jump('herd','管理牛群','Fence'),b('market/buy','购买小牛','Plus'));break;
   case 'house':content=nums(metric('体力',Math.round(100-s.fatigue)),metric('饱腹',Math.round(s.hunger)),metric('现金',money(s.money)))+
     job('food',s)+job('nap',s)+title('休息到稍晚')+bar(...[30,60,120,240].map(n=>b('advance/'+n,n>=60?n/60+' 小时':'半小时','','slim')))+

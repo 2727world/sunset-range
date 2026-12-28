@@ -11,7 +11,7 @@ const bite=(i,value='mix',tag=101)=>({op:'cow',task:'offer',value,tag,i});
 test('charge one ration, preserve the bowl across a save and never repeat a mouthful',()=>{
  const s=createSave(),old=animalCost(s.herd[0]);
  s.farm.hay=4;
- assert.deepEqual(feedPlan(s,s.herd[0],'mix'),{stock:1,home:1,milk:false,grass:3,error:''});
+ assert.deepEqual(feedPlan(s,s.herd[0],'mix'),{stock:1,home:1,milk:false,error:''});
  assert.equal(action(s,bite(0)),'');
  assert.equal(s.farm.hay,3);assert.equal(s.feedStock,37);
  const after=readSave(JSON.stringify(s));
@@ -82,5 +82,13 @@ test('drag just a little or hold too long: wait for a deliberate release before 
   move(.5);assert(!c.fed);
   for(let n=1;n<=3;n++){move(1);assert.equal(u.bites,n);move(0)}
   assert(u.done);assert.equal(s.today.handFed,1);
+ }
+});
+test('mixed and grain rations work on a fallow ranch without secretly harvesting either slope',()=>{
+ for(const id of ['mix','grain','hay']){
+  const s=createSave();s.grass=[0,.7];const stock=s.feedStock;
+  for(let j=0;j<3;j++)assert.equal(action(s,bite(j,id)),'');
+  assert.equal(s.feedStock,stock-({mix:2,grain:3,hay:1})[id]);
+  assert.deepEqual(s.grass,[0,.7]);assert(!s.herd[0].grazed);
  }
 });

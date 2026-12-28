@@ -8,7 +8,7 @@ export function feedSource(s,c,value){
  if(c.fed)return '今天已经喂过了';
  const p=feedPlan(s,c,value);
  if(p.milk)return '代乳料 · 料仓 1 份';
- return [p.home?'自收干草 1 份':'',p.stock?'料仓 '+p.stock+' 份':'',p.grass?'本栏鲜草 '+p.grass+' 份':''].filter(Boolean).join(' · ');
+ return [p.home?'自收干草 1 份':'',p.stock?'料仓 '+p.stock+' 份':''].filter(Boolean).join(' · ');
 }
 function draw(app,c,u){
  const name=u.milk?'代乳料':rations[u.val].name;
