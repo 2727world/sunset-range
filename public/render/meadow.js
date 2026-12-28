@@ -1,6 +1,7 @@
 // Meadow paths are cut into a rolling height field. The boundary of the
 // moving water is the very same contour used by the grazing simulation.
 import * as T from 'three';
+import {coverGLSL,wildflowers} from './wildflowers.js';
 import {commonGLSL,horizon} from './valley.js';
 import {tex,batchStatic,canvasMap} from './assets.js';
 import {node,box,mat,disc,mesh,cable,oval} from './food.js';
@@ -69,6 +70,7 @@ function soil(scene,U){
    varying vec2 v;
    uniform float uClock,uDusk;
    uniform vec3 noses[8];
+   uniform vec4 wake;
    uniform int nRings;
    void main(){
     float d=v.x-riverX(v.y);
@@ -86,9 +88,24 @@ function soil(scene,U){
      float r=distance(v,noses[j].xy);
      rings+=noses[j].z*(1.-smoothstep(0.,1.41,r))*pow(.5+.5*cos(r*18.-t*7.1),7.);
     }
+    // A spreading V follows the breast as the mallard paddles. When
+    // it dives, tighter circular ripples start at the tip of the bill.
+    vec2 rel=v-wake.xy;
+    float shade=0.;
+    if(wake.w>0.&&dot(rel,rel)<3.24){
+     vec2 fwd=vec2(sin(wake.z),cos(wake.z));
+     vec2 local=vec2(dot(rel,vec2(fwd.y,-fwd.x)),dot(rel,fwd));
+     float bow=abs(local.x)+local.y*.46;
+     float trail=(1.-smoothstep(.03,.27,local.y))*(1.-smoothstep(.24,1.7,-local.y));
+     rings+=.49*wake.w*trail*(1.-smoothstep(.0,.07,abs(bow-.165+.018*wave)));
+     float radius=length(rel-fwd*.21);
+     rings+=wake.w*(1.-smoothstep(.16,1.23,radius))*pow(.5+.5*cos(radius*27.-t*8.8),6.);
+     shade=.42*(1.-smoothstep(.085,.32,length(local*vec2(1.12,.72))));
+    }
     vec3 pale=vec3(.259,.401,.301),deep=vec3(.024,.089,.098);
     vec3 col=mix(pale,deep,smoothstep(-.68,3.17,d+.56*warp));
     col=mix(col,vec3(.216,.531,.678),clamp(.22+.74*(ripples-.51)+.56*(wave-.46),0.,1.)*.72);
+    col*=1.-shade;
     col+=.086*warp+.14*riffle+.54*rings;
     col*=mix(vec3(.91,1.,1.),vec3(1.46,.83,.66),uDusk);
     float sparkle=smoothstep(.96,1.064,ripples+.066*sin(v.y*53.+warp*3.+t));
@@ -113,9 +130,9 @@ function vegetation(scene,U){
  for(let j=0;j<5;j++){
   const a=j*2.399,b=Math.sin(a),c=Math.cos(a),r=.19*Math.sin(j*7.16),x=r*c,z=r*b;
   const h=.65+.37*Math.abs(Math.cos(j*5.21)),k=pos.length/3;
-  const base=.026;
-  pos.push(x+b*base,-.033,z-c*base,x-b*base,-.033,z+c*base,x+c*.068+b*.018,h*.66,z+b*.068-c*.018,
-   x+c*.068-b*.018,h*.66,z+b*.068+c*.018,x+c*.27,h,z+b*.27);
+  const base=.017;
+  pos.push(x+b*base,-.033,z-c*base,x-b*base,-.033,z+c*base,x+c*.068+b*.011,h*.66,z+b*.068-c*.011,
+   x+c*.068-b*.011,h*.66,z+b*.068+c*.011,x+c*.27,h,z+b*.27);
   shade.push(.4,.46,.88,.92,1.52);
   inds.push(k,k+1,k+2,k+2,k+1,k+3,k+2,k+3,k+4);
  }
@@ -135,33 +152,21 @@ function vegetation(scene,U){
   const col=new T.Color().setHSL((w?.235:e?.177:.148)+roll(i*51)*.057,.39+roll(i*9)*.32,.209+.21*roll(i*7));
   points.push(x,y,z,h);props.push(w,e,i*19.29);
   colors.push(col.r,col.g,col.b);
-  if(roll(i*59)<(reed?.38:w?.19:e?.19:.048))flowers.push([x,y,z,h,reed?0x904c21:w?0xc9a4d9:e?0xffbd2d:0xffefbe]);
+  if(roll(i*59)<(reed?.38:w?.19:e?.19:.048))flowers.push([x,y,z,h,reed?0:w?1:e?2:3]);
  }
  for(const [k,a,n] of [['root',points,4],['props',props,3],['tint',colors,3]])grass.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(a),n));
  grass.instanceCount=points.length/4;
  grass.boundingSphere=new T.Sphere(new T.Vector3(),67);
  const material=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,
-  vertexShader:`
+  vertexShader:coverGLSL+`
   uniform vec2 feed;
   uniform float uClock,uDusk,uWeather,frost;
-  uniform vec3 crop[16],mats[4];
-  uniform int nCrop,nMats;
   attribute vec4 root;attribute vec3 props,tint;attribute float shade;
   varying vec3 col;
   void main(){
    vec3 v=position;
-   float lean=0.,g=1.;
-   for(int i=0;i<16;i++){
-    if(i>=nCrop)break;
-    vec2 d=root.xz-crop[i].xy;
-    g-=crop[i].z*(1.-smoothstep(.27,2.3,dot(d,d)))*.78;
-   }
-   // Flatten grass under the four blankets, preserving the forage ledger.
-   for(int i=0;i<4;i++){
-    if(i>=nMats)break;
-    g-=1.-smoothstep(1.51,1.83,distance(root.xz,mats[i].xy));
-   }
-   float lift=root.w*clamp(g,.12,1.)*(1.-.71*dot(props.xy,vec2(1.)-feed.yx));
+   float lean=0.,g=coverAt(root.xz);
+   float lift=root.w*g*(1.-.71*dot(props.xy,vec2(1.)-feed.yx));
    float a=sin(props.z),b=cos(props.z);
    v.xz=mat2(a,b,-b,a)*v.xz;
    v.y*=lift;
@@ -179,26 +184,19 @@ function vegetation(scene,U){
     #include <colorspace_fragment>
    }`});
  scene.add(new T.Mesh(grass,material));
- const bud=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial(),flowers.length);
- const dummy=new T.Object3D();
- for(const [i,[x,y,z,h,col]] of flowers.entries()){
-  dummy.position.set(x,y+h*.79,z);dummy.scale.set(.054,col===0x904c21?.152:.041,.054);
-  dummy.rotation.set(i*.14,i*4.1,i);dummy.updateMatrix();
-  bud.setMatrixAt(i,dummy.matrix);bud.setColorAt(i,new T.Color(col).multiplyScalar(.74+.73*roll(i*.45)));
- }
- bud.receiveShadow=true;scene.add(bud);
+ const buds=wildflowers(scene,U,flowers),dummy=new T.Object3D();
  const rocks=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.84}),914);
  for(let i=0;i<914;i++){
   const z=roll(1+i*17)*80-40,x=creek(z)+roll(17+i*37)*2.9-1.57;
-  const r=.037+roll(11*i+2)**2*(Math.abs(z)<8?.092:.32);
+  const r=.037+roll(11*i+2)**2*(Math.abs(z)<12&&x>creek(z)-.31?.092:.32);
   dummy.position.set(x,heightAt(x,z)+r*.16,z);dummy.rotation.set(i*.57,i*.16,i*.18);dummy.scale.set(r*1.38,r*.8,r);dummy.updateMatrix();
   rocks.setMatrixAt(i,dummy.matrix);rocks.setColorAt(i,new T.Color(0x9f967d).multiplyScalar(.42+.68*roll(i*7)));
  }
  rocks.receiveShadow=true;scene.add(rocks);
  // Roots are distributed by seed, so a shorter prefix covers the entire
- // valley. Keep flowers and rocks in place as useful navigation cues.
+ // valley. Keep rocks in place as navigation cues.
  const total=grass.instanceCount;
- return density=>{grass.instanceCount=Math.ceil(total*density)};
+ return density=>{buds(density);grass.instanceCount=Math.ceil(total*density)};
 }
 function backdrop(scene,assets){
  const rim=node(scene);rim.scale.set(1.77,1.62,1.75);horizon(rim);
@@ -373,6 +371,7 @@ function skyLife(scene){
 }
 export function makeMeadow(scene,assets,U){
  Object.assign(U,{feed:{value:new T.Vector2(1,1)},frost:{value:0},nRings:{value:0},nCrop:{value:0},nMats:{value:0},
+  sightLine:{value:new T.Vector4(0,0,0,0)},wake:{value:new T.Vector4()},traces:{value:Array.from({length:3},()=>new T.Vector3(99,99,0))},
   mats:{value:Array.from({length:4},()=>new T.Vector3())},noses:{value:Array.from({length:8},()=>new T.Vector3())},crop:{value:Array.from({length:16},()=>new T.Vector3())}});
  soil(scene,U);const grass=vegetation(scene,U);
  return {...backdrop(scene,assets),grass,birds:skyLife(scene)};

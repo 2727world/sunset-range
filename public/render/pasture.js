@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {Wilds,wildView} from './wildlife.js';
 import {resetReach,meet,greetView} from './greet.js';
 import {blanket,teaView} from './picnic.js';
 import {stockMarkers} from './stockwork.js';
@@ -75,8 +76,12 @@ function swing(lens,p,subject,facing,d){
    };
    for(const v of p.herd)if(v.id!==lens.tag)obstruction(v,1.24);
    for(const rider of p.riders)if(rider?.horse)obstruction(rider.horse,1.37);
+   if(lens.wild){
+    obstruction(p.dog,.64);
+    for(const rider of p.riders)if(rider)obstruction(rider,.44);
+   }
    const cx=subject.x+d*dx,cz=subject.z+d*dz;
-   if(cx< -35||cx>creek(cz)+1||cz< -30||cz>30)cost+=.8;
+   if(cx< -35||cx>creek(cz)+(lens.wild==='Drake'?5:1)||cz< -30||cz>30)cost+=lens.wild?4:.8;
    if(Math.abs(cz-18.1)<1.46&&Math.abs(cx)>4.6)cost+=2;
    if(cost<best){best=cost;lens.base=a}
   }
@@ -92,6 +97,7 @@ export class Pasture{
   this.atm=sky(this.scene);
   const U=this.atm.U;
   this.land=makeMeadow(this.scene,assets,U);this.stockWork=stockMarkers(this.scene);
+  this.wild=new Wilds(this.scene,U,contour);
   this.rain=precipitation(this.scene);
   this.sun=new T.DirectionalLight(0xffe6b6,3.31);
   this.sun.castShadow=true;this.sun.shadow.mapSize.set(2048,2048);
@@ -220,6 +226,7 @@ export class Pasture{
    else if(v.munch)U.crop.value[U.nCrop.value++].set(v.x,v.z,v.graze);
    if(v.drinking&&U.nRings.value<8)U.noses.value[U.nRings.value++].set(creek(v.z)-.16,v.z,cow.low);
   }
+  this.wild.tick(p,my,dt,lens,this.track,!this.ready);
   meet(this,s,seat,t,dt);
   this.frame(p,my,aspect,seat,close,lens,dt,motion,aim);
   herdDetail(this.cows,this.camera,lens&&this.cows.get(lens.tag));
@@ -240,7 +247,9 @@ export class Pasture{
   if(!my.picnic)this.resting=null;
   this.lens=!!lens;
   const lerp=snap?1:1-Math.exp(-dt*6.42);
-  if(lens){
+  if(lens?.wild){
+   wildView(this,p,seat,lens,a,swing);
+  }else if(lens){
    const model=this.cows.get(lens.tag);
    const q=model.ox.position;
    const d=Math.max(a<1?4.9:3.94,Math.min(15,Math.hypot(q.x-my.x,q.z-my.z)));
@@ -254,7 +263,7 @@ export class Pasture{
    const angle=Math.atan2(delta.x,delta.z);
    const h=Math.atan2(delta.y,Math.hypot(delta.x,delta.z));
    cam.position.copy(from);cam.lookAt(from.x+Math.sin(angle)*Math.cos(h),from.y+Math.sin(h),from.z+Math.cos(angle)*Math.cos(h));
-   cam.fov=lens.fov;
+   cam.fov=lens.fov;lens.focus=delta.length();
   }else if(my.hello){
    greetView(this,p,my,a);
   }else if(my.picnic){

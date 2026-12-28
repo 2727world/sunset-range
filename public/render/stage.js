@@ -197,15 +197,16 @@ export class Stage{
   this.lastTarget='shed';this.renderer.toneMappingExposure=1;
   this.film.render(room.scene,room.camera,{bloom:.088,off:this.prefs.quality!=='high'});
  }
- pasture(s,dt,seat,close,lens,aim){
+ pasture(s,dt,seat,close,lens,aim,track){
   this.meadow??=new Pasture(this.world.assets,this.env);
   if(this.lastTarget!=='pasture'){this.meadow.ready=false;this.meadow.pan=this.meadow.tilt=0}
   this.lastTarget='pasture';
   const m=this.meadow;
+  m.track=track;
   m.land.grass(this.density);m.land.foliage(this.detail);
   m.step(s,dt,this.aspect,seat,close,this.prefs.motion,lens,aim);
   this.renderer.toneMappingExposure=.98;
-  this.film.render(m.scene,m.camera,{bloom:.116,off:this.prefs.quality!=='high'});
+  this.film.render(m.scene,m.camera,{bloom:.116,focus:lens?.focus||0,off:this.prefs.quality!=='high'});
  }
  showCut(patty){
   this.board??=new SampleBoard(this.env);
