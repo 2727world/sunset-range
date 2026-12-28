@@ -24,4 +24,4 @@
 
 网页英文字体 Anton、Bevan、DM Mono、Rye 来自 Fontsource，按 SIL OFL 1.1 随包保留授权文件，见 public/fonts。中文使用同为 SIL OFL 1.1 的 Noto Sans SC，缺字由系统字体补足。构建脚本将中文字体及授权原文复制到输出包的 fonts 目录。
 
-网页使用 Three.js、Lucide、meshoptimizer。授权原文随构建产物的 licenses.txt 提供。牛只、人物、厨房、皮卡、餐厅与牧场的网格和美术由本项目脚本生成。游戏的风、雨、脚步、厨房和机械声为 Web Audio 实时合成。
+网页使用 Three.js、Lucide、meshoptimizer。授权原文随构建产物的 licenses.txt 提供。牛只、人物、厨房、皮卡、餐厅、牧场与牛舍的网格和美术由本项目脚本生成。牧犬麦粒与牧马栗风的原创 Blender 工程分别保存在 art/sheepdog.blend 和 art/horse.blend，生成脚本在 tools/blender 目录。文档配图均来自游戏实机。游戏的风、雨、脚步、厨房和机械声为 Web Audio 实时合成。
