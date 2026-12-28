@@ -6,6 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
 const rigs={
+ sheepdog:'Collie Ruff Skull Jaw MaskL MaskR PrickL PrickR ShoulderL ShoulderR HipL HipR WristL WristR HeelL HeelR BrushTail',
  cattle:'Ox Head Neck ForeL ForeR RearL RearR EarL EarR HornL HornR Forelock Tail Udder Hump Mandible BlinkL BlinkR KneeL KneeR HockL HockR Shag',
  diner:'Kitchen RoadSign Sign Booths Counter Diner DoorL DoorR Chime CoffeeStation FrontTrim',
  ranch:'Barn Cabin Mill Rotor Troughs Hay',

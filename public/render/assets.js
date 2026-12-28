@@ -171,10 +171,10 @@ export function loadModel(key) {
  }).catch(e=>{delete models[key];throw e});
 }
 export async function loadWorld(progress) {
- const assets=['ranch','diner','cattle','truck','rancher'];let count=0;
+ const assets=['ranch','diner','cattle','truck','rancher','sheepdog'];let count=0;
  // Stream the foreground alongside the models.
  for(const key of ['grass_ground','dirt','dirt_n','gravel_road'])tex(key);
- await Promise.all(assets.map(async k=>{await loadModel(k);progress?.(++count/5)}));
+ await Promise.all(assets.map(async k=>{await loadModel(k);progress?.(++count/assets.length)}));
  loadModel('cattle-far').then(loadSilhouette).catch(()=>console.warn('Using full cattle models at all distances'));
  return Object.fromEntries(await Promise.all(assets.map(async k=>[k,await models[k]])));
 }
