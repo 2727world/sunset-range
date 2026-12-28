@@ -32,8 +32,8 @@ export const sites={
  cook:{label:'铁板',at:[0,-3.54],spot:[0,-2.44],yaw:0,target:1.49,reach:2.15},
  sink:{label:'水槽',at:[3.17,-3.64],spot:[3.13,-2.34],yaw:0,target:1.58,reach:2.21},
  house:{label:'木屋',at:[15,-5.8],spot:[15,-2.78],yaw:0,target:1.94,reach:4.37},
- gas:{label:'油泵',at:[11.6,6.66],spot:[11.6,8.71],yaw:.02,target:2.13,reach:3.41},
- road:{label:'公路',at:[2.24,8.22],spot:[1.28,12.2],yaw:.24,target:2.33,reach:4.25},
+ gas:{label:'车库',at:[11.6,6.66],spot:[11.6,8.71],yaw:.02,target:2.13,reach:3.41},
+ road:{label:'集市',at:[2.24,8.22],spot:[1.28,12.2],yaw:.24,target:2.33,reach:4.25},
  office:{label:'账房',at:[16.92,-8.11],spot:[15.73,-6.98],yaw:-.84,target:1.69,reach:2.07}
 };
 const height=(x,z)=>Math.abs(x)>highwayStart?roadY(x)+.03:Math.abs(x)<7.58&&Math.abs(z)<5.55?.159:Math.abs(x-15)<3.7&&Math.abs(z+6.8)<4.18?.384:

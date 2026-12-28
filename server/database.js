@@ -66,7 +66,7 @@ export async function openDatabase({mysql=process.env.MYSQL_URL,file=process.env
    if(!r)return {revision:0,save:null};
    return {revision:Number(r.revision),updated:Number(r.updated_ms),save:readSave(r.payload)};
   },
-  async put(id,save,revision){
+  async put(id,save,revision,auto=false){
    const now=Date.now(),payload=JSON.stringify(save);
    readSave(payload);
    let changed;
@@ -75,14 +75,22 @@ export async function openDatabase({mysql=process.env.MYSQL_URL,file=process.env
      changed=await db.run('INSERT INTO ranch_saves(player_id, revision, day_no, updated_ms, payload) VALUES(?,1,?,?,?)',
       [id,save.day,now,payload]);
     }catch(e){
-     if(e.code==='ER_DUP_ENTRY'||e.errcode===1555||e.errcode===2067)return null;
-     throw e;
+     if(e.code!=='ER_DUP_ENTRY'&&e.errcode!==1555&&e.errcode!==2067)throw e;
+     changed=0;
     }
    }else{
     changed=await db.run('UPDATE ranch_saves SET payload=?,day_no=?,updated_ms=?,revision=revision+1 WHERE player_id=? AND revision=?',
      [payload,save.day,now,id,revision]);
    }
-   return changed?{revision:revision+1,updated:now}:null;
+   if(changed)return {revision:revision+1,updated:now};
+   // An earlier request may have committed as its page closed. Only
+   // acknowledge an exact retry of the immediately following revision.
+   // Compare the stored payload before resumeSave resets live controls.
+   if(auto){
+    const [row]=await db.all('SELECT updated_ms,payload FROM ranch_saves WHERE player_id=? AND revision=?',[id,revision+1]);
+    if(row&&row.payload===payload)return {revision:revision+1,updated:Number(row.updated_ms)};
+   }
+   return null;
   },
   async record(dayId,ids,r){
    if(!ids[0]||!r?.members?.length)throw Error('Incomplete daily receipt');

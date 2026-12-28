@@ -52,6 +52,28 @@ test('Independent HTTP save slots, restart persistence and revision conflicts',a
  assert.equal((await fetch(app.url+'/server/index.js')).status,404);
  assert.equal((await fetch(app.url+'/data/ranch.db')).status,404);
 });
+test('an exact autosave replay returns its original receipt without advancing or rolling back the revision',async t=>{
+ const app=await startServer({port:0,file:':memory:'});
+ t.after(()=>app.close());
+ const headers=auth(identity());
+ const save=createSave(5);
+ const put=(revision,auto=true,s=save)=>fetch(app.url+'/api/save',{headers,method:'PUT',body:JSON.stringify({save:s,revision,auto})});
+ const current=async()=>await (await fetch(app.url+'/api/save',{headers})).json();
+ const first=await (await put(0)).json();
+ assert.equal(first.revision,1);
+ assert.deepEqual(await (await put(0)).json(),first);
+ assert.equal((await put(0,false)).status,409);
+ assert.equal((await put(0,'true')).status,409);
+ assert.equal(action(save,{op:'startHaul',id:'east'}),'');
+ assert.equal((await put(0)).status,409);
+ const marker=await (await put(1)).json();
+ assert.equal(marker.revision,2);
+ const retries=await Promise.all([put(1),put(1),put(1)]);
+ for(const r of retries){assert.equal(r.status,200);assert.deepEqual(await r.json(),marker)}
+ assert.equal((await put(0)).status,409);
+ assert.equal((await put(1,true,{...save,money:75})).status,409);
+ assert.deepEqual(await current(),{...marker,save});
+});
 function listener(app,token=identity()){
  const socket=new WebSocket(app.url.replace('http','ws')+'/play',{origin:app.url});
  const q=[];let wake;

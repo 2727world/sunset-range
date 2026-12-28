@@ -43,7 +43,13 @@ async function solo(){
  await page.locator('.prose').filter({hasText:'第一瓶奶'}).waitFor();
  await click('back');await click('heifers');await click('buy/hereford');await click('back');
  assert.equal((await slot()).herd.length,4);
- await click('closePanel');await click('map');await click('go/gas');await click('startHaul/east');
+ await click('closePanel');await click('map');
+ for(const [id,label] of [['gas','车库'],['road','集市']]){
+  const pin=page.locator('.mapchart [data-c="go/'+id+'"]');
+  assert.equal((await pin.innerText()).trim(),label);
+  assert((await cmd('go/'+id).innerText()).includes(label));
+ }
+ await click('go/gas');await click('startHaul/east');
  await click('interact');await page.locator('#cargo').filter({hasText:'8/8'}).waitFor();
  await page.keyboard.press('h');await page.locator('.prose').filter({hasText:'两站签收'}).waitFor();
  await click('back');await click('quitTrip');await click('confirmed');

@@ -37,7 +37,7 @@ async function api(req,res,path,db){
   if(!req.headers['content-type']?.startsWith('application/json'))return json(res,415,{error:'需要 JSON 存档'});
   const data=await body(req);
   if(!data||!validSave(data.save)||!Number.isSafeInteger(data.revision)||data.revision<0)return json(res,400,{error:'存档格式不兼容'});
-  const saved=await db.put(id,data.save,data.revision);
+  const saved=await db.put(id,data.save,data.revision,data.auto===true);
   if(!saved)return json(res,409,{error:'其他页面已更新进度，请先核对服务器存档'});
   return json(res,200,saved);
  }

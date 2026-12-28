@@ -16,7 +16,20 @@ async function api(name,body){
  return obj;
 }
 export function platform(){
- let revision=read('revision',0),pending=Promise.resolve(),allowAuto=false;
+ let revision=read('revision',0),pending=Promise.resolve(),allowAuto=false,unconfirmed=null;
+ async function send(packet){
+  try{
+   const result=await api('save',packet);
+   revision=result.revision;write('revision',revision);
+   allowAuto=true;unconfirmed=null;
+  }catch(e){
+   if(e.status===409){allowAuto=false;unconfirmed=null}
+   // A timeout is ambiguous. Keep the exact last write for the next
+   // attempt, never give a different snapshot an unverified revision.
+   if(packet.auto&&(!e.status||e.status>=500))unconfirmed=packet;
+   throw e;
+  }
+ }
  const info={kind:'node',label:'单机档案',ready:false,error:false,user:null};
  const apiClient={
   info,
@@ -40,7 +53,7 @@ export function platform(){
    const data=await api('save');
    if(!data.save||!validSave(data.save))return null;
    return {save:data.save,accept(){
-    revision=data.revision;write('revision',revision);allowAuto=true;
+    revision=data.revision;write('revision',revision);allowAuto=true;unconfirmed=null;
    }};
   },
   async put(save,auto=false){
@@ -48,10 +61,13 @@ export function platform(){
    const snapshot=structuredClone(save);
    const next=pending.then(async()=>{
     if(!allowAuto&&auto)return false;
-    try{
-     const result=await api('save',{revision,save:snapshot});
-     revision=result.revision;write('revision',revision);allowAuto=true;return true;
-    }catch(e){if(e.status===409)allowAuto=false;throw e}
+    if(unconfirmed?.revision===revision&&allowAuto){
+     const prior=unconfirmed;
+     await send(prior);
+     if(auto&&JSON.stringify(prior.save)===JSON.stringify(snapshot))return true;
+    }
+    await send({revision,save:snapshot,auto});
+    return true;
    });
    pending=next.catch(()=>{});return next;
   },

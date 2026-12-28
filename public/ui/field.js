@@ -3,15 +3,16 @@ import {teamStrip,teamButton} from './session.js';
 import {needsCare} from './pasture.js';
 import {availableCow} from '../core/pasture.js';
 import {dashboard,updateDash} from './freight.js';
+import {trip,highwayStart} from '../core/highway.js';
 import {clock,dateOf,weatherTable,breeds} from '../core/catalog.js';
 import {currentEvent,volume} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,set,ico,dialog,tip,weatherIcons,money} from './kit.js';
 const locations={
  farm:['农场','Tractor','割草与菜园'],garden:['菜园','Leaf','播种与采收'],
- barn:['牛舍','Warehouse','牛舍与料仓'],herd:['围场','Fence','照料牛群'],water:['风车井','Droplets','蓄水与灌溉'],
+ barn:['牛舍','Warehouse','牛舍与料仓'],herd:['围场','Fence','照料与繁育'],water:['风车井','Droplets','蓄水与灌溉'],
  prep:['制饼台','Beef','分切与制饼'],cold:['冷库','Snowflake','冷库库存'],start:['餐厅','Store','开店准备'],
  cook:['铁板','Flame','进入厨房'],sink:['水槽','ShowerHead','清洗与维护'],house:['木屋','Home','回屋休息'],
- gas:['油泵','Fuel','加油与送货'],road:['公路','Route','集市与订货'],office:['账房','NotebookPen','账本与设备'],
+ gas:['车库','Fuel','加油与送货'],road:['集市','Route','买牛与订货'],office:['账房','NotebookPen','账本与设备'],
  truck:['皮卡','Truck','驾驶皮卡']
 };
 const go=(id,cls='',description='',name='')=>b('go/'+id,'<span>'+(name||locations[id][0])+(description?'<small>'+description+'</small>':'')+'</span>',locations[id][1],cls);
@@ -115,9 +116,11 @@ export function updateField(s,world,markers=true){
  }
  for(const el of [...layer.children])if(!seen.has(el))el.remove();
 }
+const beyond=x=>Math.abs(x)>highwayStart;
+const onRoad=(label,x)=>beyond(x)?label+' · '+trip(x>0).name:label;
 function chart(world){
- const et=(Math.abs(world.person.x)<70?((world.person.x+34)/63)*100:50);
- const nt=((world.person.z+23)/55)*100;
+ const et=(world.person.x+34)/63*100;
+ const nt=beyond(world.person.x)?82:(world.person.z+23)/55*100;
  const mark=(id,x,y)=>`<button class="pin" style="left:${x}%;top:${y}%" data-c="go/${id}">${ico(locations[id][1],16)}${locations[id][0]}</button>`;
  const tx=(world.truck.position.x+34)/63*100,tz=(world.truck.position.z+23)/55*100;
  return `<div class="mapchart">
@@ -134,7 +137,7 @@ function chart(world){
   <circle cx="451" cy="292" r="14" fill="#bd4425"/><circle cx="194" cy="184" r="17" fill="#7ba6ba"/></g>
   <rect width="630" height="550" fill="url(#grid)"/>
  </svg>
- ${mark('barn',19,19)}${mark('herd',20,46)}${mark('start',54,42)}${mark('house',78,28)}${mark('gas',76,54)}${mark('road',48,82)}${mark('farm',91,39)}
+ ${mark('barn',19,19)}${mark('herd',16,46)}${mark('start',54,42)}${mark('house',76,24)}${mark('gas',78,54)}${mark('road',48,82)}${mark('farm',85,39)}
  ${tx>0&&tx<100&&tz>0&&tz<100?'<span class="truck-pin" style="left:'+tx+'%;top:'+tz+'%">'+ico('Truck',22)+'</span>':''}
  <i class="you" style="left:${Math.min(98,Math.max(2,et))}%;top:${Math.min(98,Math.max(2,nt))}%"></i>
  <span class="north">↑ N</span></div>`;
@@ -142,7 +145,7 @@ function chart(world){
 export function mapPanel(s,world){
  const event=currentEvent(s);
  return dialog('暮野牧场地图','SUNSET RANGE · ROUTE 07',`
- <div class="map-flex"><div>${chart(world)}<div class="legend"><i></i> 你的位置　　${ico('Truck',16)} 皮卡</div></div><div class="map-links">
+ <div class="map-flex"><div>${chart(world)}<div class="legend"><i></i> ${onRoad('你的位置',world.person.x)}　　${ico('Truck',16)} ${onRoad('皮卡',world.truck.position.x)}</div></div><div class="map-links">
  ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}${b('rescue','脱困 <kbd>U</kbd>','Map','')}</div></div>
  ${tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunrise')}`,{cls:'atlas'});
 }
