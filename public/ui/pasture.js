@@ -1,3 +1,4 @@
+import {centerTrail} from './lens.js';
 import {petControls,petControlsStep,petFrame,callCow} from './greet.js';
 import {breakControls,ridgeFrame} from './picnic.js';
 import {cutInfo,nearby,flowerTitle,settle} from '../core/stockwork.js';
@@ -338,11 +339,11 @@ export function trailClick(app,op,id){
  if(s.outing.riders[app.net?.seat||0]?.hello)return;
  if(op==='picnic'||op==='enjoy'){
   app.holding=false;app.trailAim=null;app.windup=null;
-  app.stage.meadow.pan=app.stage.meadow.tilt=0;
+  centerTrail(app);
   return app.do({op,id});
  }
  if(op==='cutCow'){
-  app.holding=false;app.trailAim=null;app.stage.meadow.pan=0;
+  app.holding=false;app.trailAim=null;centerTrail(app,false);
   const seat=app.net?.seat||0,r=s.outing.riders[seat];
   return app.do({op,tag:r.cut?.tag||nearby(s,seat)?.id});
  }
@@ -352,7 +353,7 @@ export function trailClick(app,op,id){
  }
  if(op==='way'&&Object.hasOwn(grounds,id)){
   const {x,z}=waypoint(s.outing,app.net?.seat||0,id);
-  app.holding=false;app.stage.meadow.pan=app.stage.meadow.tilt=0;return app.do({op:'lead',id:'guide',x,z});
+  app.holding=false;centerTrail(app);return app.do({op:'lead',id:'guide',x,z});
  }
  if(op==='stayCow'){
   const tag=Number(id),v=s.outing.herd.find(c=>c.id===tag);
@@ -363,7 +364,7 @@ export function trailClick(app,op,id){
   return app.do({op,tag});
  }
  if(op==='trailView'){
-  app.closeTrail=!app.closeTrail;app.trailAim=null;app.stage.meadow.pan=app.stage.meadow.tilt=0;
+  app.closeTrail=!app.closeTrail;app.trailAim=null;centerTrail(app);
   app.toast(app.closeTrail?'近景跟拍 · 左右转身，上下前后走':'牧场全景 · 按地图方向移动');return;
  }
  if(op==='abandonTrail'){

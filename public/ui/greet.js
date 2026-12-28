@@ -1,3 +1,4 @@
+import {centerTrail} from './lens.js';
 import {companion,greeting,gentle,strokes} from '../core/greet.js';
 import {button as b,ico,set} from './kit.js';
 
@@ -14,7 +15,7 @@ export function callCow(app,tag){
  const r=current(app);if(!r)return;
  const pick=tag??companion(app.game,me(app))?.id;
  app.resetKeys();app.holding=false;app.trailAim=null;app.windup=null;
- app.stage.meadow.pan=app.stage.meadow.tilt=0;
+ centerTrail(app);
  app.petHold=app.petTrace=null;app.petNext=0;
  app.do({op:'greet',tag:r.hello?.tag??pick??0});
 }
@@ -27,7 +28,7 @@ export function petControlsStep(app,now){
  app.do({op:'stroke',tag:q.v.id,i:q.h.n});
 }
 function aimAt(stage){
- if(!stage.greetAim)return;
+ if(!stage?.greetAim)return;
  const v=stage.greetAim.clone().project(stage.camera);
  return {x:innerWidth*(v.x+1)*.5,y:innerHeight*(1-v.y)*.5};
 }

@@ -4,6 +4,14 @@ import {dist} from '../core/range.js';
 import {button as b,ico,esc,set,dialog} from './kit.js';
 
 const el=id=>document.getElementById(id);
+// The HUD accepts keys before the first rendered frame. A new meadow
+// starts centred, so a missing camera never needs to block a command.
+export function centerTrail(app,level=true){
+ const camera=app.stage?.meadow;
+ if(!camera)return;
+ camera.pan=0;
+ if(level)camera.tilt=0;
+}
 const albumKey='ridge-album';
 function photos(){
  const entries=read(albumKey);
