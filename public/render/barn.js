@@ -104,7 +104,7 @@ export class Barn{
     coat(cow);cow.key=key;this.scene.add(cow.ox);
    }
    const [side,z]=slots[i],t=this.t;
-   growth(cow,c);
+   cow.animal=c;growth(cow,c);
    if(initial)cow.sip=0;
    if(serving&&progress>.34&&group.includes(c))cow.sip=t+2.25+.75*roll(c.id);
    const drink=(cow.sip||0)>t;

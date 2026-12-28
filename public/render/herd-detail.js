@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {fitBell} from './bell.js';
 import {clamp} from '../core/catalog.js';
 
 // Animate both levels with the same joints. A change in weight or age
@@ -52,12 +53,13 @@ function meshSet(cow){
 }
 
 export function detail(cow,distance){
+ if(cow.tack)fitBell(cow);
  if(!silhouette)return;
  const far=distance>(cow.far?10:12)*cow.ox.scale.y;
  if(far===!!cow.far)return;
  if(!cow.layers){
   const near=[],low=[];
-  cow.rig.Ox.traverse(o=>{if(o.isMesh&&o.name!=='Ox_hide')near.push(o)});
+  cow.rig.Ox.traverse(o=>{if(o.isMesh&&!o.userData.ornament&&o.name!=='Ox_hide')near.push(o)});
   for(const [key,geometry] of meshSet(cow)){
    const m=new T.Mesh(geometry,farMaterial);
    m.castShadow=m.receiveShadow=true;
@@ -66,6 +68,7 @@ export function detail(cow,distance){
   cow.layers={near,low};
  }
  cow.far=far;
+ if(cow.tack)cow.tack.root.visible=!far;
  for(const o of cow.layers.near)o.visible=!far;
  for(const o of cow.layers.low)o.visible=far;
 }

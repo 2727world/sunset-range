@@ -1,3 +1,4 @@
+import {cowBell} from './bell.js';
 import {sameClothes,threads} from '../core/wardrobe.js';
 import {sew} from './embroidery.js';
 import * as T from 'three';
@@ -303,6 +304,7 @@ export function makeCow(asset,c){
  const freeTag=earTag(rig,c.id);
  const shadow=blob(ox,0,.017,0,2.2,3.65,.82);
  return {ox,rig,shadow,animal:c,dispose(){this.disposeHide?.();freeTag();shadow.geometry.dispose();shadow.material.dispose()},update(time,speed,graze,focus=false){
+  cowBell(this,this.animal,time,speed);
   const f=c.id*3.6+tSlow(time),phase=time*4.82+c.id;
   const pace=clamp(speed,0,1.54),hind=phase+.74;
   const blink=Math.pow(Math.max(0,Math.cos(time*1.41+c.id*2)),246);

@@ -231,8 +231,22 @@ export class Sound{
    if(this.hoof<0&&scope.some(v=>v.speed>.6)){
     this.burst(155,56,.128,.098,'triangle');this.burst(548,123,.154,.094,'noise');
     this.hoof=.19+Math.random()*.124;
-    if(Math.random()<.096){
-     this.burst(917,906,.39,.031);this.burst(1743,1642,.29,.017);this.burst(2832,2701,.22,.012,'sine',.032);
+   }
+   // Ring only a real, moving bell. Use its distance to the listener and
+   // the number stamped on the ear to vary the same brass strike.
+   this.bell=(this.bell||0)-elapsed;
+   if(this.bell<=0){
+    let closest=10,tag=0,speed=0;
+    for(const v of scope)if(v.speed>.68&&s.herd.find(c=>c.id===v.id)?.friend?.days>=3){
+     const gap=Math.hypot(v.x-r.x,v.z-r.z);
+     if(gap<closest){closest=gap;tag=v.id;speed=v.speed}
+    }
+    if(tag){
+     const pitch=773+tag%11*24,k=Math.max(.04,(1-closest/10)*Math.min(1,speed*.46));
+     this.burst(pitch,pitch*.989,.46,.029*k);
+     this.burst(pitch*1.956,pitch*1.91,.34,.015*k);
+     this.burst(pitch*3.167,pitch*3.129,.185,.01*k,'sine',.012);
+     this.bell=.63+1.22/speed+.34*Math.random();
     }
    }
    if(scope.some(v=>v.munch)&&Math.random()<.167)this.burst(3517,482,.315,.095,'noise');
