@@ -94,9 +94,9 @@ function levelGlass(g,scene,x,z){
 export function waterHandles(scene){
  const {pumpWell:{x,z},fillTrough:{x:v}}=fixtures;
  const arm=node(scene,x,1.766,z),valve=node(scene,v-.928,1.035,z+.522);
- return {arm,valve,pose(op,t){
+ return {arm,valve,pose(op,t,valveTime=op==='fillTrough'?t:0){
   const pump=op==='pumpWell'?sin(PI*t)**1.36:0;
-  const release=op==='fillTrough'?clamp(Math.min(t/.32,(1-t)/.24),0,1):0;
+  const release=clamp(Math.min(valveTime/.32,(1-valveTime)/.24),0,1);
   const ease=release*release*(3-2*release);
   arm.rotation.x=-.048+pump*.748;valve.rotation.z=ease*1.168;
   return {pump,ease};
@@ -154,11 +154,11 @@ export function pipework(g,scene){
  batchStatic(valve,{all:true});
  const basin=pool(scene,v,z),spout=jet(scene,x-.678,z+.24,1.47,.038),tap=jet(scene,v-.51,z,1.119,.049);
  let water=.35,litres=.5;
- return {arm,valve,step(s,r,p,t,time,dt,initial){
-  const {pump,ease}=pose(p?.op,t);
+ return {arm,valve,step(s,r,p,t,time,dt,initial,stroke=p?.op==='pumpWell'?t:0){
+  const {pump,ease}=pose('pumpWell',stroke,p?.op==='fillTrough'?t:0);
   const fraction=initial?1:1-Math.exp(-6.2*dt);
   const demand=Math.min(r.thirst,4,s.waterTank);
-  const rise=p?.op==='pumpWell'?4*clamp((t-.18)*1.42,0,1):0;
+  const rise=4*clamp((stroke-.18)*1.42,0,1);
   const used=p?.op==='fillTrough'?demand*clamp((t-.12)*1.46,0,1):0;
   litres+=(clamp((s.waterTank+rise-used)/24,0,1)-litres)*fraction;
   water+=(.597-.329*(r.thirst-used)/Math.max(1,s.herd.length)-water)*fraction;

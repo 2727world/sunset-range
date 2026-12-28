@@ -1,6 +1,6 @@
 import {cleaningOps,utilityGuard} from './utility.js';
 import {yardOps,yardGuard} from './yard.js';
-import {barnOps,barnGuard} from './barn.js';
+import {barnOps,barnGuard,validGesture} from './barn.js';
 import {streetLimit} from './highway.js';
 import {prepOps} from './prep.js';
 import {fieldOps,plantOps} from './farm.js';
@@ -163,7 +163,8 @@ function permitted(s,a){
  if(s.state==='ranch')return ranchOps.has(a.op)&&!(a.op==='chore'&&a.id==='long');
  return s.state==='open'&&kitchenOps.has(a.op)&&(!s.review||['next','end'].includes(a.op));
 }
-const coords=z=>Array.isArray(z)&&z.length===4&&z.every(Number.isFinite)&&Math.abs(z[0])<=streetLimit(z[0])&&z[1]>=-48&&z[1]<=96&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
+const coords=(z,spot)=>Array.isArray(z)&&z.every(Number.isFinite)&&
+ (z.length===4||spot==='shed'&&validGesture(z))&&Math.abs(z[0])<=streetLimit(z[0])&&z[1]>=-48&&z[1]<=96&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
 function addWork(p,a){
  if(a.op==='cow'||a.op==='chore'||cleaningOps.has(a.op)||yardOps.has(a.op)||barnOps.has(a.op)||fieldOps.has(a.op)||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
  if(a.op==='observe')p.work.trail++;
@@ -190,11 +191,14 @@ export function command(m,i,raw){
   m.call={seat:i,name:p.name,id:raw.id,seq:m.seq+1};touch(m);return '';
  }
  if(op==='spot'&&has(spots,raw.id)){
-  if(p.spot!==raw.id){p.spot=raw.id;touch(m)}
+  if(p.spot!==raw.id){
+   if(raw.id==='shed'||p.spot==='shed')p.pose=null;
+   p.spot=raw.id;touch(m);
+  }
   return '';
  }
  if(op==='pose'){
-  if(s.state==='ranch'&&!s.outing&&coords(raw.value)){p.pose=raw.value.slice();m.seq++}
+  if(s.state==='ranch'&&!s.outing&&(raw.indoor===undefined||raw.indoor===(p.spot==='shed'))&&coords(raw.value,p.spot)){p.pose=raw.value.slice();m.seq++}
   return '';
  }
  if(!permitted(s,raw))return '协作房里暂时不能这样操作';
@@ -227,13 +231,13 @@ export function command(m,i,raw){
  const err=action(s,a,i,crew(m));if(err)return err;
  if(op==='lead'){m.seq++;return ''}
  if(op==='pour')m.tap=a.value?i:null;
- if(op==='turnout')for(const q of m.players)if(q)q.spot='trail';
+ if(op==='turnout')for(const q of m.players)if(q){q.spot='trail';q.pose=null}
  if(['stable','abandonTrail'].includes(op)){
   for(const q of m.players)if(q){q.spot='herd';q.pose=null}
  }
  if(['open','next'].includes(op)&&s.ticket){
   teamOrder(s);
-  for(const q of m.players)if(q)q.spot=q.role;
+  for(const q of m.players)if(q){q.spot=q.role;q.pose=null}
  }
  if(s.review||!s.k||s.k.time<startTime)m.tap=null;
  if(op==='morning'||op==='restart'){
@@ -281,7 +285,7 @@ export function view(m,i){
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 const displayName=name=>typeof name==='string'&&name.length>0&&name.length<=12;
 const worker=p=>displayName(p.name)&&Object.keys(tally()).every(k=>count(p.work?.[k]));
-const person=p=>p===null||worker(p)&&typeof p.ready==='boolean'&&has(assignments,p.role)&&has(spots,p.spot)&&(!p.pose||coords(p.pose));
+const person=p=>p===null||worker(p)&&typeof p.ready==='boolean'&&has(assignments,p.role)&&has(spots,p.spot)&&(!p.pose||coords(p.pose,p.spot));
 function validResult(r,s){
  return r?.day===s.summary.day&&(r.run??0)===(s.run??0)&&Array.isArray(r.members)&&r.members.length>=1&&r.members.length<=seats&&
   r.members.every(p=>worker(p)&&seatNumber(p.seat))&&['orders','good','income','balance','score','seconds'].every(k=>Number.isFinite(r[k]));

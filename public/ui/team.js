@@ -1,3 +1,4 @@
+import {gesture} from '../core/barn.js';
 import {calls} from '../core/coop.js';
 import {notifyLand} from './farm.js';
 import {hotSides,isDrink} from '../core/sides.js';
@@ -69,9 +70,10 @@ export function sendPose(app,move,now){
  const shed=app.scene==='shed'?app.shed:null,who=shed||w.person;
  const r=shed?shed.angle:w.player.root.rotation.y;
  const values=[who.x,who.z,Math.atan2(Math.sin(r),Math.cos(r)),shed?shed.speed/2.9:spot==='tractor'?Math.abs(app.ranch.land.speed)/2.3:w.walk||0].map(x=>Math.round(x*1000)/1000);
- app.nextPose=now+90;
- if(!p.pose||p.pose.some((x,i)=>x!==values[i])||now-(app.sentPose||0)>1500){
-  app.sentPose=now;app.connection.send({op:'pose',value:values});
+ if(shed?.action&&shed.aligned&&!shed.speed)values.push(...gesture(shed.action,shed.progress));
+ app.nextPose=now+(shed?.action?65:90);
+ if(!p.pose||p.pose.length!==values.length||p.pose.some((x,i)=>x!==values[i])||now-(app.sentPose||0)>1500){
+  app.sentPose=now;app.connection.send({op:'pose',value:values,indoor:!!shed});
  }
 }
 function startField(app,v){

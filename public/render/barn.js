@@ -4,7 +4,7 @@ import {barnAct} from './barn-actions.js';
 import {box,node} from './food.js';
 import {beddingModel,armful,mound} from './bedding.js';
 import {timberBarn,fork,barrow} from './shed.js';
-import {barnReport,litter,barnBounds} from '../core/barn.js';
+import {barnReport,litter,barnBounds,barnTargets,teammateJob,roomForHelper} from '../core/barn.js';
 import {roll,clamp} from '../core/catalog.js';
 import {followAngle} from '../core/steering.js';
 import {growth} from './herd-detail.js';
@@ -87,7 +87,7 @@ export class Barn{
   point.set(x,y,z).project(this.camera);
   return {x:.5+.5*point.x,y:.5-.5*point.y};
  }
- herd(s,r,p,progress,dt,initial){
+ herd(s,r,p,progress,dt,initial,stroke){
   const slots=animalPlaces;
   for(let i=0;i<slots.length;i++){
    const c=s.herd[i];let cow=this.cows[i];
@@ -117,7 +117,7 @@ export class Barn{
    rig.Neck.rotation.x=.916*bow;rig.Head.position.y=1.271-.51*bow;rig.Head.position.z=.908+.11*bow;
   }
   this.barn.dust.value=this.t;
-  this.barn.step(s,r,p,progress,this.t,dt,initial);
+  this.barn.step(s,r,p,progress,this.t,dt,initial,stroke);
  }
  player(i){
   let h=this.people[i];
@@ -126,45 +126,90 @@ export class Barn{
   }
   return h;
  }
+ // Animate coworkers from the same disposable position packets as walking.
+ // Only one trolley carries the shared inventory. A second simultaneous
+ // scoop uses a separate empty tray till the host confirms both patches.
+ colleagues(s,u,net,dt,initial){
+  const visible=net?barnTargets(s):[],seat=net?.seat||0;
+  const others=[],positions=[u];
+  for(let i=0;i<4;i++){
+   if(i===seat)continue;
+   const person=net?.players[i],pose=person?.spot==='shed'&&person.pose;
+   if(!pose){
+    const h=this.people[i];
+    if(h){h.root.visible=false;if(h.tools)h.tools.group.visible=false;h.at=null}
+    continue;
+   }
+   const h=this.player(i),[x,z,angle,pace]=pose;
+   const op=teammateJob(visible,pose);
+   // Smooth motion without interpolating the hand past a moving grip.
+   const k=initial||!h.at||op?1:1-Math.exp(-14*dt);
+   h.at={x:mix(h.at?.x??x,x,k),z:mix(h.at?.z??z,z,k),angle:h.at&&!op?followAngle(h.at.angle,angle,dt):angle,speed:pace*2.9,motion:u.motion};
+   const spot=roomForHelper(h.at,positions);positions.push(spot);
+   const p=spot.x===h.at.x&&spot.z===h.at.z?op:null;
+   h.blend=p?mix(h.blend||0,pose[6],Math.min(1,dt*23)):0;
+   others.push({h,i,p,t:h.blend,a:{...h.at,...spot},name:person.name});
+  }
+  return others;
+ }
+ coworker(worker,r,dt,initial,beds,cart){
+  const {h,p,a,t}=worker;
+  h.root.visible=true;
+  if(p){
+   if(!h.tools){
+    const group=node(this.scene);
+    h.tools={group,bar:barrow(group),tool:this.tool.clone(),pile:this.pile.clone(),bundle:this.bundle.clone(),
+     barn:this.barn,scatter:fragments(group)};
+    group.add(h.tools.tool,h.tools.pile,h.tools.bundle);
+   }
+   const m=h.tools;m.t=this.t;
+   const start=initial||!m.group.visible;
+   m.group.visible=true;
+   barnAct(m,a,h,cart?r:{...r,cart:0,next:'done'},p,t,dt,start,beds);
+   if(p.op!=='fork'&&!cart)m.bar.root.visible=false;
+   if(p.op!=='takeStraw'&&p.op!=='bedStall')m.bundle.visible=false;
+  }else{
+   if(h.tools)h.tools.group.visible=false;
+   h.root.position.set(a.x,0,a.z);h.root.rotation.y=a.angle;
+   h.mitts?.reset();h.rig.Rancher.rotation.x=h.rig.Rancher.position.z=0;
+   h.update(this.t,a.speed/2.9,0);
+  }
+ }
  step(s,u,net,dt,aspect,motion,initial){
   this.t+=dt;u.motion=motion;
   const r=barnReport(s),beds=litter(s);
   const p=u.action||(u.aligned===false?null:u.near),t=u.progress;
+  const others=this.others=this.colleagues(s,u,net,dt,initial);
+  const jobs=[{p,t},...others].filter(job=>job.p);
   for(let i=0;i<this.beds.length;i++){
    const model=this.beds[i],q=beds[i];
    model.root.visible=!!q;
    if(!q)continue;
    model.root.position.set(q.x,0,q.z);model.root.rotation.y=i*1.23;
    model.dirty.visible=q.op==='fork';
-   model.fresh.visible=q.op==='done'||p?.i===i&&q.op==='bedStall'&&t>.22;
+   const job=jobs.find(w=>w.p.i===i),amount=job?.t||0;
+   model.fresh.visible=q.op==='done'||q.op==='bedStall'&&amount>.41;
    if(model.dirty.visible){
-    const lift=p?.i===i?ease((t-.27)*2.15):0;
+    const lift=ease((amount-.27)*2.15);
     model.dirty.scale.set(1-.86*lift,1-.99*lift,1-.81*lift);
    }
-   if(model.fresh.visible)model.fresh.scale.setScalar(q.op==='done'?1:ease((t-.419)*1.97));
+   if(model.fresh.visible)model.fresh.scale.setScalar(q.op==='done'?1:ease((amount-.419)*1.97));
    model.soil.material.opacity=model.dirty.visible?.6:model.fresh.visible?.35:.13;
   }
   const dusk=s.minute>1100||s.minute<370;
   this.light.intensity=dusk?.65:s.weather==='rain'?1.7:3.86;
   this.fill.intensity=dusk?1.12:1.43;
-  this.herd(s,r,p,t,dt,initial);
-  const seat=net?.seat||0;
-  for(let i=0;i<4;i++){
-   const other=net?.players[i],pose=other?.spot==='shed'&&other.pose;
-   if(i!==seat&&!pose){if(this.people[i])this.people[i].root.visible=false;continue}
-   const h=this.player(i);h.root.visible=true;
-   if(i===seat){
-    h.root.position.set(u.x,0,u.z);h.root.rotation.y=u.angle;
-    barnAct(this,u,h,r,p,t,dt,initial,beds);
-   }else{
-    const [x,z,angle,pace]=pose;
-    const v=barnBounds(x,z);
-    h.root.position.lerp(point.set(v.x,0,v.z),initial?1:1-Math.exp(-13*dt));
-    h.root.rotation.y=followAngle(h.root.rotation.y,angle,dt);
-    h.mitts?.reset();h.rig.Rancher.rotation.x=h.rig.Rancher.position.z=0;
-    h.update(this.t,pace,0);
-   }
-  }
+  const fill=jobs.find(w=>w.p.op==='fillTrough'),pump=jobs.find(w=>w.p.op==='pumpWell');
+  this.herd(s,r,fill?.p,fill?.t||0,dt,initial,pump?.t||0);
+  const h=this.player(net?.seat||0);h.root.visible=true;
+  if(h.tools)h.tools.group.visible=false;
+  const owner=jobs.find(w=>w.p.op==='tipCart')||jobs.find(w=>w.p.op==='fork');
+  const remote=!!owner?.h;
+  const busy=others.map(o=>o.a);
+  barnAct(this,u,h,remote?{...r,cart:0,next:'done'}:r,p,t,dt,initial,others.length?[...beds,...busy]:beds);
+  if(remote&&p?.op!=='fork')this.bar.root.visible=false;
+  if(r.straw===0&&others.some(o=>o.p?.op==='takeStraw'))this.bundle.visible=false;
+  for(const other of others)this.coworker(other,r,dt,initial,[...beds,u,...busy.filter(v=>v!==other.a)],other===owner);
   this.rosette.visible=!!net;this.rosette.position.set(u.x,.045,u.z);
   this.pt.visible=!!p;
   if(p){
@@ -172,16 +217,26 @@ export class Barn{
    this.pt.material.color.set(t>0?0x9ff5c0:0xffe49b);
   }
   this.wp.visible=!!u.goal;if(u.goal)this.wp.position.set(u.goal.x,.048,u.goal.z);
-  const camera=this.camera,small=aspect<1,zoom=u.wide?1.34:1;
-  const pullback=zoom*(small?Math.min(1.62,.83/aspect):aspect>1.97?.94:1);
+  const camera=this.camera,small=aspect<1;
+  const pullback=(small?Math.min(1.62,.83/aspect):aspect>1.97?.94:1);
   const weight=small?.94:.69,lean=p?.i!=null?.37:.15;
   const side=p?.op==='tipCart'?2.56:p?.op==='pumpWell'?-2.3:p?.op==='fillTrough'?1.64:0;
   const x=u.x*weight+((p?.x??u.x)-u.x)*lean;
   const z=u.z-(small?.43:.95)+((p?.z??u.z)-u.z)*.37;
   const k=initial||!motion?1:1-Math.exp(-5.8*dt);
-  camera.position.lerp(point.set(x+.24+side,3.59*pullback+.29,z+4.98*pullback),k);
-  this.aim.lerp(point.set(x,.66,z),k);
-  camera.aspect=aspect;camera.fov=small?61:51;camera.lookAt(this.aim);
+  camera.aspect=aspect;camera.fov=small?61:51;
+  this.scene.fog.density=mix(this.scene.fog.density,u.wide?(small?.011:.018):.027,k);
+  if(u.wide){
+   // Fit the near row of patches as well as all four fixtures. In portrait
+   // mode keeping the follow target at the worker's feet hides half the barn.
+   const span=Math.max(10.84,2.38+4.26/(aspect*Math.tan(camera.fov*pi/360)));
+   camera.position.lerp(point.set(0,.764*span+.48,.645*span+.19),k);
+   this.aim.lerp(point.set(0,.48,.19),k);
+  }else{
+   camera.position.lerp(point.set(x+.24+side,3.59*pullback+.29,z+4.98*pullback),k);
+   this.aim.lerp(point.set(x,.66,z),k);
+  }
+  camera.lookAt(this.aim);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
  }
 }

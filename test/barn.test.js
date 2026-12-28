@@ -100,3 +100,38 @@ test('every litter patch has a reachable stance with space to turn a loaded cart
   }
  }
 });
+
+test('a teammate can see the working lever over disposable packets while only a guarded action spends water',async()=>{
+ const {gesture,teammateJob,fixtures,standAt,roomForHelper}=await import('../public/core/barn.js');
+ const {sample,applySample}=await import('../public/core/sync.js');
+ const m=newRoom(71);
+ for(let seat=0;seat<2;seat++)enter(m,seat,'牧星'+seat);
+ for(let seat=0;seat<2;seat++)assert.equal(command(m,seat,{op:'ready',value:true}),'');
+ advance(m,3);
+ const station=fixtures.fillTrough,{x,z}=standAt(station);
+ const move=value=>command(m,1,{op:'pose',value,indoor:true});
+ const pose=[x,z,Math.PI,0,...gesture(station,.5163)];
+ move(pose);assert(!m.players[1].pose);
+ command(m,1,{op:'spot',id:'shed'});
+ const prior=structuredClone(view(m,0));
+ const water=m.game.waterTank;
+ move(pose);
+ const after=applySample(prior,JSON.parse(JSON.stringify(sample(m))));
+ assert.equal(after.players[1].pose[6],.516);
+ assert.equal(teammateJob(barnTargets(after.game),after.players[1].pose).op,'fillTrough');
+ for(const bad of [[5,-2,.2],[5,3,.5],[0,6,.3],[3,-1,1.1],[3,0,-.01],[0,.5,0],[8,-1,1]]){
+  move([x,z,Math.PI,0,...bad]);assert.deepEqual(m.players[1].pose,pose);
+ }
+ assert.equal(m.game.waterTank,water);
+ assert.equal(m.players[1].work.care,0);
+ const boots=[{x,z}];
+ for(let seat=0;seat<3;seat++){
+  const at=roomForHelper({x,z},boots);
+  for(const other of boots)assert(distanceTo(other,at)>.74);
+  boots.push(at);
+ }
+ const tap=intent(view(m,1),barnInput(m.game,'fillTrough'));
+ assert.equal(command(m,1,tap),'');assert.equal(m.game.waterTank,water-4);
+ assert.equal(teammateJob(barnTargets(m.game),pose),undefined);
+ command(m,1,{op:'spot',id:'herd'});move(pose);assert(!m.players[1].pose);
+});

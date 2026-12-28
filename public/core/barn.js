@@ -3,7 +3,8 @@ import {tend} from './herd.js';
 
 // Metres, looking down the centre aisle. Keep the stations and collision
 // bounds identical on the host, in the renderer and for tap-to-walk.
-export const barnOps=new Set(['fork','tipCart','takeStraw','bedStall','pumpWell','fillTrough']);
+const tasks=['fork','tipCart','takeStraw','bedStall','pumpWell','fillTrough'];
+export const barnOps=new Set(tasks);
 export const fixtures={
  tipCart:{x:-3.65,z:-3.39,h:1.02,name:'堆肥口',icon:'Recycle',op:'tipCart',duration:1.14},
  takeStraw:{x:-1.09,z:-3.39,h:1.15,name:'干垫草',icon:'Wheat',op:'takeStraw',duration:.71},
@@ -114,4 +115,40 @@ export function validBedding(s){
  if(b.n<1||b.n>6||!Number.isFinite(b.base)||b.base<0||b.base>=100||b.cleared>=(1<<b.n)||(b.laid&b.cleared)!==b.laid)return false;
  if(b.tipped>popcount(b.cleared)||b.tipped<b.n&&(b.laid||b.straw))return false;
  return !b.straw||b.straw+popcount(b.laid)===b.n;
+}
+
+// A fifth to seventh pose value describes a cosmetic gesture. It can
+// never award a resource. The ordinary guarded command still does that.
+export function gesture(p,t){
+ return [tasks.indexOf(p.op),p.i??-1,Math.round(clamp(t,0,1)*1000)/1000];
+}
+export function validGesture(a){
+ if(a.length!==7||!Number.isInteger(a[4])||!Number.isInteger(a[5])||
+    !tasks[a[4]]||a[6]<0||a[6]>1||a[3]!==0)return false;
+ const floor=a[4]===0||a[4]===3;
+ if(floor?a[5]<0||a[5]>5:a[5]!==-1)return false;
+ return distanceTo({x:a[0],z:a[1]},barnBounds(a[0],a[1]))<.003;
+}
+export function teammateJob(targets,pose){
+ if(!pose||pose.length!==7||!validGesture(pose))return;
+ const p=targets.find(v=>v.op===tasks[pose[4]]&&(v.i??-1)===pose[5]);
+ if(!p)return;
+ const worker={x:pose[0],z:pose[1]};
+ const angle=p.i==null?Math.PI:Math.atan2(p.x-worker.x,p.z-worker.z);
+ if(Math.cos(pose[2]-angle)<.997)return;
+ const gap=p.i==null?distanceTo(worker,standAt(p)):Math.abs(distanceTo(worker,p)-1.032);
+ if(gap<.056)return p;
+}
+// Keep local feet fixed, and let an idle coworker stand beside a busy
+// worker, even if several packets put everyone at exactly the same valve.
+export function roomForHelper(at,others){
+ const fits=v=>others.every(o=>distanceTo(v,o)>.747);
+ const start=barnBounds(at.x,at.z);
+ if(fits(start))return start;
+ for(let n=1;n<=5;n++)for(let i=0;i<24;i++){
+  const a=(i%2?1:-1)*Math.ceil(i/2)*Math.PI/12;
+  const q=barnBounds(at.x+n*.79*Math.cos(a),at.z+n*.79*Math.sin(a));
+  if(fits(q))return q;
+ }
+ return start;
 }
