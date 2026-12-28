@@ -1,6 +1,6 @@
-import {barnReport,barnTargets,barnBounds,distanceTo,inReach,standAt,barnGuard} from '../core/barn.js';
+import {barnReport,barnTargets,barnBounds,distanceTo,inReach,workSpot,barnGuard} from '../core/barn.js';
 import {clock} from '../core/catalog.js';
-import {followAngle} from '../core/steering.js';
+import {followAngle,wrapAngle} from '../core/steering.js';
 import {button as b,iconBtn as ib,ico,set} from './kit.js';
 const $=id=>document.getElementById(id);
 const key=p=>p?p.op+(p.i??''):'';
@@ -45,12 +45,8 @@ function nextJob(r,s,u){
  return 'done';
 }
 function approach(u,p){
- const d=distanceTo(p,u);
- const k=d?Math.min(1,1.056/d):0;
- let a=barnBounds(p.x+(u.x-p.x)*k,p.z+(u.z-p.z)*k);
- if(p.i==null)a=standAt(p);
- else if(d<.62)a=barnBounds(p.x,p.z+(p.z>2.61?-1:1)*.94);
- u.goal=a;u.focus=key(p);u.mode=p.op;
+ u.goal=workSpot(p,u);u.focus=key(p);u.mode=p.op;
+ u.near=null;u.aligned=false;u.progress=0;u.action=null;
 }
 export function groundWalk(app,nx,ny){
  const v=app.stage.barn?.hit(nx,ny),u=app.shed;
@@ -125,14 +121,23 @@ export function barnStep(app,move,dt){
   u.speed=distanceTo(u,v)/Math.max(.001,dt);
   Object.assign(u,v);
   u.angle=followAngle(u.angle,Math.atan2(x,z),dt,17);
- }else u.goal=null;
+ }else if(u.goal){Object.assign(u,u.goal);u.goal=null}
  const near=chosen&&!manual?chosen:points.find(p=>inReach(p,u));
  u.near=!u.goal&&near&&inReach(near,u)?near:null;
- if(u.near&&!manual)u.angle=followAngle(u.angle,Math.atan2(near.x-(near.op==='fillTrough'?.91:0)-u.x,near.z-u.z),dt,18);
+ u.aligned=false;
+ if(u.near&&!manual){
+  const facing=near.i==null?Math.PI:Math.atan2(near.x-u.x,near.z-u.z);
+  u.angle=followAngle(u.angle,facing,dt,18);
+  const stance=near.i==null?distanceTo(u,workSpot(near,u))<.036:Math.abs(distanceTo(u,near)-1.032)<.053;
+  const square=Math.abs(wrapAngle(facing-u.angle))<.042;
+  if(square)u.angle=facing;
+  u.aligned=stance&&square;
+  if(!stance&&!u.latched&&(move.brake||app.keys.has('Enter')||u.pointer))approach(u,near);
+ }
  const hold=move.brake||app.keys.has('Enter')||!!u.pointer;
  if(!hold){u.latched=false;u.boost=0}
  if(key(u.action)!==key(u.near)){u.action=null;u.progress=0}
- if(hold&&!u.latched&&!u.pending&&u.near&&!manual){
+ if(hold&&!u.latched&&!u.pending&&u.near&&u.aligned&&!manual){
   if(!u.action){u.action=u.near;app.audio.fx('start_'+near.op)}
   u.progress=Math.min(1,Math.max(u.progress,u.boost)+dt/near.duration);
   if(u.progress>=1){
@@ -174,6 +179,7 @@ export function barnFrame(app){
   const el=document.querySelector('[data-shed="'+key(p)+'"]');if(!el)continue;
   const a=m.place(p.x,p.h,p.z),x=a.x*innerWidth,y=a.y*innerHeight;
   el.hidden=x<13||x>innerWidth-13||y<32||y>innerHeight-38;
+  el.classList.toggle('busy',!!u.action&&u.progress>.025);
   if(el.hidden)continue;
   el.style.left=x+'px';el.style.top=y+'px';
   const highlight=key(p)===focus;

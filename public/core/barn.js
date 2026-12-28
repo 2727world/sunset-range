@@ -11,7 +11,9 @@ export const fixtures={
  fillTrough:{x:3.82,z:-3.39,h:.95,name:'饮水槽',icon:'Waves',op:'fillTrough',duration:.96}
 };
 export const barnReach=1.59;
-export const standAt=p=>p.op==='tipCart'?{x:p.x,z:p.z+2.69}:p.op==='fillTrough'?{x:p.x-.74,z:p.z+1.12}:p.op==='pumpWell'?{x:p.x+.32,z:p.z+1.41}:{x:p.x+.15,z:p.z+1.18};
+export const standAt=p=>p.op==='tipCart'?{x:p.x,z:p.z+2.437}:
+ p.op==='fillTrough'?{x:p.x-.928,z:p.z+1.086}:
+ p.op==='pumpWell'?{x:p.x,z:p.z+1.386}:{x:p.x+.08,z:p.z+1.078};
 export function inReach(p,a){
  return p.op==='tipCart'?distanceTo(standAt(p),a)<.53:distanceTo(p,a)<=barnReach+.01;
 }
@@ -54,6 +56,19 @@ export function barnGuard(s,a){
  if(a.op==='fillTrough')return [s.waterTank,...thirsty(s).map(c=>c.id)].join('/');
  if(a.op==='fork'||a.op==='bedStall')return litter(s)[a.i]?.op||'';
  return [r.tipped,r.cart,r.straw].join('/');
+}
+// Choose a stance that gives the fork room on the floor, including
+// the last row where a worker approaching from the door has little room.
+export function workSpot(p,u){
+ if(p.i==null)return standAt(p);
+ const a=Math.atan2(u.x-p.x,u.z-p.z);
+ for(let j=0;j<=24;j++){
+  const angle=a+(j%2?1:-1)*Math.ceil(j/2)*Math.PI/12;
+  const x=p.x+1.032*Math.sin(angle),z=p.z+1.032*Math.cos(angle);
+  const q=barnBounds(x,z);
+  if(distanceTo(q,p)>=1.005)return q;
+ }
+ return barnBounds(p.x,p.z-Math.sign(p.z||1)*1.032);
 }
 export function barnWork(s,a){
  if(!Number.isFinite(a.x)||!Number.isFinite(a.z)||distanceTo(a,barnBounds(a.x,a.z))>.02)return '先走进牛舍，再使用工具';

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {barnReport,litter,barnTargets} from '../public/core/barn.js';
+import {barnReport,litter,barnTargets,barnBounds,workSpot,inReach,distanceTo} from '../public/core/barn.js';
 import {action,createSave} from '../public/core/life.js';
 import {validSave,readSave} from '../public/core/save.js';
 import {newRoom,enter,command,advance,view,intent} from '../public/core/coop.js';
@@ -78,4 +78,25 @@ test('two helpers can clear different patches at once, with one shared cart and 
  cleanBarn(s,a=>assert.equal(command(m,1,intent(view(m,1),a)),''));
  assert.equal(s.farm.compost,3);assert.equal(s.barn,100);assert.equal(s.waterTank,6);
  assert(validSave(view(m,0).game));
+});
+
+test('every litter patch has a reachable stance with space to turn a loaded cart',async()=>{
+ const {cartFits,parkingAngle}=await import('../public/render/barn-actions.js');
+ for(let seed=3;seed<213;seed++){
+  const s=createSave(seed);s.barn=(seed*9)%100;
+  const beds=litter(s);
+  for(const a of [-2.88,-1.57,-.33,0,.88,1.57,2.9]){
+   for(const p of beds){
+    const k=workSpot(p,{x:p.x+Math.sin(a)*7.4,z:p.z+Math.cos(a)*7.4});
+    assert.deepEqual(barnBounds(k.x,k.z),k);
+    assert(inReach(p,k));assert(Math.abs(distanceTo(k,p)-1.032)<.031);
+    k.angle=Math.atan2(p.x-k.x,p.z-k.z);
+    assert(cartFits(k,parkingAngle(k,null,true,beds)));
+   }
+   for(const side of [-1,1])for(const z of [-2.39,3.85]){
+    const k={x:side*4.38,z,angle:a};
+    assert(cartFits(k,parkingAngle(k,null,false,beds)));
+   }
+  }
+ }
 });

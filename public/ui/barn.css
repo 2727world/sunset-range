@@ -77,3 +77,7 @@
  .shed-log{padding:6px 8px}
  .shed-log>div:last-child{margin-top:3px;height:3px}
 }
+
+.shed-pin{transition:opacity .147s}
+.shed-pin.busy{opacity:.18}
+.shed-pin.busy.reach{opacity:0}

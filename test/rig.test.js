@@ -62,3 +62,54 @@ test('the 3 to 10 mm grinder dies fit the retaining ring without intersecting th
   }
  }
 });
+
+test('packed arms meet all moving grips, the fork clears the floor and the tipped tray clears the compost lip',async()=>{
+ const T=await import('three');
+ const {fixtures,standAt}=await import('../public/core/barn.js');
+ const {barnAct}=await import('../public/render/barn-actions.js');
+ const {cartFrame,fork}=await import('../public/render/shed.js');
+ const {waterHandles}=await import('../public/render/well.js');
+ const {armful}=await import('../public/render/bedding.js');
+ const {ox:root,rig:parts}=await rig('rancher');
+ const scene=new T.Scene();scene.add(root);
+ const add=()=>{const g=new T.Group();scene.add(g);return g};
+ const model={t:5.7,bar:cartFrame(scene),tool:fork(scene),pile:add(),bundle:armful(scene),barn:waterHandles(scene),scatter(){}};
+ const h={root,rig:parts,update(){
+  parts.Rancher.position.y=0;
+  for(const id of ['ThighL','ThighR','ShinL','ShinR'])parts[id].rotation.x=0;
+ }};
+ const point=new T.Vector3();
+ const check=(obj,read)=>{
+  obj.updateWorldMatrix(true,true);
+  obj.traverseVisible(o=>{
+   if(!o.isMesh)return;
+   const pos=o.geometry.attributes.position;
+   for(let i=0;i<pos.count;i++)read(point.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld));
+  });
+ };
+ let floor=Infinity,clearance=Infinity;
+ for(const op of ['fork','bedStall','pumpWell','fillTrough','takeStraw','tipCart']){
+  const p=fixtures[op]||{x:-2,z:1.4,i:0,op};
+  for(const angle of p.i==null?[Math.PI]:[Math.PI,.5,1.26,-.42]){
+   const pt=p.i==null?standAt(p):{x:p.x-Math.sin(angle)*1.032,z:p.z-Math.cos(angle)*1.032};
+   const u={...pt,angle,speed:0,motion:true};
+   for(let j=0;j<=64;j++){
+    const t=j/64;
+    const r={n:4,laid:0,cart:op==='tipCart'?4:0,straw:op==='bedStall'?4:0,next:op};
+    model.barn.pose(op,t);
+    barnAct(model,u,h,r,p,t,1/60,true,[]);
+    assert(h.gripGap<.002,op+' @ '+t+' residual '+h.gripGap);
+    if(op!=='bedStall'||j<16)for(const id of ['L','R'])assert(h.mitts.hands[id].visible);
+    if(op==='fork'&&angle===Math.PI)check(model.tool,v=>{floor=Math.min(floor,v.y)});
+    if(op==='tipCart'){
+     model.bar.load.visible=false;
+     check(model.bar.bin,v=>{
+      if(v.y<.441&&Math.abs(v.x-p.x)<.82)clearance=Math.min(clearance,v.z-(p.z+.54));
+     });
+    }
+   }
+  }
+ }
+ assert(floor>.003&&floor<.05,'scoop height '+floor);
+ assert(clearance>.01&&clearance<.07,'compost lip '+clearance);
+});
