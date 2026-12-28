@@ -32,6 +32,8 @@ const walls=[
  // Bottles, till, trophy and the lanterns also provide lens clearance.
  // The counter itself already blocks the same footprints for pedestrians.
  [-1.09,-.47,-1.46,-.837,1.72],[-.22,.88,-.98,-.51,1.48],
+ // The projecting display case and the hanging photo board inside the storefront.
+ [2.88,4.475,4.303,4.598,2.492],[1.363,2.835,4.48,4.598,2.494],
  // Refrigerator pull handles and the foot rail project from the cabinets.
  [-6.41,-3.8,-3.42,-3.286,2.04],[-4.61,4.61,-.43,-.32,.43]
 ];

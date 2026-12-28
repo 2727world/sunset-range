@@ -74,6 +74,7 @@ export class Stage{
   const w=this.world,cam=w.camera;
    w.step(s,dt,motion,this.prefs.motion);
    const board=w.special(s,panel==='start'?preview:null);
+   w.shelf.step(s,panel==='regulars'?preview:null);
   const served=s.review&&s.served;
   this.pass.update(served,dt,this.prefs.motion);
   const greeting=s.awaitGuest||s.review;
@@ -83,6 +84,16 @@ export class Stage{
   let focus=0;
   if(this.feeder)this.feeder.root.visible=false;
   const offered=offer&&w.cows.get(offer.tag);
+  if(panel==='regulars'&&preview){
+   w.player.root.visible=false;
+   const area=document.getElementById('cabinet')?.getBoundingClientRect();
+   const d=w.shelf.camera(cam,preview,area);
+   w.renderer.toneMappingExposure=1.18;
+   w.scene.environmentIntensity=.54;
+   try{this.film.render(w.scene,cam,{focus:d,bloom:.051,off:this.prefs.quality!=='high'})}
+   finally{cam.clearViewOffset()}
+   return;
+  }
   if(panel==='wardrobe'&&preview){
    w.player.root.visible=false;
    const form=this.mannequin??=makeHuman(w.assets.rancher,0,true);

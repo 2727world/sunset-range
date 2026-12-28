@@ -16,6 +16,7 @@ import {Farmland} from './farm.js';
 import {steer,wrapAngle,followAngle} from '../core/steering.js';
 import {Grooming,coat} from './care.js';
 import * as T from 'three';
+import {souvenirs} from './souvenirs.js';
 import {dinerGallery} from './gallery.js';
 import {buildHaul} from './haul.js';
 import {haulStep,loading,legacy,fuelRate} from '../core/route.js';
@@ -136,7 +137,7 @@ export class Range {
    this.doors=['DoorL','DoorR','Chime'].map(k=>assets.diner.getObjectByName(k));
    this.home=homestead(this.scene);this.yardBarn=yardBarn(this.scene);this.troughs=troughs(this.scene);
    this.bales=packedRolls(this.scene,assets.ranch);
-   this.gallery=dinerGallery(this.scene);
+   this.gallery=dinerGallery(this.scene);this.shelf=souvenirs(this.scene);
    this.doorAngle=0;this.register=till(assets.diner);this.special=specialBoard(this.scene);
    this.rotor=assets.ranch.getObjectByName('Rotor');
    addContacts(this.scene);
@@ -229,6 +230,7 @@ export class Range {
    if(this.driving)return 'truck';
    const x=this.person.x,z=this.person.z;
    if(atBarn(this.person))return 'workroom';
+   if(x>2.72&&x<4.56&&z>2.846&&z<4.31)return 'cabinet';
    const vals=Object.entries(sites).map(([id,s])=>[id,Math.hypot(x-s.at[0],z-s.at[1]),s.reach]);
    vals.push(['truck',this.truck.position.distanceTo(this.person),3.6]);
    for(const [i,w] of this.cows)vals.push(['cow'+i,this.person.distanceTo(w.ox.position),2.28]);

@@ -90,3 +90,29 @@ test('packed guests slide onto the upholstery with room for knees, soles, arms, 
   assert.equal(w.guests[0],next);assert.equal(first.root.parent,null);
  }finally{if(old)globalThis.document=old;else delete globalThis.document}
 });
+
+test('every miniature has finite positions, sits on the shelf and clears the next case through a full turn',async()=>{
+ const {miniature}=await import('../public/render/curios.js');
+ const {neighborsList}=await import('../public/core/neighbors.js');
+ const old=globalThis.document;
+ globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
+ try{
+  const p=new T.Vector3();
+  for(const id of neighborsList){
+   const root=miniature(id);root.updateMatrixWorld(true);
+   let radius=0,low=Infinity,high=-Infinity,solids=0;
+   root.traverse(o=>{
+    if(!o.isMesh)return;
+    if(!o.material.map)solids++;
+    const {position,normal}=o.geometry.attributes;
+    assert(normal.array.every(Number.isFinite));
+    for(let i=0;i<position.count;i++){
+     p.fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld);
+     low=Math.min(low,p.y);high=Math.max(high,p.y);radius=Math.max(radius,Math.hypot(p.x,p.z));
+    }
+   });
+   assert(low>=-.0001&&low<.003&&high<.347&&radius<.17,id);
+   assert(solids>0&&solids<=2,id);
+  }
+ }finally{if(old)globalThis.document=old;else delete globalThis.document}
+});
