@@ -11,7 +11,7 @@ import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
-const trailCodes={KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
+const trailCodes={KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
 const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFire',KeyP:'press',KeyL:'lid',KeyT:'probe',KeyR:'lift',
  KeyS:'season/salt',KeyB:'season/black',KeyQ:'inspect',KeyV:'burger',KeyZ:'undo',KeyC:'close',Enter:'deliver',KeyH:'guide'};
 const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
@@ -132,7 +132,7 @@ export function bindInput(app){
   if(app.scene==='shed')cmd=({KeyE:'shedGo/next',KeyV:'shedWide',Digit1:'shedGo/pumpWell',Digit2:'shedGo/fillTrough',KeyH:'guide'})[e.code];
   if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
   if(app.scene==='pasture'){
-   if(app.lens)cmd=({KeyP:'lens',Space:'shutter',Enter:'shutter',KeyA:'lensStep/-1',KeyD:'lensStep/1',KeyW:'zoom/-1',KeyS:'zoom/1'})[e.code];
+   if(app.lens)cmd=({KeyN:'journal',KeyP:'lens',Space:'shutter',Enter:'shutter',KeyA:'lensStep/-1',KeyD:'lensStep/1',KeyW:'zoom/-1',KeyS:'zoom/1'})[e.code];
    else {
     const rider=app.game.outing.riders[app.net?.seat||0];
     if(rider?.hello)cmd=({KeyC:'greet',KeyE:'greet',KeyH:'guide'})[e.code];

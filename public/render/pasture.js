@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {animal} from '../core/wildlife.js';
 import {Wilds,wildView} from './wildlife.js';
 import {resetReach,meet,greetView} from './greet.js';
 import {blanket,teaView} from './picnic.js';
@@ -277,7 +278,8 @@ export class Pasture{
    const flight=close&&(aim||(p.dog.seat===seat?p.dog.disc:null));
    const guided=close&&!my.free&&my.heading==null&&p.opened!=null;
    const sideView=guided?clamp((16-my.z)*.19,0,1):0;
-   const bearing=auto?Math.atan2(my.x-centre.x,my.z-centre.z):yaw+sideView*1.09;
+   const watching=close&&!walking&&animal(p,this.track);
+   const bearing=watching?Math.atan2(my.x-watching.x,my.z-watching.z):auto?Math.atan2(my.x-centre.x,my.z-centre.z):yaw+sideView*1.09;
    const want=cut?my.cut.angle:flight?flight.angle-pi:(close?bearing:0)+(this.pan||0);
    this.orbit=snap?want:followAngle(this.orbit??0,want,dt,walking?8.2:3.1);
    const dir=new T.Vector3(Math.sin(this.orbit),0,Math.cos(this.orbit));

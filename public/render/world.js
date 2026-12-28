@@ -6,6 +6,7 @@ import {Farmland} from './farm.js';
 import {steer,wrapAngle,followAngle} from '../core/steering.js';
 import {Grooming,coat} from './care.js';
 import * as T from 'three';
+import {dinerGallery} from './gallery.js';
 import {buildHaul} from './haul.js';
 import {haulStep,loading,legacy,fuelRate} from '../core/route.js';
 import {roadY,offset,slope,highwayStart} from '../core/highway.js';
@@ -138,6 +139,7 @@ export class Range {
    this.weather=precipitation(this.scene);
    this.scene.add(assets.diner,assets.ranch);
    this.doors=['DoorL','DoorR','Chime'].map(k=>assets.diner.getObjectByName(k));
+   this.gallery=dinerGallery(this.scene);
    this.doorAngle=0;this.register=till(assets.diner);this.special=specialBoard(this.scene);
    this.rotor=assets.ranch.getObjectByName('Rotor');
    addContacts(this.scene);
@@ -364,7 +366,7 @@ export class Range {
    this.clock+=dt;const t=this.clock;
    const f=(move.forward||0),r=(move.right||0),running=move.run&&s.fatigue<88&&s.hunger>10;
    let walk=0,travel=0,impact=false;const pos=this.person,truck=this.truck;
-   this.syncHerd(s);
+   this.gallery(s);this.syncHerd(s);
    let vehicle=this.truckBody();
    if(!driveable(vehicle,this.bodies)){
     if(s.today.route)this.recover(s.today.route);

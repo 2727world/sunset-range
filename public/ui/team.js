@@ -126,7 +126,7 @@ export function receiveTeam(app,v,code){
  }
  if(edge){
   app.clearModal();app.resetKeys();app.world.care.close();app.ranch.land=null;app.shed=null;app.yard=null;app.utility=null;
-  app.closeTrail=true;app.lens=null;app.lastSpot=null;app.nextPose=0;
+  app.closeTrail=true;app.lens=null;app.track=null;app.lastSpot=null;app.nextPose=0;
   if(s.state==='ranch'&&!s.outing){
    startField(app,v);
    if(prev?.game?.outing&&s.today.pasture){
@@ -163,6 +163,10 @@ export function receiveTeam(app,v,code){
  }else if(app.scene==='brush'&&change&&!s.herd.some(c=>c.id===app.ranch.cow&&!c.brushed)){
   app.world.care.close();app.draw();app.toast('队友已照料这头牛');
  }else if(app.scene==='pasture'&&change){
+  if(s.today.finds?.length>(prev.game.today.finds?.length||0)){
+   if(app.overlay==='journal')app.redraw(true);
+   app.toast(s.log[0]?.text||'队友记录了新的印记');
+  }
   if(prev.game.outing.opened==null&&s.outing.opened!=null)app.audio.fx('unlatch');
   if(!prev.game.today.picture&&s.today.picture)app.toast('报社选中「'+s.today.picture.title+'」 · +$'+s.today.picture.pay);
   if(prev.game.outing.called!==s.outing.called){

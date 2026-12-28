@@ -213,7 +213,7 @@ export function panel(s,u,net){
   case 'road':content=market(s,u);break;
   case 'cold':content=storage(s,u);break;
   case 'prep':content=grinder(s,u);break;
-  case 'start':content=dinner(s,net,u);break;
+  case 'start':content=dinner(s,net,u)+bar(b('photos','餐厅照片墙','Camera','slim'));break;
   case 'cook':content=(net?'':tip('试煎消耗真实库存，品尝后回到白天。正式营业可以按顾客小票制作。','ChefHat'))+dinner(s,net,u);break;
   case 'sink':content=nums(metric('台面卫生',Math.round(s.hygiene)),metric('脏餐具',s.dishes),metric('设备状态',Math.round(s.condition)))+
     job('wash',s)+job('repair',s)+tip('低卫生和过多脏餐具会阻止开业。铁板失修后蓄热能力下降。')+bar(jump('start','准备营业','Sunset'),b('market/upgrade','升级设备','Hammer'));break;

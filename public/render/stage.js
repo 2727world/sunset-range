@@ -150,8 +150,8 @@ export class Stage{
      g.rig.ElbowR.rotation.x-=stop*.63;
      g.rig.ArmR.rotation.x-=stop*.18;
     }
-    cam.position.set(portrait?.09:.44,1.735,portrait?-2.118:-1.99);
-    const bias=portrait?0:Math.atan(.344*this.aspect*.35)+Math.atan(.35/1.814);
+    cam.position.set(portrait?.09:.124,1.735,portrait?-2.118:-1.99);
+    const bias=portrait?0:Math.atan(.344*this.aspect*.35)+Math.atan(.04/1.814);
     cam.rotation.set(portrait?-.169:-.07,Math.PI-bias,0,'YXZ');
     cam.updateMatrixWorld();w.player.root.visible=false;
     focus=(g?.root.position.z??-.176)+1.92;
