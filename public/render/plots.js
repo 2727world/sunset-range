@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {gardeningTools} from './garden-tools.js';
 import {node,mesh,box,disc,rim,mat,oval,cable} from './food.js';
 import {blob,batchStatic,canvasMap,tex} from './assets.js';
 import {roll,clamp} from '../core/catalog.js';
@@ -144,7 +145,7 @@ function leaf(parent,len,width,col,seed,yaw,up,bend=.2){
  const petal=mesh(parent,leafGeometry.get(String(key)),m);
  petal.rotation.set(up,yaw,0,'YXZ');return petal;
 }
-function plantModel(kind){
+function plantModel(kind,grown=true){
  const root=node(null);
  const stem=mat(0x496425,.79);
  if(kind==='tomato'){
@@ -158,7 +159,7 @@ function plantModel(kind){
     const tip=node(sprig,0,.076,.132+.054*j);
     leaf(tip,.224,.073,j%2?0x66872f:0x39662c,i,j-1,.751,.106);
    }
-   if(i<5){
+   if(i<5&&grown){
     const tomato=node(sprig,0,.052,r);
     oval(tomato,0,0,0,.106,.097,.105,mat([0xbb2515,0xec4217,0xa3311b,0xe55223,0x91a538][i],.32),12);
     for(let h=0;h<5;h++)leaf(node(tomato,0,.089,0),.078,.019,0x596e27,h,h*tau/5,1.52,.014);
@@ -174,6 +175,7 @@ function plantModel(kind){
    const sprig=node(root);sprig.rotation.y=i*1.57;
    disc(sprig,0,.188,.093,.014,.429,stem,7).rotation.x=.436;
    for(let j=0;j<4;j++)leaf(node(sprig,0,.12+j*.068,.07+j*.035),.239,.094,j%2?0x547f2b:0x3f702b,i+j,j%2?1:-1,.913,.079);
+   if(!grown)continue;
    const bloom=node(sprig,.005,.409,.179);
    for(let j=0;j<5;j++)leaf(bloom,.069,.034,0xf4dfff,j,j*tau/5,1.035,.036);
    oval(bloom,0,.016,0,.032,.029,.032,0xffbd31,7);
@@ -237,31 +239,40 @@ export function vegetablePatch(scene){
   o.rotation.y=i;
  }
  batchStatic(fixed,{all:true});
- const tool=waterCan(p);
+ const tool=waterCan(p),hands=gardeningTools(p,tool);
  let splash=-1,lastTime=0;
  return (s,t,u)=>{
   const f=s.farm;
   for(const [i,b] of f.beds.entries()){
    const v=frames[i];
-   if(v.crop!==b.crop){
-    v.crop=b.crop;v.bed.clear();
+   const cropKey=b.crop+(bedReady(b)?'-grown':'-young');
+   if(v.crop!==cropKey){
+    v.crop=cropKey;v.bed.clear();
     if(b.crop){
-     if(!plants.has(b.crop))plants.set(b.crop,plantModel(b.crop));
+     if(!plants.has(cropKey))plants.set(cropKey,plantModel(b.crop,bedReady(b)));
      for(let k=0;k<6;k++){
-      const plant=plants.get(b.crop).clone();plant.rotation.y=k*2.414+i;
+      const plant=plants.get(cropKey).clone();plant.rotation.y=k*2.414+i;
       plant.position.set((k%3-1)*.793,0,(Math.floor(k/3)-.5)*.853);v.bed.add(plant);
      }
     }
    }
-   if(v.wet===false&&b.wet&&u?.kind==='garden'){splash=i;lastTime=t}
+   if(v.wet===false&&b.wet&&u?.kind==='garden'&&!u.hands){splash=i;lastTime=t}
    v.wet=b.wet;v.compost.visible=b.rich;
    v.soil.material=dirt[+(b.wet||s.weather==='rain')];
    if(b.crop){
     const grown=bedReady(b);
     const scale=grown?.94:.36+.447*b.age/crops[b.crop].days;
-    v.bed.children.forEach((o,k)=>o.scale.setScalar(scale*(.93+.124*roll(k+i))));
+    v.bed.children.forEach((o,k)=>{
+     const h=u?.i===i&&u?.hands;
+     const pull=h&&h.a.op==='pickCrop'&&h.target===k?h.level:0;
+     o.visible=!(b.hands?.op==='pickCrop'&&b.hands.mask&(1<<k));
+     o.position.y=pull*.13;
+     o.rotation.z=.12*Math.sin(pull*5.27);
+     o.scale.setScalar(scale*(.93+.124*roll(k+i))*(1-Math.max(0,pull-.48)*1.81));
+    });
    }
   }
+  if(hands(s,t,u,frames))return;
   const e=(t-lastTime)/1.39;
   const active=splash>=0&&e<1&&u?.kind==='garden';
   tool.p.visible=active;
@@ -270,7 +281,7 @@ export function vegetablePatch(scene){
   tool.p.position.set(x-1.26+e*1.82,1.182,z);
   tool.p.rotation.set(1.075,1.57,0,'YXZ');
   tool.drops.forEach((o,i)=>{
-   const q=(i/14+e*4)%1;
+   o.visible=true;const q=(i/14+e*4)%1;
    o.position.set(.142*Math.sin(i*8.64)*q,.249-.26*q,.568+.675*q);
   });
  };

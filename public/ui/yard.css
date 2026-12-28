@@ -1,0 +1,92 @@
+.yard-ui{position:absolute;inset:0}
+.yard-top,#loadStatus,.fuel-clock,.yard-dock,#waybill,.pump-tip,#cargoPins i{position:absolute}
+.yard-dock,.yard-top,.cargo-foot,.fuel-label,#waybill header{display:flex;align-items:center;gap:8px}
+.yard-top{top:var(--top);right:var(--right);z-index:3}
+#loadStatus,.fuel-clock,#waybill{left:var(--left)}
+#loadStatus,.fuel-clock{top:var(--top);padding:12px 15px}
+#loadStatus .ic,.fuel-label .ic{color:var(--gold)}
+#loadStatus span{font-size:13px;color:#ffd897}
+#waybill{top:calc(var(--top) + 64px);width:226px;display:grid;padding:13px;gap:12px}
+#waybill header{justify-content:space-between}
+#waybill header button{color:#ffdc9e;font-size:12px}
+#waybill header button.on{background:#ffdc9e;color:#232d21}
+.cargo-items{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.yard-card{border-radius:8px;background:#fbf2d91c;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;touch-action:none;border:1px solid #f2d09228;color:var(--cream);font-size:13px}
+.yard-card span{width:36px;height:36px;display:grid;place-items:center;color:var(--parcel)}
+.yard-card.picked{color:#252b23;background:#fff1cd;border-color:var(--parcel)}
+.yard-card.picked .cargo-mini{filter:drop-shadow(0 0 1px #241507be)}
+.cargo-mini{width:100%;height:100%;fill:var(--parcel);margin:5px 0 0 6px}
+.cargo-foot>.btn{flex:1;white-space:nowrap}
+#cargoPins i,.pump-tip{display:grid;place-items:center;pointer-events:none;transform:translate(-50%,-50%);border-radius:20px;box-shadow:0 2px 6px #24170840;width:25px;height:25px;font:700 14px var(--mono);color:#29201a;background:var(--accent)}
+#cargoPins i:empty{opacity:.3;background:#19201f;width:9px;height:9px}
+#cargoPins .wrong{outline:3px solid #cc3926}
+#cargoPins .arrow{font-size:22px;width:32px;height:32px}
+#cargoPins i.selected{font-size:22px;line-height:22px}
+.pump-tip{width:max-content;height:auto;background:#1e423bed;color:var(--cream);padding:5px 12px;transform:translate(-50%,-173%);font:700 13px var(--ch);border:1px solid #ffe9bd7a}
+.pump-tip:after{position:absolute;top:100%;content:'';width:2px;height:21px;background:#ffe1a3}
+.yard-dock{left:50%;bottom:var(--bottom);transform:translateX(-50%);width:max-content;max-width:94%;padding:12px 14px}
+.yard-dock>div{margin-right:7px}
+.yard-ui small{font-size:12px;color:#f2dfbd}
+.yard-dock>*{flex-shrink:0}
+.yard-dock>div{flex-shrink:1}
+.yard-dock .btn{min-width:82px}
+.fuel-clock{display:grid;gap:6px}
+.fuel-label small{margin-left:auto;color:var(--gold)}
+#tankNow{font:700 23px var(--mono)}
+.yard-gauge{height:6px;border-radius:6px;background:#fff1c744;overflow:hidden}
+.yard-gauge i{display:block;height:100%;background:#8fd1ac}
+#fuelBill{font-size:13px}
+#yardHold{position:relative;overflow:hidden;touch-action:none}
+#yardHold i{position:absolute;bottom:0;left:0;width:100%;height:5px;background:#145542;transform-origin:left}
+@media(max-width:949px){
+ #waybill{padding:9px;gap:7px;width:177px}
+ .yard-card{padding:5px 2px;font-size:12px}
+ .yard-card span{width:28px;height:28px}
+ .cargo-foot>.btn{font-size:12px;padding:6px}
+}
+@media(max-width:760px),(max-height:618px){
+ .yard-dock{font-size:13px;padding:9px;gap:6px}
+ .yard-dock .btn{min-width:64px;font-size:12px;padding:7px 9px}
+ .yard-ui small{font-size:11px}
+ .yard-dock .ic{display:none}
+ #loadStatus,.fuel-clock{font-size:12px;padding:8px 10px}
+ .yard-top .btn{font-size:12px;min-height:34px;padding:7px}
+ #loadStatus span{font-size:12px}
+ #waybill{width:153px;gap:6px}
+ .cargo-items{gap:5px}
+ .yard-card span{width:24px;height:24px}
+}
+@media(max-width:745px) and (min-height:521px){
+ #waybill{top:calc(var(--top) + 48px);width:calc(100% - var(--left) - var(--right));display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px 8px}
+ .cargo-items{display:flex;grid-column:1/-1;grid-row:2}
+ .yard-card{flex:1;padding:5px 0;gap:2px;font-size:11px}
+ .yard-card span{width:27px;height:27px}
+ #waybill header{font-size:12px;gap:2px}
+ #waybill header .ic,.cargo-foot .ic{display:none}
+ #waybill header .btn,.cargo-foot .btn{min-height:25px;padding:3px}
+ #loadStatus,.fuel-clock{left:10px}
+ #loadStatus .ic{display:none}
+ #loadStatus span{font-size:11px}
+ .yard-top{right:10px}
+ .yard-dock .btn{min-width:53px;padding:5px 7px}
+ .yard-dock b{font-size:12px}
+ .yard-dock small{font-size:10px}
+ #tankNow{font-size:18px}
+ .fuel-clock{width:170px;gap:4px}
+ #cargoPins i{width:21px;height:21px;font-size:12px}
+}
+@media(max-height:520px){
+ .yard-ui{--top:7px;--bottom:7px;--left:9px;--right:9px}
+ #waybill{top:calc(var(--top) + 42px);width:146px;font-size:12px;padding:6px}
+ #waybill header{gap:3px}
+ #waybill header .ic,.cargo-foot .ic{display:none}
+ #waybill header .btn,.cargo-foot .btn{font-size:11px;padding:4px;min-height:25px}
+ .yard-dock{max-width:calc(100% - 184px);flex-wrap:nowrap;left:auto;right:9px;transform:none;padding:7px 9px}
+ .yard-dock .btn{min-height:31px}
+ .yard-dock small{font-size:10px}
+ .yard-card span{height:23px}
+ .yard-card{padding:3px}
+ .fuel-clock{gap:3px}
+ #tankNow{font-size:17px}
+ #cargoPins i{width:18px;height:18px;font-size:12px}
+}

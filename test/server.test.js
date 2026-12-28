@@ -12,6 +12,8 @@ import {readSave,validSave} from '../public/core/save.js';
 import {intent,roomId} from '../public/core/coop.js';
 import {applyEvent,applySample} from '../public/core/sync.js';
 import {openDatabase} from '../server/database.js';
+import {barnInput} from './chores.js';
+import {manifest} from '../public/core/yard.js';
 import {cook} from './recipe.js';
 const identity=()=>randomBytes(32).toString('base64url');
 const auth=token=>({Authorization:'Bearer '+token,'Content-Type':'application/json'});
@@ -74,8 +76,8 @@ test('an exact autosave replay returns its original receipt without advancing or
  assert.equal((await put(1,true,{...save,money:75})).status,409);
  assert.deepEqual(await current(),{...marker,save});
 });
-function listener(app,token=identity()){
- const socket=new WebSocket(app.url.replace('http','ws')+'/play',{origin:app.url});
+function listener(app,token=identity(),autoPong=true){
+ const socket=new WebSocket(app.url.replace('http','ws')+'/play',{origin:app.url,autoPong});
  const q=[];let wake;
  socket.on('message',bytes=>{q.push(JSON.parse(bytes));wake?.()});
  return {socket,token,send:msg=>socket.send(JSON.stringify(msg)),async next(pred=()=>true){
@@ -87,6 +89,27 @@ function listener(app,token=identity()){
    }
   }};
 }
+test('A stalled renderer can miss one ping, work restores liveness and two silent rounds disconnect', {timeout:8000},async t=>{
+ t.mock.timers.enable({apis:['setInterval']});
+ const app=await startServer({file:':memory:',port:0,mysql:''});
+ t.after(()=>app.close());
+ const c=listener(app,identity(),false);
+ await once(c.socket,'open');
+ c.send({kind:'join',name:'牧场主',token:c.token,create:true});
+ const {code,view}=await c.next();
+ assert(view&&code);
+ const beat=async type=>{
+  const next=once(c.socket,type);
+  t.mock.timers.tick(15000);
+  await next;
+ };
+ await beat('ping');await beat('ping');
+ c.send({kind:'act',index:1,action:intent(view,{op:'role',id:'drink'})});
+ const changed=await c.next();
+ assert.equal(changed.view.players[0].role,'drink');
+ await beat('ping');await beat('ping');await beat('close');
+ assert.equal(c.socket.readyState,WebSocket.CLOSED);
+});
 function participant(app,token,resume=roomId()+roomId()+roomId()){
  const c=listener(app,token);let v,order=0;
  return {...c,resume,
@@ -172,4 +195,57 @@ test('daily receipt is idempotent across duplicate writes and only associated pl
  assert.equal(await db.record(key,ids,r),false);
  assert.equal((await db.results(ids[2]))[0].income,136);assert.equal((await db.results(ids[0])).length,1);
  assert.deepEqual(await db.results(identity()),[]);assert((await db.stats()).teamDays>=1);
+});
+
+test('four WebSockets share a morning shift, keep disjoint jobs, and observe a ride through the gate in real time',async t=>{
+ const app=await startServer({file:':memory:',port:0});
+ t.after(()=>app.close());
+ const crew=[participant(app)];
+ const code=await crew[0].join('牧场主');
+ for(let i=1;i<4;i++){
+  const peer=participant(app);crew.push(peer);
+  await peer.join('牧手'+i,code);
+ }
+ const [host,rider,farmer,helper]=crew;
+ const all=check=>Promise.all(crew.map(c=>c.until(check)));
+ for(const c of crew)c.perform({op:'ready',value:true});
+ await all(v=>v.phase==='playing');
+ const {game}=host.v;
+ for(const [i,c] of crew.entries())c.perform(barnInput(game,'fork',i));
+ await all(v=>v.game.today.bedding?.cleared===15);
+ helper.perform(barnInput(helper.v.game,'tipCart'));
+ await all(v=>v.game.today.bedding?.tipped===4);
+ host.perform(barnInput(host.v.game,'takeStraw'));
+ await all(v=>v.game.today.bedding?.straw===4);
+ for(const [i,c] of crew.entries())c.perform(barnInput(c.v.game,'bedStall',i));
+ await all(v=>v.game.today.mucked);
+ for(const c of crew){
+  assert.equal(c.v.game.barn,100);assert.equal(c.v.game.farm.compost,3);
+ }
+ const packing=manifest(host.v.game);
+ for(const [i,part] of packing.entries())crew[i%4].perform({op:'placeLoad',i,...part.hint});
+ await all(v=>v.game.today.load?.items.length===6);
+ for(const i of [0,1])crew[i].perform({op:'tieLoad',i});
+ await all(v=>v.game.today.packed);
+ farmer.perform({op:'packLunch',id:'garden'});helper.perform({op:'refuel',value:3.4});
+ await all(v=>v.game.today.lunch&&v.game.today.pump);
+ assert.equal(host.v.game.money,game.money+58-1.02);
+ assert.equal(helper.v.game.stock.tomato,game.stock.tomato-1);
+ rider.perform({op:'turnout'});
+ await all(v=>v.game.outing);
+ rider.perform({op:'saddle'});
+ host.perform({op:'unlatch'});
+ const mounted=await all(v=>v.game.outing.riders[1].horse?.mode==='ride');
+ const revision=mounted[0].revision;
+ rider.perform({op:'lead',x:0,z:3,run:true,move:true});
+ const views=await all(v=>v.game.outing.riders[1].z<14);
+ for(const v of views){
+  assert.equal(v.revision,revision);
+  const r=v.game.outing.riders[1];assert.equal(r.z,r.horse.z);assert(r.horse.metres>10);
+ }
+ rider.perform({op:'saddle'});
+ await all(v=>v.game.outing.riders[1].horse.mode==='stay');
+ host.perform({op:'abandonTrail'});
+ await all(v=>!v.game.outing&&v.game.today.ridden>=10);
+ for(const c of crew)assert(validSave(c.v.game));
 });

@@ -158,7 +158,7 @@
 .breed-head{display:flex;gap:11px;align-items:center;margin:8px 0 13px}
 .breed-head>i{width:29px;height:29px;background:var(--teal);border:2px solid #fff4d6;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
 .stamp{font-size:.79rem;padding:3px 7px;border:1px solid #b8623794;color:#984621;background:#cc632015;border-radius:5px}
-.ration{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.ration{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .ration>.btn{min-height:36px;padding:5px}
 .caption{font-size:.84rem;margin:8px 0 4px}
 .rename{display:flex;flex:1;gap:7px;justify-content:flex-end}

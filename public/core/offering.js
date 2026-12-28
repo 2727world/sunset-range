@@ -19,7 +19,7 @@ export function serveBite(s,c,val,i){
  c.manger.bites++;
  c.trust=clamp(c.trust+3);c.calm=clamp(c.calm+2);
  if(c.manger.bites===bitesPerFeed){
-  delete c.manger;
+  c.checked=true;delete c.manger;
   s.today.handFed=(s.today.handFed||0)+1;
   s.totals.handFed=(s.totals.handFed||0)+1;
  }

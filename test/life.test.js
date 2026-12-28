@@ -1,3 +1,4 @@
+import {feedHerd,waterHerd} from './chores.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,isSave,action,tick,readyStock,volume,seasonGoal} from '../public/core/life.js';
@@ -7,7 +8,8 @@ function act(s,op,data={}){
 }
 test('morning, dusk, three real tickets, persistence during cooking, next morning',()=>{
  let s=createSave();
- const calls=[['cow',{task:'feed',tag:'all',value:'mix'}],['cow',{task:'water',tag:'all'}],['grind',{recipe:s.recipes[1],id:s.cuts[0].id,grams:600}],['open',{}]];
+ feedHerd(s,a=>act(s,a.op,a),'mix');waterHerd(s,a=>act(s,a.op,a));
+ const calls=[['grind',{recipe:s.recipes[1],id:s.cuts[0].id,grams:600}],['open',{}]];
  for(const [a,b] of calls)act(s,a,b);
  assert.equal(s.minute,1020);assert.equal(s.today.orders,3);
  assert.equal(s.herd.length,4);

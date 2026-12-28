@@ -1,3 +1,4 @@
+import {manifest} from '../public/core/yard.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,action} from '../public/core/life.js';
@@ -25,7 +26,7 @@ test('a single healthy steer can bridge to the next animal without buying a ship
  assert.equal(Math.floor(q.grams/initial.daily),22);
  assert(readyIn(s.herd[2])>=45);
  const old=animalCost(x);
- ok(s,'cow',{tag:102,task:'feed',value:'mix'});
+ for(let i=0;i<3;i++)ok(s,'cow',{tag:102,task:'offer',value:'mix',i});
  assert.equal(animalCost(x),cents(old+feedUnit*2));
  const raised=quoteCow(x);
  assert.equal(cents(valueOf(raised,raised.total)),cents(animalCost(x)+62));
@@ -73,7 +74,9 @@ test('finite credit, warning, rescue, and an actual game over that cannot be byp
  }while(!s.arrears&&i<50);
  assert.equal(s.arrears,1);assert.equal(s.debt,creditLimit);assert(!s.failed);
  const rescued=readSave(JSON.stringify(s));ok(rescued,'morning');
- ok(rescued,'chore',{id:'job'});ok(rescued,'sleep');check(rescued);
+ for(const [i,p] of manifest(rescued).entries())ok(rescued,'placeLoad',{i,...p.hint});
+ for(const i of [0,1])ok(rescued,'tieLoad',{i});
+ ok(rescued,'sleep');check(rescued);
  assert.equal(rescued.arrears,0);assert(rescued.money>=0);
  ok(s,'morning');ok(s,'sleep');check(s);assert(s.failed);
  const closed=readSave(JSON.stringify(s));assert(action(closed,{op:'morning'}));

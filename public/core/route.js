@@ -8,6 +8,7 @@ export const transferTime=1.65;
 export const stopRadius=3.65;
 export const legacy=r=>r.v==null;
 export function startHaul(s,choice){
+ if(s.today.load)return '装车委托正在进行，先去交接或清空货斗';
  if(s.state!=='ranch'||s.today.job||s.today.route||s.minute>1260)return '今天没有新的送货委托';
  if(choice!=null&&!['east','west'].includes(choice))return '请从车库选择线路';
  const east=choice?choice==='east':s.day%2===1,need=fuelNeeded(east);

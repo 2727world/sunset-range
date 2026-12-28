@@ -1,3 +1,4 @@
+import {workPatch} from './garden-input.js';
 // Run on a machine with hardware WebGL after npm run build:local.
 // Every click goes through the normal UI. Clear the disposable slot on
 // a same-origin static page after the game has run its pagehide handler.
@@ -63,9 +64,11 @@ async function run(name,test,mobile=false){
 }
 
 async function fromFarm({p,slot,step,command,active,body,t,mobile,ss}){
- await step('start','go/herd','all/check','all/feed','all/water','animal/102','animalTab/ship');await ss('Contract');
+ await step('start','go/herd','animal/102','animalTab/ship');await ss('Contract');
  await step('contract/whole','confirmed','closePanel','go/house','sleep','confirmed');await ss('Day1');await step('morning');
- await step('go/herd','all/check','all/feed','all/water','closePanel','go/house','sleep','confirmed');
+ await step('go/herd','enterBarn/fillTrough');await p.locator('#shedHold.ready').waitFor();
+ await p.keyboard.down('Space');try{await p.waitForFunction(()=>document.getElementById('shedHerd')?.textContent==='牛群饮足')}finally{await p.keyboard.up('Space')}
+ await step('shedExit','closePanel','go/house','sleep','confirmed');
  await ss('Arrival');await step('morning','go/start','go/cold','coldTab/plan','need/60');await ss('Forecast');
  await step('coldTab/vault');await ss('Vault');
  const box=(await slot()).freezer[0];assert.equal(box.grams,187600);
@@ -132,7 +135,8 @@ async function fieldwork({p,slot,step,active,t,ss}){
  await step('start','go/farm','go/tractor','blade');
  await p.keyboard.down('w');
  try{await active('bale/keep').waitFor()}finally{await p.keyboard.up('w')}
- await step('bale/later','go/garden','crop/store','sow/fries','gardenWater','gardenFood');
+ await step('bale/later','go/garden');
+ for(const key of ['crop/store','sow/fries','gardenWater','gardenFood'])await workPatch(p,key);
  await t(800);await ss('Planted');
  const s=await slot();
  assert.equal(s.farm.rows[0].mask,255);assert.equal(s.fuel,33.2);
@@ -156,7 +160,7 @@ async function fieldwork({p,slot,step,active,t,ss}){
  await step('start','go/herd','handFeed');await offer(1);await offer(2);
  await p.locator('.feeding.meal-done .feed-dock [data-c="endFeed"]').waitFor();
  assert.equal((await slot()).farm.hay,5);assert.equal((await slot()).today.handFed,1);
- await step('endFeed','all/feed');
+ await step('endFeed');
  const result=await slot();assert(result.farm.hay<6);
  assert.equal(result.farm.rows[0].mask,0);
  console.log('recovered a bale, harvested stock and planted crop from SQLite');

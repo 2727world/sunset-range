@@ -79,7 +79,7 @@ export function platform(){
    const send=data=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data))};
    function connect(){
     ws=new WebSocket(u);
-    timer=setTimeout(()=>ws.close(),seen?2500:12000);
+    timer=setTimeout(()=>ws.close(),seen?8000:12000);
     ws.addEventListener('open',()=>send({kind:'join',create:!seen&&create,code,token,name,resume,reconnect:!!seen}));
     ws.addEventListener('message',e=>{
      let msg;try{msg=JSON.parse(e.data)}catch{return}
@@ -100,7 +100,7 @@ export function platform(){
      clearTimeout(timer);if(quit)return;
      if(seen&&e.code!==4000){
       if(!since){since=Date.now();events.error('连接中断，正在恢复协作席位…')}
-      if(Date.now()-since<11200){retry=setTimeout(connect,640);return}
+      if(Date.now()-since<28000){retry=setTimeout(connect,640);return}
      }
      quit=true;events.closed(e.code===4000?reason:'连接已断开，请重新进入房间');
     });

@@ -1,7 +1,38 @@
 import {clamp,costOf,has} from './catalog.js';
 import {flow} from './accounts.js';
 
-export const fieldOps=new Set(['mow','bale','plant','waterBed','compost','pickCrop']);
+export const plantOps=new Set(['plant','waterBed','compost','pickCrop']);
+export const fieldOps=new Set(['mow','bale','resetBed',...plantOps]);
+export const positions=6,allSpots=(1<<positions)-1;
+export const plantAt=i=>({x:(i%3-1)*.793,z:(Math.floor(i/3)-.5)*.853});
+export const plantTag=a=>a.op==='plant'?a.id:a.op==='pickCrop'?a.task:'';
+export const sameWork=(a,h)=>a.op===h.op&&plantTag(a)===h.key;
+export const worked=mask=>(mask||0).toString(2).replaceAll('0','').length;
+function compatible(b,h){
+ if(!h||!plantOps.has(h.op)||!Number.isInteger(h.mask)||h.mask<=0||h.mask>=allSpots)return false;
+ if(h.op==='plant')return !b.crop&&has(crops,h.key);
+ if(h.op==='pickCrop')return bedReady(b)&&['store','sell'].includes(h.key);
+ return h.key===''&&b.crop&&!bedReady(b)&&!(h.op==='waterBed'?b.wet:b.rich);
+}
+export function bedIssue(s,a){
+ const b=s.farm.beds[a.i];
+ if(!b||!plantOps.has(a.op))return '请选择菜畦和工具';
+ if(b.hands&&!sameWork(a,b.hands))return '这块地还有未完成的活，可以继续或先收起工具';
+ if(a.op==='plant'){
+  if(b.crop)return '先收获原来的作物';
+  if(!has(crops,a.id))return '请选一种种子';
+  return s.money<crops[a.id].cost?'现金不足，无法购买种子':'';
+ }
+ if(!b.crop)return '空菜畦需要先播种';
+ if(a.op==='pickCrop'){
+  if(!bedReady(b))return '再长几天就能收获了';
+  if(!['store','sell'].includes(a.task))return '请选择收成去向';
+  return a.task==='store'&&s.stock[b.crop]+cropCount(b)>36?'厨房格子不够，先卖给镇上或用掉一部分库存':'';
+ }
+ if(bedReady(b))return '作物成熟了，先采收';
+ if(a.op==='waterBed')return b.wet||s.weather==='rain'?'土壤湿润，无需再浇':s.waterTank?'':'水罐空了，先去风车井打水';
+ return b.rich?'这茬已经施过肥':s.farm.compost?'':'清扫牛舍，把垫料送去堆肥';
+}
 export const crops={
  lettuce:{name:'生菜',days:1,count:5,cost:1,to:'生菜'},
  tomato:{name:'番茄',days:2,count:7,cost:2,to:'番茄'},
@@ -33,7 +64,7 @@ export function farmValid(s){
  if(!f.rows.every(r=>r&&int(r.growth,100)&&int(r.mask,finished)&&
   (r.mask?int(r.yield,6)&&r.yield>=2&&r.growth>=70:r.yield===0)&&
   (r.mask===finished?int(r.end,lanes-1):r.end===-1)))return false;
- if(!f.beds.every(b=>b&&typeof b.wet==='boolean'&&typeof b.rich==='boolean'&&
+ if(!f.beds.every(b=>b&&(b.hands===undefined||compatible(b,b.hands))&&typeof b.wet==='boolean'&&typeof b.rich==='boolean'&&
   (b.crop===''?b.age===0&&!b.rich&&!b.wet:has(crops,b.crop)&&int(b.age,crops[b.crop].days))))return false;
  return Object.keys(crops).every(id=>{
   const stock=f.produce?.[id];
@@ -79,22 +110,31 @@ export function farmWork(s,a){
  }
  const b=f.beds[a.i];
  if(!b)return '没有这块菜畦';
+ if(a.op==='resetBed'){
+  if(!b.hands)return '菜畦没有未完成的工作';
+  delete b.hands;return {minutes:0,text:'工具已收起，未扣除种子或耗材'};
+ }
+ const issue=bedIssue(s,a);if(issue)return issue;
+ if(!Number.isInteger(a.to)||a.to<0||a.to>=positions)return '走近菜畦，选一个种植点';
+ const bit=1<<a.to,mask=b.hands?.mask||0;
+ if(mask&bit)return '这一株已经照料过了';
+ if((mask|bit)!==allSpots){
+  b.hands={op:a.op,key:plantTag(a),mask:mask|bit};
+  return {minutes:0,partial:true};
+ }
+ // Debit materials once, when the last spot is reached. A teammate can
+ // help with another spot, but cannot repeat the last harvest.
+ delete b.hands;
  if(a.op==='plant'){
-  if(b.crop)return '先收获原来的作物';
-  if(!has(crops,a.id))return '请选一种种子';
   const c=crops[a.id];
-  if(s.money<c.cost)return '现金不足，无法购买种子';
   flow(s,'inventory',-c.cost);
   f.beds[a.i]=bed(a.id);
   return {minutes:6,text:'种下'+c.name+' · 种子 $'+c.cost+'，记得浇水'};
  }
- if(!b.crop)return '空菜畦需要先播种';
  const c=crops[b.crop];
  if(a.op==='pickCrop'){
-  if(!bedReady(b))return '再长几天就能收获了';
   const n=cropCount(b),cost=c.cost;
   if(a.task==='store'){
-   if(s.stock[b.crop]+n>36)return '厨房格子不够，先卖给镇上或用掉一部分库存';
    s.stock[b.crop]+=n;
    const price=Math.floor(cost*100/n),extra=cost*100-price*n;
    for(let i=0;i<n;i++)f.produce[b.crop].push(price+Number(i<extra));
@@ -107,15 +147,10 @@ export function farmWork(s,a){
   f.beds[a.i]=bed();
   return {minutes:9,text:a.task==='store'?c.to+'入厨 '+n+' 份 · 总种子成本 $'+cost:c.name+'出售 · 收入 $'+cropSale(b)};
  }
- if(bedReady(b))return '作物成熟了，先采收';
  if(a.op==='waterBed'){
-  if(b.wet||s.weather==='rain')return '土壤湿润，无需再浇';
-  if(!s.waterTank)return '水罐空了，先去风车井打水';
   s.waterTank--;b.wet=true;return {minutes:3,text:c.name+'已浇透 · 余水 '+s.waterTank+' 份'};
  }
  if(a.op==='compost'){
-  if(b.rich)return '这茬已经施过肥';
-  if(!f.compost)return '清扫牛舍，把垫料送去堆肥';
   f.compost--;b.rich=true;
   return {minutes:4,text:c.name+'施用堆肥，收成增加 2 份'};
  }
@@ -129,11 +164,12 @@ export function nextHarvest(s,logs){
  for(const r of f.rows)if(!r.mask)r.growth=clamp(r.growth+({clear:42,wind:33,rain:55,heat:26,frost:19}[w]));
  let ripe=0,dry=0;
  for(const b of f.beds){
+  if(b.hands?.op==='waterBed'&&w==='rain')delete b.hands;
   if(!b.crop||bedReady(b))continue;
   if(b.wet||w==='rain'){
    b.age++;
    b.wet=false;
-   if(bedReady(b))ripe++;
+   if(bedReady(b)){delete b.hands;ripe++}
   }else dry++;
  }
  const ready=f.rows.filter(pastureReady).length-before;

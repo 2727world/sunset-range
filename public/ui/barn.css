@@ -1,0 +1,79 @@
+.shed-ui{position:absolute;inset:0}
+#game:has(.shed-ui) #toast{bottom:calc(var(--bottom) + 94px)}
+.shed-top,.shed-pumps,.shed-actions,.shed-top-tools,.shed-brand{display:flex;align-items:center;gap:8px}
+.shed-top,.shed-pumps,.shed-actions{position:absolute;z-index:3}
+.shed-top{top:var(--top);left:var(--left);right:var(--right);align-items:flex-start;justify-content:space-between}
+.shed-log,.shed-actions,.shed-top-tools .btn,.shed-pumps .btn{
+ background:#142b28ed;box-shadow:0 5px 18px #23190f32;color:var(--cream);
+ border:1px solid #f7eac63b;backdrop-filter:blur(9px);border-radius:12px
+}
+.shed-log{min-width:234px;padding:12px 16px}
+.shed-brand{color:#f6c779;font-weight:700;font-size:14px}
+#shedTime{margin-left:auto;font:14px var(--mono);color:var(--cream)}
+.shed-log strong{display:block;margin-top:5px;font-size:1.2rem}
+#shedStock{font-size:.82rem;color:#e1d7c3}
+.shed-log>div:last-child{margin-top:7px;height:5px;border-radius:7px;background:#d9ecd530;overflow:hidden}
+#shedClean{display:block;height:100%;background:#9bd3b7;transition:width .32s}
+.shed-pumps{right:var(--right);top:calc(var(--top) + 50px)}
+.shed-pumps .btn{min-height:33px;padding:6px 11px;border-radius:8px;font-size:13px}
+.shed-pumps .ic{color:#8ce3ee}
+.shed-actions{bottom:var(--bottom);left:50%;transform:translateX(-50%);padding:10px 11px 10px 17px;white-space:nowrap}
+.shed-actions>div{margin-right:9px}
+.shed-actions small{font-size:12px;color:#d8d0bc}
+#shedHold{position:relative;overflow:hidden;touch-action:none;min-height:46px;min-width:126px;border:1px solid #ecd691;color:#3f2a12;background:#efcf91;font-weight:700}
+#shedHold.ready{background:#ffac56;border-color:#ffcf86}
+#shedFill{position:absolute;bottom:0;left:0;width:100%;height:7px;background:#1d6957;transform-origin:left center}
+.shed-pin{position:absolute;display:flex;align-items:center;justify-content:center;gap:4px;
+ background:#152425db;color:var(--cream);padding:6px 9px;min-height:34px;min-width:34px;transform:translate(-50%,-100%);
+ border-radius:18px;border:1px solid #ffefd390;font-size:13px;box-shadow:0 3px 12px #18151044;touch-action:none;white-space:nowrap}
+.shed-pin:after{content:'';position:absolute;bottom:-5px;border:5px solid transparent;border-top-color:inherit;border-bottom-width:0}
+.shed-pin.compact{padding:6px}
+.shed-pin.compact span{display:none}
+.shed-pin.match{background:#e8b765;color:#291d0f;font-weight:700;border-color:#fbe5b5}
+.shed-pin.reach{background:#1e654b;color:white;border-color:#beffda;z-index:2}
+.shed-ui #stick{left:var(--left);bottom:var(--bottom)}
+@media(hover:hover){
+ .shed-pin:hover,.shed-pumps .btn:enabled:hover,.shed-top-tools .btn:enabled:hover{color:#271d13;background:#ffe9bd}
+}
+@media(max-width:900px),(max-height:515px){
+ .shed-actions{left:auto;right:var(--right);transform:none;max-width:calc(100% - 138px);white-space:normal;gap:6px;padding:7px 9px;flex-wrap:wrap;justify-content:flex-end}
+ .shed-actions>div{margin:0 6px 0 0;text-align:right}
+ .shed-actions strong{font-size:13px}
+ .shed-actions small{font-size:11px}
+ .shed-log{min-width:178px;padding:8px 11px}
+ .shed-log strong{font-size:15px;margin:1px 0}
+ #shedStock,.shed-brand,#shedTime{font-size:12px}
+ .shed-top-tools,.shed-pumps{gap:5px}
+ .shed-top-tools .btn,.shed-pumps .btn,.shed-actions .btn{padding:7px 9px;min-height:36px;font-size:13px;gap:4px}
+ .shed-pumps{top:calc(var(--top) + 43px)}
+ .shed-pin{min-height:32px;min-width:32px;font-size:12px}
+ #shedHold{min-height:39px;min-width:112px}
+}
+@media(max-width:615px){
+ .shed-top{left:10px;right:10px}
+ .shed-log{min-width:162px;padding:7px 9px}
+ .shed-pumps{right:10px;flex-direction:column;align-items:flex-end}
+ .shed-pumps .btn{font-size:12px}
+ .shed-actions{max-width:calc(100% - 116px);right:9px}
+ .shed-actions>div{width:100%;margin:0}
+ .shed-actions .btn{font-size:12px;padding:6px}
+ #shedHold{min-width:97px}
+ .shed-ui #stick{left:9px;width:88px;height:88px}
+}
+@media(max-width:369px){
+ .shed-top-tools .btn{min-width:31px;padding:6px}
+ .shed-top-tools .ic{display:none}
+ .shed-top-tools .solo .ic{display:block}
+ .shed-actions{max-width:calc(100% - 99px)}
+ .shed-actions .ic{display:none}
+}
+@media(max-height:465px){
+ .shed-ui #stick{width:85px;height:85px}
+ .shed-actions{max-width:calc(100% - 112px);padding:6px 8px}
+ .shed-actions small{display:none}
+ .shed-actions>div{max-width:232px}
+ .shed-top,.shed-actions,.shed-ui #stick{--top:9px;--bottom:9px}
+ .shed-pumps{top:51px}
+ .shed-log{padding:6px 8px}
+ .shed-log>div:last-child{margin-top:3px;height:3px}
+}

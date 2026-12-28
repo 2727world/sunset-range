@@ -341,7 +341,7 @@ export class Range {
    const local=net?.seat??0;
    this.partners.clear();
    for(let i=0;i<4;i++){
-    const p=net?.players[i],pose=field&&p?.pose;
+    const p=net?.players[i],pose=field&&p?.spot!=='shed'&&p?.pose;
     if((pose||i===local)&&!this.people[i]){
      const avatar=this.people[i]=makeHuman(this.assets.rancher,i,true);this.scene.add(avatar.root);
     }

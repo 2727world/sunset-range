@@ -15,8 +15,12 @@ const errors=[],pages=[];
 const flags=['--disable-background-timer-throttling','--disable-renderer-backgrounding','--enable-unsafe-swiftshader'];
 if(software)flags.push('--use-angle=swiftshader');
 else flags.push('--enable-gpu','--ignore-gpu-blocklist');
-const browser=await chromium.launch({channel:'chromium',args:flags}).catch(async e=>{await server.close();throw e});
+const browsers=[];
 async function open(touch=false){
+ // A desktop and a phone do not share a GPU process. Keep the two
+ // renderers independent even when Chromium uses its software backend.
+ const browser=await chromium.launch({channel:'chromium',args:flags});
+ browsers.push(browser);
  const page=await browser.newPage({hasTouch:touch,isMobile:touch,viewport:touch?{width:390,height:844}:{width:1240,height:704}});
  pages.push(page);
  page.setDefaultTimeout(software?85000:25000);
@@ -62,15 +66,16 @@ async function solo(){
  await click('origin/F07');await click('prepStock/F07');await click('prepQty/4');
  assert.equal(await page.locator('#gramsSlider').inputValue(),'360');
  await click('closePanel');await page.keyboard.press('u');
- await click('go/herd');await click('all/check');await click('turnout');
+ await click('go/herd');await click('turnout');
  await page.locator('.trail-screen').waitFor();
+ await page.keyboard.press('e');await cmd('way/east').waitFor();
  await page.keyboard.press('2');await page.keyboard.press('Space');
- await page.locator('#trNum0.ok').waitFor({timeout:software?165000:32000});
+ await page.locator('#trNum0.ok').waitFor({timeout:software?175000:52000});
  await click('pause');await click('main');await click('start');
  await page.locator('.trail-screen').waitFor();assert((await slot()).outing.herd.every(v=>v.ate));
  await page.keyboard.press('3');
- await page.locator('#trNum1.ok').waitFor({timeout:software?165000:32000});
- await page.keyboard.press('4');await page.locator('#trNum2.ok').waitFor({timeout:software?165000:32000});
+ await page.locator('#trNum1.ok').waitFor({timeout:software?175000:52000});
+ await page.keyboard.press('4');await page.locator('#trNum2.ok').waitFor({timeout:software?175000:52000});
  await click('stable');assert((await slot()).today.pasture.full);
  await click('feedDesk');
  assert((await slot()).herd.every(c=>c.checked&&c.grazed));
@@ -169,11 +174,17 @@ async function startSolo(touch){
  const user=await open(touch);
  const {page,click,slot}=user;
  await click('start');await page.locator('.field-screen').waitFor();
- await click('go/herd');await click('all/check');
- if(touch)await click('all/feed');
- await click('closePanel');await click('pause');await click('main');
+ await click('go/herd');
+ assert.equal(await page.locator('[data-c^="all/"]').count(),0);
+ await click('animal/'+(touch?102:101));await click('handFeed');
+ for(let i=0;i<3;i++){
+  await page.keyboard.down('Space');
+  try{await page.waitForFunction(k=>document.getElementById('mouth'+k)?.style.transform==='scaleX(1)',i)}
+  finally{await page.keyboard.up('Space')}
+ }
+ await click('endFeed');await click('closePanel');await click('pause');await click('main');
  await page.locator('.front').waitFor();
- assert((await slot()).herd.every(c=>c.checked));
+ assert((await slot()).herd[touch?1:0].checked);
  return user;
 }
 async function team(desktop,mobile){
@@ -191,11 +202,17 @@ async function team(desktop,mobile){
  await mobile.click('role/drink');await mobile.cmd('role/drink').and(b.locator('.on')).waitFor();
  await Promise.all([click('ready'),mobile.click('ready')]);
  await Promise.all([page.locator('.field-screen').waitFor(),b.locator('.field-screen').waitFor()]);
- await mobile.click('go/herd');await mobile.click('all/check');
+ await mobile.click('go/herd');await mobile.click('enterBarn/fillTrough');
  await page.locator('.goal').filter({hasText:'放牧'}).waitFor();
- await click('go/herd');await click('all/feed');await click('all/water');
- await page.locator('.h-step').filter({hasText:'饮足 4/4'}).waitFor();
- await click('closePanel');await click('go/start');await click('open');
+ await click('go/herd');await b.locator('#shedTask').waitFor();
+ console.log('Guest entered the barn, walking to the trough');
+ await b.locator('#shedHold.ready').waitFor();
+ const valve=await b.locator('#shedHold').boundingBox();
+ await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:valve.x+12,y:valve.y+12}]});
+ try{await page.locator('.h-step').filter({hasText:'饮足 4/4'}).waitFor()}
+ finally{await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})}
+ console.log('Valve opened by touch, both players see watered cattle');
+ await click('closePanel');await click('go/start');await click('open');await click('confirmed');
  await Promise.all([page.locator('.counter').waitFor(),b.locator('.pouring').waitFor()]);
  await click('drop');await b.locator('#grillNow').filter({hasText:'1 号'}).waitFor();
  await click('bay/fry');
@@ -239,5 +256,5 @@ try{
  if(errors.length)console.error(errors);
  throw e;
 }finally{
- await browser.close();await server.close();
+ await Promise.all(browsers.map(b=>b.close()));await server.close();
 }

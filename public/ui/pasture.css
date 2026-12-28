@@ -103,3 +103,193 @@
  .trail-day{display:none}
  .trail-zones .btn,.trail-actions .btn{font-size:11px;padding:2px 5px}
 }
+
+.trail-atlas,#pressJob,.lens-head,.range-finder,.lens-dock,.focus-square{position:absolute}
+.trail-atlas{top:calc(var(--top) + 66px);left:var(--left);width:148px;display:grid;justify-items:center;color:#feefce;filter:drop-shadow(0 2px 5px #130c0299)}
+.trail-atlas>svg{width:100%;border:1px solid #fbe4b465;border-radius:14px;background:#18302cbd}
+.trail-atlas>small{border-radius:8px;background:#13251eea;padding:4px 9px;margin-top:-5px;font-size:12px;white-space:nowrap}
+#pressJob{right:var(--right);top:calc(var(--top) + 66px);text-align:left;padding:9px 13px;gap:10px}
+#pressJob svg{color:var(--gold)}
+#pressJob strong{font-size:.91rem;color:#fff1cc}
+#pressJob small{font-weight:400;color:#f6e3bd;font-size:.8rem}
+#openRange .btn{padding:14px 34px;font-size:1.08rem}
+.trail-screen #trAdvice:empty{visibility:hidden}
+.trail-screen .trail-actions .btn,.trail-screen .trail-zones .btn{font-size:.85rem;padding-inline:12px;gap:6px}
+.trail-screen .trail-zones.glass .btn.now,.trail-screen .trail-actions .btn.now{background:#ffd791;color:#361b06;opacity:1}
+.trail-screen .trail-actions .btn:disabled{opacity:.66}
+.trail-screen .trail-actions .btn.prime:not(:disabled){background:#fbaf58;color:#331707}
+.trail-pins .trail-cow{font-weight:600;text-shadow:0 1px 4px #221d10}
+.trail-dock{pointer-events:none}
+.range-finder{inset:0;border:6px solid #131510cc;box-shadow:inset 0 0 90px #100e0959}
+.lens-head{top:var(--top);left:50%;transform:translateX(-50%);width:max-content;max-width:95vw;gap:16px;padding:10px 18px}
+.lens-head>div{min-width:250px}
+.lens-head>div.ready b{color:#adf3c8}
+.lens-head small{font:.78rem var(--body);color:#ffde98;display:flex;align-items:center;gap:7px}
+.lens-head b{font-size:.96rem}
+.focus-square{width:66%;height:51%;top:24.5%;left:17%;box-shadow:0 0 1px #fdf1da98}
+.focus-square i{position:absolute;width:28px;height:28px;border:2px solid white;filter:drop-shadow(0 1px 2px #251a06)}
+.focus-square i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}
+.focus-square i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}
+.focus-square i:nth-child(3){bottom:0;right:0;border-left:0;border-top:0}
+.focus-square i:nth-child(4){bottom:0;left:0;border-right:0;border-top:0}
+.lens-dock{bottom:var(--bottom);left:0;right:0;display:grid;gap:8px;justify-items:center}
+#shotLabel{padding:4px 13px;font:500 13px var(--mono)}
+.lens-controls{padding:7px;gap:4px}
+.lens-controls .btn.hot{border-radius:25px;padding-inline:25px}
+.range-roll{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.range-roll a{background:white;border-radius:4px;padding:9px 9px 15px;color:#392717;text-decoration:none;box-shadow:0 3px 10px #6338121d}
+.range-roll img{width:100%;display:block;aspect-ratio:1.6;object-fit:contain;background:#252017;margin-bottom:10px}
+.range-roll b,.range-roll small{display:block}
+@media(max-width:1300px){
+ .trail-screen .trail-actions .btn,.trail-screen .trail-zones .btn{font-size:13px;padding-inline:8px;gap:4px}
+ .trail-zones .ic,.trail-actions .wait-herd>.ic{display:none}
+ .trail-row,.trail-actions{gap:5px}
+}
+@media(max-width:1055px){
+ .trail-screen .trail-row{flex-direction:column-reverse}
+ .trail-screen .trail-zones .btn,.trail-screen .trail-actions .btn{padding:6px 13px;min-height:39px;white-space:nowrap}
+}
+@media(max-width:710px){
+ .trail-atlas{width:101px;top:calc(var(--top) + 96px)}
+ .trail-atlas>small{font-size:10px;padding:3px 5px}
+ #pressJob{top:calc(var(--top) + 96px);max-width:49%;padding:7px;gap:5px}
+ #pressJob small{font-size:.72rem;white-space:normal}
+ #pressJob .ic{height:19px;width:19px;flex:none}
+ #pressJob strong{font-size:.78rem;white-space:normal}
+ .trail-screen .trail-zones .btn,.trail-screen .trail-actions .btn{padding-inline:5px;font-size:12px;gap:2px}
+ .trail-screen .wait-herd{display:none}
+ .trail-screen .trail-actions .ic{display:none}
+ .trail-screen .trail-zones{padding:3px;gap:1px}
+ .trail-screen .trail-zones small{font-size:10px}
+ .lens-head{padding:6px 10px;gap:6px}
+ .lens-head>div{min-width:0}
+ .lens-head b{font-size:13px}
+ .lens-head small{font-size:11px}
+ .lens-head .btn,.lens-controls .btn:not(.hot){font-size:0;gap:0;padding:8px;flex:none}
+ .lens-head .btn .ic,.lens-controls .btn:not(.hot) .ic{width:19px;height:19px}
+ .lens-controls .btn.hot{padding:9px 14px;gap:4px}
+ .range-roll{grid-template-columns:1fr}
+}
+@media(max-width:375px){
+ .trail-screen .trail-zones .btn,.trail-screen .trail-actions .btn{padding-inline:3px;font-size:11px}
+ .trail-actions{gap:3px}
+ .trail-status .trail-day{font-size:12px}
+ #trCounts{gap:6px}
+ .trail-status{padding:6px}
+}
+@media(max-height:500px){
+ .trail-screen .trail-row{flex-direction:row;flex-wrap:wrap;justify-content:center}
+ .trail-screen .trail-zones .btn,.trail-screen .trail-actions .btn{padding:3px 6px;min-height:33px;font-size:11px}
+ .trail-screen .trail-zones,.trail-screen .trail-actions{width:auto}
+ .trail-screen .trail-actions .ic,.trail-screen .wait-herd{display:none}
+ .trail-atlas{width:87px;top:calc(var(--top) + 49px)}
+ .trail-atlas>small{font-size:10px}
+ #pressJob{top:calc(var(--top) + 49px);padding:6px 9px}
+ #pressJob small{display:none}
+ #pressJob strong{font-size:12px}
+ .lens-head{padding:5px 10px}
+ .lens-dock{gap:3px}
+ .lens-controls{padding:3px}
+ .lens-controls .btn{min-height:34px;padding-block:5px}
+ .trail-screen #stick{width:76px;height:76px;bottom:calc(var(--bottom) + 54px)}
+}
+
+#toy{position:absolute;z-index:2;top:calc(var(--top) + 135px);right:var(--right);gap:9px;touch-action:none;padding:8px 13px;text-align:left;min-height:45px}
+#toy .ic{color:#ffc75e;flex-shrink:0}
+#toy b{color:#fff2d8;font-size:13px}
+#toy small{font-size:12px;color:#f7dfb6}
+#toy.charging{background:#ffedc8;color:var(--teal)}
+#toy.charging b,#toy.charging small,#toy.charging .ic{color:var(--teal)}
+#toy i{height:4px;background:#ad9566;display:none;border-radius:4px;overflow:hidden}
+#toy.charging i{display:block}
+#toy em{display:block;background:#26735e;height:100%;transform-origin:left}
+@media(max-width:710px) and (min-height:501px){
+ #toy{top:calc(var(--top) + 169px);max-width:48%;padding:5px 8px;gap:4px}
+ #toy b{font-size:12px}#toy small{font-size:10px;white-space:normal}
+}
+@media(max-height:500px){
+ #toy{top:calc(var(--top) + 92px);min-height:31px;padding:5px 8px;gap:5px}
+ #toy small{display:none}
+ #toy b{font-size:12px}
+}
+#ride{display:flex;align-items:center;gap:9px;text-align:left;min-height:46px;padding:7px 10px;color:#ffeec9;margin-top:8px;width:100%;white-space:nowrap;touch-action:manipulation}
+#ride svg{width:27px;height:27px;color:#ffd17a;flex-shrink:0}
+#ride b{font-size:13px}
+#ride small{color:#ffe1af;font-size:11px}
+@media(max-width:710px),(max-height:500px){
+ #ride{padding:5px 4px;margin-top:4px;min-height:36px;gap:4px;justify-content:center}
+ #ride svg{width:19px;height:19px}
+ #ride b{font-size:11px}
+ #ride small{font-size:10px}
+}
+@media(max-height:500px){
+ #ride{min-height:28px}
+ #ride small{display:none}
+}
+#sortHerd{position:absolute;z-index:2;top:calc(var(--top) + 135px);right:var(--right);padding:8px 13px;gap:9px;text-align:left;min-height:45px}
+#sortHerd .ic{color:#ffcc77}
+#sortHerd b{font-size:13px}
+#sortHerd small{font-size:12px;color:#f7dfb6}
+#sortHerd.working{border-color:#9ae1ca;top:calc(var(--top) + 67px)}
+@media(max-width:710px) and (min-height:501px){#sortHerd.working{top:calc(var(--top) + 96px)}}
+@media(max-height:500px){#sortHerd.working{top:calc(var(--top) + 49px)}}
+#sortHerd:disabled{opacity:.8}
+#flowerGoal,#hoofTarget{position:absolute;transform:translate(-50%,-100%);font-size:13px;padding:5px 9px;white-space:nowrap;pointer-events:none;border-radius:20px}
+#flowerGoal{background:#ffd589;color:#3e311f}
+#hoofTarget{color:#163d39;background:#b2fae8e6;font-size:12px}
+.trail-pins .trail-cow:has(b){max-width:126px}
+.trail-screen:has(#sortHerd.working) .trail-cow{pointer-events:none!important}
+@media(max-width:710px) and (min-height:501px){
+ #sortHerd{top:calc(var(--top) + 164px);padding:5px 8px;max-width:47%;gap:5px}
+ #sortHerd b{font-size:12px}
+ #sortHerd small{font-size:10px}
+}
+@media(max-height:500px){
+ #sortHerd{top:calc(var(--top) + 92px);padding:6px 8px;min-height:31px;gap:5px}
+ #sortHerd small{display:none}
+ #sortHerd b{font-size:12px}
+}
+@media(max-height:500px),(max-width:710px){
+ #flowerGoal,#hoofTarget{font-size:10px;padding:4px 6px}
+}
+
+/* The blanket has its own small controls, revealed only on the ridge. */
+#ridgeStep .btn{padding:8px 16px;font-size:.92rem;min-height:40px}
+#ridgeBreak{pointer-events:auto;min-width:min(340px,91vw);max-width:94vw;display:grid;gap:8px;padding:14px 18px 16px;overflow:hidden;position:relative}
+#ridgeBreak>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#ridgeBreak b{font-size:1rem;color:#ffe4a2}
+#ridgeBreak #picnicStats{font-size:.83rem}
+#ridgeBreak small{font-size:.8rem;color:#fff2d8}
+#ridgeBreak .btn{font-size:.86rem;flex:1 0 auto;padding:8px 11px;min-height:40px;white-space:nowrap}
+#ridgeBreak i{position:absolute;background:#ffd383;height:4px;bottom:0;left:0;right:0;transform-origin:left;transition:transform .1s linear}
+.trail-screen.at-rest>:is(.trail-status,.trail-atlas,.trail-pins,#toy,#pressJob,#sortHerd,#stick),
+.trail-screen.at-rest .trail-tools [data-c=trailView],.trail-screen.at-rest .trail-tools [data-c=abandonTrail],
+.trail-screen.at-rest .trail-dock>:not(#ridgeBreak){display:none!important}
+@media(max-width:460px),(max-height:470px){
+ #ridgeBreak{gap:5px;padding:10px 12px}
+ #ridgeBreak>div{gap:6px}
+ #ridgeBreak .btn,#ridgeStep .btn{font-size:12px;padding:7px;min-height:34px}
+ #ridgeBreak #picnicStats,#ridgeBreak small{font-size:12px}
+ #ridgeBreak .btn .ic,#ridgeStep kbd{display:none}
+}
+
+.trail-cow{touch-action:none;-webkit-touch-callout:none}
+.trail-cow.calling-cow::after{content:'';position:absolute;bottom:-3px;height:4px;left:0;right:0;background:#fbe2a0;transform-origin:left;animation:callCow .5s linear}
+@keyframes callCow{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
+.trail-screen.calling>:is(.trail-status,.trail-atlas,.trail-pins,.trail-dock,#toy,#pressJob,#sortHerd,#stick),
+.trail-screen.calling .trail-tools [data-c=trailView],.trail-screen.calling .trail-tools [data-c=abandonTrail]{display:none!important}
+.pet-summary,.pet-controls,#petAim{position:absolute;z-index:2}
+.pet-summary{top:var(--top);left:var(--left);padding:9px 14px;gap:10px}
+.pet-summary .ic,.pet-summary small{color:#ffdc9f}
+.pet-summary small{font-size:.78rem}
+.pet-controls{bottom:var(--bottom);left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:8px;white-space:nowrap}
+.pet-controls>div{display:flex;align-items:center;gap:9px}
+#petHint{padding:9px 14px;font-size:.9rem;color:#fff1d5}
+#petAim{transform:translate(-50%,-50%);pointer-events:none;background:#f8cc79cf;color:#381f0c;border-radius:50%;padding:6px;display:grid;box-shadow:0 0 0 5px #fff3d244}
+#petHold{touch-action:none}
+@media(max-height:500px),(max-width:460px){
+ .pet-summary{padding:6px 9px;font-size:13px}
+ .pet-controls{gap:4px}
+ #petHint{font-size:12px;max-width:95vw;white-space:normal;padding:5px 9px}
+ .pet-controls .btn{min-height:35px;font-size:13px;padding:6px 12px}
+}

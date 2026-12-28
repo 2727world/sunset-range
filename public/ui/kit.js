@@ -7,7 +7,7 @@ import {
  Leaf,Footprints,Tractor,Fence,Factory,Boxes,Warehouse,Package,PackageCheck,Hammer,Scale,SlidersHorizontal,Calculator,
  CookingPot,HandPlatter,Trash2,Undo2,Timer,AlarmClock,RefreshCcw,LoaderCircle,Copy,Link,LogOut,LogIn,History,HardDrive,
  Thermometer,FlipVertical2,Sandwich,Drumstick,Diamond,Salad,CupSoda,CircleDot,ArrowDownToLine,ArrowUpFromLine,
- BadgeDollarSign,ShoppingCart,Route,Send,Search,ZoomIn,ZoomOut,Music2,Dot,Lock,Rotate3d,Move,Hand,PanelTopOpen,ClipboardCheck,Carrot,MapPinned
+ BadgeDollarSign,ShoppingCart,Route,Send,Search,ZoomIn,ZoomOut,Music2,Dot,Lock,Rotate3d,Move,Hand,PanelTopOpen,ClipboardCheck,Carrot,MapPinned,Dog,PawPrint,Disc3,Recycle,Shovel,Sprout,Sparkles,MoveVertical,Pickaxe,Construction,Waves,FlaskConical
 } from 'lucide';
 const icons={ArrowRight,ArrowLeft,ArrowUpRight,ChevronDown,ChevronRight,Check,CheckCheck,Clock,BookOpen,Settings2,UserRound,Users,Cloud,Volume2,VolumeX,
  Map,MapPin,Truck,Car,Camera,Focus,Sunrise,Sunset,Sun,Wind,CloudRain,SunDim,Snowflake,Beef,Milk,Wheat,Droplets,HandHeart,Brush,HeartPulse,
@@ -17,7 +17,7 @@ const icons={ArrowRight,ArrowLeft,ArrowUpRight,ChevronDown,ChevronRight,Check,Ch
  Leaf,Footprints,Tractor,Fence,Factory,Boxes,Warehouse,Package,PackageCheck,Hammer,Scale,SlidersHorizontal,Calculator,
  CookingPot,HandPlatter,Trash2,Undo2,Timer,AlarmClock,RefreshCcw,LoaderCircle,Copy,Link,LogOut,LogIn,History,HardDrive,
  Thermometer,FlipVertical2,Sandwich,Drumstick,Diamond,Salad,CupSoda,CircleDot,ArrowDownToLine,ArrowUpFromLine,
- BadgeDollarSign,ShoppingCart,Route,Send,Search,ZoomIn,ZoomOut,Music2,Dot,Lock,Rotate3d,Move,Hand,PanelTopOpen,ClipboardCheck,Carrot,MapPinned};
+ BadgeDollarSign,ShoppingCart,Route,Send,Search,ZoomIn,ZoomOut,Music2,Dot,Lock,Rotate3d,Move,Hand,PanelTopOpen,ClipboardCheck,Carrot,MapPinned,Dog,PawPrint,Disc3,Recycle,Shovel,Sprout,Sparkles,MoveVertical,Pickaxe,Construction,Waves,FlaskConical};
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const markup={};
 export function ico(name,size=20,cls=''){
@@ -28,7 +28,11 @@ export function ico(name,size=20,cls=''){
 export const button=(action,label,icon,cls='',disabled=false,hint='')=>`<button type="button" data-c="${esc(action)}" class="btn ${cls}" ${disabled?'disabled':''}${hint?' title="'+esc(hint)+'" aria-label="'+esc(hint)+'"':''}>${ico(icon)}${label}</button>`;
 export const iconBtn=(cmd,icon,hint,cls='')=>button(cmd,'',icon,'solo '+cls,false,hint);
 export const set=(id,s)=>{const e=document.getElementById(id);if(e&&e.textContent!==String(s))e.textContent=String(s)};
-export const money=n=>(n<0?'−':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-US');
+const dollars=new Intl.NumberFormat('en-US'),change=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+export const money=n=>{
+ const pennies=Math.round(n*100);
+ return (pennies<0?'−':'')+'$'+(pennies%100?change:dollars).format(Math.abs(pennies)/100);
+};
 export const starRow=n=>'<span class="stars">'+Array.from({length:5},(_,i)=>ico('Star',19,i<n?'filled':'empty')).join('')+'</span>';
 export const metric=(title,v,foot='')=>`<div class="metric"><small>${title}</small><b>${v}</b>${foot?'<small>'+foot+'</small>':''}</div>`;
 export const stat=(title,v,bad=25)=>`<div class="stat ${v<bad?'warning':''}"><div><span>${title}</span><b>${Math.round(v)}</b></div><i><s style="width:${Math.max(0,Math.min(v,100))}%"></s></i></div>`;

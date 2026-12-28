@@ -1,0 +1,81 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {barnReport,litter,barnTargets} from '../public/core/barn.js';
+import {action,createSave} from '../public/core/life.js';
+import {validSave,readSave} from '../public/core/save.js';
+import {newRoom,enter,command,advance,view,intent} from '../public/core/coop.js';
+import {cleanBarn,barnInput,pump} from './chores.js';
+
+function reject(s,a){
+ const before=structuredClone(s);assert.ok(action(s,a));assert.deepEqual(s,before);
+}
+const work=(s,a)=>{assert.equal(action(s,a),'');assert(validSave(s))};
+test('a fork, a wheelbarrow, compost and fresh bedding survive each individual save and reload',()=>{
+ const s=createSave(),start=s.barn;
+ reject(s,{op:'chore',id:'muck'});
+ const one=barnInput(s);
+ reject(s,{...one,x:4.37,z:3.85});
+ reject(s,{...one,i:-1});
+ reject(s,{...one,op:'bedStall'});
+ work(s,one);reject(s,one);
+ assert(s.barn>start&&s.barn<100);
+ assert.equal(barnReport(s).cart,1);
+ const frozen=readSave(JSON.stringify(s));
+ assert.deepEqual(barnTargets(s),barnTargets(frozen));
+ work(frozen,barnInput(frozen,'tipCart'));
+ assert.equal(barnReport(frozen).cart,0);
+ assert.equal(frozen.farm.compost,1);
+ assert(!barnTargets(frozen).some(p=>p.op==='takeStraw'));
+ cleanBarn(frozen,a=>{
+  work(frozen,a);const loaded=readSave(JSON.stringify(frozen));
+  assert.deepEqual(barnReport(loaded),barnReport(frozen));
+  reject(frozen,a);
+ });
+ assert(frozen.today.mucked);assert.equal(frozen.farm.compost,3);
+ assert.equal(frozen.barn,100);assert.equal(frozen.totals.barns,1);
+ assert(!barnTargets(frozen).some(p=>p.op==='fork'||p.op==='takeStraw'||p.op==='bedStall'));
+ const day=litter(frozen).map(p=>p.x);
+ work(frozen,{op:'sleep'});work(frozen,{op:'morning'});
+ assert.notDeepEqual(litter(frozen).map(p=>p.x),day);assert.equal(barnReport(frozen).cleared,0);
+});
+test('every pen layout can be cleaned, even if the compost bin is full',()=>{
+ for(let seed=3;seed<213;seed++){
+  const s=createSave(seed);s.barn=(seed*9)%100;s.farm.compost=seed%13;
+  const stock=s.farm.compost;
+  cleanBarn(s,a=>assert.equal(action(s,a),''));
+  assert.equal(s.barn,100);assert.equal(s.farm.compost,Math.min(12,stock+2));assert(validSave(s));
+  for(const v of [{n:18},{cleared:255},{tipped:17},{straw:-1},{laid:-1},{base:NaN}]){
+   const saved=structuredClone(s);Object.assign(saved.today.bedding,v);assert(!validSave(saved));
+  }
+ }
+});
+test('the pump stops at the tank capacity and the trough uses only the water the herd actually drinks',()=>{
+ const s=createSave();
+ reject(s,{op:'chore',id:'pump'});
+ s.waterTank=0;
+ assert(!barnTargets(s).some(p=>p.op==='fillTrough'));
+ work(s,barnInput(s,'pumpWell'));assert.equal(s.waterTank,4);
+ s.herd[0].water=100;
+ const valve=barnInput(s,'fillTrough');
+ work(s,valve);assert.equal(s.waterTank,1);
+ assert(s.herd.every(c=>c.water===100));reject(s,valve);
+ const handle=barnInput(s,'pumpWell');
+ pump(s,a=>work(s,a));assert.equal(s.waterTank,24);reject(s,handle);
+});
+test('two helpers can clear different patches at once, with one shared cart and no duplicate compost or water',()=>{
+ const m=newRoom(71);
+ for(let seat=0;seat<2;seat++)enter(m,seat,'农场'+seat);
+ for(let seat=0;seat<2;seat++)assert.equal(command(m,seat,{op:'ready',value:true}),'');
+ advance(m,3);
+ const s=m.game,planned=(i,op,n=0)=>intent(view(m,i),barnInput(s,op,n));
+ const first=planned(0,'fork'),same=planned(1,'fork'),second=planned(1,'fork',1);
+ assert.equal(command(m,0,first),'');assert(command(m,1,same));
+ assert.equal(command(m,1,second),'');
+ const empty=planned(0,'tipCart'),duplicate=planned(1,'tipCart');
+ assert.equal(command(m,0,empty),'');assert(command(m,1,duplicate));
+ const tap=planned(0,'fillTrough'),extra=planned(1,'fillTrough');
+ assert.equal(command(m,0,tap),'');assert(command(m,1,extra));
+ cleanBarn(s,a=>assert.equal(command(m,1,intent(view(m,1),a)),''));
+ assert.equal(s.farm.compost,3);assert.equal(s.barn,100);assert.equal(s.waterTank,6);
+ assert(validSave(view(m,0).game));
+});

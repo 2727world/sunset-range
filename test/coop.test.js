@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {newRoom,enter,leave,command,advance,view,intent,validCode,roomId,isView} from '../public/core/coop.js';
 import {applyEvent,applySample,event,sample} from '../public/core/sync.js';
 import {herdReport,grounds} from '../public/core/pasture.js';
+import {nearby,cutInfo} from '../public/core/stockwork.js';
 import {cook} from './recipe.js';
 const payload=(m,i,op,v={})=>intent(view(m,i),{op,...v});
 const doIt=(m,i,op,v={})=>command(m,i,payload(m,i,op,v));
@@ -66,13 +67,13 @@ test('independent stations can change concurrently, duplicate flips, charges and
  perform(m,0,'next');assert(command(m,0,flip));assert.equal(s.ticket.id,1);
 });
 test('lost member hands off their cows, host leaving closes the table, countdown loss cancels ready',()=>{
- const m=begin(3);perform(m,0,'turnout');
- const lead=(i,k)=>perform(m,i,'lead',{x:grounds[k].x,z:grounds[k].z});
- lead(0,'east');lead(1,'west');lead(2,'spring');advance(m,18);
+ const m=begin(3);perform(m,0,'turnout');perform(m,0,'unlatch');
+ const lead=(i,k)=>perform(m,i,'lead',{id:'guide',x:grounds[k].x,z:grounds[k].z});
+ lead(0,'east');lead(1,'west');lead(2,'spring');advance(m,32);
  assert.equal(herdReport(m.game).ate,3);assert.equal(herdReport(m.game).drank,1);
  leave(m,2);assert.equal(herdReport(m.game,0).total,3);
- assert(doIt(m,1,'abandonTrail'));perform(m,0,'roundUp');lead(0,'east');advance(m,19);
- lead(0,'spring');advance(m,16);lead(0,'gate');advance(m,14);
+ assert(doIt(m,1,'abandonTrail'));perform(m,0,'roundUp');lead(0,'east');advance(m,31);
+ lead(0,'spring');advance(m,32);lead(0,'gate');advance(m,29);
  perform(m,0,'stable');assert(m.game.today.pasture.full);
  leave(m,0);assert.equal(m.phase,'closed');assert(!m.result);
  const q=newRoom();enter(q,0,'F');enter(q,1,'R');for(const i of [0,1])perform(q,i,'ready',{value:true});
@@ -92,7 +93,7 @@ test('full sync, station events and independent samples survive packet loss, mal
   const next=applyEvent(v,msg);assert(next,op);
   assert.deepEqual(next.game,json(m.game));v=next;
  };
- pulse(1);reliable(2,'turnout');const early=json(sample(m));
+ pulse(1);reliable(2,'turnout');reliable(2,'unlatch');const early=json(sample(m));
  perform(m,3,'lead',{x:1,z:-6});advance(m,2);advance(m,5);pulse(8);
  assert.equal(applySample(v,early),undefined);
  reliable(0,'abandonTrail');reliable(0,'open');const {style,lot}=m.game.ticket;
@@ -118,31 +119,31 @@ test('full sync, station events and independent samples survive packet loss, mal
 
 test('the leader at each meal and drink gets credit once, even after gathering and splitting again',()=>{
  const m=begin(),s=m.game,score=()=>m.players.map(p=>p.work.trail);
- const go=(i,k)=>perform(m,i,'lead',{x:grounds[k].x,z:grounds[k].z});
- perform(m,0,'turnout');
- go(0,'west');go(1,'east');go(2,'spring');
- let v=json(view(m,0));advance(m,18);
+ const go=(i,k)=>perform(m,i,'lead',{id:'guide',x:grounds[k].x,z:grounds[k].z});
+ perform(m,0,'turnout');perform(m,0,'unlatch');
+ perform(m,3,'roam');go(0,'west');go(1,'east');go(2,'spring');
+ let v=json(view(m,0));advance(m,32);
  assert.deepEqual(score(),[1,1,1,0]);
  v=applySample(v,json(sample(m)));
  assert.deepEqual(v.players.map(p=>p.work.trail),score());
  const stale=payload(m,1,'roundUp');
  perform(m,3,'roundUp');assert(command(m,1,stale));
  assert.equal(herdReport(s,3).total,4);
- go(3,'east');advance(m,22);assert.deepEqual(score(),[1,1,1,2]);
+ go(3,'east');advance(m,36);assert.deepEqual(score(),[1,1,1,2]);
  perform(m,2,'splitHerd');
  assert(doIt(m,3,'splitHerd'));
  assert.deepEqual(s.outing.herd.map(c=>c.leader),[0,1,2,3]);
  for(const i of [0,1,2,3])go(i,'spring');
- advance(m,25);assert.deepEqual(score(),[2,2,1,3]);assert.equal(s.today.fed,4);
+ advance(m,35);assert.deepEqual(score(),[2,2,1,3]);assert.equal(s.today.fed,4);
  for(const i of [0,1,2,3])go(i,'gate');
- advance(m,19);perform(m,0,'stable');perform(m,0,'sleep');
+ advance(m,31);perform(m,0,'stable');perform(m,0,'sleep');
  assert.equal(m.result.members.reduce((n,p)=>n+p.work.trail,0),8);
  assert.deepEqual(m.result.members.map(p=>p.work.trail),score());
  assert(isView(view(m,2)));perform(m,0,'morning');assert.deepEqual(score(),[0,0,0,0]);
 });
 
 test('only the current leader can toggle a specific animal and handoff clears a hold',()=>{
- const m=begin();perform(m,0,'turnout');
+ const m=begin();perform(m,0,'turnout');perform(m,0,'unlatch');
  assert(doIt(m,1,'stayCow',{tag:101}));
  const hold=payload(m,0,'stayCow',{tag:101});
  assert.equal(command(m,0,hold),'');
@@ -201,4 +202,39 @@ test('simultaneous ticket requests share the same cheese count even across diffe
  assert.ok(command(m,1,a[1]));assert.equal(s.stock[id],original-1);
  perform(m,1,'season',{i:1,id});
  assert.equal(s.stock[id],original-2);
+});
+
+test('a remote spectator can miss entire mounting and stock-work sequences and still receive a consistent next sample',()=>{
+ const m=begin(4,8);
+ perform(m,0,'turnout');perform(m,0,'unlatch');
+ for(let i=0;i<4;i++)perform(m,i,'saddle');
+ const base=json(view(m,3));
+ let remote=base;
+ const pulse=(dt,previous=remote)=>{
+  advance(m,dt);
+  const packet=json(sample(m)),next=applySample(previous,packet);
+  assert(next,'missed horse snapshot at '+m.game.outing.time);
+  assert.deepEqual(json(next.game),json(m.game));
+  assert.equal(applySample(next,packet),undefined);
+  return remote=next;
+ };
+ for(let n=0;n<12;n++)pulse(.36);
+ assert(remote.game.outing.riders.every(r=>r.horse.mode==='ride'));
+ for(let i=0;i<4;i++)perform(m,i,'lead',{id:'guide',x:-18+i*3,z:-5});
+ pulse(22,base);
+ const tag=nearby(m.game,0).id;
+ perform(m,0,'cutCow',{tag});
+ const started=remote=applyEvent(remote,json(event(m,3,remote.revision)));
+ const p=m.game.outing,r=p.riders[0];
+ for(let i=0;i<36&&r.cut;i++){
+  const q=cutInfo(p,r);
+  const {x,z}=q.arrived&&q.d>2.43?r:q.behind;
+  perform(m,0,'lead',{x,z});pulse(.81);
+ }
+ assert(!r.cut);pulse(.32,started);
+ assert.equal(started.game.outing.riders[0].cut.tag,tag);
+ assert.deepEqual(remote.game.today.herded,[tag]);assert.equal(remote.game.totals.herded,1);
+ perform(m,0,'saddle');remote=applyEvent(remote,json(event(m,3,remote.revision)));
+ pulse(.33);pulse(1.3);
+ assert.equal(remote.game.outing.riders[0].horse.mode,'stay');
 });

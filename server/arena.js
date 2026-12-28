@@ -83,8 +83,8 @@ export function openArena(server,db,allowed){
   publish(r,true);
  }
  wss.on('connection',ws=>{
-  ws.alive=true;ws.born=Date.now();ws.quota=48;ws.stamp=performance.now();
-  ws.on('pong',()=>{ws.alive=true});
+  ws.missed=0;ws.born=Date.now();ws.quota=48;ws.stamp=performance.now();
+  ws.on('pong',()=>{ws.missed=0});
   ws.on('error',()=>{});
   ws.on('message',(data,binary)=>{
    const now=performance.now();
@@ -99,10 +99,11 @@ export function openArena(server,db,allowed){
    const r=ws.room;
    if(msg?.kind==='leave'){ws.room=null;remove(r,ws.seat);ws.close();return}
    if(msg?.kind==='sync'){
+    ws.missed=0;
     send(ws,{kind:'frame',code:r.code,t:'sync',view:view(r.match,ws.seat)});return;
    }
    if(msg?.kind!=='act'||!Number.isSafeInteger(msg.index)||msg.index<=ws.index)return;
-   ws.index=msg.index;
+   ws.missed=0;ws.index=msg.index;
    const error=command(r.match,ws.seat,msg.action);
    if(error)return reject(ws,error);
    if(msg.action.op!=='pose')r.last=now;
@@ -114,7 +115,7 @@ export function openArena(server,db,allowed){
    if(r.clients[i]!==ws)return;
    r.clients[i]=null;ws.room=null;
    if(r.keys[i]){
-    r.expires[i]=performance.now()+12000;
+    r.expires[i]=performance.now()+30000;
     if(r.match.tap===i&&r.match.game?.k?.cup){r.match.game.k.cup.running=false;r.match.tap=null}
    }else remove(r,i);
   });
@@ -135,8 +136,10 @@ export function openArena(server,db,allowed){
  },50);
  const heartbeat=setInterval(()=>{
   for(const ws of wss.clients){
-   if(!ws.alive||(!ws.room&&Date.now()-ws.born>12000)){ws.terminate();continue}
-   ws.alive=false;ws.ping();
+   // Compiling a new scene can stall a budget phone for one heartbeat.
+   // Require two unanswered probes, keeping the original pre-join timeout.
+   if(ws.missed>=2||(!ws.room&&Date.now()-ws.born>12000)){ws.terminate();continue}
+   ws.missed++;ws.ping();
   }
  },15000);
  return {async close(){

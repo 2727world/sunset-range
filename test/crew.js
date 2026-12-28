@@ -1,3 +1,4 @@
+import {workPatch} from './garden-input.js';
 // Optional end-to-end demonstration with four real Chromium contexts.
 // No seeded food or injected room state. Use hardware WebGL for this test.
 import {mkdir} from 'node:fs/promises';
@@ -10,7 +11,7 @@ async function shift(pages){
  const [host,fryer,drinks,assembler]=pages;
  const cmd=(i,key)=>pages[i].locator('[data-c="'+key+'"]:visible').last();
  const t=ms=>new Promise(ok=>setTimeout(ok,ms));
- const wait=(i,s)=>pages[i].locator(s).first().waitFor({timeout:34000});
+ const wait=(i,s)=>pages[i].locator(s).first().waitFor({timeout:56000});
  const all=fn=>Promise.all(pages.map((p,i)=>fn(i,p)));
  const allWait=s=>all(i=>wait(i,s));
  const click=async(i,key,ms=145)=>{
@@ -48,8 +49,8 @@ async function shift(pages){
   await snap(2,'FedTogether');
   await Promise.all([click(1,'endFeed'),click(2,'endFeed')]);
   console.log('two players alternated three bites of one ration');
-  await click(1,'all/check');await host.locator('.goal').filter({hasText:'放牧'}).waitFor();
-  await click(1,'turnout');await allWait('.trail-screen');await t(550);
+  await host.locator('.goal').filter({hasText:'放牧'}).waitFor();
+  await click(1,'turnout');await allWait('.trail-screen');await t(550);await cl('unlatch');await allWait('#trailControl');
   await click(3,'roundUp');await allWait('[data-c=splitHerd]');await click(0,'splitHerd');
   await allWait('[data-c=roundUp]');
   const way=(i,key)=>pages[i].locator('.trail-dock [data-c="way/'+key+'"]').click({timeout:9400});
@@ -63,7 +64,7 @@ async function shift(pages){
   await Promise.all([cl('go/tractor'),click(1,'go/garden')]);
   await cl('blade');await host.keyboard.down('w');
   try{
-   await click(1,'crop/store');await click(1,'sow/lettuce');await click(1,'gardenWater');
+   for(const key of ['crop/store','sow/lettuce','gardenWater'])await workPatch(pages[1],key);
    await cmd(0,'bale/keep').waitFor({timeout:28000});
   }finally{await host.keyboard.up('w')}
   await cl('bale/keep');await snap(0,'Harvest');

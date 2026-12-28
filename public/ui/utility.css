@@ -1,0 +1,40 @@
+.utility-screen,.util-nav,.util-head,.util-dock,.util-signs i{position:absolute}
+.utility-screen{inset:0}
+.util-head,.util-nav,.util-dock{display:flex;align-items:center;gap:10px}
+.util-head,.util-nav{top:var(--top)}
+.util-head{left:var(--left);padding:10px 16px}
+.util-head .ic{color:var(--gold)}
+.util-nav{right:var(--right)}
+.util-dock{bottom:var(--bottom);left:50%;transform:translateX(-50%);padding:12px 16px;gap:18px;max-width:95%;width:max-content}
+.util-dock b{font-size:16px}
+.util-dock small,.util-head small{color:#f3d6ac;font-size:13px}
+#utilHold{position:relative;overflow:hidden;flex:none;touch-action:none;min-width:96px}
+#utilHold i{position:absolute;bottom:0;left:0;height:6px;width:100%;transform-origin:left;background:#255548}
+.util-signs i{pointer-events:none;display:grid;place-items:center;width:clamp(38px,11.7vmin,116px);aspect-ratio:1;transform:translate(-50%,-50%);--tint:#fff8db99}
+.util-signs i::before{content:"";position:absolute;inset:0;background:conic-gradient(#aaf4da var(--wet),var(--tint) 0deg);border-radius:50%;mask:radial-gradient(circle,transparent 63%,black 65%);filter:drop-shadow(0 1px 1px #0004)}
+.util-signs .chosen{--tint:#ffc763}
+.util-signs em{position:absolute;display:grid;place-items:center;top:0;left:50%;transform:translate(-50%,-50%);border-radius:30px;min-width:23px;height:23px;background:#192621cf;color:#fff6dc;box-shadow:0 1px 4px #372b2466;font:700 13px var(--mono);font-style:normal}
+.util-signs .chosen em{background:#ffd078;color:#2a2919}
+.util-signs i:not(.soap) em{font:700 22px/1 sans-serif;width:32px;height:32px}
+.util-signs i.blade{width:clamp(30px,7.4vmin,67px)}
+.util-signs i.blade::before{display:none}
+.util-signs i.blade em{top:50%}
+.util-signs i.bolt{width:clamp(38px,9vmin,90px)}
+.util-signs i.tap em{top:94%}
+@media(max-width:720px),(max-height:540px){
+ .utility-screen{--top:9px;--left:9px;--right:9px;--bottom:9px}
+ .util-nav,.util-head,.util-dock{gap:6px}
+ .util-head,.util-dock,.util-nav .btn{font-size:12px;padding:7px 9px}
+ .util-head .ic{display:none}
+ .util-nav .btn,#utilHold{min-height:35px;font-size:12px;padding:6px;min-width:0}
+ .util-dock b{font-size:13px}
+ .util-dock small,.util-head small{font-size:11px}
+ .util-signs i:not(.soap) em{width:25px;height:25px;font-size:17px}
+ .util-signs i.soap em{min-width:17px;height:17px;font-size:11px}
+}
+@media(max-height:440px){
+ .util-dock{gap:9px;padding:6px 8px}
+ .util-dock b{font-size:12px}
+ .util-dock small{font-size:10px}
+ .util-head,.util-nav{max-width:28%}
+}

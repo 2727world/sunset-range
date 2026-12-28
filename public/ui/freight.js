@@ -15,6 +15,7 @@ function overview(e){
  <circle id="routeDot" cx="9" cy="31" r="5.3" stroke="#203a34" stroke-width="2.25" fill="#ffbd56"/></svg>`;
 }
 export function freightBoard(s){
+ if(s.today.packed)return tip('今天已帮邻场完成装车，收到 $58。明天可以再选自驾送货。','PackageCheck');
  const available=!s.today.job&&s.minute<=1260;
  return title('自驾送货 · 每日 1 单',b('manual/haul','怎么送货','CircleHelp','clear tiny'))+
   (available?[true,false].map(e=>{
