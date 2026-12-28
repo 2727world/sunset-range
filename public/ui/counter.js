@@ -1,3 +1,4 @@
+import {reviewStory} from './neighbors.js';
 import {slip} from './slip.js';
 import {brief,signatureLine} from './letters.js';
 import {cash} from './ledger.js';
@@ -214,7 +215,7 @@ export function review(s,net){
  const next=last?'打烊结账':'接待下一桌';
  return dialog(guest.name+' · '+(r.accepted?'用餐结束':'未成交'),'TABLE '+String(s.today.scores.length).padStart(2,'0')+' · '+guest.job,
   '<div class="grade">'+starRow(r.stars)+'<span>'+r.score+' <small>/ 100</small></span></div>'+
-  signatureLine(r)+'<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
+  signatureLine(r)+reviewStory(s,r)+'<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
   (r.sideNotes?.length?'<div class="side-feedback">'+r.sideNotes.map(esc).join('<br>')+'</div>':'')+
   (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm'+(v.formed?'<br>手工制饼 · '+v.mm+' mm · '+esc(v.batch):'')+(v.order?'<br>'+esc(v.order)+'　出栏 '+v.animalKg+' kg · 牧场品质 '+v.grade:'')+'</small></div>':'')+
   kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv(net?'团队实收':'实收',money(r.earned),'positive')+

@@ -17,7 +17,7 @@ export const seats=4;
 export const assignments={grill:'主煎台',fry:'炸炉',drink:'饮料',plate:'装配'};
 export const calls=['我去巡栏','我带队放牧','我来补给','我负责绞肉','我来煎肉','我来炸配餐','我接饮料','我来装盘','可以出餐了','等我一下','准备开店','收到'];
 export const spots={field:'围场',farm:'农场',garden:'菜园',tractor:'割草',trail:'放牧',grill:'煎台',fry:'炸炉',drink:'饮料机',plate:'装配',office:'账房',barn:'牛舍',shed:'牛舍内',
- water:'水井',gas:'车库',road:'集市',prep:'制饼台',cold:'冷库',start:'菜单',sink:'清洁',house:'木屋',wardrobe:'换装',cook:'厨房',herd:'牛群',review:'读评价',report:'日报'};
+ water:'水井',gas:'车库',road:'集市',prep:'制饼台',cold:'冷库',start:'菜单',sink:'清洁',house:'木屋',wardrobe:'换装',regulars:'看纪念柜',cook:'厨房',herd:'牛群',review:'读评价',report:'日报'};
 const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>roomAlphabet[n%roomAlphabet.length]).join('');
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);

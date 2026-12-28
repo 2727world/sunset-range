@@ -25,6 +25,7 @@ import {platform} from '#platform';
 import {Sound} from './audio.js';
 import {home,guide,loading,pause,settings,accountBox} from './ui/home.js';
 import {fieldScreen,updateField,mapPanel,updateGoal,brushScreen} from './ui/field.js';
+import {mantelInput,cabinetDrag} from './ui/neighbors.js';
 import {mirrorDrag,fittingNews} from './ui/wardrobe.js';
 import {panel,ranchState,ranchInput,ranchCommand,report,refreshGrind} from './ui/ranch.js';
 import {counter,review,cutScreen,counterFrame,kitchenState,firstStation,kitchenCommand} from './ui/counter.js';
@@ -119,6 +120,7 @@ class RangeApp{
   if(next)next.scrollTop=scroll;
   if(which==='ranch'){
    if(this.ranch.page==='wardrobe')mirrorDrag(this.ranch.fitting);
+   if(this.ranch.page==='regulars')cabinetDrag(this);
    if(this.ranch.page==='prep')refreshGrind(this.game,this.ranch);
    const tags=target.querySelector('.tags'),active=tags?.querySelector('.selected');
    if(active)tags.scrollLeft=active.offsetLeft-tags.clientWidth/2;
@@ -281,7 +283,7 @@ class RangeApp{
    // static ledger is open. Only the 3D preview can sleep. The cutting
    // board and cold room have interactive cameras and keep animating.
    const snapshot=this.scene==='field'&&this.overlay==='ranch'&&this.prefs.quality==='low'&&
-    !this.ranch.land&&!['prep','cold','wardrobe'].includes(this.ranch.page);
+    !this.ranch.land&&!['prep','cold','wardrobe','regulars'].includes(this.ranch.page);
    if(snapshot&&!this.redrawStage&&this.stage.lastTarget==='world'){
     if(this.net&&now>=this.nextUI){
      updateGoal(s);updateField(s,world,false);sendPose(this,{},now);this.nextUI=now+125;
@@ -319,7 +321,7 @@ class RangeApp{
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
     else if(this.overlay==='ranch'&&this.ranch.page==='cold')this.stage.chill(s,this.ranch,dt);
     else{
-       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.mail);
+       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.page==='regulars'?this.ranch.mantel:this.ranch.mail);
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');
      }
     if(s.today.route){
@@ -428,6 +430,7 @@ class RangeApp{
   const key=this.world.near();
   if(!key)return this.open('map');
   if(key==='workroom')return enterBarn(this,null,true);
+  if(key==='cabinet')return mantelInput(this,'walk');
   if(key==='truck'){
    if(this.net)return this.go('gas');
    const err=this.world.ride();
@@ -572,6 +575,7 @@ class RangeApp{
  async click(cmd){
   const [op,id]=cmd.split('/');
   if(op==='back'){
+   if(this.overlay==='ranch'&&this.ranch.page==='regulars')return mantelInput(this,'back');
    if(this.overlay==='ranch'&&this.ranch.page==='wardrobe')return this.go('house',true);
    if(this.scene==='report'&&!this.overlay)return;
    return this.back();
@@ -681,6 +685,7 @@ class RangeApp{
   if(op==='interact')return this.interact();
   if(op==='view')return this.toggleView();
   if(op==='brake'){this.world.speed=0;return}
+  if(op==='mantel'&&this.scene==='guest'&&this.game.review)return mantelInput(this,id);
   if(this.scene==='counter'||this.scene==='guest')return kitchenCommand(this,op,id);
   if(this.live)return ranchCommand(this,op,id);
  }

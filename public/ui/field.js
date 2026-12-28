@@ -1,10 +1,11 @@
+import {neighborsList,readyToVisit} from '../core/neighbors.js';
 import {fieldSummary} from './farm.js';
 import {teamStrip,teamButton} from './session.js';
 import {needsCare} from './pasture.js';
 import {availableCow,forage} from '../core/pasture.js';
 import {dashboard,updateDash} from './freight.js';
 import {trip,highwayStart} from '../core/highway.js';
-import {clock,dateOf,weatherTable,breeds} from '../core/catalog.js';
+import {clock,dateOf,weatherTable,breeds,people} from '../core/catalog.js';
 import {currentEvent,volume} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,set,ico,dialog,tip,weatherIcons,money} from './kit.js';
 const locations={
@@ -21,7 +22,9 @@ export function agenda(s){
  const n=s.herd.length,fed=s.herd.filter(c=>c.fed).length,watered=s.herd.filter(c=>c.water>=90).length;
  if(s.arrears)return ['office','今晚还清欠费','破产预警 · 查看账单和补救办法'];
  if(s.minute>=1380)return ['house','今天该收工了','回木屋休息，查看今日账单'];
- if(s.minute>=1020&&volume(s)&&s.hygiene>=20&&s.dishes<=11&&s.condition>=10)return ['start','餐厅营业时间','今晚的菜单已经可以开门'];
+ const visit=neighborsList.find(id=>readyToVisit(s,id));
+ const invite=visit?people[visit].name+'想回店里，看看今晚的桌次':null;
+ if(s.minute>=1020&&volume(s)&&s.hygiene>=20&&s.dishes<=11&&s.condition>=10)return ['start','餐厅营业时间',invite||'今晚的菜单已经可以开门'];
  const infant=s.herd.find(c=>c.age<3&&!c.fed);
  if(infant)return ['herd','给牛犊喂奶','#'+infant.id+' '+infant.name+' 在栏里等你喂代乳料'];
  const hungry=s.herd.filter(c=>availableCow(c)&&!c.fed);
@@ -38,7 +41,7 @@ export function agenda(s){
  if(s.minute<1020&&(ripe||packed||ready||dry)&&!s.today.bales&&!s.today.picked)
   return ['farm','白天农活 · 自选',ripe+' 畦可收，'+ready+' 垄可割 · 点开去农场'];
  if(volume(s)<580)return [s.cuts.length?'prep':'cold',s.cuts.length?'分切和制饼':s.freezer.length?'取回自养冻肉':'查看供给计划','可售肉馅 '+volume(s)+' g'];
- return ['start','准备晚间营业','食材已备好，可以直接到傍晚'];
+ return ['start','准备晚间营业',invite||'食材已备好，可以直接到傍晚'];
 }
 // A teammate's actions can change the objective during a walk. Keep the
 // joystick and held keys alive by only updating this button's contents.
@@ -85,7 +88,7 @@ export function updateField(s,world,markers=true){
  if(driving){set('fuel',s.fuel.toFixed(1));set('speed',Math.round(Math.abs(world.speed)*3.6))}
  const near=world.near(),c=s.herd.find(c=>'cow'+c.id===near);
  const mission=s.today.route;
- const task=mission?updateDash(mission,world,s.fuel):driving?'停车下车':near==='workroom'?'拿起牛舍工具':c?'照料 '+c.name:locations[near]?.[2]||'';
+ const task=mission?updateDash(mission,world,s.fuel):driving?'停车下车':near==='workroom'?'拿起牛舍工具':near==='cabinet'?'看熟客纪念柜':c?'照料 '+c.name:locations[near]?.[2]||'';
  if(box.dataset.text!==task){
   box.dataset.text=task;
   box.innerHTML=task?b('interact','<kbd>E</kbd><span>'+esc(task)+'</span>',null,'glass action'):'';
