@@ -8,10 +8,17 @@
 
 ![骑马来到溪边，牛群在浅滩前排开](creek.webp)
 
+想看一个完整的两晚故事，可在第一晚只接一桌，让山姆满意。第二天任选放牧吃草并全群饮足归栏，或手喂两头牛。菜单核对回访桌次，接待上限至少选到那一桌。两次都要成交且达到 70 分。点开山姆赠送的七号公路牌，关掉后回到厨房。也可用文末的测试自动重演。
+
+![山姆回访，收下公路牌](keepsake.webp)
+
 需要展示 WebSocket 和数据库时，从独立版进入。网页试玩链接运行相同的养牛、烹饪和协作规则，网络使用平台 SDK。可提前打开两到四个不同浏览器档案。
 
 | 环节 | 怎么操作 | 观察内容 |
 | --- | --- | --- |
+| 寻找野生动物 | 出木门后 N 选赤狐足迹，14 米内停稳，P 取景，等它跃起时按空格 | 观察角色骨架、草叶扰动、相册与金边印记，比较急跑、慢走和安静等待的差别 |
+| 三叶绕桶 | X 上马，L 选择路线，点发亮的蹄印或拖动绕过三桶，V 换视角 | 看跨鞍、马蹄着地和蹄印的顺序。跑第二遍比较个人最佳路线，碰桶检查加时 |
+| 木屋与纪念品 | 木屋衣帽间试穿绣章工装，餐厅窗边按 E 看纪念柜 | 试穿鹿角工装后转身，近看针脚。选择柜格，观察视角、抽屉与模型细节 |
 | 牧场与光照 | 游戏设置选「精细」，按 A/D 转身、W/S 前后走，按 V 切换视角 | 晨光、云影和风吹草地。转身时观察镜头追随人物的过程，靠近牛群查看耳标、毛发和鼻镜 |
 | 母牛与牛犊 | 打开「围场 → 牛群繁育」。查看黑莓的预产日，选择未成年的胡桃对比条件。开局过两晚再喂第一瓶奶 | 切换外配种源时比较遗传范围。确认后检查预留栏位、支出和新预产日 |
 | 运输与场景 | 单人打开「地图 → 车库」，东线装车后左转，停入两站黄框，每站按 E 卸 4 捆 | 路线从树林进入钢桥。观察车身在坡道上的俯仰、货物减少、水面高光和仪表里程。退出再进会保留进度 |
@@ -39,6 +46,9 @@
 
 | 源文件 | 做法 | 与玩法的关系 |
 | --- | --- | --- |
+| [水槽](../public/render/trough.js) | 顶点着色器给水面小幅位移。片元着色器混合两组流动噪声，扰动法线，按反射方向和视角权重混合水色、树影与天空 | 绕到水槽另一侧看掠射角高光，雨天观察水面圆环。打水和开阀会改变实际水量 |
+| [木屋炉火](../public/render/homestead.js) | 在炉门平面上用 UV、时间、正弦函数与平滑边缘叠出五束火焰和底部炭火，亮度的三次项加热焰心颜色 | 在木屋换装时看炉火摆动，观察亮度变化和色调映射 |
+| [角色与卡座](../public/render/visitors.js) 和 [碰撞](../public/core/navigation.js) | 按真实位移推进步态，落座动作根据人物身高校正髋部和膝盖。玻璃门检测与通道共用场地坐标 | 首位客人推门、挥手、走到柜台，接单后进入卡座。测试读取真实 GLB 顶点校验桌面、地板、鞋底及座垫间距 |
 | [highway.js](../public/render/highway.js) 与 [道路采样](../public/core/highway.js) | 弯道、坡面、护栏、标线和导航共用采样曲线。按车的位置加载道路区段。河面片元着色器叠加流动噪声和视角反射 | 桥上可以看到水面变光。切换视角与中途读档后，车身、收货区和导航仍使用同一坐标系 |
 | [sear.js](../public/render/sear.js) 和 [热反应](../public/core/sizzle.js) | 片元程序用多频噪声生成不规则油边，以屏幕空间导数近似扰动法线。每个烤位用一批实例绘制气泡、油滴和抛物线飞溅 | 锅温、接触面温度、脂肪、水分和加盖状态共同驱动油膜与 Web Audio。下肉、翻面和压肉触发短时变化，炭烤网没有铁板油池 |
 | [valley.js](../public/render/valley.js) | 顶点与片元着色器合成天空和地形，实例化植被，按时间改变草叶与降水 | 不同天气改变牧草生长、饮水消耗和客流 |
@@ -69,7 +79,7 @@
 
 替换 `public/materials/` 下的 WebP 后，用装有 Pillow 的 Python 运行 `python tools/previews.py` 更新材质缩略图。构建会将其打包进三维模块。[发行包测试](../test/release.js) 在草地、泥土、法线与砂石贴图请求挂起时读取 WebGL 帧缓冲，随后恢复请求并再次检查。
 
-原始网格保存在 [art](../art)。[建模脚本](../tools/blender) 按米创建可动部件、材质与枢轴。若要重新生成，可在干净的工作副本中用带 fontTools 和 brotli 的 Python 运行 `python tools/blender/prepare_fonts.py`。用 Blender 5.x 分别执行 `blender --background --python tools/blender/diner.py` 等五个脚本，随后运行 `node tools/pack-models.js` 压缩 GLB，再运行 `node tools/pasture-model.js` 生成远景牛群网格并跑资产测试。建模脚本会更新对应的模型源文件与导出文件。授权与来源见 [CREDITS.md](../CREDITS.md)。
+原始网格保存在 [art](../art)。[建模脚本](../tools/blender) 按米创建可动部件、材质与枢轴。若要重新生成，可在干净的工作副本中用带 fontTools 和 brotli 的 Python 运行 `python tools/blender/prepare_fonts.py`。用 Blender 5.x 分别执行 `blender --background --python tools/blender/diner.py`，再将文件名依次替换为 `ranch.py`、`rancher.py`、`cattle.py`、`horse.py`、`sheepdog.py`、`truck.py`、`wildlife.py`，随后运行 `node tools/pack-models.js` 压缩 GLB，再运行 `node tools/pasture-model.js` 生成远景牛群网格并跑资产测试。建模脚本会更新对应的模型源文件与导出文件。授权与来源见 [CREDITS.md](../CREDITS.md)。
 
 ## 独立版后端与数据库
 
@@ -130,6 +140,9 @@ npm run db:inspect
 - `npm test` 验证网格解码、畜养、冷链、配方、热传导、存档、服务器和多人协作状态。涉及数据库的测试请使用默认的隔离临时库或专用测试库。
 - `npm run build:all` 编译两种版本。安装 Chromium 后，`node test/release.js` 会在临时地址测试静态资源重定向和刷新，`npm run test:browser` 验证独立版桌面、触控与真实 WebSocket。GitHub 的软件渲染环境分两组执行。可用 `npm run test:browser -- --solo` 单跑桌面和触控，或用 `npm run test:browser -- --team` 从两份独立的单人进度开始验证联机与存档隔离。
 - [服务器测试](../test/server.test.js) 检查重启、并发更新冲突、四个真实 WebSocket、重连和日结持久化。[平台契约测试](../test/vibe.test.js) 在内存中复现乱序消息与房主迁移。公网验收另需在正式试玩页用独立会话实际进房，核对订单、收入和日报。
+
+- `npm run test:valley` 和 `npm run test:valley -- --mobile` 在 Chromium 里通过真实页面操作，完成手记、换装、绕桶、呼唤抚摸、步行进牛舍和触屏作业。可用 `--only=field`、`--only=barrels`、`--only=friend`、`--only=threshold` 或 `--only=barn` 单独复现。
+- `npm run test:valley:team` 核对两位伙伴分开换装及牛舍协作。`npm run test:regulars` 先用正常经营动作生成第二天的个人进度，实测回访、点开礼物和读档。再让一个 Node.js WebSocket 客户端和一个触屏浏览器协作两晚，核对同一份评价、同一件礼物和接下一桌时的界面。
 
 白天的连续实机验收使用 `npm run test:daylight`。先构建独立版并安装 Chromium，脚本在临时 SQLite 环境里打开一份新档，通过实际按键和鼠标完成出牧、抚摸、骑行、茶歇、清扫、耕种和装车。核对 21.9 份鲜草、零仓储日粮消耗、牛舍中途离场后的手推车、两袋堆肥和单笔运费。截图在 `test-results/daylight/`。
 

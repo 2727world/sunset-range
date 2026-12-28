@@ -77,3 +77,13 @@
  .shed-log{padding:6px 8px}
  .shed-log>div:last-child{margin-top:3px;height:3px}
 }
+
+.shed-pin{transition:opacity .147s}
+.shed-pin.busy{opacity:.18}
+.shed-pin.busy.reach{opacity:0}
+
+#shedPeers{pointer-events:none}
+#shedPeers span{position:absolute;transform:translate(-50%,-100%);border-radius:9px;
+ padding:3px 8px 5px;background:linear-gradient(#9ff4c0,#9ff4c0) left bottom / var(--working) 3px no-repeat #152622e6;
+ font-size:12px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffedc9}
+.shed-pin.assisted{opacity:.32}

@@ -5,7 +5,7 @@ import {ico,set} from './kit.js';
 
 export const toyButton=()=>'<button type="button" hidden id="toy" class="glass" aria-label="按住蓄力，松手抛飞盘 · T">'+ico('Disc3',21)+
  '<span><b id="toyLabel">抛飞盘</b><small id="toyHint">按住 T，松手抛</small><i><em id="toyPower"></em></i></span></button>';
-const possible=app=>app.scene==='pasture'&&!app.lens&&!app.overlay&&app.game?.outing&&!app.game.outing.riders[player(app)]?.picnic&&!app.game.outing.riders[player(app)]?.hello;
+const possible=app=>app.scene==='pasture'&&!app.lens&&!app.overlay&&app.game?.outing&&!app.game.outing.riders[player(app)]?.race&&!app.game.outing.riders[player(app)]?.picnic&&!app.game.outing.riders[player(app)]?.hello;
 const player=app=>app.net?.seat||0;
 function start(app,id,x){
  if(!possible(app)||app.windup)return;

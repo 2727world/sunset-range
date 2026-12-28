@@ -1,0 +1,113 @@
+// Two isolated clients, one shared save. Run after npm run build:local.
+import {chromium} from 'playwright';
+import {startServer} from '../server/index.js';
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+
+
+await mkdir('test-results/valley',{recursive:true});
+const software=!!process.env.CI||process.env.GL==='software';
+const server=await startServer({port:0,file:':memory:',host:'127.0.0.1',mysql:''});
+const errors=[],pages=[];
+const flags=['--disable-background-timer-throttling','--disable-renderer-backgrounding','--enable-unsafe-swiftshader'];
+if(software)flags.push('--use-angle=swiftshader');
+else flags.push('--enable-gpu','--ignore-gpu-blocklist');
+const browsers=[];
+async function open(touch=false){
+ // A desktop and a phone do not share a GPU process. Keep the two
+ // renderers independent even when Chromium uses its software backend.
+ const browser=await chromium.launch({channel:'chromium',args:flags});
+ browsers.push(browser);
+ const page=await browser.newPage({hasTouch:touch,isMobile:touch,viewport:touch?{width:390,height:844}:{width:1240,height:704}});
+ pages.push(page);
+ page.setDefaultTimeout(software?85000:25000);
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,320))});
+ page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+new URL(r.url()).pathname)});
+ await page.addInitScript(low=>{
+  localStorage.setItem('sunset.v1.prefs',JSON.stringify({quality:low?'low':'high',sound:false,motion:!low}));
+ },software);
+ await page.goto(server.url,{waitUntil:'networkidle'});
+ const cmd=id=>page.locator('[data-c="'+id+'"]:visible').last();
+ const click=id=>touch?cmd(id).tap():cmd(id).click();
+ return {page,cmd,click};
+}
+
+const snap=(i,label)=>pages[i].screenshot({path:'test-results/valley/team-'+label+'.jpg',quality:94});
+try{
+ const users=await Promise.all([open(),open(true)]);
+ // Use creation order, independent of which navigation completed first.
+ pages.splice(0,pages.length,...users.map(u=>u.page));
+ const both=fn=>Promise.all(users.map(fn));
+ const [A,B]=users;
+ await both(async({page,click},i)=>{await click('coop');await page.fill('#playerName',i?'小溪':'牧星')});
+ await A.click('create');
+ const code=await A.page.locator('.match-code strong').innerText();
+ await B.page.fill('#roomCode',code);await B.click('join');
+ await B.page.locator('.match-code').waitFor();
+ await both(u=>u.click('ready'));
+ await both(async({click,page},i)=>{
+  await page.locator('.field-screen').waitFor();await click('map');await click('go/house');await click('fit/open');
+ });
+ await A.page.waitForTimeout(550);
+ await both(async({cmd,click},i)=>{
+   await click('fitCoat/'+(i?2:3));
+   await click('fit/look');await click('fitHat/'+(i?1:2));await click('fitFace/'+(i?7:6));
+   await click('fit/save');
+   await cmd('fit/save').filter({hasText:'正在穿'}).waitFor();
+ });
+ await both((u,i)=>snap(i,'Fitting'+i));
+ await both(async({click,page,cmd},i)=>{
+  await click('fit/back');await click('fit/open');await click('fit/look');
+  assert.equal(await cmd('fitHat/'+(i?1:2)).getAttribute('aria-pressed'),'true');
+  assert.equal(await cmd('fitFace/'+(i?7:6)).getAttribute('aria-pressed'),'true');
+  await click('fit/coat');assert.equal(await cmd('fitCoat/'+(i?2:3)).getAttribute('aria-pressed'),'true');
+  await click('fit/back');await click('closePanel');
+ });
+ await A.page.waitForTimeout(670);await snap(0,'Clothed');
+ await B.click('map');await B.click('go/house');await B.click('fit/open');
+ await A.page.locator('#crewBar').filter({hasText:'换装'}).waitFor({state:'attached',timeout:5600});
+ await B.click('fit/back');await B.click('closePanel');
+ await both(async({click},i)=>{
+  const steps=i?['go/herd','enterBarn/fillTrough']:['map','go/barn','enterBarn','shedGo/pumpWell'];
+  for(const step of steps)await click(step);
+ });
+ const ready=()=>both(({page})=>page.locator('#shedHold.ready').waitFor({timeout:8100}));
+ await ready();const wait=n=>A.page.waitForTimeout(n);
+ const hold=async(label,jobs)=>{
+  await both(({page})=>page.keyboard.down('Space'));
+  try{
+   if(jobs)await both(({page},i)=>page.locator('#shedMate'+(1-i)+'[data-job="'+jobs[1-i]+'"]').waitFor({state:'attached',timeout:1900}));
+   await wait(211);await Promise.all([snap(0,label),snap(1,label+'Mob')]);
+   await wait(1080);
+  }finally{await both(({page})=>page.keyboard.up('Space'))}
+  await wait(485);console.log(label,await both(u=>u.page.locator('#shedStock').innerText()));
+ };
+ await hold('Water',['pumpWell','fillTrough']);
+ await both(async({page})=>{
+  assert.equal(await page.locator('#shedWater').innerText(),'井泵 10/24');
+  assert.equal(await page.locator('#shedHerd').innerText(),'牛群饮足');
+ });
+ await both(({click})=>click('shedWide'));await wait(925);
+ await Promise.all([snap(0,'Wide'),snap(1,'WideMob')]);
+ await both(({page})=>page.locator('[data-shed=fork0]').click());await ready();await wait(200);
+ await hold('Same');
+ await both(async({page})=>{assert((await page.locator('#shedTask').innerText()).includes('1 / 4'))});
+ await wait(643);
+ const pair=await A.page.locator('[data-shed^=fork]').evaluateAll(a=>a.map(b=>b.dataset.shed));
+ await both(async({page},i)=>{
+  const btn=page.locator('[data-shed="'+pair[i]+'"]');
+  if(await btn.isVisible()){await btn.click()}else throw Error('missing pin '+pair[i])
+ });
+ await ready();await wait(170);await hold('Fork',['fork','fork']);
+ await both(async({page})=>{assert((await page.locator('#shedTask').innerText()).includes('3 / 4'))});
+ await both(u=>u.click('shedExit'));await both(u=>u.click('closePanel'));
+ await A.click('go/start');await A.click('open');await A.click('confirmed');
+ await Promise.all([A.page.locator('.counter').waitFor(),B.page.locator('.frying').waitFor()]);
+ assert.deepEqual(errors,[]);console.log('shared barn ok');
+} catch(e){
+ console.log(errors);for(let i=0;i<pages.length;i++){
+  console.log((await pages[i].locator('body').innerText()).slice(-480));await snap(i,'Fail'+i);
+ }
+ throw e
+} finally{await Promise.all(browsers.map(b=>b.close()));await server.close()}

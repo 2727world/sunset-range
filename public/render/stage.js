@@ -10,7 +10,7 @@ import {SideBench} from './sidebench.js';
 import {SampleBoard} from './slice.js';
 import {ServiceCounter} from './pass.js';
 import {Range,newRenderer,environment} from './world.js';
-import {loadWorld} from './assets.js';
+import {loadWorld,loadTrail,makeHuman} from './assets.js';
 import {Film} from './film.js';
 import {Kitchen} from './kitchen.js';
 
@@ -21,11 +21,19 @@ export class Stage{
   this.env=environment(this.renderer);this.film=new Film(this.renderer);
   this.aspect=1;this.factor=1;this.lastTarget=null;
  }
- async load(progress,onlyKitchen=false){
+ get trailReady(){return !!(this.world?.assets.horse&&this.world.assets.sheepdog)}
+ trailAssets(){return loadTrail(this.world.assets)}
+ async load(progress,onlyKitchen=false,needTrail=false){
   if(!this.world&&!onlyKitchen){
-   const assets=await loadWorld(f=>progress('正在搭建牧场',12+f*48));
+   const assets=await loadWorld((f,task)=>progress(task||'正在搭建牧场',12+f*48));
    this.world=new Range(this.renderer,this.env,assets);
    this.pass=new ServiceCounter(this.world.scene);
+  }
+  // A new solo game enters the ranch without waiting for the trail.
+  // Restores and shared sessions need both companions before the first tick.
+  if(!onlyKitchen&&!this.trailReady){
+   if(needTrail){progress('正在备好马鞍',64);await this.trailAssets()}
+   else this.trailAssets().catch(()=>{});
   }
   if(!this.bench){progress('正在预热铁板',73);this.bench=new Kitchen(this.env)}
   this.quality();
@@ -66,6 +74,7 @@ export class Stage{
   const w=this.world,cam=w.camera;
    w.step(s,dt,motion,this.prefs.motion);
    const board=w.special(s,panel==='start'?preview:null);
+   w.shelf.step(s,panel==='regulars'?preview:null);
   const served=s.review&&s.served;
   this.pass.update(served,dt,this.prefs.motion);
   const greeting=s.awaitGuest||s.review;
@@ -75,28 +84,70 @@ export class Stage{
   let focus=0;
   if(this.feeder)this.feeder.root.visible=false;
   const offered=offer&&w.cows.get(offer.tag);
+  if(panel==='regulars'&&preview){
+   w.player.root.visible=false;
+   const area=document.getElementById('cabinet')?.getBoundingClientRect();
+   const d=w.shelf.camera(cam,preview,area);
+   w.renderer.toneMappingExposure=1.18;
+   w.scene.environmentIntensity=.54;
+   try{this.film.render(w.scene,cam,{focus:d,bloom:.051,off:this.prefs.quality!=='high'})}
+   finally{cam.clearViewOffset()}
+   return;
+  }
+  if(panel==='wardrobe'&&preview){
+   w.player.root.visible=false;
+   const form=this.mannequin??=makeHuman(w.assets.rancher,0,true);
+   if(!form.root.parent)w.scene.add(form.root);
+   form.wear(preview);form.dress(!preview.apron);form.root.visible=true;
+   form.root.position.set(15.28,.385,-8.24);form.root.rotation.y=preview.angle;
+   form.update(this.prefs.motion?w.clock:0);
+   const area=document.getElementById('mirror')?.getBoundingClientRect();
+   const cw=innerWidth,ch=innerHeight,d=preview.near?1.42:2.86;
+   const target=preview.near?1.807:1.333;
+   cam.position.set(15.28,target+.078,-8.24+d);cam.lookAt(15.28,target,-8.24);
+   const height=preview.near?1.123:2.194;
+   cam.fov=Math.atan(height*ch/(2*d*(area?.height||ch)))*360/Math.PI;
+   cam.setViewOffset(cw,ch,cw/2-(area?.x||0)-(area?.width||cw)/2,ch/2-(area?.y||0)-(area?.height||ch)/2,cw,ch);
+   cam.updateMatrixWorld();
+   w.home(s,this.prefs.motion?w.clock:0,cam.position,true);
+   w.lamp.position.set(14.56,2.52,-6.33);w.lamp.intensity=6.91;
+   w.scene.environmentIntensity=.36;
+   w.renderer.toneMappingExposure=1.18;
+   try{this.film.render(w.scene,cam,{focus:d-.06,bloom:.082,off:this.prefs.quality!=='high'})}
+   finally{cam.clearViewOffset();form.root.visible=false;w.lamp.position.set(14.72,2.61,-7.04)}
+   return;
+  }
   if(offered){
-   this.feeder??=new FeedingStation(w.scene);
+   w.portrait(offered);this.feeder??=new FeedingStation(w.scene);
    this.feeder.root.visible=true;
    focus=this.feeder.camera(w,offer,offered,this.aspect,this.prefs.motion);
-  }else if(w.care.cow){focus=w.care.camera(w,dt,this.aspect)}
+  }else if(w.care.cow){w.portrait(w.care.cow,true);focus=w.care.camera(w,dt,this.aspect)}
   else if(panel==='herd'&&innerWidth>740){
    const cow=w.cows.get(cowId);
    if(cow){
-    const {ox}=cow,p=ox.position;
+    w.portrait(cow);const {ox}=cow,p=ox.position;
     const size=ox.scale.y,a=.61;
     const dist=3.34*size;
     cam.position.set(p.x+dist*Math.sin(a),1.485*size,p.z+dist*Math.cos(a));
     const bias=Math.atan(.59*this.aspect*Math.min(.79,508/innerWidth));
     cam.rotation.set(-.155,a-bias,0,'YXZ');
     cam.updateMatrixWorld();w.player.root.visible=false;
-    ox.rotation.y+=Math.sin(.18-ox.rotation.y)*Math.min(1,dt*4.1);
+    ox.rotation.y=.18;
     cow.update(w.clock,0,false,true);
     if(motion.act)cow.rig.Head.rotation.x+=.4*motion.act;
     focus=dist*.86;
    }
+  }else if(panel==='house'&&s.state==='ranch'&&innerWidth>740){
+   cam.position.set(15.526,2.042,-5.382);
+   cam.rotation.set(-.153,-.128,0,'YXZ');cam.updateMatrixWorld();
+   w.home(s,this.prefs.motion?w.clock:0,cam.position,true);
+   w.player.root.visible=false;w.renderer.toneMappingExposure=1.23;
   }else if(panel==='start'&&s.state==='ranch'){
-   if(board){
+   if(s.bestRuns?.right||s.bestRuns?.left){
+    const tight=this.aspect<1.32;
+    cam.position.set(tight?1.264:.435,1.74,-3.253);
+    cam.lookAt(tight?1.069:.046,1.459,1.55);
+   }else if(board){
     const tight=this.aspect<1.5;
     cam.position.set(tight?.53:.132,1.699,-3.32);
     cam.lookAt(tight?.095:-.493,1.494,1.55);
@@ -121,32 +172,19 @@ export class Stage{
     w.lights.hidden[2].intensity*=.34;
     const g=w.guests[0];
     if(g){
-     g.root.position.z=.021;
-     // Preserve the gaze and the delayed nod/shake from the visitor rig.
      g.rig.Face.rotation.x+=.077;
      g.rig.Face.rotation.y+=.021;
-     g.rig.ElbowL.rotation.x=-.64;g.rig.ElbowR.rotation.x=-.53;
     }
   }else if(greeting){
     // Stay on the till side of the counter. Frame the face beside the
     // ticket on desktop and above it when the receipt docks at the bottom.
     const portrait=this.aspect<=1,g=w.guests[0];
-    if(g){
-     const age=w.clock-g.time;
-     if(!this.prefs.motion||s.review)g.root.position.z=-.176;
-     const stop=Math.min(1,Math.max(0,(age-1.04)*3.2));
-     const nod=this.prefs.motion?Math.sin(Math.max(0,Math.min(1,(age-1.38)*1.56))*Math.PI):0;
-     g.rig.Face.rotation.x+=nod*.184+.04;
-     g.rig.Face.rotation.y+=portrait?-.006:-.122;
-     g.rig.ElbowL.rotation.x-=stop*.42+nod*.37;
-     g.rig.ElbowR.rotation.x-=stop*.63;
-     g.rig.ArmR.rotation.x-=stop*.18;
-    }
-    cam.position.set(portrait?.09:.44,1.735,portrait?-2.118:-1.99);
-    const bias=portrait?0:Math.atan(.344*this.aspect*.35)+Math.atan(.35/1.814);
+    if(g)g.rig.Face.rotation.y+=portrait?-.006:-.122;
+    cam.position.set(portrait?.09:.124,1.735,portrait?-2.118:-1.99);
+    const bias=portrait?0:Math.atan(.344*this.aspect*.35)+Math.atan(.04/1.814);
     cam.rotation.set(portrait?-.169:-.07,Math.PI-bias,0,'YXZ');
     cam.updateMatrixWorld();w.player.root.visible=false;
-    focus=(g?.root.position.z??-.176)+1.92;
+    focus=(g?.root.position.z??.181)+1.92;
     w.renderer.toneMappingExposure=1.12;
     w.lights.hidden[2].intensity*=.57;
   }
@@ -189,15 +227,16 @@ export class Stage{
   this.lastTarget='shed';this.renderer.toneMappingExposure=1;
   this.film.render(room.scene,room.camera,{bloom:.088,off:this.prefs.quality!=='high'});
  }
- pasture(s,dt,seat,close,lens,aim){
+ pasture(s,dt,seat,close,lens,aim,track){
   this.meadow??=new Pasture(this.world.assets,this.env);
   if(this.lastTarget!=='pasture'){this.meadow.ready=false;this.meadow.pan=this.meadow.tilt=0}
   this.lastTarget='pasture';
   const m=this.meadow;
+  m.track=track;
   m.land.grass(this.density);m.land.foliage(this.detail);
   m.step(s,dt,this.aspect,seat,close,this.prefs.motion,lens,aim);
   this.renderer.toneMappingExposure=.98;
-  this.film.render(m.scene,m.camera,{bloom:.116,off:this.prefs.quality!=='high'});
+  this.film.render(m.scene,m.camera,{bloom:.116,focus:lens?.focus||0,off:this.prefs.quality!=='high'});
  }
  showCut(patty){
   this.board??=new SampleBoard(this.env);

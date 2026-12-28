@@ -1,7 +1,11 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {bypass} from './bridle.js';
+import {runCommand,runStep,racing,rideIn,fenceBarrels,startMoving,validRace,validAwards} from './barrels.js';
+import {startWild,roamWild,recordWild,validWild} from './wildlife.js';
+import {nature,paired} from './friend.js';
 import {approach,greetCommand,validHello} from './greet.js';
-import {bodies,spaceHerd} from './flock.js';
+import {bodies,spaceHerd,handlers,measureStride} from './flock.js';
 import {picnic,restTick} from './picnic.js';
 import {cutCommand,endCut,moveCut,validCut,validHerded} from './stockwork.js';
 import {hitch,mounted,boarding,horseTick,saddleCommand,validHorse} from './horse.js';
@@ -12,7 +16,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=c=>c.fed?0:c.age<6?3.3:6.2;
-export const trailWords=new Set(['turnout','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture']);
+export const trailWords=new Set(['turnout','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -32,17 +36,22 @@ function start(s,seats,a){
  if(s.minute>1230)return '天快黑了，今天留在牛舍吧';
  const riders=Array(4).fill(null);
  seats.forEach((id,j)=>{
-  const x=(j-(seats.length-1)/2)*1.36;
+  const x=(j-(seats.length-1)/2)*3.55;
   riders[id]={x,z:24.3,tx:x,tz:24.3,angle:Math.PI,heading:null,speed:0,rest:false,free:false,call:-9,pace:0,horse:hitch(id)};
+  if(seats.length>1){
+   const horse=riders[id].horse;
+   horse.x=x+(x<0?-1:1)*1.563;horse.angle=Math.PI+Math.sign(x)*.173;
+  }
  });
  for(const c of s.herd)c.checked??=false;
  const dog=dogAt(riders[seats[0]],seats[0]);
+ if(seats.length>1){dog.x=riders[seats[0]].x;dog.z=22.72}
  dog.stats={...(s.today.dogPlay??discTallies())};
- s.outing={v:2,time:0,opened:null,walk,dog,riders,herd:cows.map((c,i)=>{
+ s.outing={v:2,time:0,opened:null,walk,dog,riders,fauna:startWild(s),herd:cows.map((c,i)=>{
    const side=i%2?1:-1;
    const z=[20.89,26.12,28.55,30.98][Math.floor(i/4)]+(i%2)*.18;
    const x=side*(1.51+Math.floor(i%4/2)*3.42)+(roll(c.id*72)-.5)*.66;
-   return {id:c.id,leader:seats[i%seats.length],x,z,angle:Math.PI+side*.27,speed:0,...tagState(c),prefer:(i+s.day+Math.floor(i/3))%2,
+   return {id:c.id,leader:seats[i%seats.length],x,z,angle:Math.PI+side*.27,speed:0,...tagState(c),prefer:nature(c).field,
     missed:false,waiting:false,parked:false,walk:0,drinking:false,munch:false};
   }),used:[0,0],called:0};
  return '';
@@ -152,6 +161,8 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  if(rider.hello&&!['abandonTrail','stable','roundUp','splitHerd'].includes(a.op))return '先和它挥手告别';
  if(a.op==='picnic'||a.op==='enjoy')return picnic(s,seat,a);
  if(rider.picnic&&!['abandonTrail','stable','picture'].includes(a.op))return '先收起野餐毯再出发';
+ if(a.op==='barrel')return runCommand(p,rider,a);
+ if(rider.race&&!['lead','stable','abandonTrail'].includes(a.op))return '先结束绕桶，回到自由放牧';
  const mine=p.herd.filter(v=>v.leader===seat);
  switch(a.op){
   case 'cutCow':return cutCommand(s,seat,a.tag);
@@ -171,7 +182,16 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    if(a.value!=null&&(!Number.isFinite(a.value)||Math.abs(a.value)>Math.PI))return '请重新调整朝向';
    if(a.z<mouth&&p.opened==null)return '按 E 或点「打开木门」先放牛';
    const goal=safeTarget(p,a.x,a.z);
+   if(rider.race){
+    if(a.id==='guide'||a.id==='track')return '先结束绕桶';
+    const error=startMoving(p,rider,goal);if(error)return error;
+   }
    rider.pace=Number(a.run===true);
+   if(a.id==='track'){
+    // Quietly leave cattle to graze. Keep any individually parked cattle still.
+    delete rider.cut;rider.free=true;rider.rest=false;rider.pace=0;
+    for(const v of mine)v.missed=false;
+   }
    if(a.id==='guide'){delete rider.cut;rider.free=false;rider.rest=false}
    const horse=rider.horse;
    if(boarding(rider)||horse?.mode==='call'){
@@ -189,6 +209,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    return '';
   }
   case 'throwDisc':return throwDisc(s,a,seat);
+  case 'observe':return recordWild(s,seat,a.id,a.value);
   case 'picture':
    if(s.today.picture)return '今天已经登报，可以继续拍照留念';
    if(!Number.isSafeInteger(a.tag))return '选一头牛再拍';
@@ -213,7 +234,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
     v.leader=team[j%team.length];v.missed=v.waiting=v.parked=false;
    });
    for(const id of team){
-    const r=p.riders[id];r.rest=r.free=false;r.call=p.time;
+    const r=p.riders[id];if(r.race)continue;r.rest=r.free=false;r.call=p.time;
    }
    p.dog.tag=0;p.called++;return '';
   }
@@ -256,7 +277,9 @@ export function releaseHerd(s,seat,backup){
  }
 }
 function stride(p,v,x,z,max,dt,radius=.38,avoidX=0,avoidZ=0){
- const target=trailAim(p,v,x,z,radius);
+ let target=trailAim(p,v,x,z,radius);
+ if(radius===.38&&v.heading==null)target=bypass(p,v,target,.415,v);
+ else if(v.mode==='call')target=bypass(p,v,target,.838,p.riders.find(r=>r?.horse===v));
  const dx=target.x-v.x+avoidX,dz=target.z-v.z+avoidZ;
  const d=Math.hypot(dx,dz);
  if(d<.06){v.speed=0;return}
@@ -288,7 +311,7 @@ function graze(s,p,v,c,dt){
  const amount=forage(c);
  if(s.grass[j]<amount||!amount)return;
  v.munch=true;
- v.graze=Math.min(1,v.graze+dt/((j?6.3:4.95)*(c.age<6?.84:1)*(c.water<30?1.42:1)));
+ v.graze=Math.min(1,v.graze+dt/((j?(nature(c).kind==='clover'?5.1:6.3):4.95)*(c.age<6?.84:1)*(c.water<30?1.42:1)));
  if(v.graze<1)return;
  s.grass[j]=one(Math.max(0,s.grass[j]-amount));p.used[j]=one(p.used[j]+amount);
  v.ate=true;v.field=j;v.forageX=v.x;v.forageZ=v.z;v.relaxUntil=p.time+2.6+roll(v.id)*2;
@@ -301,10 +324,10 @@ function destination(s,p,v,c){
  if(!v.visited)return 'exit';
  if(v.relaxUntil>p.time)return 'pause';
  const east=s.grass[0]>=forage(c),west=s.grass[1]>=forage(c);
- if(!v.drank&&(c.water<30||s.weather==='heat'||v.ate||p.walk||!east&&!west))return 'spring';
+ if(!v.drank&&(c.water<30||s.weather==='heat'||v.ate||p.walk||nature(c).kind==='brook'||!east&&!west))return 'spring';
  if(!p.walk&&!v.ate&&(east||west))return west&&(!east||v.prefer)?'west':'east';
  if(!v.drank)return 'spring';
- if(p.walk||s.weather==='heat'||p.time>78)return 'shade';
+ if(p.walk||s.weather==='heat'||p.time>78||nature(c).kind==='pine')return 'shade';
  return v.field===1?'west':'east';
 }
 function dogStep(p,dt){
@@ -331,10 +354,32 @@ function dogStep(p,dt){
  }
  stride(p,dog,x,z,v?(dog.stats?.caught>=trainedAt?10.3:8.52):Math.min(mounted(r)?10.45:6.11,Math.max(2.12,dist(dog,r)*1.44)),dt,.27);
 }
+// A stationary horse takes up more than a lane at the water. Keep the
+// arrival order on each side of its shoulders. In particular, an odd herd
+// must not send its middle cow straight through the saddle. The shallows
+// extend 12.9 m each way, so narrow the pitch only on a crowded side.
+function splitBank(h,i,n){
+ const centre=grounds.spring.z,span=12.55;
+ const gap=1.72+.92*Math.abs(Math.cos(h.angle));
+ const offset=Math.abs(h.z-centre)<.18?0:clamp(h.z-centre,-span,span);
+ const left=Math.max(0,span+offset-gap),right=Math.max(0,span-offset-gap);
+ // Keep the central lane on the same side as the horse comes to a halt.
+ const cut=Math.round(n*left/(left+right));
+ const upper=i<cut,count=upper?cut:n-cut;
+ const pitch=Math.min(1.53,(upper?left:right)/Math.max(1,count-1));
+ const lane=upper?cut-i-1:i-cut;
+ const side=upper?-1:1;
+ // Reuse the undisturbed lanes when the horse stops off to one side.
+ const normal=side*((i-(n-1)*.5)*1.53-offset);
+ const away=clamp(normal,gap+lane*pitch,span-side*offset-(count-lane-1)*pitch);
+ return centre+offset+side*away;
+}
 function step(s,p,dt,animals){
  p.time+=dt;
+ const hands=handlers(p);
  for(const r of p.riders)if(r){
   if(r.picnic){restTick(s,r);continue}
+  if(r.race)rideIn(p,r);
   if(horseTick(p,r,dt,stride))continue;
   stride(p,r,r.tx,r.tz,r.pace?6.78:r.free?3.36:2.62,dt);
   if(r.heading!=null)r.angle=r.heading+Math.PI;
@@ -351,7 +396,7 @@ function step(s,p,dt,animals){
   if(animals[i].driven){moveCut(s,p,r,v,c,dt,stride);continue}
   const to=dist(v,r),recall=p.time-r.call<12,dog=p.dog.tag===v.id&&p.dog.bark>=p.dog.at;
   const free=r.free&&!dog;
-  if(open&&!free&&!v.parked&&!recall&&!dog&&to>13+c.trust*.065&&c.age<9&&r.pace&&r.speed>4.5)v.missed=true;
+  if(open&&!free&&!v.parked&&!recall&&!dog&&to>13+c.trust*.065&&c.age<9&&paired(c)<3&&r.pace&&r.speed>4.5)v.missed=true;
   v.waiting=r.rest||v.missed||!!v.parked;
   if(!open||v.waiting){
    v.speed=0;continue;
@@ -365,10 +410,12 @@ function step(s,p,dt,animals){
   if(atWater){
    // Even sixteen cows get their own stretch of bank. A calf's
    // muzzle reaches less far, so it steps a little closer.
-   const lane=order.indexOf(v)-(p.herd.length-1)*.5;
+   const rank=order.indexOf(v),lane=rank-(p.herd.length-1)*.5;
    const crew=p.riders.some((r,i)=>i>0&&r);
    const pitch=crew?clamp(10.71/Math.max(1,p.herd.length-1),1.53,3.57):1.53;
-   z=grounds.spring.z+lane*pitch;
+   const h=r.horse;
+   z=!crew&&h&&h.x>15.7&&Math.abs(h.z-grounds.spring.z)<12.55?
+    splitBank(h,rank,p.herd.length):grounds.spring.z+lane*pitch;
    x=creek(z)-(c.age<6?1.02:1.31);
    if(!crew&&v.x>12&&Math.abs(v.z-z)>2.6&&v.x<19)x=18.65;
    // A cow behind a pair of handlers cannot take the straight segment
@@ -392,6 +439,17 @@ function step(s,p,dt,animals){
     const angle=a+(v.ate||p.walk?v.next*.98:0);
     const spread=Math.min(k.r-1.7,rad*1.55);
     x=k.x+Math.sin(angle)*spread;z=k.z+Math.cos(angle)*spread;
+   }
+  }else if(v.visited&&r.z>mouth+3.36&&near(r,grounds.gate)){
+   // After crossing, peel off into the deep bays. Keeping a tight escort
+   // formation around four handlers leaves the last calves in the doorway.
+   const side=v.z>mouth+.6?(v.x<0?-1:1):i%2?-1:1;
+   const lane=side*(1.46+2.79*(i%3));
+   if(v.z<=mouth+.68){
+    x=clamp(v.x*.23+side*2.13,-2.89,2.89);z=24.89;
+   }else{
+    const dogleg=v.z<22.75&&Math.abs(v.x)<4.62;
+    x=dogleg?side*5.52:lane;z=dogleg?23.49:28.06+Math.floor(i/3)%2*2.13;
    }
   }else if(r.picnic){
    // Leave the view downhill clear. Settle around the back and sides
@@ -419,11 +477,11 @@ function step(s,p,dt,animals){
   }
   // Cattle peel away from a halted handler as soon as there is
   // reachable grass. Do not make them fight the horse for a fixed slot.
-  const patch=r.speed<.44&&!r.picnic&&!free&&!dog&&!p.walk&&!atWater&&to<6.83&&v.visited&&
+  const patch=(r.speed<.44||Math.hypot(r.x-r.tx,r.z-r.tz)<1.29)&&!r.picnic&&!free&&!dog&&!p.walk&&!atWater&&to<6.83&&v.visited&&
    westEast.find(key=>near(r,grounds[key])&&near(v,grounds[key])&&s.grass[grounds[key].field]>=forage(c));
   const browsing=patch&&(!v.ate||v.field===grounds[patch].field&&p.time<v.relaxUntil+5);
   const slow=free&&v.visited&&dist(v,{x,z})<5.2;
-  const max=(2.27+roll(c.id*71)*.56+c.trust*.007+(recall?1.07:0)+(dog?1.94:0))*
+  const max=(2.27+roll(c.id*71)*.56+c.trust*.007+(recall?1.07+(nature(c).kind==='pal'?.67:0)+(paired(c)?.38:0):0)+(dog?1.94:0))*
    (c.age<6?.82:1)*weather*(slow?.57:1);
   const prior=v.angle,atBank=atWater&&Math.hypot(x-v.x,z-v.z)<2.57;
   if(browsing)v.speed=0;
@@ -450,7 +508,15 @@ function step(s,p,dt,animals){
    v.angle+=clamp(Math.atan2(Math.sin(bend),Math.cos(bend)),-dt*2.3,dt*2.3);
   }
  }
- spaceHerd(p,animals,dt);
+ const active=racing(p);
+ if(active)fenceBarrels(p);
+ spaceHerd(p,animals,hands,dt);
+ if(active)fenceBarrels(p);
+ measureStride(animals,hands,dt);
+ if(active){
+  for(let i=0;i<4;i++)if(p.riders[i]?.race)runStep(s,p.riders[i],i);
+ }
+ roamWild(s,p,dt);
  for(const b of animals)if(!b.driven)graze(s,p,b.v,b.stock,dt);
 }
 export function trailTick(s,seconds){
@@ -462,7 +528,9 @@ export function trailTick(s,seconds){
 // Scale v0.6 paddock visits in place. Already eaten grass, tags, pending
 // mouthfuls and whistle ownership survive a mid-visit update.
 export function migrateOuting(s){
- const p=s.outing;if(!p||p.v!==undefined||!validOuting(s))return;
+ const p=s.outing;if(!p||!validOuting(s))return;
+ p.fauna??=startWild(s);
+ if(p.v!==undefined)return;
  p.v=2;p.walk=false;p.opened=-2;
  for(const [id,r] of p.riders.entries())if(r){
   r.horse=hitch(id);
@@ -477,7 +545,7 @@ export function migrateOuting(s){
  });
 }
 export function validOuting(s){
- if(!validHerded(s)||!validHello(s))return false;
+ if(!validAwards(s)||!validWild(s)||!validHerded(s)||!validHello(s))return false;
  const p=s.outing;if(p==null)return true;
  const old=p.v===undefined;
  const finite=(v,keys)=>keys.every(k=>Number.isFinite(v?.[k]));
@@ -487,7 +555,7 @@ export function validOuting(s){
  return s.state==='ranch'&&(!s.today.pasture||!old&&p.walk)&&!s.today.route&&finite(p,['time','called'])&&p.time>=0&&
   Array.isArray(p.used)&&p.used.length===2&&p.used.every(n=>Number.isFinite(n)&&n>=0)&&
   Array.isArray(p.riders)&&p.riders.length===4&&!!p.riders[0]&&p.riders.every((v,i)=>v===null||
-    within(v)&&validCut(s,p,v,i)&&validHorse(v.horse,p,v)&&(v.heading==null||Number.isFinite(v.heading)&&Math.abs(v.heading)<=Math.PI)&&finite(v,['tx','tz','call','pace'])&&pos(v.tx,v.tz)&&(old||typeof v.free==='boolean'))&&
+    within(v)&&validRace(s,p,v,i)&&validCut(s,p,v,i)&&validHorse(v.horse,p,v)&&(v.heading==null||Number.isFinite(v.heading)&&Math.abs(v.heading)<=Math.PI)&&finite(v,['tx','tz','call','pace'])&&pos(v.tx,v.tz)&&(old||typeof v.free==='boolean'))&&
   Array.isArray(p.herd)&&p.herd.length>0&&p.herd.length<=16&&new Set(p.herd.map(c=>c.id)).size===p.herd.length&&
   (old||p.v===2&&typeof p.walk==='boolean'&&(p.opened===null||Number.isFinite(p.opened)&&p.opened<=p.time)&&
    within(p.dog)&&validDisc(p.dog,p.time)&&seat(p.dog.seat)&&finite(p.dog,['at','bark'])&&(!p.dog.tag||p.herd.some(v=>v.id===p.dog.tag)))&&

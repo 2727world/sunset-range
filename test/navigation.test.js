@@ -116,3 +116,53 @@ test('full roads are continuous at every turn, the stopping areas are reachable 
   }
  }
 });
+
+test('the camera clears a low fence but stays below pendant lamps, awning, and solid geometry',async()=>{
+ const {chase,occluded,floorAt}=await import('../public/core/sight.js');
+ const pos={x:-10.63,y:1.27,z:4.32};
+ const clear=chase(pos,Math.PI/2,-.245,3.31,null,[],0);
+ assert.equal(clear.range,3.31);
+ assert(clear.tilt<-.245);
+ for(const [x,z,h] of [[15,-1.52,.107],[15,-2,.227],[15,-2.41,.351],[15,-2.9,.384],[0,5.91,.105]]){
+  assert.equal(floorAt(x,z),h);
+ }
+ assert(occluded(5.83,2.35,-.52,null,[],0));
+ assert(occluded(0,2.74,5.89,null,[],0));
+ assert(occluded(0,1.66,4.78,null,[],0));
+ assert(!occluded(0,1.66,4.78,null,[],1.53));
+ const t=restartTruck();
+ for(const place of Object.values(sites)){
+  const [x,z]=place.spot,y=floorAt(x,z)+1.26;
+  let lift=0;
+  for(let i=0;i<72;i++){
+   const yaw=i*Math.PI/12,tilt=[-.815,-.231,.506][Math.floor(i/24)];
+   const v=chase({x,z,y},yaw,tilt,3.31,t,[],0,null,lift,1/45);
+   lift=tilt-v.tilt;
+   const k=v.range*Math.cos(v.tilt);
+   if(k<.85)continue;
+   const lens=[x+Math.sin(yaw)*k,y-v.range*Math.sin(v.tilt),z+Math.cos(yaw)*k];
+   assert(!occluded(...lens,t,[],0),place.label+' '+lens);
+  }
+ }
+});
+
+test('every travel waypoint operates its own station, never the fridge or till behind a wall',async()=>{
+ const {Range,sites}=await import('../public/render/world.js');
+ const {clearView}=await import('../public/core/navigation.js');
+ const {floorAt}=await import('../public/core/sight.js');
+ const {Vector3}=await import('three');
+ const world={truck:{position:new Vector3(6.77,.01,9.34)},cows:new Map()};
+ function nearest(x,z){
+  world.person=new Vector3(x,floorAt(x,z),z);
+  return Range.prototype.near.call(world);
+ }
+ for(const [id,q] of Object.entries(sites))assert.equal(nearest(...q.spot),id);
+ for(const p of [[0,-5.494],[3.67,-5.458],[-5.55,-5.51],[18.989,-8.6]])assert.equal(nearest(...p),null);
+ assert.equal(nearest(-20.91,-13.14),'workroom');
+ const sight=(x,z,u,w,y=1.78)=>clearView({x,y,z},{x:u,z:w,y});
+ assert.equal(sight(-17,-9.33,-18,-4.1),false);
+ assert.equal(sight(-22,-9.33,-22,-4.1),true);
+ assert.equal(sight(-22,-9.33,-22,-4.1,1.25),false);
+ assert.equal(sight(18.99,-9,16,-9),false);
+ assert.equal(sight(15,-2.8,15,-8.18),true);
+});

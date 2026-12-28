@@ -5,6 +5,9 @@ import {openYard,yardClick,yardScreen,clearYard,yardStep,yardFrame} from './ui/y
 import {updateToy} from './ui/disc.js';
 import {barnOps} from './core/barn.js';
 import {enterBarn,barnStep,barnAction,barnScreen,barnFrame,releaseShed} from './ui/barn.js';
+import {takeDown} from './core/prints.js';
+import {entries,barrelFrame} from './ui/barrels.js';
+import {fieldBook,trackAnimal} from './ui/journal.js';
 import {album,lensCommand,lensFrame,finder,expose} from './ui/lens.js';
 import {receipt} from './ui/freight.js';
 import {atBay,legacy,distance} from './core/route.js';
@@ -22,6 +25,8 @@ import {platform} from '#platform';
 import {Sound} from './audio.js';
 import {home,guide,loading,pause,settings,accountBox} from './ui/home.js';
 import {fieldScreen,updateField,mapPanel,updateGoal,brushScreen} from './ui/field.js';
+import {mantelInput,cabinetDrag} from './ui/neighbors.js';
+import {mirrorDrag,fittingNews} from './ui/wardrobe.js';
 import {panel,ranchState,ranchInput,ranchCommand,report,refreshGrind} from './ui/ranch.js';
 import {counter,review,cutScreen,counterFrame,kitchenState,firstStation,kitchenCommand} from './ui/counter.js';
 import {meet,lobby,waiting,teamBoard} from './ui/session.js';
@@ -44,7 +49,7 @@ class RangeApp{
   this.keys=new Set();this.stick={x:0,y:0};this.motionTime=0;
   this.crewName=read('nickname')||defaultName();this.net=null;this.matchKey=0;this.history=read('crewHistory',[]);
   this.platform=platform();this.audio=new Sound(this.prefs.sound);
-  this.closeTrail=true;this.lens=null;this.stage=null;this.savedText='';this.time=performance.now();this.nextUI=0;this.nextSave=0;
+  this.closeTrail=true;this.lens=null;this.track=null;this.stage=null;this.savedText='';this.time=performance.now();this.nextUI=0;this.nextSave=0;
   const local=resumeSave(read('slot'));
   if(validSave(local))this.s=local;
   this.setPrefs();this.draw();bindInput(this);
@@ -93,6 +98,8 @@ class RangeApp{
   const target=$('overlay'),which=this.overlay;
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
+  if(which==='course')html=entries(this.game);
+  if(which==='journal')html=fieldBook(this);
   if(which==='photos')html=album();
   if(which==='team'&&this.net)html=teamBoard(this.net);
   if(which==='ranch'){this.redrawStage=true;html=panel(this.game,this.ranch,this.net)}
@@ -107,11 +114,13 @@ class RangeApp{
    const q=this.question;
    html=dialog(esc(q.title),'SUNSET RANGE',tip(esc(q.message),'AlertTriangle'),{cls:'small',dismiss:'back',foot:b('back','取消')+b('confirmed',esc(q.cta),'Check','prime')});
   }
-  if(which==='fatal')html=dialog('三维场景未能启动','WEBGL 2',tip(esc(this.fatalText),'AlertTriangle'),{cls:'medium',dismiss:null,foot:b('main','返回菜单')+b('reload','重新载入','RefreshCcw','prime')});
+  if(which==='fatal')html=dialog(this.fatalTitle,this.retryWorld?'SUNSET RANGE':'WEBGL 2',tip(esc(this.fatalText),'AlertTriangle'),{cls:'medium',dismiss:null,foot:b('main','返回菜单')+(this.retryWorld?b('retryWorld','继续加载','RefreshCcw','prime'):b('reload','重新载入','RefreshCcw','prime'))});
   target.innerHTML=html;$('hud').inert=!!which;
   const next=target.querySelector('.sheet-body');
   if(next)next.scrollTop=scroll;
   if(which==='ranch'){
+   if(this.ranch.page==='wardrobe')mirrorDrag(this.ranch.fitting);
+   if(this.ranch.page==='regulars')cabinetDrag(this);
    if(this.ranch.page==='prep')refreshGrind(this.game,this.ranch);
    const tags=target.querySelector('.tags'),active=tags?.querySelector('.selected');
    if(active)tags.scrollLeft=active.offsetLeft-tags.clientWidth/2;
@@ -150,7 +159,7 @@ class RangeApp{
    if(this.mode==='play'&&slot===this.s)this.store(true);
   },400);
  }
- async ensureStage(onlyKitchen=false){
+ async ensureStage(onlyKitchen=false,needTrail=false){
   const show=(msg,progress)=>{$('hud').innerHTML=loading(msg,progress)};
   this.mode='loading';this.scene='loading';this.clearModal();
   $('stage').hidden=true;$('cover').hidden=false;$('game').className='';
@@ -158,29 +167,30 @@ class RangeApp{
   show('准备进入暮野牧场',6);await gesture();
   const {Stage}=await import('./render/stage.js');
   if(!this.stage)this.stage=new Stage($('view'),this.prefs);
-  await this.stage.load(show,onlyKitchen);
+  await this.stage.load(show,onlyKitchen,needTrail);
   this.stage.bench.reset();
   await gesture();
  }
  async start(fresh=false){
   if(this.mode==='loading')return;
   try{
-   await this.ensureStage();
+   await this.ensureStage(false,!fresh&&!!this.s?.outing);
    this.world.care.close();
    if(fresh||!this.s)this.s=createSave();
-   this.ranch=ranchState();this.station=kitchenState();this.net=null;
-   this.lens=null;this.shed=null;this.yard=null;this.utility=null;this.mode='play';this.nextSave=performance.now()+9000;
+   this.clothingNews=null;this.ranch=ranchState();this.station=kitchenState();this.net=null;
+   this.lens=null;this.track=null;this.shed=null;this.yard=null;this.utility=null;this.mode='play';this.nextSave=performance.now()+9000;
    this.world.team(null,0,false);this.world.view=read('view',1)===3?3:1;
    this.world.travel(this.s.k?'cook':'herd');
    if(this.s.today.route){this.previousView=this.world.view;this.world.resumeHaul(this.s.today.route)}
    this.hintUntil=performance.now()+11500;
    this.time=performance.now();this.draw();this.store(true);
-  }catch(e){this.problem(e)}
+  }catch(e){this.problem(e);if(e.model){this.retryWorld=()=>this.start(fresh);this.redraw()}}
  }
  problem(e){
   console.error(e?.stack||e?.message||'Rendering error');
   this.disconnect();this.mode='home';this.clearModal();this.draw();
-  this.fatalText='请确认浏览器已开启 WebGL 2 和硬件加速，并检查网络连接。切换省电画质后可以重试。';this.open('fatal');
+  this.retryWorld=null;this.fatalTitle=e.model?'牧场资源加载中断':'三维场景未能启动';
+  this.fatalText=e.model?e.message:'请确认浏览器已开启 WebGL 2 和硬件加速，并检查网络连接。切换省电画质后可以重试。';this.open('fatal');
  }
  home(){
   this.shed=null;this.yard=null;this.utility=null;this.releasePour?.();this.world?.care.close();this.stage?.board?.clear();this.sample=null;
@@ -220,7 +230,7 @@ class RangeApp{
     hud.innerHTML=landScreen(this);landFrame(this);
   }else if(s.outing){
     this.scene='pasture';this.showStage(true);this.holding=false;
-    hud.innerHTML=this.lens?finder(s):trailScreen(s,this.net,this.closeTrail);
+    hud.innerHTML=this.lens?finder(s,this.lens):trailScreen(s,this.net,this.closeTrail);
   }else if(s.k&&!s.review&&!s.awaitGuest){
     this.scene='counter';this.showStage(true,true);
     firstStation(s,this.station);this.drawCounter(false);
@@ -254,6 +264,7 @@ class RangeApp{
   try{
    const s=this.game;
    if(!s||this.scene==='room'||this.scene==='report')return;
+   fittingNews(this,s,now);
    const dt=Math.min(.08,raw),world=this.world;
    // Rendered poses stay smooth, but tools and feeding advance by elapsed
    // contact time even on slow devices. Never finish a hold in one frame.
@@ -272,7 +283,7 @@ class RangeApp{
    // static ledger is open. Only the 3D preview can sleep. The cutting
    // board and cold room have interactive cameras and keep animating.
    const snapshot=this.scene==='field'&&this.overlay==='ranch'&&this.prefs.quality==='low'&&
-    !this.ranch.land&&!['prep','cold'].includes(this.ranch.page);
+    !this.ranch.land&&!['prep','cold','wardrobe','regulars'].includes(this.ranch.page);
    if(snapshot&&!this.redrawStage&&this.stage.lastTarget==='world'){
     if(this.net&&now>=this.nextUI){
      updateGoal(s);updateField(s,world,false);sendPose(this,{},now);this.nextUI=now+125;
@@ -283,8 +294,11 @@ class RangeApp{
    const move=moving?controls(this.keys,this.stick):{};
    move.shared=!!this.net;
    move.act=Math.max(0,(this.motionTime-now)/710);
+   // Resizing the WebGL drawing buffer clears it. Adapt before painting
+   // so even the exact frame that switches resolution reaches the screen.
+   this.tune(raw);
    if(this.scene==='slice'){
-    this.stage.cut(dt);this.tune(raw);return;
+    this.stage.cut(dt);return;
    }
    if(this.scene==='utility'){
     utilityStep(this,hands);this.stage.backroom(s,this.utility,dt);utilityFrame(this);
@@ -295,9 +309,9 @@ class RangeApp{
     this.stage.shed(s,this.shed,this.net,dt);barnFrame(this);
    }else if(this.scene==='pasture'){
      if(moving&&!this.lens)trailKeys(this,move,now,dt);
-    this.stage.pasture(s,dt,this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now));
+    this.stage.pasture(s,dt,this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track);
     if(this.lens){if(now>=this.nextUI)lensFrame(this);expose(this)}
-    else if(now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail);
+    else if(!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail);
    }else if(this.scene==='counter'){
     this.stage.cook(s,dt,this.station);
     if(now>=this.nextUI)counterFrame(s,this.stage.bench,this.net);
@@ -310,7 +324,7 @@ class RangeApp{
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
     else if(this.overlay==='ranch'&&this.ranch.page==='cold')this.stage.chill(s,this.ranch,dt);
     else{
-       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.mail);
+       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.page==='regulars'?this.ranch.mantel:this.ranch.mail);
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');
      }
     if(s.today.route){
@@ -335,7 +349,6 @@ class RangeApp{
    this.redrawStage=false;
    if(now>=this.nextUI)this.nextUI=now+59;
    if(!still)this.audio.frame(s,world,dt,moving&&(this.scene==='shed'?this.shed.speed:this.scene==='field'?world.walk:s.outing?.riders[this.net?.seat||0]?.speed)?(move.run?2:1):0,this.ranch.land,this.net?.seat||0);
-   this.tune(raw);
   }catch(e){this.problem(e)}
  }
  tune(dt){
@@ -418,6 +431,8 @@ class RangeApp{
   }
   const key=this.world.near();
   if(!key)return this.open('map');
+  if(key==='workroom')return enterBarn(this,null,true);
+  if(key==='cabinet')return mantelInput(this,'walk');
   if(key==='truck'){
    if(this.net)return this.go('gas');
    const err=this.world.ride();
@@ -447,6 +462,16 @@ class RangeApp{
   }
   if(!this.s||this.mode!=='play')return;
   const s=this.s,begin=s.state,fromKitchen=!!s.k;
+  if(a.op==='turnout'&&!this.stage.trailReady){
+   if(this.valleyWait)return;
+   const source=this.ranch,path=this.overlay,page=source.page;
+   this.toast('正在备好马鞍和牧犬…');
+   const same=()=>this.mode==='play'&&this.s===s&&this.ranch===source&&this.overlay===path&&source.page===page&&!s.outing;
+   this.valleyWait=this.stage.trailAssets().then(()=>{
+    if(same())this.do(a,success);
+   },e=>{if(same())this.toast(e.message,true)}).finally(()=>{this.valleyWait=null});
+   return;
+  }
   const sample=begin==='tasting'&&a.op==='deliver'?s.k.stack.filter(x=>x.type==='meat'):null;
   const previousTrip=s.outing&&(s.outing.walk?s.today.ramble:s.today.pasture);
   const wasWalk=!!s.outing?.walk;
@@ -479,6 +504,7 @@ class RangeApp{
    return;
   }
   if(a.op==='lead')return;
+  if(a.op==='observe'||a.op==='barrel'){this.store(true);return}
   if(['unlatch','greet','stroke','picnic','enjoy','cutCow','saddle','roam','fetch','throwDisc','picture'].includes(a.op)){
    if(a.op!=='picture')this.audio.fx(a.op);this.store(true);return;
   }
@@ -487,7 +513,7 @@ class RangeApp{
   }
   if(['whistle','waitHerd','roundUp'].includes(a.op)){this.audio.fx(a.op);return}
   if(['turnout','stable','abandonTrail'].includes(a.op)){
-   this.clearModal();this.hintUntil=0;this.closeTrail=true;this.lens=null;
+   this.clearModal();this.hintUntil=0;this.closeTrail=true;this.lens=null;this.track=null;
    this.audio.fx(a.op);this.draw();this.store(true);
    if(!s.outing){
     this.go('herd');
@@ -551,6 +577,8 @@ class RangeApp{
  async click(cmd){
   const [op,id]=cmd.split('/');
   if(op==='back'){
+   if(this.overlay==='ranch'&&this.ranch.page==='regulars')return mantelInput(this,'back');
+   if(this.overlay==='ranch'&&this.ranch.page==='wardrobe')return this.go('house',true);
    if(this.scene==='report'&&!this.overlay)return;
    return this.back();
   }
@@ -560,6 +588,7 @@ class RangeApp{
   }
   if(op==='start')return this.start();
   if(op==='main'||op==='leave')return this.home();
+  if(op==='retryWorld')return this.retryWorld?.();
   if(op==='reload')return location.reload();
   if(op==='pause'){if(this.net)return this.open('team');this.store();return this.open('pause')}
   if(op==='team'&&this.net)return this.open('team');
@@ -628,6 +657,11 @@ class RangeApp{
     this.stage.board.clear();this.sample=null;this.draw();return;
    }
   }
+  if(op==='journal'&&this.scene==='pasture')return this.open('journal');
+  if(op==='track'&&this.scene==='pasture')return trackAnimal(this,id);
+  if(op==='unframe'&&this.overlay==='photos'){
+   takeDown(id);this.redraw(true);return;
+  }
   if(op==='photos')return this.open('photos');
   if(this.scene==='utility')return utilityClick(this,op);
   if(op==='chore'&&['wash','repair'].includes(id)&&this.overlay==='ranch')return openUtility(this,id);
@@ -653,6 +687,7 @@ class RangeApp{
   if(op==='interact')return this.interact();
   if(op==='view')return this.toggleView();
   if(op==='brake'){this.world.speed=0;return}
+  if(op==='mantel'&&this.scene==='guest'&&this.game.review)return mantelInput(this,id);
   if(this.scene==='counter'||this.scene==='guest')return kitchenCommand(this,op,id);
   if(this.live)return ranchCommand(this,op,id);
  }
@@ -708,7 +743,7 @@ class RangeApp{
   if(!create&&!validCode(code))return this.toast('请输入正确的六位房间码',true);
   this.crewName=idName($('playerName')?.value,12)||defaultName();write('nickname',this.crewName);
   this.disconnect();const key=this.matchKey;
-  try{await this.ensureStage();this.world.care.close();this.ranch=ranchState();this.station=kitchenState();this.world.travel('herd')}catch(e){this.problem(e);return}
+  try{await this.ensureStage(false,true);this.world.care.close();this.clothingNews=null;this.ranch=ranchState();this.station=kitchenState();this.world.travel('herd')}catch(e){this.problem(e);return}
   if(this.matchKey!==key)return;
   this.mode='net';this.draw();
   try{

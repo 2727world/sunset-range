@@ -1,3 +1,5 @@
+import {runButton,raceHud,runKeys,runClick} from './barrels.js';
+import {trailHint} from './journal.js';
 import {centerTrail} from './lens.js';
 import {petControls,petControlsStep,petFrame,callCow} from './greet.js';
 import {breakControls,ridgeFrame} from './picnic.js';
@@ -93,12 +95,13 @@ function compass(p){
   ${p.herd.map(v=>`<circle id="ox-dot${v.id}" r="1.16" stroke="#201a14" stroke-width=".49"/>`).join('')}
   <circle id="dest-dot" r="3.24" fill="#f3a32989" stroke="#ffdc79" stroke-width=".84" visibility="hidden"/>
   <circle id="flank-dot" r="1.9" fill="#86ffef" stroke="#174c46" stroke-width=".49" visibility="hidden"/>
+  <circle id="track-dot" r="3.3" stroke="#ffeb9b" stroke-width=".67" fill="#fda13569" visibility="hidden"/>
   <circle id="dog-dot"  r=".91" fill="white"/>
   <path id="rider-dot" fill="#fff6c8" stroke="#322011" stroke-width=".43" d="M0 -3.1L2.02 2.41L0 1.03L-2.02 2.41Z"/>
  </svg><small id="sidePace"></small>
  <button type="button" id="ride" data-c="saddle" class="glass" title="唤马或下马 · X">
  <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 27c7-7 6-9 7-13l-4-1c-1-5 4-8 10-8l3-3 1 6 6 9c2 3-2 6-5 4l-6-3c-1 4 0 6 2 9Z"/><path d="M12 6 5 8 2 16l4-1-2 5m16-9-6 6m11-2-6 5M4 27h16"/><circle cx="19" cy="12" r=".8"/></svg>
- <span><b id="rideTitle"></b><small id="rideTip"></small></span></button></div>`;
+ <span><b id="rideTitle"></b><small id="rideTip"></small></span></button>${runButton()}</div>`;
 }
 export function trailScreen(s,net,close){
  const seat=net?.seat||0,host=!seat,p=s.outing,trip=p.walk?'林间散步':'山谷放牧';
@@ -112,13 +115,14 @@ export function trailScreen(s,net,close){
    <div id="trCounts">${[p.walk?'同行':'饱腹','饮足','入栏'].map((label,i)=>'<span>'+label+' <b id="trNum'+i+'"></b></span>').join('')}</div>
   </div>
   <div class="trail-tools">${host?b('abandonTrail','收队','DoorOpen','glass') : ''}
-  ${ib('trailView','Map','切换跟随与全景 · V','glass')+ib('guide','BookOpen','放牧说明 · H','glass')+
+  ${b('journal','山谷手记','NotebookPen','glass',false,'山谷手记 · N')+ib('trailView','Map','切换跟随与全景 · V','glass')+ib('guide','BookOpen','放牧说明 · H','glass')+
    (net?ib('team','Users','协作与分工','glass'):ib('pause','Menu','暂停','glass'))}</div>
   <button hidden id="pressJob" data-c="lens" class="glass">${ico('Camera',22)}<span><strong id="pressTitle"></strong><small id="pressHelp"></small></span></button>
   ${petControls()}${toyButton()}${compass(p)}
   <button data-c="cutCow" hidden id="sortHerd" class="glass">${ico('Footprints',21)}<span><b id="sortLabel"></b><small id="sortHint"></small></span></button>
   <div id="flowerGoal" class="glass" hidden></div><span id="hoofTarget" hidden>站到这里</span>
-  <div class="trail-pins">${loc.map(([id,point])=>`<button class="pin" id="trPin-${id}" data-c="way/${id}">${ico(stations[id],15)}${point.title}</button>`).join('')}
+  <div class="trail-pins">
+   <button hidden type="button" id="sighting" class="pin" data-c="lens">${ico('PawPrint',16)}<b id="sightingText"></b></button>${loc.map(([id,point])=>`<button class="pin" id="trPin-${id}" data-c="way/${id}">${ico(stations[id],15)}${point.title}</button>`).join('')}
   ${p.herd.map(v=>`<button type="button" id="trOx${v.id}" data-c="stayCow/${v.id}" class="trail-cow" title="点一下停留或跟随，长按呼唤它"><b></b><i></i></button>`).join('')}
   ${p.riders.map((r,i)=>r?`<span id="trLeader${i}" style="--tone:${colors[i]}">${i===seat?'我':esc(net?.players[i]?.name||'领队')}</span>`:'').join('')}</div>
   <div class="trail-dock">
@@ -130,6 +134,7 @@ export function trailScreen(s,net,close){
     <div class="trail-actions">${actions}</div>
    </div>
   </div>
+  ${raceHud()}
   <div id="stick" aria-label="移动摇杆"><i></i></div>
  </section>`;
 }
@@ -198,6 +203,7 @@ export function trailFrame(s,stage,net,close){
  el('pressJob').hidden=closed||!!r.cut;
  set('pressTitle',s.today.picture?'已登报 +$'+s.today.picture.pay:'报社约拍 · '+story.title);
  set('pressHelp',s.today.picture?'P 拍照留念':story.hint+' · P');
+ const hint=trailHint(s,stage,r);
  const horse=r.horse,mode=horse?.mode;
  const driving=cutInfo(p,r),cut=el('sortHerd');
  const wanted=driving?.v||(mounted(r)&&nearby(s,me));
@@ -249,7 +255,7 @@ export function trailFrame(s,stage,net,close){
 
  const [key,msg]=suggest(s,me),mine=herdReport(s,me);
  const good=stage.goodDrive;
- set('trAdvice',!driving&&good?.until>p.time?good.name+' 进了花甸 · 信任 +9，心情 +8':(net?'我带 '+mine.total+' 头　·　':'')+msg);
+ set('trAdvice',hint||(!driving&&good?.until>p.time?good.name+' 进了花甸 · 信任 +9，心情 +8':(net?'我带 '+mine.total+' 头　·　':'')+msg));
  set('waitLabel',r.rest?'跟上':'停队');
  const group=el('groupLabel');
  if(group){
@@ -305,6 +311,7 @@ export function trailFrame(s,stage,net,close){
 }
 export function trailKeys(app,move,now,dt){
  const seat=app.net?.seat||0,r=app.game.outing?.riders[seat];if(!r||r.picnic)return;
+ if(r.race)return runKeys(app,r,move,now);
  if(r.hello)return petControlsStep(app,now);
  const dx=move.right||0,dz=-move.forward||0,n=Math.hypot(dx,dz);
  if(r.cut&&app.closeTrail&&n>.071){
@@ -335,6 +342,8 @@ export function trailKeys(app,move,now,dt){
 }
 export function trailClick(app,op,id){
  const s=app.game;
+ if(s.outing.riders[app.net?.seat||0]?.race||op==='barrel'||op==='course')return runClick(app,op,id);
+ if(['greet','picnic','cutCow','way','whistle','roundUp','splitHerd','waitHerd','fetch','roam'].includes(op))app.track=null;
  if(op==='greet')return callCow(app);
  if(s.outing.riders[app.net?.seat||0]?.hello)return;
  if(op==='picnic'||op==='enjoy'){

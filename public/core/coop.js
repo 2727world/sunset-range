@@ -1,6 +1,7 @@
+import {clothingGuard} from './wardrobe.js';
 import {cleaningOps,utilityGuard} from './utility.js';
 import {yardOps,yardGuard} from './yard.js';
-import {barnOps,barnGuard} from './barn.js';
+import {barnOps,barnGuard,validGesture} from './barn.js';
 import {streetLimit} from './highway.js';
 import {prepOps} from './prep.js';
 import {fieldOps,plantOps} from './farm.js';
@@ -16,13 +17,13 @@ export const seats=4;
 export const assignments={grill:'主煎台',fry:'炸炉',drink:'饮料',plate:'装配'};
 export const calls=['我去巡栏','我带队放牧','我来补给','我负责绞肉','我来煎肉','我来炸配餐','我接饮料','我来装盘','可以出餐了','等我一下','准备开店','收到'];
 export const spots={field:'围场',farm:'农场',garden:'菜园',tractor:'割草',trail:'放牧',grill:'煎台',fry:'炸炉',drink:'饮料机',plate:'装配',office:'账房',barn:'牛舍',shed:'牛舍内',
- water:'水井',gas:'车库',road:'集市',prep:'制饼台',cold:'冷库',start:'菜单',sink:'清洁',house:'木屋',cook:'厨房',herd:'牛群',review:'读评价',report:'日报'};
+ water:'水井',gas:'车库',road:'集市',prep:'制饼台',cold:'冷库',start:'菜单',sink:'清洁',house:'木屋',wardrobe:'换装',regulars:'看纪念柜',cook:'厨房',herd:'牛群',review:'读评价',report:'日报'};
 const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>roomAlphabet[n%roomAlphabet.length]).join('');
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
 const hostOnly=new Set(['invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set([...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+const ranchOps=new Set(['wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
  'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
@@ -91,6 +92,7 @@ function guard(s,a){
  const k=s?.k,op=a.op;
  if(!k){
   if(!s)return '';
+  if(op==='wear')return clothingGuard(s,a.seat);
   if(cleaningOps.has(op))return utilityGuard(s,a);
   if(yardOps.has(op))return yardGuard(s,a);
   if(barnOps.has(op))return barnGuard(s,a);
@@ -133,7 +135,12 @@ function guard(s,a){
    return [h?.tag,h?.since,h?.n].join('/');
   }
   if(op==='cutCow')return String(s.outing?.riders[a.seat]?.cut?.tag??0);
+  if(op==='barrel'){
+   const q=s.outing?.riders[a.seat]?.race;
+   return [q?.id,q?.at,q?.mode].join('/');
+  }
   if(op==='saddle')return s.outing?.riders[a.seat]?.horse?.mode??'stay';
+  if(op==='observe')return JSON.stringify(s.sightings?.[a.id]??null);
   if(op==='throwDisc')return String(s.outing?.dog.stats?.throws||0);
   if(op==='roam')return String(s.outing?.riders[a.seat]?.free);
   if(op==='waitHerd')return String(s.outing?.riders[a.seat]?.rest);
@@ -158,9 +165,11 @@ function permitted(s,a){
  if(s.state==='ranch')return ranchOps.has(a.op)&&!(a.op==='chore'&&a.id==='long');
  return s.state==='open'&&kitchenOps.has(a.op)&&(!s.review||['next','end'].includes(a.op));
 }
-const coords=z=>Array.isArray(z)&&z.length===4&&z.every(Number.isFinite)&&Math.abs(z[0])<=streetLimit(z[0])&&z[1]>=-48&&z[1]<=96&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
+const coords=(z,spot)=>Array.isArray(z)&&z.every(Number.isFinite)&&
+ (z.length===4||spot==='shed'&&validGesture(z))&&Math.abs(z[0])<=streetLimit(z[0])&&z[1]>=-48&&z[1]<=96&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
 function addWork(p,a){
  if(a.op==='cow'||a.op==='chore'||cleaningOps.has(a.op)||yardOps.has(a.op)||barnOps.has(a.op)||fieldOps.has(a.op)||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
+ if(a.op==='observe')p.work.trail++;
  if(a.op==='lift')p.work.grill++;
  if(a.op==='cap'||a.op==='takeSide'||a.op==='side'&&!hotSides.includes(a.id)&&!isDrink(a.id))p.work.sides++;
  if(a.op==='close')p.work.plated++;
@@ -184,11 +193,14 @@ export function command(m,i,raw){
   m.call={seat:i,name:p.name,id:raw.id,seq:m.seq+1};touch(m);return '';
  }
  if(op==='spot'&&has(spots,raw.id)){
-  if(p.spot!==raw.id){p.spot=raw.id;touch(m)}
+  if(p.spot!==raw.id){
+   if(raw.id==='shed'||p.spot==='shed')p.pose=null;
+   p.spot=raw.id;touch(m);
+  }
   return '';
  }
  if(op==='pose'){
-  if(s.state==='ranch'&&!s.outing&&coords(raw.value)){p.pose=raw.value.slice();m.seq++}
+  if(s.state==='ranch'&&!s.outing&&(raw.indoor===undefined||raw.indoor===(p.spot==='shed'))&&coords(raw.value,p.spot)){p.pose=raw.value.slice();m.seq++}
   return '';
  }
  if(!permitted(s,raw))return '协作房里暂时不能这样操作';
@@ -221,13 +233,13 @@ export function command(m,i,raw){
  const err=action(s,a,i,crew(m));if(err)return err;
  if(op==='lead'){m.seq++;return ''}
  if(op==='pour')m.tap=a.value?i:null;
- if(op==='turnout')for(const q of m.players)if(q)q.spot='trail';
+ if(op==='turnout')for(const q of m.players)if(q){q.spot='trail';q.pose=null}
  if(['stable','abandonTrail'].includes(op)){
   for(const q of m.players)if(q){q.spot='herd';q.pose=null}
  }
  if(['open','next'].includes(op)&&s.ticket){
   teamOrder(s);
-  for(const q of m.players)if(q)q.spot=q.role;
+  for(const q of m.players)if(q){q.spot=q.role;q.pose=null}
  }
  if(s.review||!s.k||s.k.time<startTime)m.tap=null;
  if(op==='morning'||op==='restart'){
@@ -254,7 +266,8 @@ export function advance(m,seconds){
  const herd=s.outing?.herd,done=v=>Number(v.ate)+Number(v.drank);
  const before=herd?.map(done);
  const resting=()=>s.outing?.riders.reduce((n,r)=>n+Number(!!r?.picnic?.kind),0);
- const hands=resting();
+ const hands=resting(),runs=s.today.barrels?.n;
+ const finishes=s.outing?.riders.map(r=>r?.race?.mode==='finish');
  m.seconds+=seconds;tick(s,seconds);
  if(herd)for(let j=0;j<herd.length;j++){
   const v=herd[j];
@@ -262,7 +275,10 @@ export function advance(m,seconds){
  }
  if(!s.k?.cup?.running)m.tap=null;
  // A finished sip/bite is a discrete event including the shared supplies.
- if(was!==scope(s)||hands!==resting())touch(m);else m.seq++;
+ if(herd&&s.today.barrels?.n!==runs)for(const [j,r] of s.outing.riders.entries()){
+  if(r?.race?.mode==='finish'&&!finishes[j])m.players[j].work.trail++;
+ }
+ if(was!==scope(s)||hands!==resting()||s.today.barrels?.n!==runs)touch(m);else m.seq++;
 }
 export function view(m,i){
  const {seq,revision,phase,players,game,result,call,tap}=m;
@@ -271,7 +287,7 @@ export function view(m,i){
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 const displayName=name=>typeof name==='string'&&name.length>0&&name.length<=12;
 const worker=p=>displayName(p.name)&&Object.keys(tally()).every(k=>count(p.work?.[k]));
-const person=p=>p===null||worker(p)&&typeof p.ready==='boolean'&&has(assignments,p.role)&&has(spots,p.spot)&&(!p.pose||coords(p.pose));
+const person=p=>p===null||worker(p)&&typeof p.ready==='boolean'&&has(assignments,p.role)&&has(spots,p.spot)&&(!p.pose||coords(p.pose,p.spot));
 function validResult(r,s){
  return r?.day===s.summary.day&&(r.run??0)===(s.run??0)&&Array.isArray(r.members)&&r.members.length>=1&&r.members.length<=seats&&
   r.members.every(p=>worker(p)&&seatNumber(p.seat))&&['orders','good','income','balance','score','seconds'].every(k=>Number.isFinite(r[k]));

@@ -1,3 +1,4 @@
+import {gesture} from '../core/barn.js';
 import {calls} from '../core/coop.js';
 import {notifyLand} from './farm.js';
 import {hotSides,isDrink} from '../core/sides.js';
@@ -45,7 +46,7 @@ export function crewNames(world,net){
  const box=document.getElementById('partnerTags');if(!box)return;
  for(let i=0;i<4;i++){
   let label=document.getElementById('peer'+i);
-  const p=world.partners.get(i),person=net.players[i],at=p&&world.project(p.x,p.y+2.06,p.z);
+  const p=world.partners.get(i),person=net.players[i],at=p&&world.label(p.x,p.y+2.06,p.z);
   if(!person||!at||at.y<.15||at.y>.81||at.x<.05||at.x>.95){label?.remove();continue}
   if(!label){
    label=document.createElement('span');label.id='peer'+i;label.className='peer-tag';box.append(label);
@@ -69,9 +70,10 @@ export function sendPose(app,move,now){
  const shed=app.scene==='shed'?app.shed:null,who=shed||w.person;
  const r=shed?shed.angle:w.player.root.rotation.y;
  const values=[who.x,who.z,Math.atan2(Math.sin(r),Math.cos(r)),shed?shed.speed/2.9:spot==='tractor'?Math.abs(app.ranch.land.speed)/2.3:w.walk||0].map(x=>Math.round(x*1000)/1000);
- app.nextPose=now+90;
- if(!p.pose||p.pose.some((x,i)=>x!==values[i])||now-(app.sentPose||0)>1500){
-  app.sentPose=now;app.connection.send({op:'pose',value:values});
+ if(shed?.action&&shed.aligned&&!shed.speed)values.push(...gesture(shed.action,shed.progress));
+ app.nextPose=now+(shed?.action?65:90);
+ if(!p.pose||p.pose.length!==values.length||p.pose.some((x,i)=>x!==values[i])||now-(app.sentPose||0)>1500){
+  app.sentPose=now;app.connection.send({op:'pose',value:values,indoor:!!shed});
  }
 }
 function startField(app,v){
@@ -93,7 +95,7 @@ function history(app,v){
 }
 function farmChanged(a,b){
  return !a||a.money!==b.money||a.minute!==b.minute||a.feature!==b.feature||
-  ['herd','stock','lots','cuts','menu','recipes','owns','shipments','freezer','prep','today','debt','farm'].some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
+  ['herd','stock','lots','cuts','menu','recipes','owns','shipments','freezer','prep','today','debt','farm','outfits'].some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
 }
 function refreshPanel(app){
  // Preserve the name field, sliders and selection while a teammate changes inventory.
@@ -126,7 +128,7 @@ export function receiveTeam(app,v,code){
  }
  if(edge){
   app.clearModal();app.resetKeys();app.world.care.close();app.ranch.land=null;app.shed=null;app.yard=null;app.utility=null;
-  app.closeTrail=true;app.lens=null;app.lastSpot=null;app.nextPose=0;
+  app.closeTrail=true;app.lens=null;app.track=null;app.lastSpot=null;app.nextPose=0;
   if(s.state==='ranch'&&!s.outing){
    startField(app,v);
    if(prev?.game?.outing&&s.today.pasture){
@@ -163,6 +165,10 @@ export function receiveTeam(app,v,code){
  }else if(app.scene==='brush'&&change&&!s.herd.some(c=>c.id===app.ranch.cow&&!c.brushed)){
   app.world.care.close();app.draw();app.toast('队友已照料这头牛');
  }else if(app.scene==='pasture'&&change){
+  if(s.today.finds?.length>(prev.game.today.finds?.length||0)){
+   if(app.overlay==='journal')app.redraw(true);
+   app.toast(s.log[0]?.text||'队友记录了新的印记');
+  }
   if(prev.game.outing.opened==null&&s.outing.opened!=null)app.audio.fx('unlatch');
   if(!prev.game.today.picture&&s.today.picture)app.toast('报社选中「'+s.today.picture.title+'」 · +$'+s.today.picture.pay);
   if(prev.game.outing.called!==s.outing.called){

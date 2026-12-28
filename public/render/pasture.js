@@ -1,4 +1,9 @@
+import {appearance} from '../core/wardrobe.js';
 import * as T from 'three';
+import {barrelField,arenaView} from './barrels.js';
+import {animal} from '../core/wildlife.js';
+import {Wilds,wildView} from './wildlife.js';
+import {portraitCast,clearPortrait,restorePortrait} from './portrait.js';
 import {resetReach,meet,greetView} from './greet.js';
 import {blanket,teaView} from './picnic.js';
 import {stockMarkers} from './stockwork.js';
@@ -13,7 +18,7 @@ import {blob,makeCow,makeHuman} from './assets.js';
 import {node} from './food.js';
 import {makeMeadow} from './meadow.js';
 import {clamp} from '../core/catalog.js';
-import {creek,heightAt,gateLift,dist,safeTarget} from '../core/range.js';
+import {creek,heightAt,gateTurn,dist,safeTarget} from '../core/range.js';
 import {followAngle} from '../core/steering.js';
 
 const pi=Math.PI,herb=[0xfac768,0x99e3d6,0xf6967c,0xc5b1ff];
@@ -75,8 +80,12 @@ function swing(lens,p,subject,facing,d){
    };
    for(const v of p.herd)if(v.id!==lens.tag)obstruction(v,1.24);
    for(const rider of p.riders)if(rider?.horse)obstruction(rider.horse,1.37);
+   if(lens.wild){
+    obstruction(p.dog,.64);
+    for(const rider of p.riders)if(rider)obstruction(rider,.44);
+   }
    const cx=subject.x+d*dx,cz=subject.z+d*dz;
-   if(cx< -35||cx>creek(cz)+1||cz< -30||cz>30)cost+=.8;
+   if(cx< -35||cx>creek(cz)+(lens.wild==='Drake'?5:1)||cz< -30||cz>30)cost+=lens.wild?4:.8;
    if(Math.abs(cz-18.1)<1.46&&Math.abs(cx)>4.6)cost+=2;
    if(cost<best){best=cost;lens.base=a}
   }
@@ -92,6 +101,8 @@ export class Pasture{
   this.atm=sky(this.scene);
   const U=this.atm.U;
   this.land=makeMeadow(this.scene,assets,U);this.stockWork=stockMarkers(this.scene);
+  this.arena=barrelField(this);
+  this.wild=new Wilds(this.scene,U,contour);
   this.rain=precipitation(this.scene);
   this.sun=new T.DirectionalLight(0xffe6b6,3.31);
   this.sun.castShadow=true;this.sun.shadow.mapSize.set(2048,2048);
@@ -132,6 +143,7 @@ export class Pasture{
   return p.z>1||p.z< -1?null:{x:(1+p.x)*.5,y:(1-p.y)*.5};
  }
  step(s,dt,aspect,seat,close,motion,lens,aim){
+  restorePortrait(this);
   const U=this.atm.U,p=s.outing,my=p.riders[seat]||p.riders[0];
   const t=this.t+=dt,rain=s.weather==='rain',cold=s.weather==='frost';
   U.uClock.value=motion?t:0;U.uWeather.value=rain||s.weather==='wind'?1:0;
@@ -144,9 +156,9 @@ export class Pasture{
   this.sun.color.set(rain?0xcedff7:0xffefce).lerp(new T.Color(0xffb66a),U.uDusk.value);
   if(t-this.shadow>.093){this.sun.shadow.needsUpdate=true;this.shadow=t}
   if(motion)this.land.rotor.rotation.z+=dt*(s.weather==='wind'?1.61:.58);
-  this.land.birds(t);this.stockWork(p,seat,lens,t);
-  const lift=gateLift(p);
-  for(const {pivot,side} of this.land.gates)pivot.rotation.y=-side*3.048*lift*lift*(3-2*lift);
+  this.land.birds(t,!!my.race);this.stockWork(p,seat,lens,t);
+  const lift=gateTurn(p);
+  for(const {pivot,side} of this.land.gates)pivot.rotation.y=-side*lift;
   this.rain.visible=motion&&(rain||cold);
   this.rain.material.uniforms.t.value=t;this.rain.material.uniforms.f.value=Number(cold);
   const blend=!this.ready||!motion?1:1-Math.exp(-dt*18);
@@ -165,8 +177,12 @@ export class Pasture{
    if(!r?.hello)resetReach(actor);
    if(r?.picnic)U.mats.value[U.nMats.value++].set(r.x,r.z,1);
    if(!r){if(this.horses[i])this.horses[i].root.visible=false;continue}
+   actor.wear(appearance(s,i));
    pose(actor.root,r,false);
-   actor.update(t,mounted(r)?0:Math.min(1.57,r.speed/2.86),Math.max(0,1-(p.time-r.call)),!!r.picnic);
+   actor.root.rotation.x=actor.root.rotation.z=0;
+   const call=Math.max(0,1-(p.time-r.call));
+   if(!r.hello&&!r.picnic&&(!r.horse||r.horse.mode==='stay'||r.horse.mode==='call'))actor.travel(t,dt,heightAt,false,call);
+   else{actor.cycle=null;actor.update(t,0,call,!!r.picnic)}
    if(r.horse){
     const h=this.horses[i]??=stockHorse(this.scene,this.assets.horse,i);
     h.step(p,r.horse,actor,dt,t,!lens||i!==seat||!mounted(r),motion,pose);
@@ -185,7 +201,7 @@ export class Pasture{
   }
   pose(this.dog.root,p.dog);this.dog.update(p.dog,p.riders[p.dog.seat],p.time,dt);
   this.toy(p,this.riders,this.dog,seat,aim,lens);
-  this.way.visible=!lens&&Math.hypot(my.tx-my.x,my.tz-my.z)>1.72;
+  this.way.visible=!lens&&!my.race&&Math.hypot(my.tx-my.x,my.tz-my.z)>1.72;
   this.way.position.set(my.tx,.16+heightAt(my.tx,my.tz),my.tz);this.way.scale.setScalar(1+.12*Math.cos(t*6.7));
   for(const [id,m] of this.cows)if(!p.herd.some(v=>v.id===id)){
    m.dispose();m.ox.removeFromParent();this.cows.delete(id);
@@ -220,8 +236,15 @@ export class Pasture{
    else if(v.munch)U.crop.value[U.nCrop.value++].set(v.x,v.z,v.graze);
    if(v.drinking&&U.nRings.value<8)U.noses.value[U.nRings.value++].set(creek(v.z)-.16,v.z,cow.low);
   }
+  this.arena(s,my,motion,!this.ready);
+  this.wild.tick(p,my,dt,lens,this.track,!this.ready);
   meet(this,s,seat,t,dt);
   this.frame(p,my,aspect,seat,close,lens,dt,motion,aim);
+  if(lens?.focus){
+   const subject=new T.Vector3(0,0,-lens.focus).applyMatrix4(this.camera.matrixWorld);
+   clearPortrait(this,portraitCast(this,lens.wild?null:lens.tag),subject);
+  }
+  this.land.track(this.camera,close,lens,my.x,heightAt(my.x,my.z),my.z,saddleHeight(p,my.horse));
   herdDetail(this.cows,this.camera,lens&&this.cows.get(lens.tag));
   this.atm.m.position.copy(this.camera.position);
   this.ready=true;
@@ -235,12 +258,16 @@ export class Pasture{
   const mine=group.length?group:p.herd;
   const centre=mine.reduce((u,v)=>({x:u.x+v.x/mine.length,z:u.z+v.z/mine.length}),{x:0,z:0});
   const far=dist(my,centre),pen=my.z>17;
-  const snap=!this.ready||!motion||!!lens!==this.lens||!!my.picnic!==(this.resting!=null)||!!my.hello!==(this.browTime!=null);
+  const snap=!!my.race!==this.inArena||!this.ready||!motion||!!lens!==this.lens||!!my.picnic!==(this.resting!=null)||!!my.hello!==(this.browTime!=null);
   if(!my.hello)this.browTime=null;
   if(!my.picnic)this.resting=null;
-  this.lens=!!lens;
+  this.lens=!!lens;this.inArena=!!my.race;
   const lerp=snap?1:1-Math.exp(-dt*6.42);
-  if(lens){
+  if(my.race){
+   arenaView(this,p,my,a,dt,close,snap);
+  }else if(lens?.wild){
+   wildView(this,p,seat,lens,a,swing);
+  }else if(lens){
    const model=this.cows.get(lens.tag);
    const q=model.ox.position;
    const d=Math.max(a<1?4.9:3.94,Math.min(15,Math.hypot(q.x-my.x,q.z-my.z)));
@@ -254,7 +281,7 @@ export class Pasture{
    const angle=Math.atan2(delta.x,delta.z);
    const h=Math.atan2(delta.y,Math.hypot(delta.x,delta.z));
    cam.position.copy(from);cam.lookAt(from.x+Math.sin(angle)*Math.cos(h),from.y+Math.sin(h),from.z+Math.cos(angle)*Math.cos(h));
-   cam.fov=lens.fov;
+   cam.fov=lens.fov;lens.focus=delta.length();
   }else if(my.hello){
    greetView(this,p,my,a);
   }else if(my.picnic){
@@ -268,7 +295,8 @@ export class Pasture{
    const flight=close&&(aim||(p.dog.seat===seat?p.dog.disc:null));
    const guided=close&&!my.free&&my.heading==null&&p.opened!=null;
    const sideView=guided?clamp((16-my.z)*.19,0,1):0;
-   const bearing=auto?Math.atan2(my.x-centre.x,my.z-centre.z):yaw+sideView*1.09;
+   const watching=close&&!walking&&animal(p,this.track);
+   const bearing=watching?Math.atan2(my.x-watching.x,my.z-watching.z):auto?Math.atan2(my.x-centre.x,my.z-centre.z):yaw+sideView*1.09;
    const want=cut?my.cut.angle:flight?flight.angle-pi:(close?bearing:0)+(this.pan||0);
    this.orbit=snap?want:followAngle(this.orbit??0,want,dt,walking?8.2:3.1);
    const dir=new T.Vector3(Math.sin(this.orbit),0,Math.cos(this.orbit));

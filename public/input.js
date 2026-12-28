@@ -1,3 +1,4 @@
+import {ridePoint} from './ui/barrels.js';
 import {canSit} from './core/picnic.js';
 import {bindUtility} from './ui/utility.js';
 import {yardInput} from './ui/yard.js';
@@ -11,7 +12,7 @@ import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
-const trailCodes={KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
+const trailCodes={KeyL:'course',KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
 const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFire',KeyP:'press',KeyL:'lid',KeyT:'probe',KeyR:'lift',
  KeyS:'season/salt',KeyB:'season/black',KeyQ:'inspect',KeyV:'burger',KeyZ:'undo',KeyC:'close',Enter:'deliver',KeyH:'guide'};
 const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
@@ -90,6 +91,7 @@ export function bindInput(app){
    else if(app.scene==='utility')dispatch('utilExit');
    else if(app.scene==='yard')dispatch('yardExit');
    else if(app.scene==='shed')dispatch('shedExit');
+   else if(app.scene==='pasture'&&app.game.outing.riders[app.net?.seat||0]?.race)dispatch('barrel/stop');
    else if(app.scene==='pasture'&&app.lens)dispatch('lens');
    else if(app.scene==='pasture'&&app.game.outing.riders[app.net?.seat||0]?.hello)dispatch('greet');
    else if(app.scene==='pasture'&&app.game.outing.riders[app.net?.seat||0]?.picnic)dispatch('picnic');
@@ -132,10 +134,11 @@ export function bindInput(app){
   if(app.scene==='shed')cmd=({KeyE:'shedGo/next',KeyV:'shedWide',Digit1:'shedGo/pumpWell',Digit2:'shedGo/fillTrough',KeyH:'guide'})[e.code];
   if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
   if(app.scene==='pasture'){
-   if(app.lens)cmd=({KeyP:'lens',Space:'shutter',Enter:'shutter',KeyA:'lensStep/-1',KeyD:'lensStep/1',KeyW:'zoom/-1',KeyS:'zoom/1'})[e.code];
+   if(app.lens)cmd=({KeyN:'journal',KeyP:'lens',Space:'shutter',Enter:'shutter',KeyA:'lensStep/-1',KeyD:'lensStep/1',KeyW:'zoom/-1',KeyS:'zoom/1'})[e.code];
    else {
     const rider=app.game.outing.riders[app.net?.seat||0];
-    if(rider?.hello)cmd=({KeyC:'greet',KeyE:'greet',KeyH:'guide'})[e.code];
+    if(rider?.race)cmd=({KeyV:'trailView',KeyL:'barrel/stop',KeyH:'guide',KeyE:rider.race.mode==='finish'?'reRun':''})[e.code];
+    else if(rider?.hello)cmd=({KeyC:'greet',KeyE:'greet',KeyH:'guide'})[e.code];
     else if(rider?.picnic)cmd=({Space:'enjoy/sip',KeyF:'enjoy/bite',KeyE:'picnic',KeyH:'guide'})[e.code];
     else cmd=e.code==='KeyE'?(app.game.outing.opened==null?'unlatch':canSit(rider)?'picnic':'stable'):trailCodes[e.code];
    }
@@ -160,7 +163,8 @@ export function bindInput(app){
  // Do not let a fast spatula swipe turn into a browser fling. A fling can
  // swallow the next tap on the plating controls. Pointer events drive the game.
  canvas.addEventListener('touchstart',e=>{
-  if(e.cancelable&&active()&&app.scene==='counter')e.preventDefault();
+  if(e.cancelable&&active()&&(app.scene==='counter'||
+   app.scene==='pasture'&&app.game?.outing?.riders[app.net?.seat||0]?.hello))e.preventDefault();
  },{passive:false});
  canvas.addEventListener('pointerdown',e=>{
   if(!active()||drag||e.button!==0||app.ranch.land?.hands||app.scene==='yard'||app.scene==='utility')return;
@@ -168,6 +172,7 @@ export function bindInput(app){
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,move:0};
   if(app.scene==='pasture'&&!app.lens){
    const r=app.game.outing.riders[app.net?.seat||0];
+   if(r?.race){drag.race=true;ridePoint(app,...at(e));return}
    if(!r?.hello&&!r?.picnic&&(!r.horse||r.horse.mode==='stay')){
     const tag=app.stage.meadow?.pickCow(...at(e)),hold=drag;
     if(tag)hold.timer=setTimeout(()=>{
@@ -213,6 +218,7 @@ export function bindInput(app){
   if(!active()||!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.x=e.clientX;drag.y=e.clientY;drag.move+=Math.abs(dx)+Math.abs(dy);
+  if(drag.race){if(app.scene==='pasture')ridePoint(app,...at(e),true);return}
   if(drag.bay){
    const side=app.stage?.side;
    if(!side||!drag.hit||app.scene!=='counter'||drag.bay!==app.station.bay||drag.ticket!==app.game.ticket?.id)return;
@@ -270,7 +276,7 @@ export function bindInput(app){
    }
    return;
   }
-  if(grip.pressed)return;
+  if(grip.race||grip.pressed)return;
   if(!click&&onMeat(grip)){
    const i=grip.slot,to=app.stage.bench.hit(...at(e));
    const dx=e.clientX-grip.x0,dy=e.clientY-grip.y0;

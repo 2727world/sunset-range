@@ -6,12 +6,24 @@ async function loadSdk(){
  if(window.VibeHub)return window.VibeHub;
  const url='https://gamesvibe.app/sdk/v3/vibehub.js';
  let tag=document.querySelector('script[src="'+url+'"]');
- if(!tag){tag=document.createElement('script');tag.async=true;tag.src=url;document.head.appendChild(tag)}
+ // A script can fail before the entry module ever runs. Such a tag will
+ // never emit another event. A slow download, however, can still succeed.
+ if(tag&&performance.getEntriesByName?.(url).some(e=>e.initiatorType==='script'&&e.responseEnd>0)){
+  await new Promise(resolve=>setTimeout(resolve,20));
+  if(window.VibeHub)return window.VibeHub;
+  tag.remove();tag=null;
+ }
+ const fresh=!tag;
+ if(fresh){tag=document.createElement('script');tag.async=true;tag.src=url}
  await new Promise((ok,no)=>{
-  const fail=()=>{clearTimeout(timer);tag.remove();no(Error('平台暂未连接'))};
-  const timer=setTimeout(fail,12000);
-  tag.addEventListener('load',()=>{clearTimeout(timer);ok()},{once:true});
-  tag.addEventListener('error',fail,{once:true});
+  const finish=()=>{
+   tag.removeEventListener('load',finish);tag.removeEventListener('error',finish);clearTimeout(timer);
+   if(window.VibeHub){ok();return}
+   tag.remove();no(Error('平台暂未连接'));
+  };
+  const timer=setTimeout(finish,90000);
+  tag.addEventListener('load',finish);tag.addEventListener('error',finish);
+  if(fresh)document.head.appendChild(tag);
  });
  return window.VibeHub;
 }
@@ -22,6 +34,9 @@ export function platform(){
   info,
   async connect(notify){
    if(connecting)return connecting;
+   if(info.ready)return;
+   info.error=false;
+   const slow=setTimeout(()=>{info.label='本机模式 · 正在重连';notify()},12000);
    const setUser=u=>{
     info.user=u;info.label=u?(u.isGuest?'游客':u.name):'未登录';
     if(!u&&session){session.expire();session=null}
@@ -34,7 +49,7 @@ export function platform(){
      info.ready=true;info.error=false;stop?.();stop=vibe.onAuthChange(setUser);setUser(vibe.user);
     }catch{
      info.ready=false;info.error=true;info.label='本机模式';notify();
-    }finally{connecting=null}
+    }finally{clearTimeout(slow);connecting=null}
    })();
    return connecting;
   },

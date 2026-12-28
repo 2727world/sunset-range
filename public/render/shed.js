@@ -2,7 +2,9 @@ import * as T from 'three';
 import {box,node,mesh,mat,disc,oval,rim,cable} from './food.js';
 import {batchStatic,blob,tex,glow} from './assets.js';
 import {roll} from '../core/catalog.js';
-import {fixtures} from '../core/barn.js';
+import {mound,beddingModel} from './bedding.js';
+import {pipework} from './well.js';
+import {fixtures,barnSpace,litter,barnReport} from '../core/barn.js';
 
 const pi=Math.PI;
 const red=0x9c3926,paint=0x285959,cream=0xffdfa5,oak=0x855130;
@@ -111,57 +113,49 @@ function pens(g,wood,grain){
    box(g,d*4.94,1.49,z,.209,.105,.22,tin);
    for(const y of [.41,.91,1.35])box(g,d*6.56,y,z,3.1,.101,.1,wood);
    if(i===4)continue;
-   for(const y of [.37,1.21])span(g,[d*4.95,y,z],[d*4.95,y,z+2.38],.066,tin);
-   for(const q of [-1,1])span(g,[d*4.95,.37,z+1.19+q*.22],[d*4.95,1.21,z+1.19+q*.55],.045,steel);
-   box(g,d*4.88,.18,z+1.19,.47,.33,2.1,wood);
-   straw(g,96,.39,.055,1.87,18+i).position.set(d*4.88,.332,z+1.19);
+   // Stanchions leave a full head opening. A continuous mid-height
+   // crossbar used to cut through the cheek as a cow lifted her muzzle.
+   const center=z+1.19;
+   for(const y of [.32,2.127])span(g,[d*4.95,y,z],[d*4.95,y,z+2.38],.055,tin);
+   for(const q of [-1,1]){
+    const edge=center+q*1.083;
+    span(g,[d*4.95,.32,center+q*.888],[d*4.95,2.128,edge],.044,steel);
+    span(g,[d*4.95,1.33,edge],[d*4.95,2.128,edge],.069,wood);
+    disc(g,d*4.95,2.128,edge,.076,.129,tin,16);
+   }
+   box(g,d*4.88,.18,center,.47,.33,2.1,wood,.025);
+   straw(g,135,.42,.041,1.21,18+i).position.set(d*4.88,.332,center-.359);
+   const bowl=node(g,d*4.925,.38,center+.456);
+   disc(bowl,0,0,0,.27,.124,paint,22);
+   rim(bowl,0,.067,0,.269,.016,steel,28);
+   disc(bowl,0,.058,0,.251,.014,mat(0x5fbbbf,.174,.26),26);
+   span(g,[d*4.71,.191,z],[d*4.71,.191,z+2.38],.027,steel);
+   disc(g,d*4.71,.25,center+.456,.038,.168,brass,12);
   }
  }
 }
-function pipework(g,scene){
- const {pumpWell:{x,z},fillTrough:{x:v}}=fixtures;
- const green=mat(0x316c67,.36,.25);
- disc(g,x,.72,z,.56,1.46,green);
- for(const y of [.084,.24,1.29,1.41])rim(g,x,y,z,.56,.039,steel);
- disc(g,x,1.45,z,.546,.046,tin);
- disc(g,x,1.68,z,.121,.47,green);
- for(const y of [1.58,1.82])disc(g,x,y,z,.149,.052,brass);
- cable(g,[[x,1.67,z],[x+.4,1.66,z],[x+.56,1.58,z+.22],[x+.56,1.4,z+.27]],.067,green);
- const arm=node(scene,x,1.854,z);
- cable(arm,[[0,0,0],[0,.1,.31],[0,.043,.684],[0,.037,1.01]],.034,tin);
- span(arm,[-.23,.037,1.01],[.23,.037,1.01],.054,oak);
- disc(g,x,1.86,z,.072,.32,brass).rotation.z=pi/2;
- const water=mat(0x53bacc,.24,.21);
- const float=box(scene,x,.3,z+.562,.158,.03,.044,water);
- box(g,x,.765,z+.547,.207,1.061,.048,tin);
- for(let j=0;j<7;j++)box(g,x-.136,.273+j*.161,z+.559,.099,.033,.066,cream);
- for(const q of [-1,1]){
-  box(g,v+q*.976,.358,z,.09,.71,.989,tin);
-  box(g,v,.358,z+.46*q,1.97,.71,.09,tin);
-  box(g,v,.72,z+.46*q,1.98,.064,.099,steel);
- }
- box(g,v,.118,z,1.91,.177,.84,tin);
- cable(g,[[x+.48,.59,z],[x+.96,.61,z],[v-.91,1.13,z],[v-.535,1.13,z],[v-.5,1,z]],.064,steel);
- rim(g,v-.966,.866,z+.235,.185,.038,mat(red,.47,.37)).rotation.x=0;
- span(g,[v-1.14,.866,z+.235],[v-.78,.866,z+.235],.021,red);
- const basin=box(scene,v,.32,z,1.87,.036,.809,water);
- const stream=disc(scene,v-.5,.73,z,.061,.65,water);
- const pumpFlow=disc(scene,x+.56,1.12,z+.27,.041,.56,water);
- return {arm,float,basin,stream,pumpFlow};
-}
 function compost(g,wood,grain){
  const {tipCart:{x,z},takeStraw:{x:s}}=fixtures;
- box(g,x,.25,z-.14,1.99,.6,1.17,0x3f3224);
+ box(g,x,.199,z-.212,1.99,.392,1.094,0x3f3224);
  for(const d of [-1,1]){
   box(g,x+d*.963,.53,z-.13,.139,1.1,1.33,wood);
   box(g,x+d*.85,.365,z+.54,.167,.74,.15,wood);
   box(g,x+d*.85,.666,z+.535,.175,.081,.168,tin);
  }
  for(let j=0;j<3;j++){
-  box(g,x,.133+j*.212,z+.48,1.99,.187,.082,paint);
+  if(j<2)box(g,x,.117+j*.186,z+.48,1.99,.173,.082,paint);
+  if(j===1)box(g,x,.401,z+.48,2.01,.048,.105,tin,.012);
   box(g,x,.22+j*.336,z-.689,1.99,.309,.082,wood);
  }
- for(let i=0;i<29;i++)oval(g,x+random(17*i,1.73),.521+roll(i*5)*.098,z-.075+random(19*i,1.02),.14,.105,.145,i%2?0x674429:0x4a3323,8);
+ mound(node(g,x,.39,z-.197),.828,.484,.183,19,true,518,true);
+ // The loose sheaf sits on a small rack at the front of the bales.
+ box(g,s+.08,1.106,z+.41,.973,.064,.538,wood,.013);
+ for(const side of [-1,1]){
+  const q=s+.08+.417*side;
+  box(g,q,.542,z+.311,.071,1.096,.08,wood);
+  span(g,[q,.76,z+.327],[q,1.088,z+.634],.021,tin);
+  disc(g,q,.773,z+.36,.026,.042,brass,6).rotation.x=pi/2;
+ }
  for(const d of [-1,1]){
   bale(g,s+.55*d,0,z-.13,.782,grain);
   bale(g,s+.55*d,.498,z-.13,.79,grain);
@@ -236,28 +230,87 @@ export function timberBarn(scene){
  far.traverse(v=>{v.castShadow=false});
  return {...pipes,dust:motes(scene)};
 }
+// A single wheel rotates about a steel axle. The bin tilts on that same
+// axle, with two rear props landing together when the barrow is parked.
 export function barrow(scene){
- const root=node(scene),bin=node(root,0,.31,.297);
- const tire=rim(root,0,.243,.297,.183,.064,0x282321);tire.rotation.y=pi/2;
- disc(root,0,.243,.297,.162,.088,steel).rotation.z=pi/2;
- disc(root,0,.243,.297,.052,.329,tin).rotation.z=pi/2;
- const pan=mat(0x933a27,.36,.28);
- box(bin,0,.173,-.38,.57,.083,.821,pan);
- for(const v of [-1,1]){
-  span(bin,[v*.139,-.07,0],[v*.295,.056,-.812],.032,oak);
-  span(bin,[v*.295,.056,-.812],[v*.295,.411,-1.171],.032,oak);
-  span(bin,[v*.295,.056,-.812],[v*.295,-.305,-.755],.031,tin);
-  span(bin,[v*.295,-.302,-.755],[v*.295,-.302,-.9],.025,tin);
-  box(bin,v*.335,.352,-.35,.046,.396,.991,pan).rotation.z=v*-.21;
-  span(bin,[v*.384,.551,-.844],[v*.384,.551,.167],.022,steel);
+ const cart=cartFrame(scene,rough('wood_table',0xe9a25f));
+ blob(cart.root,0,.027,-.411,1.36,2.071,.63);
+ blob(cart.root,0,.021,0,.52,.893,.8);
+ return cart;
+}
+export function cartFrame(scene,wood=oak){
+ const root=node(scene),wheel=node(root,0,.252,0),bin=node(root,0,.252,0);
+ const tyre=mat(0x282321,.78),paint=mat(0x9e3524,.339,.286);
+ const band=rim(wheel,0,0,0,.191,.057,tyre,40);band.rotation.set(0,pi/2,0);
+ for(let j=0;j<27;j++){
+  const cleat=node(wheel);cleat.rotation.x=j*pi*2/27;
+  for(const d of [-1,1])
+   box(cleat,d*.026,.242,0,.051,.016,.021,tyre).rotation.y=d*.427;
  }
- box(bin,0,.353,.102,.693,.392,.041,pan).rotation.x=.32;
- box(bin,0,.345,-.808,.693,.392,.041,pan).rotation.x=-.15;
- const load=node(bin,0,.24,-.364);
- for(let i=0;i<23;i++)oval(load,random(3*i,.45),.12+roll(i+26)*.22,random(i+7,.62),.133,.128,.161,i%3?0x533521:0x815127,7);
- straw(load,75,.64,.17,.92,4,true).position.y=.24;
- batchStatic(load,{all:true});blob(root,0,.034,0,1.46,2.05,.54);
- return {root,bin,load};
+ disc(wheel,0,0,0,.166,.093,tin,32).rotation.z=pi/2;
+ for(const d of [-1,1]){
+  const trim=rim(wheel,d*.051,0,0,.147,.014,steel,32);
+  trim.rotation.set(0,pi/2,0);
+  disc(wheel,d*.047,0,0,.13,.019,paint,32).rotation.z=pi/2;
+  disc(wheel,d*.061,0,0,.053,.094,steel).rotation.z=pi/2;
+  for(let j=0;j<6;j++){
+   const a=j*pi/3;
+   disc(wheel,d*.059,.089*Math.cos(a),.089*Math.sin(a),.012,.016,brass,6).rotation.z=pi/2;
+  }
+ }
+ disc(bin,0,0,0,.03,.393,tin).rotation.z=pi/2;
+ for(const d of [-1,1]){
+  disc(bin,d*.207,0,0,.043,.031,brass,6).rotation.z=pi/2;
+  const arm=d*.279;
+  span(bin,[d*.141,0,0],[arm,.111,-.886],.035,wood);
+  span(bin,[arm,.11,-.889],[arm,.446,-1.224],.032,wood);
+  span(bin,[arm,.446,-1.224],[arm,.446,-1.405],.032,wood,16);
+  for(const z of [-1.225,-1.401])span(bin,[arm,.446,z],[arm,.446,z-.018],.036,brass,16);
+  span(bin,[arm,.105,-.86],[arm,-.226,-.711],.026,tin);
+  span(bin,[arm,-.226,-.711],[arm,-.226,-.95],.026,tin);
+  span(bin,[arm,-.226,-.711],[arm,.157,-.55],.019,tin);
+  span(bin,[arm,.122,-.545],[arm,.248,-.545],.031,tin);
+  span(bin,[d*.161,.015,-.089],[arm,.343,-.146],.032,tin);
+ }
+ // Flared pressed-steel tray, rolled lip, side seams and carriage bolts.
+ box(bin,0,.265,-.408,.593,.062,.892,paint,.016);
+ for(const d of [-1,1]){
+  box(bin,d*.333,.467,-.412,.035,.416,1.032,paint,.012).rotation.z=-d*.215;
+  span(bin,[d*.385,.669,-.942],[d*.385,.669,.136],.021,steel,16);
+  for(const z of [-.81,-.198]){
+   const brace=node(bin,d*.352,.453,z);
+   brace.rotation.z=-d*.215;
+   box(brace,0,0,0,.018,.338,.036,paint,.007);
+   for(const y of [-.109,.127])disc(brace,d*.012,y,0,.016,.014,brass,8).rotation.z=pi/2;
+  }
+ }
+ for(const d of [-1,1]){
+  const z=-.404+.473*d;
+  box(bin,0,.467,z,.671,.418,.038,paint,.012).rotation.x=.267*d;
+  span(bin,[-.383,.669,z+.056*d],[.383,.669,z+.056*d],.022,steel,16);
+ }
+ batchStatic(wheel,{all:true});batchStatic(bin,{all:true});
+ const load=node(bin,0,.302,-.388);
+ mound(load,.282,.426,.471,19,true,402,true);
+ const drop=node(root);
+ const bits=Array.from({length:33},(_,j)=>{
+  const q=oval(drop,0,0,0,.066+.04*roll(j),.069,.101,j%2?0x734824:0x593922,7);
+  q.rotation.set(j*.16,j,.7*j);q.userData.rest=q.scale.clone();return q;
+ });
+ function spill(t,angle){
+  drop.visible=t>.44&&t<.994;
+  if(!drop.visible)return;
+  for(const [i,o] of bits.entries()){
+   const u=(t-.44-.179*roll(i+31))/.36;
+   o.visible=u>=0&&u<1;
+   if(!o.visible)continue;
+   const y=.252+.717*Math.cos(angle)-.113*Math.sin(angle);
+   const z=.113*Math.cos(angle)+.717*Math.sin(angle);
+   o.position.set(random(i+76,.483),y+(.511-y)*u+.163*Math.sin(pi*u),z+u*(.291+.391*roll(i+32)));
+   o.rotation.x=u*6.71+i;o.scale.copy(o.userData.rest).multiplyScalar(Math.min(1,u*6,(1-u)*4));
+  }
+ }
+ return {root,bin,wheel,load,spill};
 }
 export function fork(scene){
  const root=node(scene);
@@ -271,4 +324,49 @@ export function fork(scene){
  cable(root,[[-.11,1.632,0],[-.083,1.55,0],[0,1.442,0],[.083,1.55,0],[.11,1.632,0]],.018,tin);
  span(root,[-.11,1.632,0],[.11,1.632,0],.035,oak);
  batchStatic(root,{all:true});return root;
+}
+
+// Seen through the open barn door from the field. Reuse the same station
+// models, water gauges, feed bowls and seeded litter as the work scene.
+export function yardBarn(scene){
+ const room=node(scene),g=node(room);
+ const wood=rough('oak_wood_planks',0xffe4c6),grain=rough('grass_ground',0xffc959);
+ const panes=new T.MeshStandardMaterial({color:0xc7e2e4,emissive:0xffe9b5,emissiveIntensity:.33});
+ for(let k=-3;k<=3;k++){
+  const x=k*2.51;
+  box(g,x,2.744,-4.737,1.849,1.824,.053,panes);
+  windowFrame(g,x,2.74,1.83,1.77,wood);
+  box(g,x-1.255,2.11,-4.728,.171,4.152,.164,wood);
+ }
+ box(g,0,4.726,-2.87,14.306,.158,.186,wood);
+ for(const x of [-5.16,0,5.16])lamp(g,x,3.45,-2.87);
+ for(const y of [.19,1.601,3.825])box(g,0,y,-4.787,17.04,.151,.18,wood);
+ for(const x of [-3.096,3.096]){
+  box(g,x,.013,.413,.159,.026,8.71,tin);
+  for(let i=0;i<53;i++)box(g,x,.03,4.67-i*.157,.138,.009,.05,0x282121);
+ }
+ pens(g,wood,grain);compost(g,wood,grain);
+ const pipe=pipework(g,room);
+ straw(g,298,8.78,.008,8.415,34);
+ batchStatic(g,{all:true});
+ const beds=Array.from({length:6},(_,i)=>beddingModel(room,i,true));
+ room.position.set(barnSpace.x,.132,barnSpace.z);
+ room.scale.set(barnSpace.sx,1,barnSpace.sz);
+ let last='';
+ return (s,t,cam)=>{
+  room.visible=Math.abs(cam.x+22)<12&&cam.z>-16.4&&cam.z<8.57;
+  if(!room.visible)return;
+  const r=barnReport(s),status=[s.seed,s.day,s.today.bedding?.cleared,s.today.bedding?.laid,r.n].join('/');
+  pipe.step(s,r,null,0,t,0,true);
+  panes.emissiveIntensity=s.minute>1170?.043:s.weather==='rain'?.277:.64;
+  if(last===status)return;
+  last=status;
+  const slots=litter(s);
+  beds.forEach((b,i)=>{
+   const p=slots[i];b.root.visible=!!p;if(!p)return;
+   b.root.position.set(p.x,0,p.z);b.root.rotation.y=i*1.23;
+   b.dirty.visible=p.op==='fork';b.fresh.visible=p.op==='done';
+   b.soil.material.opacity=b.dirty.visible?.6:b.fresh.visible?.35:.13;
+  });
+ };
 }

@@ -333,8 +333,8 @@ group('Cap',(0,0,1.727),'Face')
 loft([(1.701,.117,.139,0,.006),(1.722,.122,.142,0,.006),(1.763,.111,.132,0,.009),
  (1.798,.086,.107,0,.009),(1.817,.033,.049,0,.005),(1.82,.008,.017,0,.004)],'hat',36,2)
 ell((0,.001,1.822),(.009,.009,.005),'shirtDark',n=8,k=4)
-for j in range(7):
- a=j*tau/7
+for j in range(8):
+ a=(j+.5)*tau/8
  cord([(.122*cos(a),.006+.144*sin(a),1.712),(.115*cos(a),.009+.136*sin(a),1.756),
   (.088*cos(a),.009+.109*sin(a),1.796),(.035*cos(a),.007+.051*sin(a),1.819),(0,0,1.821)],.00127,'stitch')
 bill=[]
@@ -346,6 +346,7 @@ for j in range(7):
 surface(bill,'hat',False,flip=True)
 surface([[(x,y,z-.005) for x,y,z in r] for r in bill],'hat',False)
 cord(bill[-1],.00245,'shirtDark',6,1)
+group('CapLetters',(0,-.138,1.744),'Cap')
 txt((0,-.138,1.744),'SR',.05,'ivory',.001,0,font='bevan',height=.027)
 group('Bandana',(0,0,1.479),'Rancher')
 loft([(1.439,.094,.121,0,-.021),(1.455,.112,.133,0,-.019),(1.473,.116,.128,0,-.021),
@@ -413,11 +414,23 @@ for s,side in [(-1,'L'),(1,'R')]:
  loft(pants,'jeans',21,2,.928)
  cord([(cx+s*r,y,z) for z,r,d,cx,y in pants],.0017,'oxford',5)
  group('Shin'+side,(x,-.017,.515),'Thigh'+side)
- shin=[(.156,.081,.088,x,0),(.179,.08,.094,x,.008),(.192,.075,.082,x,.012),(.216,.081,.088,x,.01),
+ shin=[(.156,.051,.057,x,0),(.18,.054,.061,x,.004),(.204,.063,.074,x,.008),(.224,.081,.088,x,.01),
   (.241,.071,.079,x,.009),(.292,.067,.08,x,.021),(.376,.071,.084,x,.019),(.427,.07,.084,x,.008),
   (.46,.068,.075,x,-.007),(.479,.071,.083,x,-.012),(.497,.07,.072,x,-.012),(.532,.067,.071,x,-.017)]
  loft(shin,'jeans',20,2,.916)
  cord([(cx+s*r,y,z) for z,r,d,cx,y in shin],.0016,'oxford',5)
+ # The boot has its own ankle pivot so a kneeling worker can leave
+ # the entire sole planted. The shaft tucks up under the denim cuff.
+ group('Boot'+side,(x,0,.125),'Shin'+side)
+ loft([(.072,.057,.061,x,.004),(.118,.069,.069,x,.001),
+       (.16,.073,.075,x,.003),(.182,.071,.076,x,.004),
+       (.203,.07,.077,x,.002),(.213,.067,.074,x,.001)],'brown_leather',20,2)
+ for level in [.169,.199]:
+  cord([(x+.072*cos(j*tau/24),.003+.077*sin(j*tau/24),level+.004*sin(j*pi/6)) for j in range(25)],.0024,'hatBand',5)
+ # A doubled pull tab and a stitched heel counter.
+ box((x,.078,.195),(.028,.011,.064),'hatBand',0,.004)
+ ell((x,.084,.183),(.006,.004,.006),'brass',n=8,k=5)
+ cord([(x+.067*cos(a),.036+.054*sin(a),.095+.018*sin(a)) for a in [j*pi/16 for j in range(17)]],.0019,'stitch',5)
  loft([(.029,.081,.155,x,-.061),(.042,.083,.156,x,-.062),(.055,.081,.155,x,-.059)],
   'rubber',23,2,.672)
  box((x,.046,.021),(.15,.104,.039),'hatBand',b=.009)
@@ -426,6 +439,19 @@ for s,side in [(-1,'L'),(1,'R')]:
  loft([(y,h,w,z,x) for y,z,h,w in boot],'brown_leather',21,2,.825,axis='y')
  cord([(x+s*.071,-.161,.091),(x+s*.047,-.118,.128),(x,-.105,.15),
   (x-s*.047,-.118,.128),(x-s*.071,-.161,.091)],.0022,'oxford')
+ # Stitched welt and a tread that leaves space under the instep.
+ for j in range(26):
+  a=2*pi*j/26
+  def welt(t):
+   u,v=cos(t),sin(t)
+   return x+.081*(1 if u>0 else -1)*abs(u)**.675,-.06+.154*(1 if v>0 else -1)*abs(v)**.675,.054
+  pipe(welt(a),welt(a+.121),.0018,'stitch',5)
+ for j in range(4):
+  y=-.094-.029*j
+  for sign in [-1,1]:
+   box((x+.032*sign,y,.024),(.062,.015,.014),'rubber',(0,0,sign*.19),b=.002)
+ for j in range(3):
+  box((x,.025+.021*j,.004),(.126,.012,.006),'rubber',b=.001)
  group('Arm'+side,(s*.194,0,1.4),'Rancher')
  sleeve=[(1.096,.066,.071,s*.247,.004),(1.135,.069,.074,s*.24,.004),
   (1.152,.078,.084,s*.239,.006),(1.173,.076,.076,s*.236,.008),

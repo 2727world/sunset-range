@@ -115,3 +115,36 @@ test('manual steering supersedes a buffered route, cancelling a call keeps the s
  send(s,'saddle');send(s,'lead',{x:grounds.west.x,z:grounds.west.z});send(s,'saddle');
  trailTick(s,20);assert(!mounted(r));assert(near(r,grounds.west));
 });
+
+test('a call beside a hinge, bank or corner brings a flank within reach, with a stable foothold',()=>{
+ const locations=[[-36,-31],[-6,16.591],[-4,18.07],[4.55,19],[8.97,31.91],[creek(.1)-.4,.1]];
+ for(const [x,z] of locations)for(let i=0;i<8;i++){
+  const s=createSave(917);
+  send(s,'turnout');send(s,'unlatch');trailTick(s,2);
+  const r=s.outing.riders[0],h=r.horse;
+  Object.assign(r,{x,z,tx:x,tz:z,angle:i*Math.PI/4,rest:true,heading:null});
+  Object.assign(h,{x:2.24,z:25.11});
+  send(s,'saddle');let footing;
+  for(let j=0;j<110&&!mounted(r);j++){
+   trailTick(s,.2);
+   if(h.mode!=='up')continue;
+   const dx=h.footX-h.x,dz=h.footZ-h.z,a=h.angle;
+   const side=h.side*(Math.cos(a)*dx-Math.sin(a)*dz);
+   assert(side>.89&&side<1.29&&Math.abs(Math.sin(a)*dx+Math.cos(a)*dz)<.18);
+   const spot=[h.x,h.z,h.angle,h.footX,h.footZ];
+   if(footing)assert.deepEqual(footing,spot);else footing=spot;
+  }
+  assert.ok(footing&&mounted(r),'stuck at '+[x,z,i]);assert(validSave(s));
+ }
+});
+
+test('a dismount uses the free flank when a partner is standing on the other side',()=>{
+ const s=createSave(526);send(s,'turnout');ride(s);
+ const p=s.outing,r=p.riders[0],h=r.horse;
+ Object.assign(r,{x:0,z:24,angle:0});
+ Object.assign(h,{x:0,z:24,angle:0});
+ for(let i=0;i<p.herd.length;i++)p.herd[i].z=29;
+ p.riders[1]={...r,x:1.05,z:24,horse:undefined};
+ assert.equal(action(s,{op:'saddle'}),'');
+ assert.equal(h.mode,'down');assert(h.footX<-.96);assert.equal(h.side,-1);
+});

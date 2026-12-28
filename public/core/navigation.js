@@ -1,46 +1,64 @@
+import {aisleDrift,doorContact} from './entrance.js';
 import {highwayStart,onExtension,streetLimit,roadPose,safeRoadX} from './highway.js';
 // Coordinates are the Blender footprints in metres (+Z faces the highway).
 // The junction and both delivery bays are part of the walkable space.
 export const bounds={west:-38,east:30,back:-18,front:13.5,road:23,outer:32,end:highwayStart};
+// Low items carry a fifth value for camera height. A walking body still
+// respects the full footprint, even when the lens can look over the top.
 const walls=[
- [-7.17,7.17,-4.94,-4.55],[-7.11,-6.79,-4.88,4.75],[6.77,7.18,-4.88,-3.15],[6.77,7.18,-1.51,4.75],
- [-3.72,-1.5,3.82,4.58],[-7.06,-1.12,4.61,4.98],[1.12,7.06,4.61,4.98],[-4.98,4.98,-1.69,-.42],
- [-6.79,5.62,-4.61,-3.41],[-3.34,-1.92,-.43,.34],[1.92,3.34,-.43,.34],
- [-6.83,-4.56,2.08,4.41],[4.56,6.83,2.08,4.41],[-28.32,-24,-7.51,-6.85],[-20,-15.77,-7.51,-6.85],[-28.19,-27.8,-15.89,-7.38],[-16.19,-15.87,-15.89,-7.38],
- [-28.23,-15.7,-16,-15.64],[-27.89,-24.35,-14.6,-7.42],[-19.63,-15.87,-14.6,-7.42],[-24.58,-19.41,-14.9,-13.49],
- [-34.04,-27.93,7.27,7.57],[-25.04,-17,7.27,7.57],[-14,-9.72,7.27,7.57],[-34.18,-33.84,-6,7.51],
- [-34.09,-24,-5.91,-5.68],[-20,-9.71,-5.91,-5.68],[-9.93,-9.68,1.91,7.49],[-9.93,-9.68,-5.93,-.27],
- [-22.15,-21.87,1.7,7.47],[-22.15,-21.87,-5.9,-1.11],[-33.9,-29,-5,-1.89],
- [-32.96,-29.18,-16.39,-7.52],[-13.38,-10.11,-10.61,-7.59],
+ [-7.17,7.17,-4.97,-4.55],[-7.17,-6.79,-4.88,4.75],[6.77,7.18,-4.88,-3.15],[6.77,7.18,-1.78,4.75],
+ [-3.72,-1.5,3.82,4.58],[-7.17,-1.07,4.566,4.98],[1.07,7.17,4.566,4.98],[-4.996,4.996,-1.733,-.42,1.26],
+ [-6.79,5.62,-4.61,-3.364],[-3.34,-1.92,-.43,.34,1.06],[1.92,3.34,-.43,.34,1.06],
+ [-6.83,-4.56,2.08,4.41,1.41],[4.56,6.83,2.08,4.41,1.41],[-28.32,-23.91,-7.51,-6.671],[-20.09,-15.7,-7.51,-6.671],[-28.31,-27.8,-15.89,-7.38],[-16.19,-15.7,-15.89,-7.38],
+ [-28.23,-15.7,-16.047,-15.64],
+ // Four bays per side. The pump grip reaches closer than the stationary tank.
+ [-27.89,-25.099,-15.69,-7.31,2.38],[-18.901,-15.87,-15.69,-7.31,2.38],
+ [-25.33,-18.67,-15.69,-13.63,2.07],[-21.354,-20.861,-13.76,-13.358,2.05],
+ [-34.1,-27.90,7.27,7.57,1.455],[-25.1,-16.89,7.27,7.57,1.455],[-14.1,-9.71,7.27,7.57,1.455],[-34.18,-33.84,-6,7.51,1.455],
+ [-34.1,-23.91,-5.91,-5.68,1.455],[-20.09,-9.71,-5.91,-5.68,1.455],[-9.93,-9.68,1.817,7.49,1.455],[-9.93,-9.68,-5.93,-.175,1.455],
+ [-22.15,-21.87,1.606,7.47,1.455],[-22.15,-21.87,-5.9,-1.016,1.455],[-33.9,-29,-5,-1.89,2.84],
+ [-33.07,-29.08,-16.39,-7.52],[-13.38,-10.067,-10.78,-7.47],
  [40.2,47.8,26.94,31.97],[-52.8,-45.2,26.94,31.97],
- [-38,30,-18.2,-17.81],[-38.2,-37.81,-18.24,13.7],[29.79,30.22,-18.23,13.7],
- [-38,-29.97,13.39,13.64],[-26,-16,13.39,13.64],[10,20,13.39,13.64],[23,30,13.39,13.64],
- [11.29,14.02,-5.16,-4.81],[15.98,18.68,-5.16,-4.81],[11.42,11.78,-11,-4.91],[18.24,18.56,-11,-4.91],
- [11.47,18.52,-11.2,-10.84],[12,14,-10,-7.37],[16.89,18.16,-8.87,-5.81],
- [10.51,12.75,6.01,7.06],[-9.42,-7.85,9.79,10.3]
+ [-38,30,-18.2,-17.81,1.455],[-38.2,-37.81,-18.24,13.7,1.455],[29.79,30.22,-18.23,13.7,1.455],
+ [-38,-29.9,13.39,13.64,1.455],[-26.1,-15.9,13.39,13.64,1.455],[9.9,20.1,13.39,13.64,1.455],[22.9,30,13.39,13.64,1.455],
+ [11.29,14.18,-5.16,-4.68],[15.82,18.68,-5.16,-4.68],[11.42,11.78,-11,-4.91],[18.24,18.56,-11,-4.91],
+ [11.47,18.52,-11.2,-10.84],[12,14,-10.063,-7.37,1.29],[16.89,18.16,-8.93,-5.81,1.45],
+ // Walls, sill and curtain folds, the headboard, cedar chest, logs and hot stove.
+ [11.72,14.095,-5.374,-5.05],[15.905,18.25,-5.374,-5.05],
+ [11.74,14.17,-10.893,-10,1.686],[14.084,16.223,-10.89,-9.95,.927],
+ [14.063,16.327,-10.89,-10.29],[15.94,17.94,-10.88,-9.24,1.53],
+ [16.72,17.55,-10.53,-9.487],[16.864,18.205,-8.98,-5.804,1.817],
+ [10.44,12.78,5.91,7.13,2.72],[-9.45,-7.744,9.666,10.34],
+ // Bottles, till, trophy and the lanterns also provide lens clearance.
+ // The counter itself already blocks the same footprints for pedestrians.
+ [-1.09,-.47,-1.46,-.837,1.72],[-.22,.88,-.98,-.51,1.48],
+ // The projecting display case and the hanging photo board inside the storefront.
+ [2.88,4.475,4.303,4.598,2.492],[1.363,2.835,4.48,4.598,2.494],
+ // Refrigerator pull handles and the foot rail project from the cabinets.
+ [-6.41,-3.8,-3.42,-3.286,2.04],[-4.61,4.61,-.43,-.32,.43]
 ];
-for(const x of [-26,-15])for(const z of [-3.756,5.97])walls.push([x-1.61,x+1.61,z-.45,z+.45]);
-for(const x of [17.2,20.24,23.28])for(const z of [6.68,9.31])walls.push([x-1.31,x+1.31,z-.94,z+.94]);
+for(const x of [-26,-15])for(const z of [-3.756,5.97])walls.push([x-1.61,x+1.61,z-.45,z+.45,.97]);
+for(const x of [17.2,20.24,23.28])for(const z of [6.68,9.31])walls.push([x-1.31,x+1.31,z-.94,z+.94,1.91]);
 walls.push([25.14,26.83,7.73,8.82],[20.36,22.21,1.76,4.52]);
-walls.push([11.8,13.65,-3.25,-2.92],[16.35,18.3,-3.25,-2.92],[-15.31,-12.23,-5.66,-4.31]);
+walls.push([11.76,13.65,-3.25,-2.92,1.31],[16.35,18.3,-3.25,-2.92,1.31],[-15.31,-12.23,-5.66,-4.31,1.51]);
 for(const x of [44,-49])for(const side of [-3.36,3.36])walls.push([x+side-.13,x+side+.13,25.78,26.04]);
 for(let x=-65;x<63;x+=18)walls.push([x-.16,x+.16,27.84,28.16]);
 // No break between the pasture fence and the shoulder. Keep a visual rail
 // on each side of the old highway as it joins the two winding routes.
 const {west,east,back,front,outer,end}=bounds;
-walls.push([-end,west,front-.11,front+.11],[east,end,front-.11,front+.11],
- [-end,end,outer-.1,outer+.1]);
+walls.push([-end,west,front-.11,front+.11,1.23],[east,end,front-.11,front+.11,1.23],
+ [-end,end,outer-.1,outer+.1,1.23]);
 
-export const walkerRadius=.31;
+export const walkerRadius=.386;
 export function inside(x,z,r=0){
  if(Math.abs(x)>end)return onExtension(x,z,r);
  return z>=back+r&&z<=outer-r&&
    (z>=front+r||x>=west+r&&x<=east-r);
 }
-export function blocked(x,z,r=walkerRadius){
+export function blocked(x,z,r=walkerRadius,y=0){
  if(!inside(x,z,r))return true;
  for(const v of walls){
-  if(x<v[0]-r||x>v[1]+r||z<v[2]-r||z>v[3]+r)continue;
+  if(x<v[0]-r||x>v[1]+r||z<v[2]-r||z>v[3]+r||v.length===5&&y>v[4]+r)continue;
   const dx=Math.max(v[0]-x,x-v[1],0),dz=Math.max(v[2]-z,z-v[3],0);
   if(dx*dx+dz*dz<=r*r)return true;
  }
@@ -48,33 +66,49 @@ export function blocked(x,z,r=walkerRadius){
 }
 
 // Oriented body of the pickup, with clearance for fenders and bumpers.
-const width=1.09,length=2.52;
+// Cab mirrors are 2.447 m across. The frontal width used by the swept
+// truck includes both mirrors. Feet may approach the narrower wheel arches.
+const width=1.226,length=2.52;
 export function pickup(x,z,angle){
  return {x,z,angle,sn:Math.sin(angle),cs:Math.cos(angle)};
 }
 export function hitsTruck(t,x,z,r){
  const dx=x-t.x,dz=z-t.z;
  if(Math.abs(dx)>2.8+r||Math.abs(dz)>2.8+r)return false;
- const u=Math.max(0,Math.abs(dx*t.cs-dz*t.sn)-width);
- const v=Math.max(0,Math.abs(dx*t.sn+dz*t.cs)-length);
- return u*u+v*v<=r*r;
+ const side=Math.abs(dx*t.cs-dz*t.sn),along=dx*t.sn+dz*t.cs;
+ const u=Math.max(0,side-1.136),v=Math.max(0,Math.abs(along)-length);
+ if(u*u+v*v<=r*r)return true;
+ return Math.max(0,side-width)**2+Math.max(0,Math.abs(along-.754)-.058)**2<=r*r;
 }
+// A growing rump, belly, shoulders, ear sweep and muzzle, measured on
+// cattle.glb. The last radius is small so two calves can still touch noses.
+const profile=[[-.914,.404],[-.647,.548],[-.246,.579],[.185,.58],[.603,.532],[1.097,.632],[1.421,.364]];
 export function cowBody(x,z,angle,scale){
- // Body and head are a pair of overlapping capsules, scaled as calves grow.
  return {x,z,sn:Math.sin(angle),cs:Math.cos(angle),scale};
 }
 export function hitsCow(c,x,z,r){
  const dx=x-c.x,dz=z-c.z,k=c.scale;
- if(Math.abs(dx)>1.8*k+r||Math.abs(dz)>1.8*k+r)return false;
+ if(Math.abs(dx)>1.81*k+r||Math.abs(dz)>1.81*k+r)return false;
  const u=dx*c.cs-dz*c.sn,v=dx*c.sn+dz*c.cs;
- const b=Math.max(0,-.67*k-v,v-.64*k),h=Math.max(0,.76*k-v,v-1.39*k);
- return u*u+b*b<=(.426*k+r)**2||u*u+h*h<=(.285*k+r)**2;
+ if(Math.abs(u)>r+.634*k)return false;
+ for(const [axis,radius] of profile)if(u*u+(v-axis*k)**2<=(radius*k+r)**2)return true;
+ return false;
 }
-export function cowFits(c,t){
- for(const offset of [-.67,-.24,.2,.64,1,1.39]){
-  const d=c.scale*offset,x=c.x+c.sn*d,z=c.z+c.cs*d,r=(offset>.7?.285:.426)*c.scale;
+export function cowsTouch(a,b,gap=0){
+ const span=(a.scale+b.scale)*1.81+gap;
+ if((a.x-b.x)**2+(a.z-b.z)**2>span*span)return false;
+ for(const [axis,radius] of profile){
+  const d=axis*a.scale;
+  if(hitsCow(b,a.x+a.sn*d,a.z+a.cs*d,radius*a.scale+gap))return true;
+ }
+ return false;
+}
+export function cowFits(c,t,others=[],self=null){
+ for(const [axis,radius] of profile){
+  const d=c.scale*axis,x=c.x+c.sn*d,z=c.z+c.cs*d,r=radius*c.scale;
   if(blocked(x,z,r)||t&&hitsTruck(t,x,z,r))return false;
  }
+ for(const b of others)if(b!==self&&cowsTouch(c,b))return false;
  return true;
 }
 export function driveable(t,cows=[]){
@@ -96,8 +130,8 @@ export function driveable(t,cows=[]){
  }
  for(const c of cows){
   if(Math.abs(x-c.x)>5||Math.abs(z-c.z)>5)continue;
-  for(const o of [-.67,-.24,.2,.64,1,1.39]){
-   if(hitsTruck(t,c.x+c.sn*c.scale*o,c.z+c.cs*c.scale*o,c.scale*(o>.7?.285:.426)))return false;
+  for(const [o,r] of profile){
+   if(hitsTruck(t,c.x+c.sn*c.scale*o,c.z+c.cs*c.scale*o,c.scale*r))return false;
   }
  }
  return true;
@@ -117,7 +151,7 @@ export function safePoint(x,z,t,cows=[]){
    const count=8+3*i,d=.158*i;
    for(let j=0;j<count;j++){
     const a=j*Math.PI*2/count,u=x+d*Math.cos(a),v=z+d*Math.sin(a);
-    if(free(u,v,t,cows,.34)&&(free(u+.49,v,t,cows)||free(u-.49,v,t,cows)||
+    if(free(u,v,t,cows,walkerRadius+.021)&&(free(u+.49,v,t,cows)||free(u-.49,v,t,cows)||
      free(u,v-.49,t,cows)||free(u,v+.49,t,cows)))return {x:u,z:v};
    }
   }
@@ -139,13 +173,15 @@ export function dismount(t,cows=[]){
  }
  return null;
 }
-export function walkStep(pos,dx,dz,t,cows){
+export function walkStep(pos,dx,dz,t,cows,door){
+ const clear=(x,z)=>free(x,z,t,cows)&&(door==null||!doorContact(x,z,walkerRadius,door));
  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.085));
  dx/=n;dz/=n;
  for(let i=0;i<n;i++){
-  if(free(pos.x+dx,pos.z+dz,t,cows)){pos.x+=dx;pos.z+=dz}
-  else if(dx&&free(pos.x+dx,pos.z,t,cows))pos.x+=dx;
-  else if(dz&&free(pos.x,pos.z+dz,t,cows))pos.z+=dz;
+  const sx=dx+(door==null?0:aisleDrift(pos.x,pos.z,dx,dz));
+  if(clear(pos.x+sx,pos.z+dz)){pos.x+=sx;pos.z+=dz}
+  else if(sx&&clear(pos.x+sx,pos.z))pos.x+=sx;
+  else if(dz&&clear(pos.x,pos.z+dz))pos.z+=dz;
   else break;
  }
 }
@@ -171,4 +207,29 @@ export function restartTruck(route){
  }
  if(route.v===2)return pickup(east?-12:4,10.8,0);
  return pickup(east?-12:4,step?bounds.road:10.8,step?(east?1:-1)*Math.PI/2:0);
+}
+
+// The field labels and nearby-action key should respect a closed building
+// even if the station behind it happens to be within the interaction radius.
+// A door leaf is transparent glass. Its jambs still occlude like any wall.
+export function clearView(from,to,reach=0){
+ const dx=to.x-from.x,dz=to.z-from.z,dy=to.y-from.y;
+ const d=Math.hypot(dx,dz);
+ if(d<=reach+.005)return true;
+ const end=1-reach/d;
+ for(const w of walls){
+  if(w[0]>Math.max(from.x,to.x)||w[1]<Math.min(from.x,to.x)||w[2]>Math.max(from.z,to.z)||w[3]<Math.min(from.z,to.z))continue;
+  let enter=0,exit=end;
+  if(Math.abs(dx)>1e-8){
+   const a=(w[0]-from.x)/dx,b=(w[1]-from.x)/dx;
+   enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));
+  }
+  if(Math.abs(dz)>1e-8){
+   const a=(w[2]-from.z)/dz,b=(w[3]-from.z)/dz;
+   enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));
+  }
+  if(enter>=exit||w.length===5&&from.y+dy*(dy>0?enter:exit)>w[4])continue;
+  return false;
+ }
+ return true;
 }

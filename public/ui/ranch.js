@@ -1,5 +1,8 @@
+import {mantel,mantelInput,shelfLink,closingStory,expected} from './neighbors.js';
+import {nature,paired,keepsake,petPlaces} from '../core/friend.js';
 import {freightBoard} from './freight.js';
 import {nurseryLink,maternity,breedCommand} from './nursery.js';
+import {wardrobe,closetLink,fitInput} from './wardrobe.js';
 import {mailButton,letters,mailFooter,mailInput,mailCommand} from './letters.js';
 import {stockLink,mass} from './stock.js';
 import {notebook} from './farm.js';
@@ -54,7 +57,7 @@ export function ranchState(){
 function cattlePanel(s,u){
  const cow=s.herd.find(c=>c.id===u.cow)||s.herd[0];u.cow=cow.id;
  if(u.animal==='breed')return maternity(s,u,cow);
- const m=metrics(cow),v=breeds[cow.breed];
+ const m=metrics(cow),v=breeds[cow.breed],profile=nature(cow);
  const walk=availableCow(cow)&&s.minute<=1230;
  const ration=rations[u.ration];
  let main='';
@@ -74,11 +77,15 @@ function cattlePanel(s,u){
       b('turnout/one',walk?cow.walked?'再走一圈':'单独散步':'今天留栏','Footprints','',!walk),
       b('enterBarn/fillTrough',cow.water>89?'已饮足':'去水槽','Waves','',cow.water>89))+
     bar(b('tend/vet',cow.vet?'已就诊':'请兽医 $24','HeartPulse','',cow.vet),b('tend/gate','换到'+(cow.field?'东':'西')+'栏','Fence'))+
-    (walk?'<p class="caption">单独散步不吃草，不占当天放牧机会。走近陪伴或去松林休息能增进信任。</p>':'');
+    (walk?'<p class="caption">'+profile.name+' · '+profile.habit+'。单独散步不扣草，长按牛名可以'+(paired(cow)?'摸摸它喜欢的'+petPlaces[profile.spot]:'叫它过来摸摸')+'。</p>':'');
  }else if(u.animal==='detail'){
   const start=cow.history[0];
   main=nums(metric('预估品质',m.quality+'/100'),metric('体重变化',start?one(cow.kg-start[1])+' kg':'首日'),metric('体脂',one(cow.fat)+'%'))+
     title('育肥潜力',v.taste)+stats(...[['油花',m.marble],['风味',m.flavor],['嫩度',m.tender],['多汁',m.juice],['遗传潜力',cow.genes],['体况',m.condition]].map(([label,x])=>stat(label,x)))+
+    title('相处记录',profile.name)+kv('放牧习惯',profile.habit)+
+    (paired(cow)?kv('最爱轻抚',petPlaces[profile.spot]+' · '+keepsake(cow))+kv('默契 '+paired(cow)+' 天','初次在第 '+cow.friend.first+' 天 · '+(cow.friend.last===s.day?'今天已陪伴':'上次在第 '+cow.friend.last+' 天'))+
+     tip(paired(cow)<3?'再陪它 '+(3-paired(cow))+' 天就能系上小铜铃，不必连续。':paired(cow)<7?'已经认得回程的哨声，跑远也不易跟丢。默契满 7 天可得到四叶扣。':'听见哨声就会追上你，四叶扣一直留在它身上。','HandHeart'):
+     tip('出门后靠近，长按牛或名字。留意它把哪里送到手边，摸到喜欢的位置再完成三次轻抚。','HandHeart'))+
     title('个体档案')+kv('种源',esc(cow.parent||v.origin))+kv('草坡采食', (cow.rangeDays||0)+' 天 · 草饲风味 '+Math.round(cow.grass)+'/100')+kv('日粮',rations[cow.feed].name)+
     kv('累计养殖成本',cash(animalCost(cow)))+kv('出栏净肉估算',one(quoteCow(cow).grams/1000)+' kg')+
     kv('繁育状态',cow.pregnant?'预计 '+cow.pregnant+' 天后产犊':cow.sex==='M'?'公牛':'未孕')+
@@ -132,7 +139,7 @@ function book(s,u,net){
  let body;
  if(u.book==='goals')body=seasonGoal(s).map(m=>row(m[0],m[1],m[4]?ico('CheckCheck',21):Math.min(m[2],m[3])+' / '+m[3],'Trophy')).join('');
  else if(u.book==='log')body=s.log.map(log=>row(esc(log.text),'第 '+log.day+' 天 · '+log.time)).join('')||tip('巡栏、采购、绞肉或开门营业后，这里会记录最近的工作。');
- else if(u.book==='voices')body=(s.regulars.ben?.house?
+ else if(u.book==='voices')body=shelfLink(s)+(s.regulars.ben?.house?
   title('班尼的招牌单')+row(esc(s.regulars.ben.blend)+' · '+breeds[s.regulars.ben.breed].name,
    styles[s.regulars.ben.last.style].name+' × '+s.regulars.ben.last.patties+' · '+ingredientList(s.regulars.ben.last).join(' / '),b('remake','重做肉馅','Beef','slim'),'Star')+title('食客留言'):'')+
   (s.reviews.map(r=>row('第 '+r.day+' 天 · '+people[r.person].name+'　'+starRow(r.stars),
@@ -161,7 +168,7 @@ function dinner(s,net,u){
  const all=s.lots.filter(usable);
  const closed=s.minute>=1380;
  return nums(metric('可售牛肉',volume(s)+' g'),metric('预计接单',plan.orders+' 桌'),metric('卫生',Math.round(s.hygiene)))+
-  mailButton(s)+stockLink(s)+tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
+  mailButton(s)+shelfLink(s)+stockLink(s)+tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
   (s.day===1&&!s.totals.formed?row('冰柜中有两批自养肉','可直接开门，也可以从分切开始亲手做一盘。',jump('prep','去制饼','Beef')):'')+
   (s.prep?row('半成品还在制饼台','可继续操作，保鲜 '+s.prep.lot.fresh+' 天。',jump('prep','继续','Scale')):'')+
   (s.today.letter?'':convoy(s,u,net))+
@@ -169,7 +176,7 @@ function dinner(s,net,u){
   (net?.seat?'<p class="caption">由房主调整接待上限。</p>':
    bar(...[[0,'正常营业'],[1,s.today.group||s.today.letter?'只做预订':'只接一桌'],[3,'最多三桌'],[5,'最多五桌']].map(([n,label])=>
     b('limit/'+n,label,'','slim '+((s.today.limit||0)===n?'selected':'')))))+
-  calculator(s,plan)+
+  expected(s,plan)+calculator(s,plan)+
   (plan.capacity<plan.demand?tip('扣除预订用量后，面包和上架牛肉最多支持共 '+plan.capacity+' 桌。双层或大份会更早售罄。','AlertTriangle'):'')+
   (refill(s.stock).ids.length?row('配料将售罄',refill(s.stock).ids.length+' 种配料不足四份。',b('market/stock','去补货','ShoppingBasket','slim')):'')+
   (s.regulars.ben?.house?row('班尼的招牌单',breeds[s.regulars.ben.breed].name+' · '+esc(s.regulars.ben.blend),b('remake','重做肉馅','Beef','slim'),'Star'):'')+
@@ -186,6 +193,8 @@ function dinner(s,net,u){
   bar(jump('prep','鲜肉制饼','Beef'),net?b('team','查看分工','Users'):b('practice','试煎','Flame','',!volume(s)));
 }
 export function panel(s,u,net){
+ if(u.page==='regulars')return mantel(s,u);
+ if(u.page==='wardrobe')return wardrobe(s,u,net);
  const k=u.page,[name,sub]=header[k];
  const group=tabGroups.find(g=>g[k]);
  const composing=(k==='start'||k==='cook')&&u.mail;
@@ -204,7 +213,7 @@ export function panel(s,u,net){
     tip('手喂用自收干草和料仓存粮。只有亲自放牧才消耗草坡上的鲜草，已吃饱的牛只散步、饮水。两坡每晚长草。','Leaf')+
     bar(jump('herd','管理牛群','Fence'),b('market/buy','购买小牛','Plus'));break;
   case 'house':content=nums(metric('体力',Math.round(100-s.fatigue)),metric('饱腹',Math.round(s.hunger)),metric('现金',money(s.money)))+
-    job('food',s)+job('nap',s)+basket(s)+title('休息到稍晚')+bar(...[30,60,120,240].map(n=>b('advance/'+n,n>=60?n/60+' 小时':'半小时','','slim')))+
+    closetLink(s,net)+job('food',s)+job('nap',s)+basket(s)+title('休息到稍晚')+bar(...[30,60,120,240].map(n=>b('advance/'+n,n>=60?n/60+' 小时':'半小时','','slim')))+
     (net?'':job('long',s))+title('结束这一天')+tip('过夜会结算牧草、繁育、冷链和成本。若还没营业，今天将暂停接客。','BedDouble')+
     b('sleep',net?.seat?'请房主结束今天':'睡到明天','BedDouble','prime full',!!net?.seat);break;
   case 'gas':content=net?tip('大家可以一起码放货物和固定绑带。自驾长途送货可在单人牧场体验。','Truck')+job('job',s)+job('gas',s):nums(metric('余油',one(s.fuel)+' L'),metric('今日里程',s.today.km.toFixed(2)+' km'))+job('gas',s)+(s.today.load?tip('装车委托进行中。清空货斗可改接自驾单。','Truck'):freightBoard(s))+job('job',s)+
@@ -213,7 +222,7 @@ export function panel(s,u,net){
   case 'road':content=market(s,u);break;
   case 'cold':content=storage(s,u);break;
   case 'prep':content=grinder(s,u);break;
-  case 'start':content=dinner(s,net,u);break;
+  case 'start':content=dinner(s,net,u)+bar(b('photos','餐厅照片墙','Camera','slim'));break;
   case 'cook':content=(net?'':tip('试煎消耗真实库存，品尝后回到白天。正式营业可以按顾客小票制作。','ChefHat'))+dinner(s,net,u);break;
   case 'sink':content=nums(metric('台面卫生',Math.round(s.hygiene)),metric('脏餐具',s.dishes),metric('设备状态',Math.round(s.condition)))+
     job('wash',s)+job('repair',s)+tip('低卫生和过多脏餐具会阻止开业。铁板失修后蓄热能力下降。')+bar(jump('start','准备营业','Sunset'),b('market/upgrade','升级设备','Hammer'));break;
@@ -230,7 +239,7 @@ export function report(s,net){
  const r=s.summary,date=dateOf(s.day);
  const avg=r.scores.length?Math.round(sum(r.scores)/r.scores.length):0;
  return dialog((net?'协作牧场 · ':'')+'第 '+r.day+' 天 · '+(s.failed?'停业清算':r.auto?'托管结束':'打烊结账'),'DAILY REPORT · SUNSET RANGE',
-  risk(s)+statsReport(r,s,avg)+(net?contributions(net):'')+title('餐厅')+
+  risk(s)+statsReport(r,s,avg)+closingStory(s)+(net?contributions(net):'')+title('餐厅')+
   kv('成交 / 接单',r.good+' / '+r.scores.length+' 桌')+kv('自养肉汉堡',r.house+' 份')+
   kv('餐费与小费',money(r.income)+'　含小费 '+money(r.tips))+closing(s)+
   (r.pasture?kv(r.pasture.full?'全群归栏':'牧场小结','鲜草 '+(r.pasture.fresh??r.pasture.ate)+' 头 · 饮足 '+r.pasture.drank+'/'+r.pasture.count):'')+
@@ -262,6 +271,8 @@ export function ranchInput(s,u,input,event){
 }
 export function ranchCommand(app,op,id){
  const {game:s,ranch:u}=app;
+ if(op==='mantel')return mantelInput(app,id);
+ if(['fit','fitCoat','fitFace','fitHat'].includes(op))return fitInput(app,op,id);
  const yes=(a,txt)=>app.do(a,txt);
  if(['inbox','closeMail','readLetter','rerun','sendMail','cancelMail'].includes(op))return mailCommand(app,op,id);
  const task=(task,tag=u.cow,value)=>yes({op:'cow',tag,task,value},tag==='all'?null:({check:'巡检完成，今晚患病风险降低',water:'已补水',feed:'已经喂好日粮',groom:'毛发清理好了',walk:'散步归来',gate:'已更换围场',vet:'检查完成',rename:'已更名',mate:'已预约配种'})[task]);

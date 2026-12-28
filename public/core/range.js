@@ -9,6 +9,7 @@ export const grounds={
 };
 export const near=(v,site)=>Math.hypot(v.x-site.x,v.z-site.z)<=site.r;
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+export const coursePosts=[{x:6.3,z:5.38},{x:-6.3,z:5.38},{x:0,z:-5.76}];
 export const mouth=18.1,hinge=5.05;
 export const bounds={left:-36,right:31,top:-31,bottom:32,pen:9.4};
 export const creek=z=>25.5+1.47*Math.sin(z*.26)+1.42*Math.sin(z*.077);
@@ -33,19 +34,51 @@ export function trailAim(p,v,x,z,radius){
  const inside=v.z>mouth,across=inside!==(z>mouth);
  const width=hinge-radius-.35;
  if(across||Math.abs(v.z-mouth)<1.18&&Math.abs(v.x)<hinge){
-  if(gateLift(p)<.89&&inside)return boundPoint(x,Math.max(z,mouth+radius+.5),radius);
+  if(gateLift(p)<.9&&inside)return boundPoint(x,Math.max(z,mouth+radius+.5),radius);
   if(across&&(Math.abs(v.x)>width||Math.abs(x)>width||Math.abs(v.z-mouth)>1.35)){
-   const t=Math.abs(v.x)>width?2.4:-1.64;
-   return {x:clamp(.22*x+.48*v.x,-width+.17,width-.17),z:mouth+(inside?t:-t)};
+   // Near a jamb leave enough space to turn a full-length animal.
+   // Asking it to reverse to a fixed staging line causes a back-and-forth
+   // when a second animal is already waiting at the other end.
+   const t=Math.abs(v.x)>width?clamp(Math.abs(v.z-mouth),radius+.89,2.4):-1.64;
+   const margin=radius>.45?.91:.39;
+   return {x:clamp(.22*x+.48*v.x,-width+margin,width-margin),z:mouth+(inside?t:-t)};
   }
  }
  return boundPoint(x,z,radius);
 }
-export function constrain(p,v,x,z,r){
- const before=v.z>mouth?1:-1;
- if((gateLift(p)<.89||Math.max(Math.abs(v.x),Math.abs(x))>hinge-r-.18)&&
-   (z-mouth)*before<r+.13)z=mouth+before*(r+.13);
- if(Math.abs(z-mouth)<r+.15)x=clamp(x,-hinge+r+.19,hinge-r-.19);
+// The leaves fold against the outside of the fixed fence. Use the same
+// hinge offset and travel in the meadow mesh and collision envelope.
+export const gateOffset=.214,gateAngle=Math.PI-.054;
+export const gateTurn=p=>{
+ const t=gateLift(p);return gateAngle*t*t*(3-2*t);
+};
+// A slot in a fence has two blocking faces. Approaching along the fence
+// should stop at its face; a traveller already IN the slot slides along
+// the jamb. Projecting both coordinates at once can move a person across
+// most of the meadow when the pointer lands just behind the timber.
+export function constrain(p,v,x,z,r,front=0,back=0){
+ const side=v.z>mouth?1:-1;
+ const sx=front?Math.sin(v.angle):0,sz=front?Math.cos(v.angle):0;
+ const left=Math.max(r,-sx*front,sx*back),right=Math.max(r,sx*front,-sx*back);
+ const fore=Math.max(r,-sz*front,sz*back),aft=Math.max(r,sz*front,-sz*back);
+ const open=gateLift(p)>=.9;
+ const lo=-hinge+.209+left,hi=hinge-.209-right;
+ if(!open||x<lo||x>hi){
+  // Upper bound on an open gate leaf, including the projecting latch.
+  const reach=Math.abs(x)+Math.max(left,right)-hinge;
+  const over=side>0?.333:reach>-.21&&Math.abs(x)-Math.max(left,right)<hinge+5.25?
+   gateOffset+.302+clamp(reach,0,5.05)*Math.sin(gateTurn(p)):.155;
+  const pad=(side>0?fore:aft)+over;
+  if((z-mouth)*side<pad){
+   const toJamb=Math.max(lo-x,x-hi);
+   if(open&&Math.abs(v.x)<hinge&&toJamb<pad-(z-mouth)*side&&
+      (v.z-mouth)*side<pad+.001)x=clamp(x,lo,hi);
+   else z=mouth+side*pad;
+  }
+ }
+ z=clamp(z,Math.max(-31,-32.16+fore),Math.min(32,32.75-aft));
+ if(z>mouth)x=clamp(x,-9.74+left,9.74-right);
+ else x=Math.max(x,-37.27+left);
  return boundPoint(x,z,r);
 }
 export function safeTarget(p,x,z){

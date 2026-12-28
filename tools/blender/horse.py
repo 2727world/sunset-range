@@ -214,10 +214,21 @@ for s in [-1,1]:
   (s*.187,-.255,.793),(0,-.251,.753)],.037,'latigo',9)
  # A leather-wrapped iron with a broad tread.
  group('Stirrup'+('R' if s>0 else 'L'),(s*.43,-.099,.986),'StockSaddle')
- cord([(s*.42,-.105,.971),(s*.50,-.098,.887),(s*.495,-.091,.825),
-  (s*.428,-.087,.809),(s*.336,-.091,.825),(s*.331,-.097,.885),
-  (s*.42,-.105,.971)],.013,'brass',9)
- box((s*.42,-.086,.809),(.185,.087,.024),'latigo',0,.008)
+ # Leave a 19 cm opening all the way to the instep, then turn in
+ # above the vamp. The flat top carries the folded stirrup leather.
+ arch=[(.42,1.014),(.495,1.013),(.52,.996),(.526,.96),
+  (.526,.852),(.521,.824),(.501,.81),(.42,.808),(.339,.81),
+  (.319,.824),(.314,.852),(.314,.96),(.32,.996),(.345,1.013),(.42,1.014)]
+ cord([(s*x,-.086-(z-.81)*.073,z) for x,z in arch],.011,'brass',10)
+ box((s*.42,-.086,.809),(.208,.087,.024),'latigo',0,.007)
+ for j in range(8):
+  val=s*(.336+.024*j)
+  box((val,-.086,.819),(.011,.078,.004),'leather',0,.001)
+ for sign in [-1,1]:
+  ell((s*(.42+.106*sign),-.09,.832),(.009,.013,.014),'brass',n=13,k=7)
+  box((s*.42,-.101+sign*.011,1.023),(.073,.015,.047),'latigo',0,.005)
+  for j in [-1,1]:
+   ell((s*(.42+.022*j),-.101+sign*.018,1.03),(.006,.004,.006),'brass',n=10,k=5)
  group('StockSaddle')
  # Rear rigging, tied latigo and travelling saddle pouches.
  for y in [-.228,.282]:
@@ -228,6 +239,13 @@ for s in [-1,1]:
  box((s*.367,.365,1.331),(.128,.202,.188),'leather',(0,-s*.343,0),.027)
  box((s*.402,.365,1.372),(.134,.212,.1),'skirt',(0,-s*.343,0),.024)
  box((s*.458,.365,1.365),(.024,.038,.156),'latigo',(0,-s*.36,0),.006)
+ # Bound flap, doubled saddle stitching and a rounded brass catch.
+ cord([(s*.45,.27,1.39),(s*.451,.27,1.36),(s*.469,.294,1.337),
+   (s*.469,.435,1.337),(s*.451,.46,1.36),(s*.45,.46,1.39)],.0038,'binding',6)
+ for j in range(11):
+  y=.292+j*.013
+  pipe((s*.47,y,1.347),(s*.47,y+.006,1.347),.0018,'weft',5)
+ tire((s*.477,.365,1.345),.021,.0033,'brass',(0,pi/2,0),14)
  ell((s*.462,.365,1.348),(.014,.023,.019),'brass',n=14,k=6)
 # Seat, high cantle, pommel, saddle horn and rolled bedroll.
 ell((0,.054,1.484),(.265,.309,.059),'latigo',n=24)
