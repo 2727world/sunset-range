@@ -65,7 +65,7 @@
 .mapchart .you,.truck-pin{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
 .north{position:absolute;top:14px;right:15px;font:bold 14px var(--mono);background:#f6e6c7aa;color:#28413b;padding:2px 8px;border-radius:20px}
 .truck-pin{color:#13342d}
-.pin{position:absolute;transform:translate(-50%,-50%);padding:5px 9px;background:#193a31f2;box-shadow:0 3px 6px #3728125e;border-radius:6px;font-size:13px;color:#ffe8bb;white-space:nowrap}
+.pin{position:absolute;min-height:32px;transform:translate(-50%,-50%);padding:5px 9px;background:#193a31f2;box-shadow:0 3px 6px #3728125e;border-radius:6px;font-size:13px;color:#ffe8bb;white-space:nowrap}
 .pin .ic{margin-right:4px}
 .legend{font-size:.84rem;text-align:center;padding-top:8px;color:#82623c}
 .legend i{margin-right:7px;vertical-align:middle}
@@ -91,6 +91,8 @@
  .touch .needs{top:calc(var(--top) + 145px);bottom:auto;position:fixed;left:var(--left)}
  .map-flex{grid-template-columns:1fr}
  .mapchart{height:285px;min-height:auto}
+ .mapchart .pin{padding-inline:6px}
+ .legend{line-height:1.5}
  .sky-right .help{display:none}
 }
 @media(max-width:600px),(max-height:510px){
