@@ -61,6 +61,22 @@ export class Sound{
    case 'bell':case 'deliver':case 'open':case 'next':
     for(const [n,h] of [[1,.125],[2.04,.055],[2.76,.026]])play(n*986,n*982,.98,h);
     play(4000,1800,.071,.18,'noise');break;
+   case 'shutter':
+    play(5720,841,.092,.28,'noise');play(620,146,.069,.16,'triangle');
+    play(2300,493,.094,.166,'noise',.119);break;
+   case 'unlatch':
+    play(566,366,.145,.19,'triangle');play(6130,886,.218,.245,'noise');
+    play(330,186,.98,.065,'triangle',.125);play(195,126,.64,.039,'sawtooth',.35);
+    play(312,47,.266,.157,'noise',1.24);break;
+   case 'fetch':
+    play(1620,2460,.162,.073);play(2170,1780,.215,.075,'sine',.244);break;
+   case 'bark':
+    for(const offset of [0,.29]){
+     play(268,109,.165,.139,'triangle',offset);
+     play(482,224,.121,.085,'sawtooth',offset+.015);
+     play(1827,475,.178,.17,'noise',offset+.018);
+    }
+    break;
    case 'whistle':case 'roundUp':
     play(1226,1993,.256,.124);play(1910,1423,.308,.125,'sine',.167);
     if(id==='roundUp')play(1402,2140,.399,.091,'sine',.32);break;
@@ -123,14 +139,14 @@ export class Sound{
   if(!this.ctx)return;
   for(const loop of [this.wind,this.rain,this.motor,this.hiss,this.fat,this.tap])loop.set(0,.066);
  }
- frame(s,world,dt,moving,land){
+ frame(s,world,dt,moving,land,seat=0){
   if(!this.ctx||!this.enabled)return;
   this.cool-=dt;if(this.cool>0)return;
   const elapsed=.07-this.cool;this.cool=.07;
   const c=this.ctx,t=c.currentTime;
   const outside=s.state==='ranch'&&!s.k;
   const rain=s.weather==='rain';
-  const indoors=world&&Math.abs(world.person.x)<7.4&&Math.abs(world.person.z)<5.6;
+  const indoors=!s.outing&&world&&Math.abs(world.person.x)<7.4&&Math.abs(world.person.z)<5.6;
   const wind=outside?(s.weather==='wind'?.129:.065)*(indoors?.32:1):0;
   this.wind.set(wind*(1+.33*Math.sin(t*.618)));
   this.wind.filter.frequency.setTargetAtTime(311+86*Math.cos(t*.81),t,.12);
@@ -144,15 +160,37 @@ export class Sound{
   }
   if(outside&&!driving){
    this.moos-=elapsed;
-   if(this.moos<0&&world?.person.x< -9){this.fx('cow');this.moos=13+Math.random()*26}
+   if(this.moos<0&&(s.outing||world?.person.x< -9)){this.fx('cow');this.moos=13+Math.random()*26}
    this.walk-=elapsed;
    if(moving&&this.walk<=0){
     this.burst(indoors?285:1560,139,.21,.215,'noise');
     this.burst(113,53,.14,.092,'sine');this.walk=moving>1?.259:.372;
    }
   }
+  if(s.outing){
+   const p=s.outing,r=p.riders[seat]||p.riders[0];
+   const scope=p.herd.filter(v=>Math.hypot(v.x-r.x,v.z-r.z)<10);
+   if(p.dog.bark>=0&&p.time-p.dog.bark<.4&&p.dog.bark!==this.barked){
+    this.barked=p.dog.bark;this.fx('bark');
+   }
+   this.hoof=(this.hoof||0)-elapsed;
+   if(this.hoof<0&&scope.some(v=>v.speed>.6)){
+    this.burst(155,56,.128,.098,'triangle');this.burst(548,123,.154,.094,'noise');
+    this.hoof=.19+Math.random()*.124;
+    if(Math.random()<.096){
+     this.burst(917,906,.39,.031);this.burst(1743,1642,.29,.017);this.burst(2832,2701,.22,.012,'sine',.032);
+    }
+   }
+   if(scope.some(v=>v.munch)&&Math.random()<.167)this.burst(3517,482,.315,.095,'noise');
+   if(scope.some(v=>v.drinking)&&Math.random()<.36){
+    this.burst(347,740,.11,.036,'sine');this.burst(1410,560,.236,.081,'noise');
+   }
+  }else this.barked=null;
   const cup=s.k?.cup;
-  this.tap.set(cup?.running?.174:0,.04);
+  const brook=s.outing?.riders[seat];
+  const creek=brook?Math.max(0,1-Math.abs(brook.x-25)/14):0;
+  this.tap.set(cup?.running?.174:creek*.093,.1);
+  if(creek)this.tap.filter.frequency.setTargetAtTime(1275+300*Math.sin(t*1.58),t,.27);
   if(cup?.running){
    this.tap.filter.frequency.setTargetAtTime(1060+cup.liquid*2310,t,.071);
    this.burst(306+cup.liquid*390,550+cup.liquid*330,.11,.021,'sine');

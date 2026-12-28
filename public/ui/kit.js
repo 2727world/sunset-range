@@ -7,7 +7,7 @@ import {
  Leaf,Footprints,Tractor,Fence,Factory,Boxes,Warehouse,Package,PackageCheck,Hammer,Scale,SlidersHorizontal,Calculator,
  CookingPot,HandPlatter,Trash2,Undo2,Timer,AlarmClock,RefreshCcw,LoaderCircle,Copy,Link,LogOut,LogIn,History,HardDrive,
  Thermometer,FlipVertical2,Sandwich,Drumstick,Diamond,Salad,CupSoda,CircleDot,ArrowDownToLine,ArrowUpFromLine,
- BadgeDollarSign,ShoppingCart,Route,Send,Search,ZoomIn,ZoomOut,Music2,Dot,Lock,Rotate3d,Move,Hand,PanelTopOpen,ClipboardCheck,Carrot,MapPinned
+ BadgeDollarSign,ShoppingCart,Route,Send,Search,ZoomIn,ZoomOut,Music2,Dot,Lock,Rotate3d,Move,Hand,PanelTopOpen,ClipboardCheck,Carrot,MapPinned,Dog,PawPrint,Shovel,Sprout,Sparkles,MoveVertical,Pickaxe,Construction,Waves,FlaskConical
 } from 'lucide';
 const icons={ArrowRight,ArrowLeft,ArrowUpRight,ChevronDown,ChevronRight,Check,CheckCheck,Clock,BookOpen,Settings2,UserRound,Users,Cloud,Volume2,VolumeX,
  Map,MapPin,Truck,Car,Camera,Focus,Sunrise,Sunset,Sun,Wind,CloudRain,SunDim,Snowflake,Beef,Milk,Wheat,Droplets,HandHeart,Brush,HeartPulse,
@@ -17,7 +17,7 @@ const icons={ArrowRight,ArrowLeft,ArrowUpRight,ChevronDown,ChevronRight,Check,Ch
  Leaf,Footprints,Tractor,Fence,Factory,Boxes,Warehouse,Package,PackageCheck,Hammer,Scale,SlidersHorizontal,Calculator,
  CookingPot,HandPlatter,Trash2,Undo2,Timer,AlarmClock,RefreshCcw,LoaderCircle,Copy,Link,LogOut,LogIn,History,HardDrive,
  Thermometer,FlipVertical2,Sandwich,Drumstick,Diamond,Salad,CupSoda,CircleDot,ArrowDownToLine,ArrowUpFromLine,
- BadgeDollarSign,ShoppingCart,Route,Send,Search,ZoomIn,ZoomOut,Music2,Dot,Lock,Rotate3d,Move,Hand,PanelTopOpen,ClipboardCheck,Carrot,MapPinned};
+ BadgeDollarSign,ShoppingCart,Route,Send,Search,ZoomIn,ZoomOut,Music2,Dot,Lock,Rotate3d,Move,Hand,PanelTopOpen,ClipboardCheck,Carrot,MapPinned,Dog,PawPrint,Shovel,Sprout,Sparkles,MoveVertical,Pickaxe,Construction,Waves,FlaskConical};
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const markup={};
 export function ico(name,size=20,cls=''){

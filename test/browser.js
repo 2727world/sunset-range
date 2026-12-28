@@ -64,13 +64,14 @@ async function solo(){
  await click('closePanel');await page.keyboard.press('u');
  await click('go/herd');await click('all/check');await click('turnout');
  await page.locator('.trail-screen').waitFor();
+ await page.keyboard.press('e');await cmd('way/east').waitFor();
  await page.keyboard.press('2');await page.keyboard.press('Space');
- await page.locator('#trNum0.ok').waitFor({timeout:software?165000:32000});
+ await page.locator('#trNum0.ok').waitFor({timeout:software?175000:52000});
  await click('pause');await click('main');await click('start');
  await page.locator('.trail-screen').waitFor();assert((await slot()).outing.herd.every(v=>v.ate));
  await page.keyboard.press('3');
- await page.locator('#trNum1.ok').waitFor({timeout:software?165000:32000});
- await page.keyboard.press('4');await page.locator('#trNum2.ok').waitFor({timeout:software?165000:32000});
+ await page.locator('#trNum1.ok').waitFor({timeout:software?175000:52000});
+ await page.keyboard.press('4');await page.locator('#trNum2.ok').waitFor({timeout:software?175000:52000});
  await click('stable');assert((await slot()).today.pasture.full);
  await click('feedDesk');
  assert((await slot()).herd.every(c=>c.checked&&c.grazed));

@@ -155,12 +155,12 @@ export class Stage{
   this.lastTarget='butcher';this.renderer.toneMappingExposure=.98;
   this.film.render(board.scene,board.camera,{bloom:.064,off:this.prefs.quality!=='high'});
  }
- pasture(s,dt,seat,close){
+ pasture(s,dt,seat,close,lens){
   this.meadow??=new Pasture(this.world.assets,this.env);
-  if(this.lastTarget!=='pasture')this.meadow.ready=false;
+  if(this.lastTarget!=='pasture'){this.meadow.ready=false;this.meadow.pan=this.meadow.tilt=0}
   this.lastTarget='pasture';
   const m=this.meadow;
-  m.step(s,dt,this.aspect,seat,close,this.prefs.motion);
+  m.step(s,dt,this.aspect,seat,close,this.prefs.motion,lens);
   this.renderer.toneMappingExposure=.98;
   this.film.render(m.scene,m.camera,{bloom:.116,off:this.prefs.quality!=='high'});
  }

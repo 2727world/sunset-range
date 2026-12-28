@@ -45,7 +45,7 @@ export function herdReport(s,seat=null){
  const count=fn=>h.filter(fn).length;
  const stock=h.filter(v=>!v.ate).reduce((n,v)=>n+forage(s.herd.find(c=>c.id===v.id)),0);
  return {total:h.length,ate:count(v=>v.ate),fresh:count(v=>v.ate&&!v.fedBefore),drank:count(v=>v.drank),
-  inside:count(v=>near(v,grounds.gate)),lost:count(v=>v.missed),need:Math.ceil(stock),walking:count(v=>v.speed>.1),
+  inside:count(v=>v.z>mouth+.54),lost:count(v=>v.missed),need:Math.ceil(stock),walking:count(v=>v.speed>.1),
   close:count(v=>v.bond>=bondGoal),ridge:count(v=>v.rested>=ridgeTime),out:count(v=>v.visited)};
 }
 function finish(s,abort){
@@ -336,6 +336,12 @@ function step(s,p,dt){
     if(v.speed>.51&&r.speed>.42&&r.speed<4.08)v.bond=Math.min(bondGoal,v.bond+dt);
    }
    if(v.speed<.62&&near(v,grounds.shade)&&near(r,grounds.shade))v.rested=Math.min(ridgeTime,v.rested+dt);
+  }
+  if(!atWater&&v.speed<.12&&v.visited&&!v.parked&&(near(v,grounds.west)||near(v,grounds.east)||near(v,grounds.shade))){
+   // Graze at different bearings, with slow steps round the rooted patch.
+   const want=a+.83*Math.sin(p.time*.157+c.id*2);
+   const delta=want-v.angle;
+   v.angle+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-dt*.72,dt*.72);
   }
   if(atWater&&v.speed<.57){
    const bend=Math.PI/2-v.angle;

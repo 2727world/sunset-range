@@ -4,7 +4,7 @@ import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
-const trailCodes={Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
+const trailCodes={Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
 const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFire',KeyP:'press',KeyL:'lid',KeyT:'probe',KeyR:'lift',
  KeyS:'season/salt',KeyB:'season/black',KeyQ:'inspect',KeyV:'burger',KeyZ:'undo',KeyC:'close',Enter:'deliver',KeyH:'guide'};
 const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
@@ -80,6 +80,7 @@ export function bindInput(app){
    if(e.repeat)return;
    if(app.overlay)dispatch('back');
    else if(app.scene==='field'&&app.ranch.land)dispatch('exitLand');
+   else if(app.scene==='pasture'&&app.lens)dispatch('lens');
    else if(app.scene==='slice')dispatch('closeSlice');
    else if(app.scene==='brush')dispatch('stopBrush');
    else if(app.scene==='feed')dispatch('endFeed');
@@ -117,7 +118,10 @@ export function bindInput(app){
   let cmd;
   if(app.scene==='field')cmd=app.ranch.land?landKey(app,e.code):fieldKeys[e.code];
   if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
-  if(app.scene==='pasture')cmd=trailCodes[e.code];
+  if(app.scene==='pasture'){
+   if(app.lens)cmd=({KeyP:'lens',Space:'shutter',Enter:'shutter',KeyA:'lensStep/-1',KeyD:'lensStep/1',KeyW:'zoom/-1',KeyS:'zoom/1'})[e.code];
+   else cmd=e.code==='KeyE'&&app.game.outing.opened==null?'unlatch':trailCodes[e.code];
+  }
   if(app.scene==='counter'&&e.shiftKey&&/^Digit[123]$/.test(e.code)){
    e.preventDefault();transfer(app.station.i,Number(e.code.at(-1))-1);return;
   }
@@ -191,7 +195,8 @@ export function bindInput(app){
    return;
   }
   const sens=app.prefs.sensitivity*(e.pointerType==='touch'?1.42:1);
-  if(app.scene==='slice')app.stage.board.drag(dx*sens,dy*sens);
+  if(app.scene==='pasture')app.stage.meadow?.drag(app.lens,dx*sens,dy*sens);
+  else if(app.scene==='slice')app.stage.board.drag(dx*sens,dy*sens);
   else if(app.scene==='field'&&!app.ranch.land)app.world.look(dx*sens,dy*sens);
   else if(app.scene==='counter'&&app.station.inspect>=0)app.stage.bench.angle-=dx*.009;
   else if(onMeat(drag)&&!drag.pressed&&drag.move>=11){
@@ -254,9 +259,10 @@ export function bindInput(app){
    const slot=app.stage.bench.hit(nx,ny),now=performance.now();
    benchClick(app,slot,slot===prevSlot&&now-prevHit<310);prevHit=now;prevSlot=slot;
   }else if(app.scene==='pasture'){
+   if(app.lens)return;
    const tag=app.stage.meadow?.pickCow(nx,ny);
    if(tag)return dispatch('stayCow/'+tag);
-   const point=app.stage.meadow?.point(nx,ny);
+   const point=app.stage.meadow?.point(nx,ny,app.game.outing);
    if(point){app.holding=false;app.do({op:'lead',...point})}
   }else if(app.scene==='field'){
    const near=app.world.near();

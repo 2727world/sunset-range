@@ -1,6 +1,7 @@
-import {grounds,herdReport,near,availableCow,forage} from '../core/pasture.js';
+import {safeTarget,gateLift,near as inside} from '../core/range.js';
+import {assignment,grounds,herdReport,near,availableCow,forage} from '../core/pasture.js';
 import {steer} from '../core/steering.js';
-import {clamp,clock,weatherTable} from '../core/catalog.js';
+import {clock,weatherTable} from '../core/catalog.js';
 import {button as b,iconBtn as ib,esc,ico,set,tip,row} from './kit.js';
 export const colors=['#ffcb65','#8beddd','#ff9781','#d2bbff'];
 const pair=(n,total)=>n+'/'+total;
@@ -80,27 +81,46 @@ function canSplit(p){
  const sizes=seats.map(i=>p.herd.filter(v=>v.leader===i).length);
  return Math.max(...sizes)-Math.min(...sizes)>1;
 }
-const stations={west:'Leaf',east:'Wheat',spring:'Droplets',gate:'Fence'};
-const pinCoords={west:[-10.4,-3.6],east:[3.65,-8.8],spring:[10.3,3.1],gate:[-3.9,8.3]};
+const stations={west:'Leaf',east:'Wheat',spring:'Droplets',shade:'Sun',gate:'Fence'};
+const pinCoords={west:[-22.4,-9.6],east:[4.65,-22.8],spring:[20.3,6.1],shade:[-21,-27],gate:[-4.9,27.3]};
+function compass(p){
+ return `<div class="trail-atlas"><svg viewBox="-39 -34 70 70" role="img" aria-label="草场位置、牛群与行进方向">
+  <defs><linearGradient id="sod" x1="10%" y1="0" x2="90%" y2="100%"><stop stop-color="#536440"/><stop offset="1" stop-color="#798351"/></linearGradient></defs>
+  <path fill="url(#sod)" d="M-37-32H28V18H10V33H-10V18H-37Z"/>
+  <path fill="none" stroke="#cab688" opacity=".61" stroke-width="1.1" d="M-19-23L-19-4L0 11L3-17M20-1L0 11V27"/>
+  <path fill="none" stroke="#8ad1d3" stroke-width="3.2" d="M23-33Q28-30 25-21T26-5T27 8L27 19"/>
+  <circle cx="-19" cy="-4" r="8" fill="#7eac69"/><circle cx="3" cy="-16.6" r="8" fill="#c8b561"/>
+  <path fill="#2d513d" d="M-27-20l4-9 4 9h-8M-20-17l5-11 5 11"/>
+  <path fill="none" stroke="#ecd6a8" stroke-width="1.35" d="M-10 18H-5M10 18H5"/>
+  ${p.herd.map(v=>`<circle id="ox-dot${v.id}" r="1.16" stroke="#201a14" stroke-width=".49"/>`).join('')}
+  <circle id="dog-dot" r=".91" fill="white"/>
+  <path id="rider-dot" fill="#fff6c8" stroke="#322011" stroke-width=".43" d="M0 -3.1L2.02 2.41L0 1.03L-2.02 2.41Z"/>
+ </svg><small id="sidePace"></small></div>`;
+}
 export function trailScreen(s,net,close){
- const seat=net?.seat||0,host=!seat;
+ const seat=net?.seat||0,host=!seat,p=s.outing,trip=p.walk?'林间散步':'山谷放牧';
  const loc=Object.entries(grounds);
- const actions=b('whistle','短哨','Volume2','glass')+b('waitHerd','<span id="waitLabel">停队</span>','Hand','glass')+
-   (net?b('roundUp','<span id="groupLabel">集群</span>','Users','glass'):'')+(host?b('stable','清点归栏','CheckCheck','prime'):'');
+ const actions=b('whistle','短哨','Volume2','glass')+b('roam','<span id="freeLabel">自由放养</span>','Leaf','glass')+
+  b('fetch','<span id="dogLabel">派麦粒</span>','Dog','glass')+
+  b('waitHerd','<span id="waitLabel">停队</span>','Hand','glass wait-herd')+
+  (net?b('roundUp','<span id="groupLabel">集群</span>','Users','glass'):'')+(host?b('stable','清点归栏','CheckCheck','prime'):'');
  return `<section class="trail-screen">
-  <div class="trail-status glass"><div class="trail-day">${ico('Fence',24)}<span>放牧中 <b id="trTime"></b></span></div>
-   <div id="trCounts">${['采食','饮足','入栏'].map((label,i)=>'<span>'+label+' <b id="trNum'+i+'"></b></span>').join('')}</div>
+  <div class="trail-status glass"><div class="trail-day">${ico('Fence',22)}<span>${trip} <b id="trTime"></b></span></div>
+   <div id="trCounts">${[p.walk?'同行':'饱腹','饮足','入栏'].map((label,i)=>'<span>'+label+' <b id="trNum'+i+'"></b></span>').join('')}</div>
   </div>
   <div class="trail-tools">${host?b('abandonTrail','收队','DoorOpen','glass') : ''}
-  ${ib('trailView','Camera','切换跟随与全景 · V','glass')+ib('guide','BookOpen','放牧说明 · H','glass')+
+  ${ib('trailView','Map','切换跟随与全景 · V','glass')+ib('guide','BookOpen','放牧说明 · H','glass')+
    (net?ib('team','Users','协作与分工','glass'):ib('pause','Menu','暂停','glass'))}</div>
-  <div class="trail-pins">${loc.map(([id,p])=>`<button class="pin" id="trPin-${id}" data-c="way/${id}">${ico(stations[id],15)}${p.title}</button>`).join('')}
-  ${s.outing.herd.map(v=>`<button type="button" id="trOx${v.id}" data-c="stayCow/${v.id}" class="trail-cow" title="单独停留或跟上"><b></b><i></i></button>`).join('')}
-  ${s.outing.riders.map((r,i)=>r?`<span id="trLeader${i}" style="--tone:${colors[i]}">${i===seat?'我':esc(net?.players[i]?.name||'领队')}</span>`:'').join('')}</div>
+  <button id="pressJob" data-c="lens" class="glass">${ico('Camera',22)}<span><strong id="pressTitle"></strong><small id="pressHelp"></small></span></button>
+  ${compass(p)}
+  <div class="trail-pins">${loc.map(([id,point])=>`<button class="pin" id="trPin-${id}" data-c="way/${id}">${ico(stations[id],15)}${point.title}</button>`).join('')}
+  ${p.herd.map(v=>`<button type="button" id="trOx${v.id}" data-c="stayCow/${v.id}" class="trail-cow" title="单独停留或跟上"><b></b><i></i></button>`).join('')}
+  ${p.riders.map((r,i)=>r?`<span id="trLeader${i}" style="--tone:${colors[i]}">${i===seat?'我':esc(net?.players[i]?.name||'领队')}</span>`:'').join('')}</div>
   <div class="trail-dock">
    <div id="trAdvice" class="glass" role="status"></div>
-   <div class="trail-row">
-    <div class="trail-zones glass">${loc.map(([id,p])=>b('way/'+id,'<span>'+p.title+'<small id="tr'+id+'"></small></span>',stations[id],'clear')).join('')}</div>
+   <div id="openRange">${b('unlatch','打开木门 <kbd>E</kbd>','Fence','hot')}</div>
+   <div class="trail-row" id="trailControl">
+    <div class="trail-zones glass">${['west','east','spring','shade','gate'].map(id=>b('way/'+id,'<span>'+grounds[id].title+'<small id="tr'+id+'"></small></span>',stations[id],'clear')).join('')}</div>
     <div class="trail-actions">${actions}</div>
    </div>
   </div>
@@ -111,10 +131,13 @@ function suggest(s,seat){
  const p=s.outing,me=p.riders[seat],r=herdReport(s,seat),all=herdReport(s);
  const mine=p.herd.filter(v=>v.leader===seat);
  const at=key=>near(me,grounds[key]);
+ if(p.opened==null)return ['unlatch',p.walk?'散步不扣草量 · 跟牛一起慢走，培养信任':'开门让牛自由找草、喝水。你也可以亲自带路。'];
+ if(gateLift(p)<.88)return ['','门闩已拉开 · 让牛群依次出门'];
  const urgent=mine.find(v=>v.missed);
- if(urgent)return ['whistle',s.herd.find(c=>c.id===urgent.id).name+' 掉队了，吹短哨召回'];
+ if(p.dog.tag)return ['', '麦粒正在接 '+s.herd.find(c=>c.id===p.dog.tag).name+' · 在前面等它们'];
+ if(urgent)return ['fetch',s.herd.find(c=>c.id===urgent.id).name+' 掉队了，派麦粒去接，或吹哨召回'];
+ if(all.inside===all.total&&all.out===all.total&&at('gate'))return ['stable',seat?'全群到齐，等房主清点归栏':'全群到齐，按 E 清点归栏'];
  if(!r.total){
-  if(seat===0&&all.inside===all.total&&all.ate===all.total&&all.drank===all.total)return ['stable','全群到齐，点「清点归栏」完成放牧'];
   if(canSplit(p))return ['splitHerd','队友正在领牛，点「分队」可重新分工'];
   return ['','牛比领队少，点「集群」可接手带牛'];
  }
@@ -124,31 +147,51 @@ function suggest(s,seat){
   return ['whistle',(held.length===1?first:held.length+' 头牛')+' 在原地等候，再点牛跟上或吹哨集齐'];
  }
  if(me.rest)return ['waitHerd','牛群停下了，点「跟上」或选个目的地'];
+ if(me.free&&p.time-p.opened<9)return ['','自由放养 · WASD 跟上去，或点下方地点亲自带路'];
  const east=s.grass[0],west=s.grass[1],stock=Math.min(...mine.filter(v=>!v.ate).map(v=>forage(s.herd.find(c=>c.id===v.id))));
- const food=r.ate<r.total,water=r.drank<r.total;
+ const food=!p.walk&&r.ate<r.total,water=r.drank<r.total;
  const out=food&&Math.max(east,west)<stock;
+ const following=me.free?'自由放养':'我在带队';
+ if(at('shade')&&r.ridge<r.total)return ['','林荫小憩 · 与牛一起停留，'+r.ridge+'/'+r.total+' 头已歇好'];
+ if(at('shade')&&r.ridge===r.total)return ['gate','林间休息好了 · 归栏后能缓解热浪带来的压力'];
  if(food&&!out){
-  if((at('west')&&west>=stock)||(at('east')&&east>=stock)){
-   const eating=mine.filter(v=>v.munch&&!v.ate).length;
-   return ['',eating?eating+' 头吃草中　·　点牛可让它单独留在这里':'在草场中央停留，等牛群靠近'];
-  }
-  if(at('spring')&&water)return ['','先等牛群饮足，再带它们去吃草'];
+  const eating=mine.filter(v=>v.munch&&!v.ate).length;
+  if(eating)return ['',eating+' 头正在吃草 · 试着用相机记录这一刻'];
+  if(at('spring')&&water)return ['','牛群正走向浅滩，等它们饮足'];
   const recommend=west>=r.need&&s.weather!=='heat'?'west':east>=stock?'east':'west';
-  if(at('west')||at('east'))return [recommend,'这片草不够了，换到'+grounds[recommend].title];
-  return [recommend,'① 点草场带队吃草　·　也可点地面自由移动'];
+  if(at('west')&&west<stock||at('east')&&east<stock)return [recommend,'这片草不够了，换到'+grounds[recommend].title];
+  return [me.free?'':recommend,following+(me.free?' · 点地面跟上牛群，空格吹哨叫回':' · 慢走等一等小牛，牛会跟到你身边')];
  }
  if(water){
-  if(at('spring'))return ['','等牛群来到浅滩，饮足后再回木门'];
-  return ['spring',(out?'草量不足，回栏后可补饲。':'② ')+'去溪边饮水'];
+  if(at('spring'))return ['','给牛群留点时间，等它们喝足再走'];
+  return ['spring',(out?'鲜草不够，归栏补饲。':following+' · ')+'带牛群去白石溪喝水'];
  }
- if(!at('gate'))return ['gate',(out?'牧草不足，回栏补饲':'③ 带牛回木门，走慢些别落下小牛')];
- if(all.inside<all.total)return ['whistle',r.inside<r.total?'等待掉队的牛，可吹哨加快归队':'等队友把剩余的牛带回来'];
- return ['stable',seat?'全群到齐，等房主清点归栏':'全群到齐，点「清点归栏」完成放牧'];
+ if(!at('gate'))return ['gate',out?'鲜草不够，归栏补饲':p.walk?'慢走同行增进信任，或回到木门':'已吃饱喝足 · 可以带去松林歇脚，或回到木门'];
+ if(me.free)return ['gate','点「木门归栏」集合牛群，等它们全部回来'];
+ if(all.inside<all.total)return ['whistle',r.inside<r.total?'吹哨叫回牛群，也可派麦粒去接最远的一头':'等队友把剩余的牛带回来'];
+ return ['','选个目的地，或吹哨后往门外走'];
 }
 export function trailFrame(s,stage,net,close){
  const p=s.outing,me=net?.seat||0,all=herdReport(s),r=p.riders[me];
  if(!r||!el('trTime'))return;
  set('trTime',clock(s.minute));
+ const closed=p.opened==null,story=assignment(s);
+ el('trailControl').hidden=closed;el('openRange').hidden=!closed;
+ el('pressJob').hidden=closed;
+ set('pressTitle',s.today.picture?'已登报 +$'+s.today.picture.pay:'报社约拍 · '+story.title);
+ set('pressHelp',s.today.picture?'P 拍照留念':story.hint+' · P');
+ set('freeLabel',r.free?'跟我走':'自由放养');
+ set('dogLabel',p.dog.tag?'接牛中':'派麦粒');
+ const xy=(id,v)=>el(id).setAttribute('transform','translate('+v.x.toFixed(2)+' '+v.z.toFixed(2)+') rotate('+(180-v.angle*180/Math.PI)+')');
+ for(const v of p.herd){
+  const dot=el('ox-dot'+v.id);
+  dot.setAttribute('cx',v.x);dot.setAttribute('cy',v.z);dot.setAttribute('fill',v.missed?'#ff4f35':colors[v.leader]);
+ }
+ xy('dog-dot',p.dog);xy('rider-dot',r);
+ set('sidePace',closed?'木门内':(r.free?'自由放养':'带队')+' · 同行 '+all.close+'/'+all.total);
+ const stable=el('trailControl').querySelector('[data-c=stable]');
+ if(stable)stable.disabled=all.out<all.total||all.inside<all.total||!inside(r,grounds.gate);
+
  const [key,msg]=suggest(s,me),mine=herdReport(s,me);
  set('trAdvice',(net?'我带 '+mine.total+' 头　·　':'')+msg);
  set('waitLabel',r.rest?'跟上':'停队');
@@ -161,18 +204,18 @@ export function trailFrame(s,stage,net,close){
  }
  const active=key in grounds?'way/'+key:key;
  for(const item of document.querySelectorAll('.trail-dock button'))item.classList.toggle('now',item.dataset.c===active);
- for(const [i,count] of [all.ate,all.drank,all.inside].entries()){
+ for(const [i,count] of [p.walk?all.close:all.ate,all.drank,all.inside].entries()){
   set('trNum'+i,pair(count,all.total));el('trNum'+i).classList.toggle('ok',count===all.total);
  }
  for(const [id,k] of Object.entries(grounds)){
   const label=el('trPin-'+id),[x,z]=pinCoords[id];
   const pt=stage.project(x,.48,z);
-  label.hidden=close||!pt||pt.x<.086||pt.x>.914||pt.y<.165||pt.y>.78;
+  label.hidden=closed||close||!pt||pt.x<.086||pt.x>.914||pt.y<.165||pt.y>.78;
   if(!label.hidden){
    label.style.left=pt.x*100+'%';label.style.top=pt.y*100+'%';
    label.classList.toggle('now',key===id);
   }
-  set('tr'+id,id==='gate'?'收队地点':id==='spring'?'补满水分':(id==='west'?'风味':'快食')+' · '+Math.floor(s.grass[k.field]));
+  set('tr'+id,id==='gate'?'收队地点':id==='spring'?'饮水':id==='shade'?'歇脚':(id==='west'?'风味':'快食')+' · '+Math.floor(s.grass[k.field]));
  }
  const boxes=[];
  function place(o,x,y,z,width){
@@ -185,14 +228,14 @@ export function trailFrame(s,stage,net,close){
  }
  p.riders.forEach((v,i)=>{
   const label=el('trLeader'+i);if(!label)return;
-  label.hidden=!v||!place(label,v.x,2.08,v.z,23);
+  label.hidden=!v||i===me&&close||!place(label,v.x,2.08,v.z,23);
  });
  for(const v of [...p.herd].sort((a,b)=>Number(b.missed)-Number(a.missed))){
   const label=el('trOx'+v.id),cow=stage.cows.get(v.id);
   if(!label||!cow)continue;
   const c=s.herd.find(c=>c.id===v.id),progress=v.drinking?v.sip:v.munch?v.graze:0;
   const active=v.drinking||v.munch&&!v.ate;
-  const word=v.missed?'掉队！':v.parked?(active?v.drinking?'留·饮水':'留·吃草':'停留'):v.drinking?'饮水':active?'吃草':v.ate&&v.drank?'✓':v.ate?'饱':v.drank?'饮足':'';
+  const word=v.missed?'掉队！':v.parked?(active?v.drinking?'留·饮水':'留·吃草':'停留'):v.drinking?'饮水':active?'吃草':v.rested>=4.8?'歇好了':v.ate&&v.drank?'✓':v.ate?'饱':v.drank?'饮足':'';
   label.hidden=(!close&&!word&&p.herd.length>6)||!place(label,v.x,cow.ox.scale.y*1.7+.16,v.z,word?32:21);
   if(label.hidden)continue;
   label.classList.toggle('lost',v.missed);label.classList.toggle('parked',!!v.parked);label.style.setProperty('--tone',colors[v.leader]);
@@ -212,14 +255,14 @@ export function trailKeys(app,move,now,dt){
   if(app.holding&&app.nextLead>now)return;
   app.holding=true;app.nextLead=now+92;
   const inc=move.run?1.65:.93;
-  app.do({op:'lead',value:a.angle,x:clamp(r.x+a.x*inc,-13.5,13.5),z:clamp(r.z+a.z*inc,-10.9,10.9),run:!!move.run});
+  app.do({op:'lead',move:true,value:a.angle,...safeTarget(app.game.outing,r.x+a.x*inc,r.z+a.z*inc),run:!!move.run});
   return;
  }
  if(n>.071){
   if(app.holding&&app.nextLead>now)return;
   app.holding=true;app.nextLead=now+92;
   const inc=(move.run?1.65:.93)/Math.max(.62,n);
-  app.do({op:'lead',move:true,x:clamp(r.x+dx*inc,-13.5,13.5),z:clamp(r.z+dz*inc,-10.9,10.9),run:!!move.run});
+  app.do({op:'lead',move:true,...safeTarget(app.game.outing,r.x+dx*inc,r.z+dz*inc),run:!!move.run});
  }else if(app.holding){
   app.holding=false;app.do({op:'lead',x:r.x,z:r.z,value:app.closeTrail?app.trailAim:null});
  }
@@ -237,7 +280,7 @@ export function trailClick(app,op,id){
     x+=.73*Math.cos(a);z+=.86*Math.sin(a);
    }
   }
-  app.holding=false;return app.do({op:'lead',x,z});
+  app.holding=false;app.stage.meadow.pan=app.stage.meadow.tilt=0;return app.do({op:'lead',id:'guide',x,z});
  }
  if(op==='stayCow'){
   const tag=Number(id),v=s.outing.herd.find(c=>c.id===tag);
@@ -248,15 +291,18 @@ export function trailClick(app,op,id){
   return app.do({op,tag});
  }
  if(op==='trailView'){
-  app.closeTrail=!app.closeTrail;app.trailAim=null;
+  app.closeTrail=!app.closeTrail;app.trailAim=null;app.stage.meadow.pan=app.stage.meadow.tilt=0;
   app.toast(app.closeTrail?'近景跟拍 · 左右转身，上下前后走':'牧场全景 · 按地图方向移动');return;
  }
- if(op==='abandonTrail')return app.confirm('提前收队？','牛群会被带回，已经吃掉的草不会恢复。未吃饱、喝足的牛可在围场补给。',()=>app.do({op}),'结束放牧');
+ if(op==='abandonTrail'){
+  if(s.outing.opened==null)return app.do({op});
+  return app.confirm('提前收队？',s.outing.walk?'放弃这次同行奖励，牛群会被带回。':'牛群会被带回，已经吃掉的草不会恢复。没吃饱的牛可以在围场补饲。',()=>app.do({op}),'收队');
+ }
  if(op==='stable'){
   if(app.net?.seat)return app.toast('全群回到木门后，由房主清点归栏');
   const r=herdReport(s);
-  if(r.inside===r.total&&(r.ate<r.total||r.drank<r.total))
+  if(!s.outing.walk&&r.inside===r.total&&(r.ate<r.total||r.drank<r.total))
    return app.confirm('还没吃饱喝足','采食 '+pair(r.ate,r.total)+'，饮足 '+pair(r.drank,r.total)+'。现在收队后今天不能再次放牧。',()=>app.do({op}),'确认归栏');
  }
- if(['whistle','roundUp','splitHerd','waitHerd','stable'].includes(op))return app.do({op});
+ if(['unlatch','fetch','roam','whistle','roundUp','splitHerd','waitHerd','stable'].includes(op))return app.do({op});
 }

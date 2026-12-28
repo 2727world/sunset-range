@@ -10,7 +10,7 @@ async function shift(pages){
  const [host,fryer,drinks,assembler]=pages;
  const cmd=(i,key)=>pages[i].locator('[data-c="'+key+'"]:visible').last();
  const t=ms=>new Promise(ok=>setTimeout(ok,ms));
- const wait=(i,s)=>pages[i].locator(s).first().waitFor({timeout:34000});
+ const wait=(i,s)=>pages[i].locator(s).first().waitFor({timeout:56000});
  const all=fn=>Promise.all(pages.map((p,i)=>fn(i,p)));
  const allWait=s=>all(i=>wait(i,s));
  const click=async(i,key,ms=145)=>{
@@ -49,7 +49,7 @@ async function shift(pages){
   await Promise.all([click(1,'endFeed'),click(2,'endFeed')]);
   console.log('two players alternated three bites of one ration');
   await click(1,'all/check');await host.locator('.goal').filter({hasText:'放牧'}).waitFor();
-  await click(1,'turnout');await allWait('.trail-screen');await t(550);
+  await click(1,'turnout');await allWait('.trail-screen');await t(550);await cl('unlatch');await allWait('#trailControl');
   await click(3,'roundUp');await allWait('[data-c=splitHerd]');await click(0,'splitHerd');
   await allWait('[data-c=roundUp]');
   const way=(i,key)=>pages[i].locator('.trail-dock [data-c="way/'+key+'"]').click({timeout:9400});
