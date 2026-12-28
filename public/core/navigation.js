@@ -70,22 +70,35 @@ export function hitsTruck(t,x,z,r){
  if(u*u+v*v<=r*r)return true;
  return Math.max(0,side-width)**2+Math.max(0,Math.abs(along-.754)-.058)**2<=r*r;
 }
+// A growing rump, belly, shoulders, ear sweep and muzzle, measured on
+// cattle.glb. The last radius is small so two calves can still touch noses.
+const profile=[[-.914,.404],[-.647,.548],[-.246,.579],[.185,.58],[.603,.532],[1.097,.632],[1.421,.364]];
 export function cowBody(x,z,angle,scale){
- // Body and head are a pair of overlapping capsules, scaled as calves grow.
  return {x,z,sn:Math.sin(angle),cs:Math.cos(angle),scale};
 }
 export function hitsCow(c,x,z,r){
  const dx=x-c.x,dz=z-c.z,k=c.scale;
- if(Math.abs(dx)>1.8*k+r||Math.abs(dz)>1.8*k+r)return false;
+ if(Math.abs(dx)>1.81*k+r||Math.abs(dz)>1.81*k+r)return false;
  const u=dx*c.cs-dz*c.sn,v=dx*c.sn+dz*c.cs;
- const b=Math.max(0,-.67*k-v,v-.64*k),h=Math.max(0,.76*k-v,v-1.39*k);
- return u*u+b*b<=(.426*k+r)**2||u*u+h*h<=(.285*k+r)**2;
+ if(Math.abs(u)>r+.634*k)return false;
+ for(const [axis,radius] of profile)if(u*u+(v-axis*k)**2<=(radius*k+r)**2)return true;
+ return false;
 }
-export function cowFits(c,t){
- for(const offset of [-.67,-.24,.2,.64,1,1.39]){
-  const d=c.scale*offset,x=c.x+c.sn*d,z=c.z+c.cs*d,r=(offset>.7?.285:.426)*c.scale;
+export function cowsTouch(a,b,gap=0){
+ const span=(a.scale+b.scale)*1.81+gap;
+ if((a.x-b.x)**2+(a.z-b.z)**2>span*span)return false;
+ for(const [axis,radius] of profile){
+  const d=axis*a.scale;
+  if(hitsCow(b,a.x+a.sn*d,a.z+a.cs*d,radius*a.scale+gap))return true;
+ }
+ return false;
+}
+export function cowFits(c,t,others=[],self=null){
+ for(const [axis,radius] of profile){
+  const d=c.scale*axis,x=c.x+c.sn*d,z=c.z+c.cs*d,r=radius*c.scale;
   if(blocked(x,z,r)||t&&hitsTruck(t,x,z,r))return false;
  }
+ for(const b of others)if(b!==self&&cowsTouch(c,b))return false;
  return true;
 }
 export function driveable(t,cows=[]){
@@ -107,8 +120,8 @@ export function driveable(t,cows=[]){
  }
  for(const c of cows){
   if(Math.abs(x-c.x)>5||Math.abs(z-c.z)>5)continue;
-  for(const o of [-.67,-.24,.2,.64,1,1.39]){
-   if(hitsTruck(t,c.x+c.sn*c.scale*o,c.z+c.cs*c.scale*o,c.scale*(o>.7?.285:.426)))return false;
+  for(const [o,r] of profile){
+   if(hitsTruck(t,c.x+c.sn*c.scale*o,c.z+c.cs*c.scale*o,c.scale*r))return false;
   }
  }
  return true;

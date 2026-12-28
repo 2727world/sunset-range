@@ -1,7 +1,9 @@
 import {swingDoor} from '../core/entrance.js';
 import {chase,floorAt as height} from '../core/sight.js';
 import {specialBoard} from './special.js';
-import {safePoint,courtyard,dismount,pickup,cowBody,cowFits,hitsCow,driveable,driveStep,walkStep,restartTruck,walkerRadius} from '../core/navigation.js';
+import {safePoint,courtyard,dismount,pickup,driveable,driveStep,walkStep,restartTruck} from '../core/navigation.js';
+import {penSlot,resetPen,penStep} from '../core/pens.js';
+export {grazingSpot} from '../core/pens.js';
 export {blocked} from '../core/navigation.js';
 import {growth} from './herd-detail.js';
 import {Farmland} from './farm.js';
@@ -16,7 +18,7 @@ import {Highway} from './highway.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {sky,earth,landscape,precipitation} from './valley.js';
 import {makeCow,makeHuman,loadWorld,blob,glow,tex,canvasMap} from './assets.js';
-import {clamp,roll,people} from '../core/catalog.js';
+import {clamp,people} from '../core/catalog.js';
 
 const PI=Math.PI;
 function laneError(t){
@@ -89,20 +91,6 @@ function addContacts(scene){
    for(const x of [3.09,2.17])blob(scene,x*s,.169,.09,1.014,1.04,.62);
  }
  for(const x of [-15,-26])for(const z of [5.9,-3.8])blob(scene,x,.013,z,5.42,1.91,.74);
-}
-// Down the middle of each pen first, then the two outer lanes. The
-// offsets keep adult muzzles away from the troughs and leave a central gate.
-const smallPen=[[0,0],[2,-1],[1,1],[2,1],[1,-1],[0,1],[0,-1],[2,0],[1,0]];
-export function grazingSpot(field,j,crowded){
- if(!crowded){
-  const [u,v]=smallPen[j];
-  return [(field===0?-18.91:-29.55)+u*2.63,.182+v*2.37];
- }
- const edge=field?-32.42:-20.42;
- if(j<12)return [edge+(j%6)*1.79,j<6?.62:3.72];
- const far=field?[[-28.27,-2.35],[-26.19,-2.25],[-23.86,-2.35],[-30.66,5.97]]:
-   [[-20.32,-2.63],[-18.01,-2.63],[-15.49,-2.26],[-11.71,-2.63]];
- return far[j-12];
 }
 // Both sides of the register share one emissive display. Keep a single
 // canvas and upload only when the bill changes, even at high refresh rates.
@@ -239,7 +227,9 @@ export class Range {
    this.cameraYaw=this.yaw;this.lookTime=.84;
  }
  syncHerd(s){
-   const count=[0,0],sizes=[0,0];this.bodies.length=0;
+   const count=[0,0],sizes=[0,0],stock=[];
+   const layout=s.seed+':'+s.herd.map(c=>c.id+'/'+c.field+'/'+c.breed).join(',');
+   const change=this.layout!==layout;this.layout=layout;
    for(const c of s.herd)sizes[c.field]++;
    for(const [id,h] of this.cows){
      const c=s.herd.find(c=>c.id===id);
@@ -250,31 +240,35 @@ export class Range {
    for(const c of s.herd){
      const j=count[c.field]++;
      const crowded=sizes[c.field]>8;
-     const key=[s.seed,c.id,c.field,j,crowded].join('-');
      let cow=this.cows.get(c.id);
      if(!cow){
        cow=makeCow(this.assets.cattle,c);coat(cow);
        cow.breed=c.breed;
        this.cows.set(c.id,cow);this.scene.add(cow.ox);
      }
-     if(cow.key!==key){
-       cow.key=key;cow.start=this.clock;
-       cow.crowded=crowded;cow.home=grazingSpot(c.field,j,crowded);
-       cow.ox.position.set(cow.home[0],.008,cow.home[1]);cow.ox.rotation.y=c.field?.24:.72;
-     }
+     cow.crowded=crowded;cow.home=penSlot(c.field,j,crowded);
      cow.c=cow.animal=c;cow.ox.visible=true;
-     growth(cow,c);
-    const ox=cow.ox;
-    const body=cowBody(ox.position.x,ox.position.z,ox.rotation.y,ox.scale.y);
-    if(!cowFits(body)){
-      // An adult may no longer fit the original calf's heading by a trough.
-      for(const a of [0,PI,PI/2,-PI/2]){
-       const alt=cowBody(...cow.home,a,ox.scale.y);
-       if(cowFits(alt)){ox.position.set(alt.x,.008,alt.z);ox.rotation.y=a;Object.assign(body,alt);break}
-      }
-    }
-    cow.body=body;this.bodies.push(body);
+     growth(cow,c);cow.size=cow.ox.scale.z;
+     stock.push(cow);
      if(cow.coatU)cow.coatU.dust.value=clamp((100-c.clean)/60,0,.9);
+   }
+   this.bodies=resetPen(stock,change);
+   for(const c of stock){
+    const b=c.body;
+    c.ox.position.set(b.x,.008,b.z);c.ox.rotation.y=Math.atan2(b.sn,b.cs);
+   }
+ }
+ portrait(cow,brush=false){
+   // Reserve the open strip beside the small gate in the selected pen for
+   // close work. Restore each live body on the very next world step.
+   const x=cow.c.field?(brush?-31.43:-28.58):(brush?-20.11:-18.31);
+   const z=brush?-.42:-1.01;
+   cow.ox.position.set(x,.008,z);
+   this.player.root.visible=false;
+   for(const h of this.people)if(h&&h!==this.player)h.root.visible=false;
+   for(const c of this.cows.values())if(c!==cow){
+    const b=c.body;
+    c.ox.visible=Math.hypot(b.x-x,b.z-z)>3.85&&b.z<z+1.25;
    }
  }
  syncPeople(s){
@@ -427,20 +421,10 @@ export class Range {
    this.rotor.rotation.z+=dt*(s.weather==='wind'?1.48:.42);
    this.syncPeople(s);
    for(const [id,c] of this.cows){
-    const n=roll(id+51),a=t*.295+n*21;
-    const near=pos.distanceTo(c.ox.position)<2.52;
-    const dx=Math.cos(a)*(c.crowded?.098:.64),dz=Math.sin(a*.84)*(c.crowded?.071:.59);
-    const x=c.home[0]+dx,z=c.home[1]+dz;
-    const active=!near&&c.c.health>35;
-    const px=c.ox.position.x,pz=c.ox.position.z;
-    const nx=px+(active?clamp(x-px,-dt*.21,dt*.21):0),nz=pz+(active?clamp(z-pz,-dt*.16,dt*.16):0);
-    const face=c.crowded?(c.home[1]>5?PI/2:0)+Math.sin(a)*.126:near?Math.atan2(pos.x-px,pos.z-pz):.61+Math.sin(a*.4+n*47)*1.36;
-    const angle=c.ox.rotation.y+Math.sin(face-c.ox.rotation.y)*Math.min(1,dt*2);
-    const body=cowBody(nx,nz,angle,c.ox.scale.y);
-    if(cowFits(body,vehicle)&&!hitsCow(body,pos.x,pos.z,walkerRadius+.012)){
-      c.ox.position.set(nx,.008,nz);c.ox.rotation.y=angle;Object.assign(c.body,body);
-    }
-    c.update(t,active?.26:0,active&&(Math.cos(a*.64)>.68||c.c.fed),near);
+    const v=penStep(c,t,dt,pos,vehicle,this.bodies,this.partners);
+    c.ox.position.set(v.x,.008,v.z);c.ox.rotation.y=v.angle;
+    c.update(t,v.pace,v.graze,v.look);
+    if(v.look)c.rig.Head.rotation.y=v.glance+.023*Math.sin(t*1.79+id);
    }
    this.register(s);
    const arrival=this.guests[0],shopping=s.state==='open';

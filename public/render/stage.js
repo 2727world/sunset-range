@@ -84,21 +84,21 @@ export class Stage{
   if(this.feeder)this.feeder.root.visible=false;
   const offered=offer&&w.cows.get(offer.tag);
   if(offered){
-   this.feeder??=new FeedingStation(w.scene);
+   w.portrait(offered);this.feeder??=new FeedingStation(w.scene);
    this.feeder.root.visible=true;
    focus=this.feeder.camera(w,offer,offered,this.aspect,this.prefs.motion);
-  }else if(w.care.cow){focus=w.care.camera(w,dt,this.aspect)}
+  }else if(w.care.cow){w.portrait(w.care.cow,true);focus=w.care.camera(w,dt,this.aspect)}
   else if(panel==='herd'&&innerWidth>740){
    const cow=w.cows.get(cowId);
    if(cow){
-    const {ox}=cow,p=ox.position;
+    w.portrait(cow);const {ox}=cow,p=ox.position;
     const size=ox.scale.y,a=.61;
     const dist=3.34*size;
     cam.position.set(p.x+dist*Math.sin(a),1.485*size,p.z+dist*Math.cos(a));
     const bias=Math.atan(.59*this.aspect*Math.min(.79,508/innerWidth));
     cam.rotation.set(-.155,a-bias,0,'YXZ');
     cam.updateMatrixWorld();w.player.root.visible=false;
-    ox.rotation.y+=Math.sin(.18-ox.rotation.y)*Math.min(1,dt*4.1);
+    ox.rotation.y=.18;
     cow.update(w.clock,0,false,true);
     if(motion.act)cow.rig.Head.rotation.x+=.4*motion.act;
     focus=dist*.86;
