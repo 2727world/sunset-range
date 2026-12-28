@@ -76,8 +76,8 @@ test('an exact autosave replay returns its original receipt without advancing or
  assert.equal((await put(1,true,{...save,money:75})).status,409);
  assert.deepEqual(await current(),{...marker,save});
 });
-function listener(app,token=identity()){
- const socket=new WebSocket(app.url.replace('http','ws')+'/play',{origin:app.url});
+function listener(app,token=identity(),autoPong=true){
+ const socket=new WebSocket(app.url.replace('http','ws')+'/play',{origin:app.url,autoPong});
  const q=[];let wake;
  socket.on('message',bytes=>{q.push(JSON.parse(bytes));wake?.()});
  return {socket,token,send:msg=>socket.send(JSON.stringify(msg)),async next(pred=()=>true){
@@ -89,6 +89,27 @@ function listener(app,token=identity()){
    }
   }};
 }
+test('A stalled renderer can miss one ping, work restores liveness and two silent rounds disconnect', {timeout:8000},async t=>{
+ t.mock.timers.enable({apis:['setInterval']});
+ const app=await startServer({file:':memory:',port:0,mysql:''});
+ t.after(()=>app.close());
+ const c=listener(app,identity(),false);
+ await once(c.socket,'open');
+ c.send({kind:'join',name:'牧场主',token:c.token,create:true});
+ const {code,view}=await c.next();
+ assert(view&&code);
+ const beat=async type=>{
+  const next=once(c.socket,type);
+  t.mock.timers.tick(15000);
+  await next;
+ };
+ await beat('ping');await beat('ping');
+ c.send({kind:'act',index:1,action:intent(view,{op:'role',id:'drink'})});
+ const changed=await c.next();
+ assert.equal(changed.view.players[0].role,'drink');
+ await beat('ping');await beat('ping');await beat('close');
+ assert.equal(c.socket.readyState,WebSocket.CLOSED);
+});
 function participant(app,token,resume=roomId()+roomId()+roomId()){
  const c=listener(app,token);let v,order=0;
  return {...c,resume,
