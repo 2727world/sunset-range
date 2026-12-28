@@ -21,6 +21,7 @@ export function validHorse(h,p,r){
  return h===undefined||!!h&&allowed(h.x,h.z)&&['angle','speed','at','metres'].every(k=>Number.isFinite(h[k]))&&
   (h.side===1||h.side===-1)&&h.at>=0&&h.at<=p.time+.001&&h.speed>=0&&h.metres>=0&&
   ['stay','call','up','ride','down'].includes(h.mode)&&
+  (h.route===undefined||h.route&&['call','up','down'].includes(h.mode)&&allowed(h.route.x,h.route.z))&&
   (!boarding(r)||allowed(h.footX,h.footZ)&&Math.hypot(h.footX-h.x,h.footZ-h.z)<1.8)&&
   (!mounted(r)||dist(r,h)<.02);
 }
@@ -38,7 +39,7 @@ function sideOf(p,v,offset,mode){
 export function saddleCommand(p,r,seat){
  const h=r.horse??=hitch(seat);
  if(boarding(r))return '正在上下马';
- if(h.mode==='call'){h.speed=0;h.mode='stay';return ''}
+ if(h.mode==='call'){h.speed=0;h.mode='stay';resumeRoute(r,h);return ''}
  if(p.dog.disc&&p.dog.seat===seat)return '等麦粒把飞盘带回来再上马';
  if(mounted(r)){
   const spot=sideOf(p,h,1.04,'foot');
@@ -85,6 +86,13 @@ function ride(p,r,dt){
  r.x=h.x=v.x;r.z=h.z=v.z;h.angle=r.angle;
  r.speed=h.speed=Math.min(pace,moved/dt);h.metres+=Math.min(moved,pace*dt);
 }
+// A destination chosen as the rider swings into/out of the saddle must
+// survive the animation. Continuous steering cancels this queued route.
+function resumeRoute(r,h){
+ if(!h.route)return;
+ r.tx=h.route.x;r.tz=h.route.z;r.heading=null;
+ delete h.route;
+}
 export function horseTick(p,r,dt,stride){
  const h=r.horse;
  if(!h||h.mode==='stay')return false;
@@ -95,7 +103,7 @@ export function horseTick(p,r,dt,stride){
   r.tx=r.x;r.tz=r.z;r.speed=0;
   if(p.time-h.at>=saddleTime){
    h.mode=h.mode==='up'?'ride':'stay';
-   delete h.footX;delete h.footZ;
+   delete h.footX;delete h.footZ;resumeRoute(r,h);
   }
   return true;
  }

@@ -87,3 +87,31 @@ test('partners can mount independently and stale toggles do not dismount another
  assert(!mounted(m.game.outing.riders[3]));assert(m.game.outing.riders.slice(0,3).every(mounted));
  assert(validSave(m.game));
 });
+
+test('clicks during a call, mount or dismount carry through the animation, including a reload',()=>{
+ for(const phase of ['call','up','down']){
+  let s=createSave(17);send(s,'turnout');send(s,'unlatch');send(s,'saddle');
+  if(phase==='up')for(let i=0;i<90&&s.outing.riders[0].horse.mode!=='up';i++)trailTick(s,.05);
+  if(phase==='down'){
+   trailTick(s,3);path(s,'spring',20);send(s,'saddle');trailTick(s,.13);
+  }
+  assert.equal(s.outing.riders[0].horse.mode,phase);
+  send(s,'lead',{...grounds.east,id:'guide'});
+  send(s,'lead',{...grounds.shade,id:'guide'});
+  s=readSave(JSON.stringify(s));
+  const r=s.outing.riders[0];assert.equal(r.horse.route.z,grounds.shade.z);
+  trailTick(s,26);
+  assert(near(r,grounds.shade));assert.equal(r.horse.route,undefined);
+  assert.equal(mounted(r),phase!=='down');assert(validSave(s));
+ }
+});
+test('manual steering supersedes a buffered route, cancelling a call keeps the selected destination on foot',()=>{
+ const s=createSave(9);send(s,'turnout');send(s,'unlatch');
+ const r=s.outing.riders[0];
+ send(s,'saddle');send(s,'lead',{...grounds.east,id:'guide'});
+ send(s,'lead',{move:true,x:r.x,z:r.z,value:0});
+ trailTick(s,4);assert(mounted(r));assert(near(r,grounds.gate));
+ send(s,'saddle');trailTick(s,2);
+ send(s,'saddle');send(s,'lead',{x:grounds.west.x,z:grounds.west.z});send(s,'saddle');
+ trailTick(s,20);assert(!mounted(r));assert(near(r,grounds.west));
+});

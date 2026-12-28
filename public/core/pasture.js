@@ -171,8 +171,19 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    if(a.value!=null&&(!Number.isFinite(a.value)||Math.abs(a.value)>Math.PI))return '请重新调整朝向';
    if(a.z<mouth&&p.opened==null)return '按 E 或点「打开木门」先放牛';
    const goal=safeTarget(p,a.x,a.z);
-   rider.tx=goal.x;rider.tz=goal.z;rider.pace=Number(a.run===true);
+   rider.pace=Number(a.run===true);
    if(a.id==='guide'){delete rider.cut;rider.free=false;rider.rest=false}
+   const horse=rider.horse;
+   if(boarding(rider)||horse?.mode==='call'){
+    if(!a.move&&a.value==null){
+     horse.route=goal;
+     rider.tx=rider.x;rider.tz=rider.z;rider.heading=null;
+     return '';
+    }
+    delete horse.route;
+    if(boarding(rider))return '';
+   }
+   rider.tx=goal.x;rider.tz=goal.z;
    if(a.value==null)rider.heading=null;
    else {rider.heading=a.value;if(!mounted(rider)&&!boarding(rider))rider.angle=a.value+Math.PI}
    return '';
