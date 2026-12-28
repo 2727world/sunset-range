@@ -131,3 +131,32 @@ test('embroidery follows the packed back panel and stays below the shoulder yoke
  }
  assert.ok(width>.081&&height>.086);
 });
+
+test('the actual soles stay planted throughout a turn and a crouch on flat ground and hillside',async()=>{
+ const T=await import('three');
+ const {heightAt}=await import('../public/core/range.js');
+ const {plantFeet}=await import('../public/render/feet.js');
+ const {ox:root,rig:parts}=await rig('rancher');
+ for(let i=0;i<160;i++){
+  const x=Math.cos(i*2)*13-14,z=Math.sin(i*4)*16-11;
+  const slope=i%2===1,ground=slope?heightAt:()=>0;
+  root.position.set(x,ground(x,z),z);root.rotation.y=i*1.93;
+  const bend=.048+(i%8)*.051,flex=(i%5)*.18;
+  const hip=parts.Rancher;hip.rotation.set(bend,-.19,0);hip.scale.y=.998+(.004*(i%13)/12);
+  hip.position.z=-.897*Math.sin(bend);hip.position.y=.897*(1-Math.cos(bend))-.78*(1-Math.cos(flex))-.036;
+  plantFeet({root,rig:parts},slope?ground:null,.126);root.updateMatrixWorld();
+  for(const id of ['BootL','BootR']){
+   const obj=parts[id];let min=1;
+   const point=new T.Vector3();
+   obj.traverse(o=>{
+    if(!o.isMesh)return;
+    const a=o.geometry.attributes.position;
+    for(let k=0;k<a.count;k++){
+     point.fromBufferAttribute(a,k).applyMatrix4(o.matrixWorld);
+     min=Math.min(min,point.y-ground(point.x,point.z));
+    }
+   });
+   assert(min>=-.001&&min<.004,id+' at '+x+','+z+' clearance '+min);
+  }
+ }
+});

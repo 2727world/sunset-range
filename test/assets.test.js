@@ -13,7 +13,7 @@ const rigs={
  cattle:'Ox Head Neck ForeL ForeR RearL RearR EarL EarR HornL HornR Forelock Tail Udder Hump Mandible BlinkL BlinkR KneeL KneeR HockL HockR Shag',
  diner:'Kitchen RoadSign Sign Booths Counter Diner DoorL DoorR Chime CoffeeStation FrontTrim',
  ranch:'Barn Cabin Mill Rotor Troughs Hay',
- rancher:'Rancher Face Hat Cap Apron HairLong Crown SideLocks Fringe Beard Stache Frames Studs Bandana Freckles Bun BlinkL BlinkR BrowL BrowR Smile Frown ArmL ArmR ElbowL ElbowR HandL HandR ThighL ThighR ShinL ShinR',
+ rancher:'Rancher Face Hat Cap Apron HairLong Crown SideLocks Fringe Beard Stache Frames Studs Bandana Freckles Bun BlinkL BlinkR BrowL BrowR Smile Frown ArmL ArmR ElbowL ElbowR HandL HandR ThighL ThighR ShinL ShinR BootL BootR',
  truck:'Truck WheelFL WheelFR WheelBL WheelBR'
 };
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

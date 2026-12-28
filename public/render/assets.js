@@ -430,7 +430,9 @@ export function makeHuman(asset,index,player=false){
     rig['Elbow'+side].rotation.x=sitting?-.83:-.18-Math.abs(walk)*.133-act*.69;
     rig['Arm'+side].rotation.z=q*(.09+.033*Math.sin(t*2.1));
     rig['Thigh'+side].rotation.x=sitting?-1.46:-q*walk*.493;
-    rig['Shin'+side].rotation.x=sitting?1.51:Math.max(0,Math.cos(stride)*q)*.574*speed;
+    rig['Thigh'+side].rotation.y=rig['Thigh'+side].rotation.z=0;
+    rig['Shin'+side].rotation.set(sitting?1.51:Math.max(0,Math.cos(stride)*q)*.574*speed,0,0);
+    if(rig['Boot'+side])rig['Boot'+side].rotation.set(0,0,0);
    }
    rig.Face.rotation.y=.085*Math.sin(t*.814+i);
    rig.Face.rotation.x=.021*Math.cos(t*1.12+i)+act*.195+lookDown*.175;

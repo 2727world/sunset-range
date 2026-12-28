@@ -418,6 +418,11 @@ for s,side in [(-1,'L'),(1,'R')]:
   (.46,.068,.075,x,-.007),(.479,.071,.083,x,-.012),(.497,.07,.072,x,-.012),(.532,.067,.071,x,-.017)]
  loft(shin,'jeans',20,2,.916)
  cord([(cx+s*r,y,z) for z,r,d,cx,y in shin],.0016,'oxford',5)
+ # The boot has its own ankle pivot so a kneeling worker can leave
+ # the entire sole planted. The shaft tucks up under the denim cuff.
+ group('Boot'+side,(x,0,.125),'Shin'+side)
+ loft([(.109,.06,.064,x,.002),(.163,.066,.069,x,.003),
+       (.201,.061,.065,x,.004),(.219,.054,.057,x,.002)],'brown_leather',17,2)
  loft([(.029,.081,.155,x,-.061),(.042,.083,.156,x,-.062),(.055,.081,.155,x,-.059)],
   'rubber',23,2,.672)
  box((x,.046,.021),(.15,.104,.039),'hatBand',b=.009)
@@ -426,6 +431,19 @@ for s,side in [(-1,'L'),(1,'R')]:
  loft([(y,h,w,z,x) for y,z,h,w in boot],'brown_leather',21,2,.825,axis='y')
  cord([(x+s*.071,-.161,.091),(x+s*.047,-.118,.128),(x,-.105,.15),
   (x-s*.047,-.118,.128),(x-s*.071,-.161,.091)],.0022,'oxford')
+ # Stitched welt and a tread that leaves space under the instep.
+ for j in range(26):
+  a=2*pi*j/26
+  def welt(t):
+   u,v=cos(t),sin(t)
+   return x+.081*(1 if u>0 else -1)*abs(u)**.675,-.06+.154*(1 if v>0 else -1)*abs(v)**.675,.054
+  pipe(welt(a),welt(a+.121),.0018,'stitch',5)
+ for j in range(4):
+  y=-.094-.029*j
+  for sign in [-1,1]:
+   box((x+.032*sign,y,.024),(.062,.015,.014),'rubber',(0,0,sign*.19),b=.002)
+ for j in range(3):
+  box((x,.025+.021*j,.004),(.126,.012,.006),'rubber',b=.001)
  group('Arm'+side,(s*.194,0,1.4),'Rancher')
  sleeve=[(1.096,.066,.071,s*.247,.004),(1.135,.069,.074,s*.24,.004),
   (1.152,.078,.084,s*.239,.006),(1.173,.076,.076,s*.236,.008),
