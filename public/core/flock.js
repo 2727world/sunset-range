@@ -90,7 +90,7 @@ function muzzle(p,a,b,x,z){
 function separate(p,a,b){
  const x=a.v.x-b.v.x,z=a.v.z-b.v.z,d2=x*x+z*z;
  if(d2>16||a.locked&&b.locked)return false;
- if(a.owner&&a.owner===b.owner&&(boarding(a.owner)||mounted(a.owner)||a.owner.horse.mode==='call'))return false;
+ if(a.owner&&a.owner===b.owner&&(boarding(a.owner)||mounted(a.owner)))return false;
  if((a.v.z-mouth)*(b.v.z-mouth)<0&&(gateLift(p)<.9||Math.abs(a.v.x)>hinge||Math.abs(b.v.x)>hinge))return false;
  const span=a.radius+b.radius,max=span+a.shaft+b.shaft;
  if(d2<max*max){
@@ -112,6 +112,9 @@ function separate(p,a,b){
 export function spaceHerd(p,animals,hands,dt){
  for(const b of hands){
   align(b);
+  // An approach may become a mount after handlers() took its snapshot.
+  // Keep the actual step and saddle fixed even on that first frame.
+  if(b.kind==='horse'&&boarding(b.owner))b.locked=true;
   if(b.kind==='horse'&&!b.locked)project(p,b,b.v.x,b.v.z);
  }
  for(const b of animals){
