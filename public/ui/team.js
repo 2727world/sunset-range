@@ -60,7 +60,7 @@ export function sendPose(app,move,now){
  const v=app.net,w=app.world;
  if(!v||v.phase!=='playing'||!app.connection)return;
  const p=v.players[v.seat];
- const spot=app.scene==='yard'?'gas':app.scene==='shed'?'shed':app.scene==='field'?(app.overlay==='ranch'?app.ranch.page:app.ranch.land?.kind||'field'):
+ const spot=app.scene==='utility'?'sink':app.scene==='yard'?'gas':app.scene==='shed'?'shed':app.scene==='field'?(app.overlay==='ranch'?app.ranch.page:app.ranch.land?.kind||'field'):
   app.scene==='feed'||app.scene==='brush'?'herd':app.scene==='pasture'?'trail':app.scene==='counter'?app.station.bay||(app.station.tab==='items'||app.station.tab==='plate'?'plate':'grill'):null;
  if(spot&&p.spot!==spot&&(!app.lastSpot||app.lastSpot.key!==spot||now-app.lastSpot.sent>2100)){
   app.lastSpot={key:spot,sent:now};app.connection.send({op:'spot',id:spot});
@@ -125,7 +125,7 @@ export function receiveTeam(app,v,code){
   for(const [i,p] of prev.players.entries())if(p&&!v.players[i])app.toast(p.name+' 离开了，其他人可继续经营');
  }
  if(edge){
-  app.clearModal();app.resetKeys();app.world.care.close();app.ranch.land=null;app.shed=null;app.yard=null;
+  app.clearModal();app.resetKeys();app.world.care.close();app.ranch.land=null;app.shed=null;app.yard=null;app.utility=null;
   app.closeTrail=true;app.lens=null;app.lastSpot=null;app.nextPose=0;
   if(s.state==='ranch'&&!s.outing){
    startField(app,v);

@@ -1,3 +1,4 @@
+import {bindUtility} from './ui/utility.js';
 import {yardInput} from './ui/yard.js';
 import {patchInput} from './ui/gardening.js';
 import {discInput} from './ui/disc.js';
@@ -15,7 +16,7 @@ const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
 export function bindInput(app){
  const dispatch=cmd=>app.click(cmd).catch(e=>{console.error(e);app.toast('这次操作没有完成，请重试',true)});
  stationGestures(app,dispatch);
- offerInput(app);bindShed(app);discInput(app);patchInput(app);yardInput(app);
+ offerInput(app);bindShed(app);discInput(app);patchInput(app);yardInput(app);bindUtility(app);
  const root=document.getElementById('game'),canvas=document.getElementById('view');
  let drag,stick,prevHit=0,prevSlot=-1;
  app.cancelStick=()=>{stick=null};
@@ -84,6 +85,7 @@ export function bindInput(app){
    if(e.repeat)return;
    if(app.overlay)dispatch('back');
    else if(app.scene==='field'&&app.ranch.land)dispatch('exitLand');
+   else if(app.scene==='utility')dispatch('utilExit');
    else if(app.scene==='yard')dispatch('yardExit');
    else if(app.scene==='shed')dispatch('shedExit');
    else if(app.scene==='pasture'&&app.lens)dispatch('lens');
@@ -152,7 +154,7 @@ export function bindInput(app){
   if(e.cancelable&&active()&&app.scene==='counter')e.preventDefault();
  },{passive:false});
  canvas.addEventListener('pointerdown',e=>{
-  if(!active()||drag||e.button!==0||app.ranch.land?.hands||app.scene==='yard')return;
+  if(!active()||drag||e.button!==0||app.ranch.land?.hands||app.scene==='yard'||app.scene==='utility')return;
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,move:0};
   if(app.scene==='field'&&app.ranch.land?.kind==='garden'){

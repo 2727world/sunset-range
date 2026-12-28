@@ -1,3 +1,5 @@
+import {cleaningOps} from './core/utility.js';
+import {openUtility,utilityClick,utilityScreen,clearUtility,utilityStep,utilityFrame} from './ui/utility.js';
 import {yardOps} from './core/yard.js';
 import {openYard,yardClick,yardScreen,clearYard,yardStep,yardFrame} from './ui/yard.js';
 import {updateToy} from './ui/disc.js';
@@ -116,7 +118,7 @@ class RangeApp{
   }
  }
  resetKeys(){
-  clearYard(this);releaseShed(this);this.windup=null;
+  clearUtility(this);clearYard(this);releaseShed(this);this.windup=null;
   if(this.ranch.land?.hands)this.ranch.land.hands.pointer=null;
   if(this.offer){this.offer.finger=null;this.offer.pull=0}
   this.keys.clear();this.cancelStick?.();this.stick.x=this.stick.y=0;this.holding=false;
@@ -166,7 +168,7 @@ class RangeApp{
    this.world.care.close();
    if(fresh||!this.s)this.s=createSave();
    this.ranch=ranchState();this.station=kitchenState();this.net=null;
-   this.lens=null;this.shed=null;this.yard=null;this.mode='play';this.nextSave=performance.now()+9000;
+   this.lens=null;this.shed=null;this.yard=null;this.utility=null;this.mode='play';this.nextSave=performance.now()+9000;
    this.world.team(null,0,false);this.world.view=read('view',1)===3?3:1;
    this.world.travel(this.s.k?'cook':'herd');
    if(this.s.today.route){this.previousView=this.world.view;this.world.resumeHaul(this.s.today.route)}
@@ -180,7 +182,7 @@ class RangeApp{
   this.fatalText='请确认浏览器已开启 WebGL 2 和硬件加速，并检查网络连接。切换省电画质后可以重试。';this.open('fatal');
  }
  home(){
-  this.shed=null;this.yard=null;this.releasePour?.();this.world?.care.close();this.stage?.board?.clear();this.sample=null;
+  this.shed=null;this.yard=null;this.utility=null;this.releasePour?.();this.world?.care.close();this.stage?.board?.clear();this.sample=null;
   if(this.mode==='play')this.store(true);
   this.disconnect();this.audio.muteAmbience();this.clearModal();this.mode='home';
   this.resetKeys();this.draw();
@@ -206,7 +208,9 @@ class RangeApp{
    this.scene='report';this.showStage(false);this.audio.muteAmbience();
    hud.innerHTML=report(s,this.net);return;
   }
-  if(this.yard&&s.state==='ranch'&&!s.outing){
+  if(this.utility&&s.state==='ranch'&&!s.outing){
+    this.scene='utility';this.showStage(true);hud.innerHTML=utilityScreen(this);
+  }else if(this.yard&&s.state==='ranch'&&!s.outing){
     this.scene='yard';this.showStage(true);hud.innerHTML=yardScreen(this);
   }else if(this.shed&&s.state==='ranch'&&!s.outing){
     this.scene='shed';this.showStage(true);hud.innerHTML=barnScreen(this);this.shed.signature='!';
@@ -267,7 +271,9 @@ class RangeApp{
    if(this.scene==='slice'){
     this.stage.cut(dt);this.tune(raw);return;
    }
-   if(this.scene==='yard'){
+   if(this.scene==='utility'){
+    utilityStep(this,dt);this.stage.backroom(s,this.utility,dt);utilityFrame(this);
+   }else if(this.scene==='yard'){
     yardStep(this,dt);this.stage.garage(s,this.yard,dt);yardFrame(this);
    }else if(this.scene==='shed'){
     if(moving)barnStep(this,move,dt);
@@ -426,6 +432,9 @@ class RangeApp{
   const err=action(s,a);
   if(err){this.toast(err,true);return}
   if(a.op==='cow'&&a.task==='offer'){this.store(true);return}
+  if(cleaningOps.has(a.op)){
+    this.audio.fx(a.op);this.storeWork(a.op==='rinseRack'||a.op==='torque');return;
+  }
   if(yardOps.has(a.op)){
     this.audio.fx(a.op);
     if(a.op==='refuel'||a.op==='tieLoad'&&s.today.packed)this.toast(s.log[0].text);
@@ -596,6 +605,8 @@ class RangeApp{
    }
   }
   if(op==='photos')return this.open('photos');
+  if(this.scene==='utility')return utilityClick(this,op);
+  if(op==='chore'&&['wash','repair'].includes(id)&&this.overlay==='ranch')return openUtility(this,id);
   if(this.scene==='yard')return yardClick(this,op,id);
   if(op==='chore'&&['gas','job'].includes(id)&&this.overlay==='ranch')return openYard(this,id);
   if(this.scene==='shed')return barnAction(this,op,id);

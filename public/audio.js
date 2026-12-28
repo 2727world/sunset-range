@@ -79,6 +79,20 @@ export class Sound{
     play(566,366,.145,.19,'triangle');play(6130,886,.218,.245,'noise');
     play(330,186,.98,.065,'triangle',.125);play(195,126,.64,.039,'sawtooth',.35);
     play(312,47,.266,.157,'noise',1.24);break;
+   case 'soap':
+    play(2060,890,.185,.094,'noise');play(790,1120,.11,.018,'triangle',.062);break;
+   case 'lather':play(641,1038,.087,.046,'sine');break;
+   case 'scrape':
+    play(980,3020,.38,.11,'noise');play(3120,661,.35,.082,'noise',.26);break;
+   case 'scrapeGrid':
+    play(1630,761,.121,.094,'noise');play(311,207,.123,.058,'triangle',.024);break;
+   case 'ratchet':case 'torque':
+    for(let i=0;i<4;i++){
+     play(1326,479,.051,.075,'triangle',i*.068);
+     play(2860,1109,.059,.113,'noise',i*.068);
+    }break;
+   case 'rinseRack':
+    play(1863,1610,.206,.04,'sine');play(1250,987,.23,.056,'sine',.07);break;
    case 'placeLoad':case 'takeLoad':case 'tieLoad':case 'clearLoad':
     play(380,76,.212,.224,'noise');play(660,168,.1,.07,'triangle');break;
    case 'refuel':

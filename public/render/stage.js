@@ -1,3 +1,4 @@
+import {Utility} from './utility.js';
 import {Yard} from './yard.js';
 import {Barn} from './barn.js';
 import {FeedingStation} from './offering.js';
@@ -156,6 +157,13 @@ export class Stage{
   board.step(s,u,dt,this.prefs.motion,this.lastTarget!=='butcher');
   this.lastTarget='butcher';this.renderer.toneMappingExposure=.98;
   this.film.render(board.scene,board.camera,{bloom:.064,off:this.prefs.quality!=='high'});
+ }
+ backroom(s,u,dt){
+  this.utility??=new Utility(this.env);
+  const room=this.utility;
+  room.step(s,u,dt,this.aspect,this.prefs.motion);
+  this.lastTarget='utility';this.renderer.toneMappingExposure=.947;
+  this.film.render(room.scene,room.camera,{bloom:.048,off:this.prefs.quality!=='high'});
  }
  garage(s,u,dt){
   this.yard??=new Yard(this.world.assets,this.env);
