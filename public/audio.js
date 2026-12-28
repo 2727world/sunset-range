@@ -108,6 +108,10 @@ export class Sound{
     play(1620,2460,.162,.073);play(2170,1780,.215,.075,'sine',.244);break;
    case 'cutCow':
     play(700,1045,.178,.045,'triangle');play(916,1442,.246,.035,'sine',.174);break;
+   case 'bumpBarrel':
+     play(138,71,.29,.164,'triangle');play(682,119,.267,.16,'noise');play(836,574,.19,.047,'sine',.043);break;
+   case 'passBarrel':
+     play(1537,1519,.35,.06,'sine');play(2780,2722,.22,.024,'sine');play(860,385,.05,.084,'noise');break;
    case 'saddle':
     play(904,1322,.23,.043,'sine');play(1537,1066,.256,.036,'sine',.174);break;
    case 'bark':

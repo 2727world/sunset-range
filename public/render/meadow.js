@@ -33,7 +33,7 @@ function soil(scene,U){
    varying vec2 worldXZ;
    uniform sampler2D roadTex,soilTex,pastureTex;
    uniform vec2 feed;
-   uniform float uWeather,frost;
+   uniform float uWeather,frost,barrelsOn;
    vec3 getGround(vec2 p){
     float a=fb(p*.114), b=noise2(p*.783), c=noise2(p*3.);
     vec2 q=p+vec2(.42*sin(p.y*.45)+.52*a,.49*sin(p.x*.84)+.43*b);
@@ -48,6 +48,9 @@ function soil(scene,U){
     vec3 dirt=texture2D(soilTex,p*.183).rgb*vec3(1.72,1.44,1.099);
     float cut=west*(1.-feed.y)+east*(1.-feed.x);
     vec3 base=mix(grass*1.32,dirt*1.12,clamp(path+pen*(.71+.35*b)+.71*cut,0.,1.));
+    float penEdge=max(abs(q.x)-10.16,abs(q.y-2.34)-11.42);
+    float arena=barrelsOn*(1.-smoothstep(-.76,1.16,penEdge+.42*c));
+    base=mix(base,dirt*vec3(1.38,1.18,.922),arena*.89);
     float bank=abs(riverX(p.y)+3.19-p.x)-3.19;
     vec3 stone=texture2D(roadTex,p*.29).rgb*vec3(1.59,1.31,1.034);
     base=mix(stone,base,smoothstep(.16,2.8,bank+.81*c-.49*b));
@@ -360,8 +363,9 @@ function skyLife(scene){
   }
   birds.push({body,wings});
  }
- return t=>{
+ return (t,arena)=>{
   for(const [i,{body,wings}] of birds.entries()){
+   body.visible=!arena;
    const a=.09*t+i*.057,b=3.7*Math.sin(i*78);
    body.position.set(-17+37*Math.sin(a)+b,11+Math.sin(a*3)+i*.42,-6+28*Math.cos(a)+b);
    body.rotation.y=a+pi*.5;
@@ -371,7 +375,7 @@ function skyLife(scene){
 }
 export function makeMeadow(scene,assets,U){
  Object.assign(U,{feed:{value:new T.Vector2(1,1)},frost:{value:0},nRings:{value:0},nCrop:{value:0},nMats:{value:0},
-  sightLine:{value:new T.Vector4(0,0,0,0)},wake:{value:new T.Vector4()},traces:{value:Array.from({length:3},()=>new T.Vector3(99,99,0))},
+  barrelsOn:{value:0},sightLine:{value:new T.Vector4(0,0,0,0)},wake:{value:new T.Vector4()},traces:{value:Array.from({length:3},()=>new T.Vector3(99,99,0))},
   mats:{value:Array.from({length:4},()=>new T.Vector3())},noses:{value:Array.from({length:8},()=>new T.Vector3())},crop:{value:Array.from({length:16},()=>new T.Vector3())}});
  soil(scene,U);const grass=vegetation(scene,U);
  return {...backdrop(scene,assets),grass,birds:skyLife(scene)};

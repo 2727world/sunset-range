@@ -120,11 +120,15 @@ export function stockHorse(scene,asset,index){
   const stride=phase*tau;
   const lift=.038+.024*canter;
   const bob=gait*(lift-.014*Math.cos(stride*2)-.023*canter*Math.cos(stride));
+  // A cantering horse banks inward around the barrels. The saddle and
+  // stirrups follow the same tilt, with a shorter stance on the inside.
+  const lean=motion?turn*(.021*trot+.106*canter):0;
+  root.rotation.z-=lean;
   rig.Mustang.position.y=-bob;
   const reach=gait*(.234+.101*trot+.071*canter);
   const off=.26+.24*trot;
   const beats=[0,off+.135*canter,.5-.285*canter,.5+off-.171*canter];
-  for(const [i,poseLeg] of hooves.entries())poseLeg((phase+beats[i])%1,gait,bob,reach,canter);
+  for(const [i,poseLeg] of hooves.entries())poseLeg((phase+beats[i])%1,gait,bob+lean*(i>=2?.18:-.18),reach,canter);
   const look=motion?Math.sin(t*.837+index*1.93):0;
   rig.Crest.rotation.y=turn*.141+(1-gait)*.079*look;
   rig.Crest.rotation.x=.039+gait*(.068*Math.cos(stride)+.114*canter)+.048*look*(1-gait);

@@ -1,3 +1,4 @@
+import {runButton,raceHud,runKeys,runClick} from './barrels.js';
 import {trailHint} from './journal.js';
 import {centerTrail} from './lens.js';
 import {petControls,petControlsStep,petFrame,callCow} from './greet.js';
@@ -100,7 +101,7 @@ function compass(p){
  </svg><small id="sidePace"></small>
  <button type="button" id="ride" data-c="saddle" class="glass" title="唤马或下马 · X">
  <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 27c7-7 6-9 7-13l-4-1c-1-5 4-8 10-8l3-3 1 6 6 9c2 3-2 6-5 4l-6-3c-1 4 0 6 2 9Z"/><path d="M12 6 5 8 2 16l4-1-2 5m16-9-6 6m11-2-6 5M4 27h16"/><circle cx="19" cy="12" r=".8"/></svg>
- <span><b id="rideTitle"></b><small id="rideTip"></small></span></button></div>`;
+ <span><b id="rideTitle"></b><small id="rideTip"></small></span></button>${runButton()}</div>`;
 }
 export function trailScreen(s,net,close){
  const seat=net?.seat||0,host=!seat,p=s.outing,trip=p.walk?'林间散步':'山谷放牧';
@@ -133,6 +134,7 @@ export function trailScreen(s,net,close){
     <div class="trail-actions">${actions}</div>
    </div>
   </div>
+  ${raceHud()}
   <div id="stick" aria-label="移动摇杆"><i></i></div>
  </section>`;
 }
@@ -309,6 +311,7 @@ export function trailFrame(s,stage,net,close){
 }
 export function trailKeys(app,move,now,dt){
  const seat=app.net?.seat||0,r=app.game.outing?.riders[seat];if(!r||r.picnic)return;
+ if(r.race)return runKeys(app,r,move,now);
  if(r.hello)return petControlsStep(app,now);
  const dx=move.right||0,dz=-move.forward||0,n=Math.hypot(dx,dz);
  if(r.cut&&app.closeTrail&&n>.071){
@@ -339,6 +342,7 @@ export function trailKeys(app,move,now,dt){
 }
 export function trailClick(app,op,id){
  const s=app.game;
+ if(s.outing.riders[app.net?.seat||0]?.race||op==='barrel'||op==='course')return runClick(app,op,id);
  if(['greet','picnic','cutCow','way','whistle','roundUp','splitHerd','waitHerd','fetch','roam'].includes(op))app.track=null;
  if(op==='greet')return callCow(app);
  if(s.outing.riders[app.net?.seat||0]?.hello)return;

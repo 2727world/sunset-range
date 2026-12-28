@@ -6,6 +6,7 @@ import {updateToy} from './ui/disc.js';
 import {barnOps} from './core/barn.js';
 import {enterBarn,barnStep,barnAction,barnScreen,barnFrame,releaseShed} from './ui/barn.js';
 import {takeDown} from './core/prints.js';
+import {entries,barrelFrame} from './ui/barrels.js';
 import {fieldBook,trackAnimal} from './ui/journal.js';
 import {album,lensCommand,lensFrame,finder,expose} from './ui/lens.js';
 import {receipt} from './ui/freight.js';
@@ -95,6 +96,7 @@ class RangeApp{
   const target=$('overlay'),which=this.overlay;
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
+  if(which==='course')html=entries(this.game);
   if(which==='journal')html=fieldBook(this);
   if(which==='photos')html=album();
   if(which==='team'&&this.net)html=teamBoard(this.net);
@@ -301,7 +303,7 @@ class RangeApp{
      if(moving&&!this.lens)trailKeys(this,move,now,dt);
     this.stage.pasture(s,dt,this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track);
     if(this.lens){if(now>=this.nextUI)lensFrame(this);expose(this)}
-    else if(now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail);
+    else if(!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail);
    }else if(this.scene==='counter'){
     this.stage.cook(s,dt,this.station);
     if(now>=this.nextUI)counterFrame(s,this.stage.bench,this.net);
@@ -493,7 +495,7 @@ class RangeApp{
    return;
   }
   if(a.op==='lead')return;
-  if(a.op==='observe'){this.store(true);return}
+  if(a.op==='observe'||a.op==='barrel'){this.store(true);return}
   if(['unlatch','greet','stroke','picnic','enjoy','cutCow','saddle','roam','fetch','throwDisc','picture'].includes(a.op)){
    if(a.op!=='picture')this.audio.fx(a.op);this.store(true);return;
   }

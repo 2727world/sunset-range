@@ -7,6 +7,7 @@ import {roll} from '../core/catalog.js';
 export const coverGLSL=`
  uniform vec3 crop[16],mats[4],traces[3];
  uniform vec4 sightLine;
+ uniform float barrelsOn;
  uniform int nCrop,nMats;
  float coverAt(vec2 xz){
   float g=1.;
@@ -29,6 +30,10 @@ export const coverGLSL=`
    float t=clamp(dot(v,axis)/dot(axis,axis),0.,1.);
    float r=length(v-axis*t);
    g=min(g,mix(.09,1.,smoothstep(.45,.98,r)));
+  }
+  if(barrelsOn>.5){
+   float bounds=max(abs(xz.x)-10.8,abs(xz.y-2.4)-12.24);
+   g=min(g,mix(.098,1.,smoothstep(-.5,1.1,bounds)));
   }
   return clamp(g,.084,1.);
  }

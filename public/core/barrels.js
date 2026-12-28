@@ -34,7 +34,7 @@ export function onRing(turn,progress,radius=ringRadius){
 export function raceGoal(q){
  if(q.mode==='approach'||q.mode==='finish')return {x:q.lane,z:finishZ};
  const turn=turnAt(q.id,q.index);
- if(!turn)return {x:0,z:finishZ+.96};
+ if(!turn)return {x:0,z:q.lastZ>=finishZ?finishZ-2.24:finishZ+.96};
  const p=q.angle==null?0:Math.min(turn.arc+.18,Math.max(0,q.sweep+1.03));
  return onRing(turn,p);
 }

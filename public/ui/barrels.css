@@ -1,0 +1,74 @@
+#raceOpen{display:flex;align-items:center;width:100%;min-height:42px;padding:7px 10px;margin-top:5px;gap:8px;text-align:left;color:#ffda8d;font-size:13px}
+#raceOpen small{color:#fff1cf;font-size:11px}
+.course-intro>div,.course-intro>div>article{display:grid;gap:12px}
+.course-intro>div{grid-template-columns:1fr 1fr;margin-block:12px}
+.course-intro>div>article{padding:12px 16px 14px;background:#213f37;border-radius:14px;text-align:center;color:#ffefc6;gap:6px}
+.course-intro>div>article>b{font-size:1.15rem}
+.course-intro svg:not(.ic){width:100%;height:min(23vh,172px);display:block}
+.course-intro article .btn.prime{background:#f8c875;color:#38200c}
+.course-intro article small{color:#fff0d0;font-size:.85rem}
+.course-intro p{font-size:.93rem}
+.course-intro>small{display:block;font-size:.81rem;color:#6d533b;margin-top:6px}
+.trail-screen.racing>:not(#raceHud,#stick){display:none!important}
+.trail-screen.racing #stick{bottom:calc(var(--bottom) + 55px)}
+#raceHud,#raceHud>*{position:absolute}
+#raceHud{inset:0;pointer-events:none}
+#raceHud>div{z-index:2}
+.run-clock{left:var(--left);top:var(--top);padding:9px 16px;gap:16px}
+.run-clock>div:not(:first-child){border-left:1px solid #fffffe4a;padding-left:17px}
+.run-clock strong{font:600 1.62rem var(--mono);color:#ffdb85}
+.run-clock b{font-size:.91rem;color:#f3e9ce}
+.run-clock small,#finishBadge{font-size:.78rem;letter-spacing:.035em;color:#ffe5b1}
+.run-actions{top:var(--top);right:var(--right);display:flex;gap:7px}
+#runPath{top:var(--top);left:50%;padding:7px;gap:5px;transform:translateX(-50%)}
+#runPath>span{padding:6px 12px;font-size:.91rem;border-radius:8px;font-weight:700;min-width:34px;text-align:center}
+#runPath .passed{background:#255a49;color:#aaedc3}
+#runPath .aiming{background:#ffcc73;color:#392107}
+#runHelp{left:50%;transform:translateX(-50%);bottom:var(--bottom);padding:10px 19px;width:max-content;max-width:94%;background:#172d26ed;text-align:center;font-size:.95rem}
+#runTarget{background:#ffdf98;color:#482614;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff4d3;height:42px;width:42px;display:grid;place-items:center;box-shadow:0 0 0 4px #ecbf5c71,0 3px 10px #45240d75}
+#runTarget:hover{background:#fff6e1}
+#runResult{top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:92%;text-align:center;display:flex;flex-direction:column;gap:9px;padding:26px;background:#132e28ef;border:1px solid #f5c67885}
+#runResult strong{font:700 2.3rem var(--mono);color:#ffda83}
+#runResult b{font-size:1.06rem}
+#runResult>div:last-child{display:flex;gap:9px;justify-content:center;margin-top:8px}
+#runSplits{font-size:.85rem;color:#eadcba}
+.trail-screen.racing:has(#runResult:not([hidden])) #stick{display:none!important}
+@media(max-width:930px),(max-height:540px){
+ .run-clock{padding:7px 10px;gap:8px}
+ .run-clock strong{font-size:1.23rem}.run-clock b{font-size:13px}
+ .run-clock small{font-size:11px}
+ .run-clock>div:not(:first-child){padding-left:9px}
+ #runHelp{font-size:13px;padding:7px 13px}
+ #runPath>span{padding:5px;min-width:28px;font-size:13px}
+ .run-actions .btn{font-size:.82rem;min-height:35px;padding:5px 9px}
+ #raceOpen{padding:5px 4px;margin-top:4px;min-height:36px;gap:4px;justify-content:center;font-size:11px}
+ #raceOpen small{font-size:10px}
+ #raceOpen .ic{width:18px}
+ #runTarget{height:35px;width:35px}
+}
+@media(max-width:730px){
+ #runPath{top:calc(var(--top) + 67px);padding:3px 5px}
+ #runPath>span{padding:4px;min-width:27px}
+ .run-actions .btn{min-height:39px}
+ .run-actions .btn .ic{display:none}
+ #runResult{padding:17px}
+ .course-intro>div{gap:8px}
+ .course-intro>div>article{padding:8px}
+}
+@media(max-width:455px){
+ .run-actions{gap:4px}
+ .run-actions .btn{font-size:12px;padding-inline:7px}
+ .run-clock{gap:5px}
+ .run-clock>div:not(:first-child){padding-left:6px}
+ .run-clock strong{font-size:1.04rem}
+ .course-intro article small{font-size:12px}
+}
+@media(max-height:500px){
+ #raceOpen{min-height:29px;padding:4px 6px}#raceOpen small{display:none}
+ .trail-screen.racing #stick{bottom:calc(var(--bottom) + 6px)}
+ #runHelp{max-width:69%;padding:5px 11px}
+ #runResult{padding:12px;gap:4px}
+ #runResult strong{font-size:1.66rem}
+}
+
+#runTarget.beyond::before{content:"";position:absolute;top:50%;left:50%;width:10px;height:10px;border-right:3px solid #fff6c6;border-top:3px solid #fff6c6;filter:drop-shadow(0 1px 2px #50230e);transform:translate(-50%,-50%) rotate(var(--bearing)) translateX(25px) rotate(45deg)}
