@@ -179,7 +179,9 @@ export class Pasture{
    if(!r){if(this.horses[i])this.horses[i].root.visible=false;continue}
    actor.wear(appearance(s,i));
    pose(actor.root,r,false);
-   actor.update(t,mounted(r)?0:Math.min(1.57,r.speed/2.86),Math.max(0,1-(p.time-r.call)),!!r.picnic);
+   const call=Math.max(0,1-(p.time-r.call));
+   if(!r.hello&&!r.picnic&&(!r.horse||r.horse.mode==='stay'||r.horse.mode==='call'))actor.travel(t,dt,heightAt,false,call);
+   else{actor.cycle=null;actor.update(t,0,call,!!r.picnic)}
    if(r.horse){
     const h=this.horses[i]??=stockHorse(this.scene,this.assets.horse,i);
     h.step(p,r.horse,actor,dt,t,!lens||i!==seat||!mounted(r),motion,pose);

@@ -1,3 +1,4 @@
+import {stepCycle,walkFeet} from './feet.js';
 import {cowBell} from './bell.js';
 import {sameClothes,threads} from '../core/wardrobe.js';
 import {sew} from './embroidery.js';
@@ -400,7 +401,14 @@ export function makeHuman(asset,index,player=false){
  }
  wear({face:i,hat:0,coat:i%4});
  const shadow=blob(root,0,.018,0,1.13,1.13,.73);
- return {root,rig,dress,wear,dispose(){shadow.geometry.dispose();shadow.material.dispose()},update(t,speed=0,act=0,sitting=false,happy=true,lookDown=0){
+ return {root,rig,dress,wear,dispose(){shadow.geometry.dispose();shadow.material.dispose()},
+  travel(t,dt,ground,stepped=false,act=0,happy=true,lookDown=0){
+   const g=stepCycle(this,dt);
+   this.update(t,g.power,act,false,happy,lookDown,g.swing);
+   walkFeet(this,ground,stepped);
+  },
+  update(t,speed=0,act=0,sitting=false,happy=true,lookDown=0,swing){
+   if(sitting)this.cycle=null;
    shadow.visible=!sitting;
    const blink=Math.min(1,1.77*Math.pow(Math.max(0,Math.cos(t*1.6+i*3.7)),219));
    rig.Smile.visible=happy;rig.Frown.visible=!happy;
@@ -418,7 +426,7 @@ export function makeHuman(asset,index,player=false){
     rig['Hand'+side].rotation.x=.056*Math.cos(t*2+i)+act*.31;
    }
    const stride=t*(speed>1.2?10.43:7.8)+i*.42;
-   const walk=Math.sin(stride)*Math.min(1.43,speed);
+   const walk=swing??Math.sin(stride)*Math.min(1.43,speed);
    rig.Rangefinder.rotation.x=-.054-.057*Math.abs(walk)-.018*Math.sin(t*2.3);
    rig.Rangefinder.rotation.z=.049*walk;
    rig.Plume.rotation.x=.041*Math.cos(t*2.91)+.055*walk;

@@ -376,14 +376,14 @@ export class Range {
     if(net?.game)h.wear(appearance(net.game,i));
     const root=h.root;
     if(!pose){root.visible=false;continue}
-    const [x,z,angle,speed]=pose;
+    const [x,z,angle]=pose;
     const dest=new T.Vector3(x,height(x,z),z);
     const t=!root.visible||root.position.distanceTo(dest)>4?1:1-Math.exp(-dt*15);
     root.position.lerp(dest,t);
     root.visible=root.position.distanceTo(this.person)>.73;
     const a=angle-root.rotation.y;root.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*t;
     h.dress(Math.abs(x)>7.32||Math.abs(z)>5.52);
-    h.update(this.clock,speed,p.spot==='herd'?.58:0);
+    h.travel(this.clock,dt,height,true,p.spot==='herd'?.58:0);
     if(root.visible)this.partners.set(i,root.position);
    }
  }
@@ -449,7 +449,9 @@ export class Range {
    this.player.root.visible=!this.driving&&this.view===3;this.player.root.position.copy(pos);
    this.player.wear(appearance(s,this.seat??0));
    this.player.dress(Math.abs(pos.x)>7.32||Math.abs(pos.z)>5.52);
-   this.walk=walk;this.player.update(t,walk,move.act||0);
+   this.walk=walk;
+   if(this.player.root.visible)this.player.travel(t,dt,height,true,move.act||0);
+   else this.player.cycle=null;
    this.rotor.rotation.z+=dt*(s.weather==='wind'?1.48:.42);
    this.syncPeople(s);
    for(const [id,c] of this.cows){
@@ -481,7 +483,8 @@ export class Range {
      const reaction=g.served==null?-1:t-g.served;
      const glance=i||!animate?0:reaction>=0?Math.exp(-1.57*(reaction-.63)**2):.62*Math.exp(-2*(age-1.74)**2);
      const pleased=i!==0||!s.review||s.review.accepted;
-     g.update(t+i,!i&&g.root.position.z>-.17?.87:0,i?.56:0,!!i,pleased,glance);
+     if(i)g.update(t+i,0,.56,true,pleased,glance);
+     else g.travel(t,dt,height,true,0,pleased,glance);
      if(animate&&!i&&reaction>1){
       const q=reaction-1,reply=Math.sin(q*7.78)*Math.exp(-q*1.65);
       if(pleased)g.rig.Face.rotation.x+=reply*.189;

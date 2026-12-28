@@ -284,3 +284,57 @@ test('a portrait temporarily hides only intruding bodies, including a head exten
  assert.equal(scene.masked.length,0);assert.equal(absent.visible,false);
  for(const item of [horse,intruder])assert.equal(item.visible,true);
 });
+
+test('walking and backing up: real soles clear the porch, door mat, hillside and all three treads',async()=>{
+ const T=await import('three');
+ const {heightAt}=await import('../public/core/range.js');
+ const {floorAt}=await import('../public/core/sight.js');
+ const {stepCycle,walkFeet}=await import('../public/render/feet.js');
+ const {ox:root,rig:parts}=await rig('rancher');
+ const h={root,rig:parts},q=new T.Vector3(),dt=1/60;
+ const soles=['BootL','BootR'].map(key=>{
+  const vertices=[];
+  parts[key].traverse(obj=>{
+   if(!obj.isMesh)return;
+   const v=obj.geometry.attributes.position;
+   for(let i=0;i<v.count;i++){
+    const pt=parts[key].worldToLocal(obj.localToWorld(q.fromBufferAttribute(v,i)));
+    if(pt.y<-.06)vertices.push(pt.clone());
+   }
+  });
+  assert.ok(vertices.length>80);return {boot:parts[key],vertices};
+ });
+ for(const [x,z,floor] of [[15,-2.1,floorAt],[0,5.5,floorAt],[-21,-18,heightAt]]){
+  for(const pace of [1.32,3.21,-2.14,5.72])for(const angle of [0,-.217]){
+   let plant=null,touches=0;h.cycle=null;
+   root.rotation.y=angle;
+   for(let i=0;i<96;i++){
+    const d=(i-48)*pace*dt,X=x+d*Math.sin(angle),Z=z+d*Math.cos(angle);
+    root.position.set(X,floor(X,Z),Z);
+    const g=stepCycle(h,dt);
+    parts.Rancher.rotation.set(0,.061*g.swing,.019*g.swing);
+    parts.Rancher.scale.y=1+.0016*Math.sin(i*.04);
+    walkFeet(h,floor,floor===floorAt);
+    root.updateMatrixWorld();
+    for(const {boot,vertices} of soles){
+     let y=1;
+     for(const pt of vertices){
+      q.copy(pt).applyMatrix4(boot.matrixWorld);
+      y=Math.min(y,q.y-floor(q.x,q.z));
+     }
+     assert(y>=-.001,'embedded '+boot.name+' '+y+' at '+[X,Z]);
+    }
+    // During the flat part of stance no forward sliding, even in reverse.
+    if(i>34&&g.phase>.07&&g.phase<g.support*.64){
+     const now=parts.BootL.getWorldPosition(q);
+     if(plant){
+      assert(Math.hypot(now.x-plant.x,now.z-plant.z)<.00025);
+      touches++;
+     }
+     plant=now.clone();
+    }else plant=null;
+   }
+   assert(touches>2);
+  }
+ }
+});

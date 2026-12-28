@@ -1,4 +1,4 @@
-import {plantFeet} from './feet.js';
+import {plantFeet,stepCycle,walkFeet} from './feet.js';
 import * as T from 'three';
 import {fixtures} from '../core/barn.js';
 import {mitts} from './workhands.js';
@@ -195,7 +195,11 @@ export function barnAct(m,u,h,r,p,t,dt,initial,beds){
  h.mitts??=mitts(h);h.mitts.reset();
  h.update(m.t,u.speed/2.95,p?.53:0,false,true,p?.61:0);
  posture(h,u,bend,knee,swing,cart.move);
- if(u.speed<.05&&knee>.001)plantFeet(h,null,.106);
+ if(knee>.001||p){h.cycle=null;plantFeet(h,null,.106)}
+ else{
+  stepCycle(h,dt);
+  walkFeet(h,null);
+ }
  h.rig.Face.rotation.y*=.52;
  if(pump)h.rig.Face.rotation.x=.07+.164*press;
  if(cart.push){

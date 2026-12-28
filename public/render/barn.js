@@ -179,7 +179,7 @@ export class Barn{
    if(h.tools)h.tools.group.visible=false;
    h.root.position.set(a.x,0,a.z);h.root.rotation.y=a.angle;
    h.mitts?.reset();h.rig.Rancher.rotation.x=h.rig.Rancher.position.z=0;
-   h.update(this.t,a.speed/2.9,0);
+   h.travel(this.t,dt,null);
   }
  }
  step(s,u,net,dt,aspect,motion,initial){
