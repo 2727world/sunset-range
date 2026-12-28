@@ -156,13 +156,14 @@ export class Pasture{
    const a=v.angle-o.rotation.y;o.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*blend;
    if(ground)contour(o,o.position.x,o.position.z,o.rotation.y);
   };
+  U.nMats.value=0;
   for(let i=0;i<4;i++){
    const actor=this.riders[i],r=p.riders[i];
    actor.root.visible=!!r&&(!lens||i!==seat);actor.halo.visible=!!r&&!lens&&!close;
    actor.call.visible=!!r&&!lens&&p.time-r.call<1.12;
    if(!r?.picnic)actor.break?.reset();
    if(!r?.hello)resetReach(actor);
-   U.mats.value[i].set(r?.x||0,r?.z||0,Number(!!r?.picnic));
+   if(r?.picnic)U.mats.value[U.nMats.value++].set(r.x,r.z,1);
    if(!r){if(this.horses[i])this.horses[i].root.visible=false;continue}
    pose(actor.root,r,false);
    actor.update(t,mounted(r)?0:Math.min(1.57,r.speed/2.86),Math.max(0,1-(p.time-r.call)),!!r.picnic);
@@ -189,8 +190,7 @@ export class Pasture{
   for(const [id,m] of this.cows)if(!p.herd.some(v=>v.id===id)){
    m.dispose();m.ox.removeFromParent();this.cows.delete(id);
   }
-  for(const key of ['crop','noses'])for(const v of U[key].value)v.set(0,0,0);
-  let ring=0;
+  U.nCrop.value=0;U.nRings.value=0;
   for(const [i,v] of p.herd.entries()){
    const c=s.herd.find(c=>c.id===v.id),key=c.breed;
    let cow=this.cows.get(v.id);
@@ -216,9 +216,9 @@ export class Pasture{
     const a=Math.atan2(my.x-v.x,my.z-v.z)-v.angle;
     rig.Head.rotation.y+=.39*Math.sin(a);
    }
-   if(v.field>=0)U.crop.value[i].set(v.forageX,v.forageZ,1);
-   else if(v.munch)U.crop.value[i].set(v.x,v.z,v.graze);
-   if(v.drinking&&ring<8)U.noses.value[ring++].set(creek(v.z)-.16,v.z,cow.low);
+   if(v.field>=0)U.crop.value[U.nCrop.value++].set(v.forageX,v.forageZ,1);
+   else if(v.munch)U.crop.value[U.nCrop.value++].set(v.x,v.z,v.graze);
+   if(v.drinking&&U.nRings.value<8)U.noses.value[U.nRings.value++].set(creek(v.z)-.16,v.z,cow.low);
   }
   meet(this,s,seat,t,dt);
   this.frame(p,my,aspect,seat,close,lens,dt,motion,aim);

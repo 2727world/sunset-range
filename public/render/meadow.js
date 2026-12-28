@@ -69,6 +69,7 @@ function soil(scene,U){
    varying vec2 v;
    uniform float uClock,uDusk;
    uniform vec3 noses[8];
+   uniform int nRings;
    void main(){
     float d=v.x-riverX(v.y);
     float t=uClock;
@@ -81,6 +82,7 @@ function soil(scene,U){
     float riffle=smoothstep(.865,.985,ripples+.07*warp);
     float rings=0.;
     for(int j=0;j<8;j++){
+     if(j>=nRings)break;
      float r=distance(v,noses[j].xy);
      rings+=noses[j].z*(1.-smoothstep(0.,1.41,r))*pow(.5+.5*cos(r*18.-t*7.1),7.);
     }
@@ -143,17 +145,22 @@ function vegetation(scene,U){
   uniform vec2 feed;
   uniform float uClock,uDusk,uWeather,frost;
   uniform vec3 crop[16],mats[4];
+  uniform int nCrop,nMats;
   attribute vec4 root;attribute vec3 props,tint;attribute float shade;
   varying vec3 col;
   void main(){
    vec3 v=position;
    float lean=0.,g=1.;
    for(int i=0;i<16;i++){
+    if(i>=nCrop)break;
     vec2 d=root.xz-crop[i].xy;
     g-=crop[i].z*(1.-smoothstep(.27,2.3,dot(d,d)))*.78;
    }
    // Flatten grass under the four blankets, preserving the forage ledger.
-   for(int i=0;i<4;i++)g-=mats[i].z*(1.-smoothstep(1.51,1.83,distance(root.xz,mats[i].xy)));
+   for(int i=0;i<4;i++){
+    if(i>=nMats)break;
+    g-=1.-smoothstep(1.51,1.83,distance(root.xz,mats[i].xy));
+   }
    float lift=root.w*clamp(g,.12,1.)*(1.-.71*dot(props.xy,vec2(1.)-feed.yx));
    float a=sin(props.z),b=cos(props.z);
    v.xz=mat2(a,b,-b,a)*v.xz;
@@ -188,6 +195,10 @@ function vegetation(scene,U){
   rocks.setMatrixAt(i,dummy.matrix);rocks.setColorAt(i,new T.Color(0x9f967d).multiplyScalar(.42+.68*roll(i*7)));
  }
  rocks.receiveShadow=true;scene.add(rocks);
+ // Roots are distributed by seed, so a shorter prefix covers the entire
+ // valley. Keep flowers and rocks in place as useful navigation cues.
+ const total=grass.instanceCount;
+ return density=>{grass.instanceCount=Math.ceil(total*density)};
 }
 function backdrop(scene,assets){
  const rim=node(scene);rim.scale.set(1.77,1.62,1.75);horizon(rim);
@@ -288,7 +299,9 @@ function backdrop(scene,assets){
   }
  }
  batchStatic(trees,{all:true});
- const plumage=[],tones=[],faces=[];
+ // Group leaf faces by detail level across every branch. Dropping a
+ // level thins each tree equally, including the far bank's shrubs.
+ const plumage=[],tones=[],faces=[[],[],[]];
  function spray(x,y,z,size,seed,summer){
   // Dappled tufts of leaves are lit individually, with a warmer top surface.
   for(let m=0;m<127;m++){
@@ -302,7 +315,7 @@ function backdrop(scene,assets){
     plumage.push(x+dx-sx*.62,y+dy-R*.48,z+dz-sz*.62,x+dx-sz*.62,y+dy+R*.13,z+dz+sx*.62,
      x+dx+sx*1.47,y+dy+R*(.55+n*.31),z+dz+sz*1.47,x+dx+sz*.72,y+dy+R*.23,z+dz-sx*.72);
     for(const l of [.57,.82,1.36,1.09])tones.push(colour.r*l,colour.g*l,colour.b*l);
-    faces.push(idx,idx+1,idx+2,idx,idx+2,idx+3);
+    faces[m<34?0:m<77?1:2].push(idx,idx+1,idx+2,idx,idx+2,idx+3);
    }
   }
  }
@@ -330,10 +343,11 @@ function backdrop(scene,assets){
  }
  const canopy=new T.BufferGeometry();
  canopy.setAttribute('position',new T.Float32BufferAttribute(plumage,3));
- canopy.setAttribute('color',new T.Float32BufferAttribute(tones,3));canopy.setIndex(faces);canopy.computeVertexNormals();
+ canopy.setAttribute('color',new T.Float32BufferAttribute(tones,3));canopy.setIndex(faces[0].concat(faces[1],faces[2]));canopy.computeVertexNormals();
  const leaves=new T.Mesh(canopy,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
  leaves.castShadow=true;leaves.receiveShadow=true;scene.add(leaves);
- return {rotor:tower.getObjectByName('Rotor'),gates};
+ const limits=[faces[0].length,faces[0].length+faces[1].length,canopy.index.count];
+ return {rotor:tower.getObjectByName('Rotor'),gates,foliage:level=>canopy.setDrawRange(0,limits[level])};
 }
 function skyLife(scene){
  const birds=[];
@@ -358,8 +372,8 @@ function skyLife(scene){
  };
 }
 export function makeMeadow(scene,assets,U){
- Object.assign(U,{feed:{value:new T.Vector2(1,1)},frost:{value:0},
+ Object.assign(U,{feed:{value:new T.Vector2(1,1)},frost:{value:0},nRings:{value:0},nCrop:{value:0},nMats:{value:0},
   mats:{value:Array.from({length:4},()=>new T.Vector3())},noses:{value:Array.from({length:8},()=>new T.Vector3())},crop:{value:Array.from({length:16},()=>new T.Vector3())}});
- soil(scene,U);vegetation(scene,U);
- return {...backdrop(scene,assets),birds:skyLife(scene)};
+ soil(scene,U);const grass=vegetation(scene,U);
+ return {...backdrop(scene,assets),grass,birds:skyLife(scene)};
 }

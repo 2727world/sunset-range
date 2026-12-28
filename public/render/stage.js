@@ -43,12 +43,18 @@ export class Stage{
   Object.assign(this.holder.style,{left:(box?.left||0)+'px',top:(box?.top||0)+'px',width:w+'px',height:h+'px'});
   const mode=this.prefs.quality;
   const dpr=Math.min(mode==='low'?1:mode==='high'?2:1.4,devicePixelRatio);
-  const budget=mode==='high'?2680000:mode==='low'?650000:1330000;
+  const budget=mode==='high'?2680000:mode==='low'?520000:1330000;
   const size=Math.min(dpr,Math.sqrt(budget/Math.max(1,w*h)))*this.factor;
   const width=Math.max(1,Math.round(w*size)),height=Math.max(1,Math.round(h*size));
   if(width!==this.canvas.width||height!==this.canvas.height)this.renderer.setSize(width,height,false);
   this.aspect=w/h;
+  // HUD and hit testing stay in CSS pixels. Vary only the density of
+  // decorative geometry, never the food, paths or physics of the herd.
+  this.detail=mode==='low'?0:mode==='medium'?1:2;
+  this.density=[.26,.68,1][this.detail]*(mode==='low'?this.factor:1);
   if(this.world){
+   const grass=this.world.grass.geometry;
+   grass.setDrawRange(0,36*Math.floor(grass.index.count/36*this.density));
    this.world.camera.aspect=this.aspect;this.world.camera.updateProjectionMatrix();
   }
  }
@@ -141,7 +147,7 @@ export class Stage{
     w.renderer.toneMappingExposure=1.12;
     w.lights.hidden[2].intensity*=.57;
   }
-  herdDetail(w.cows,cam,offered||w.care.cow||(panel==='herd'&&w.cows.get(cowId)));
+  herdDetail(w.cows,cam,offered||w.care.cow||(panel==='herd'&&w.cows.get(cowId)),this.detail===0?.69:1);
   this.film.render(w.scene,cam,{focus,bloom:.164,off:this.prefs.quality!=='high'});
  }
  chill(s,u,dt){
@@ -176,6 +182,7 @@ export class Stage{
   this.barn??=new Barn(this.world.assets,this.env);
   const room=this.barn;
   room.step(s,u,net,dt,this.aspect,this.prefs.motion,this.lastTarget!=='shed');
+  herdDetail(room.cows,room.camera,null,this.detail===0?.63:1);
   this.lastTarget='shed';this.renderer.toneMappingExposure=1;
   this.film.render(room.scene,room.camera,{bloom:.088,off:this.prefs.quality!=='high'});
  }
@@ -184,6 +191,7 @@ export class Stage{
   if(this.lastTarget!=='pasture'){this.meadow.ready=false;this.meadow.pan=this.meadow.tilt=0}
   this.lastTarget='pasture';
   const m=this.meadow;
+  m.land.grass(this.density);m.land.foliage(this.detail);
   m.step(s,dt,this.aspect,seat,close,this.prefs.motion,lens,aim);
   this.renderer.toneMappingExposure=.98;
   this.film.render(m.scene,m.camera,{bloom:.116,off:this.prefs.quality!=='high'});

@@ -69,9 +69,9 @@ export function detail(cow,distance){
  for(const o of cow.layers.near)o.visible=!far;
  for(const o of cow.layers.low)o.visible=far;
 }
-export function herdDetail(cows,camera,focus){
- const scale=1/Math.tan(camera.fov*Math.PI/360)*.61;
+export function herdDetail(cows,camera,focus,range=1){
+ const scale=range/Math.tan(camera.fov*Math.PI/360)*.61;
  for(const cow of cows.values()){
-  if(cow.ox.visible)detail(cow,cow===focus?0:camera.position.distanceTo(cow.ox.position)/scale);
+  if(cow?.ox.visible)detail(cow,cow===focus?0:camera.position.distanceTo(cow.ox.position)/scale);
  }
 }

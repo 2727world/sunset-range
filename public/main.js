@@ -255,6 +255,9 @@ class RangeApp{
    const s=this.game;
    if(!s||this.scene==='room'||this.scene==='report')return;
    const dt=Math.min(.08,raw),world=this.world;
+   // Rendered poses stay smooth, but tools and feeding advance by elapsed
+   // contact time even on slow devices. Never finish a hold in one frame.
+   const hands=Math.min(.25,raw);
    if(this.mode==='play'&&!this.paused&&this.scene!=='brush'&&this.scene!=='feed'){
     const prior=!!s.review;tick(s,Math.min(raw,.35));
     if(!prior&&s.review){this.store(true);this.draw();return}
@@ -273,11 +276,11 @@ class RangeApp{
     this.stage.cut(dt);this.tune(raw);return;
    }
    if(this.scene==='utility'){
-    utilityStep(this,dt);this.stage.backroom(s,this.utility,dt);utilityFrame(this);
+    utilityStep(this,hands);this.stage.backroom(s,this.utility,dt);utilityFrame(this);
    }else if(this.scene==='yard'){
-    yardStep(this,dt);this.stage.garage(s,this.yard,dt);yardFrame(this);
+    yardStep(this,hands);this.stage.garage(s,this.yard,dt);yardFrame(this);
    }else if(this.scene==='shed'){
-    if(moving)barnStep(this,move,dt);
+    if(moving)barnStep(this,move,this.shed.goal||!move.forward&&!move.right?hands:dt);
     this.stage.shed(s,this.shed,this.net,dt);barnFrame(this);
    }else if(this.scene==='pasture'){
      if(moving&&!this.lens)trailKeys(this,move,now,dt);
@@ -291,7 +294,7 @@ class RangeApp{
     if(s.today.route&&this.paused)return;
      const land=this.scene==='field'?this.ranch.land:null;
      if(land)landMove(this,moving?move:null,dt,now);
-     if(this.scene==='feed'&&!this.overlay)offerFrame(this,dt);
+     if(this.scene==='feed'&&!this.overlay)offerFrame(this,hands);
      if(this.net)world.team(this.net,dt,this.scene==='field'&&!this.overlay);
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
     else if(this.overlay==='ranch'&&this.ranch.page==='cold')this.stage.chill(s,this.ranch,dt);
@@ -325,7 +328,14 @@ class RangeApp{
   }catch(e){this.problem(e)}
  }
  tune(dt){
-  if(!dt||dt>.4||this.overlay)return;
+  if(!dt||this.overlay)return;
+  // Sustained software rendering can take longer than 400 ms per frame.
+  // A single tab switch or the initial shader compile must not lower quality.
+  this.slowFrames=dt>.16?(this.slowFrames||0)+1:0;
+  if(this.slowFrames>=4&&this.stage.factor>.65){
+   this.stage.factor=.65;this.stage.resize();this.frames=null;return;
+  }
+  if(dt>.4)return;
   if(!this.frames)this.frames={count:0,total:0};
   const f=this.frames;f.count++;f.total+=dt;
   if(f.count>=45){
