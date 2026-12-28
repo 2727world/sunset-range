@@ -294,8 +294,11 @@ class RangeApp{
    const move=moving?controls(this.keys,this.stick):{};
    move.shared=!!this.net;
    move.act=Math.max(0,(this.motionTime-now)/710);
+   // Resizing the WebGL drawing buffer clears it. Adapt before painting
+   // so even the exact frame that switches resolution reaches the screen.
+   this.tune(raw);
    if(this.scene==='slice'){
-    this.stage.cut(dt);this.tune(raw);return;
+    this.stage.cut(dt);return;
    }
    if(this.scene==='utility'){
     utilityStep(this,hands);this.stage.backroom(s,this.utility,dt);utilityFrame(this);
@@ -346,7 +349,6 @@ class RangeApp{
    this.redrawStage=false;
    if(now>=this.nextUI)this.nextUI=now+59;
    if(!still)this.audio.frame(s,world,dt,moving&&(this.scene==='shed'?this.shed.speed:this.scene==='field'?world.walk:s.outing?.riders[this.net?.seat||0]?.speed)?(move.run?2:1):0,this.ranch.land,this.net?.seat||0);
-   this.tune(raw);
   }catch(e){this.problem(e)}
  }
  tune(dt){
