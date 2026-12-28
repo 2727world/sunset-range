@@ -94,6 +94,11 @@ export function releaseShed(app,cancel=true){
  if(!u.stroke)u.boost=0;
 }
 export function bindShed(app){
+ // These handles use pointer events exclusively. A native fling after a
+ // quick horizontal valve stroke eats the next click on Chromium mobile.
+ document.getElementById('game').addEventListener('touchstart',e=>{
+  if(e.cancelable&&app.scene==='shed'&&!app.overlay&&e.target.closest('[data-shed],#shedHold'))e.preventDefault();
+ },{passive:false});
  document.addEventListener('pointerdown',e=>{
   const el=e.target.closest('[data-shed],#shedHold'),u=app.shed;
   if(!u||!el||app.scene!=='shed'||app.overlay||u.pointer||u.pending||e.button!==0)return;
