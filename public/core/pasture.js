@@ -354,6 +354,26 @@ function dogStep(p,dt){
  }
  stride(p,dog,x,z,v?(dog.stats?.caught>=trainedAt?10.3:8.52):Math.min(mounted(r)?10.45:6.11,Math.max(2.12,dist(dog,r)*1.44)),dt,.27);
 }
+// A stationary horse takes up more than a lane at the water. Keep the
+// arrival order on each side of its shoulders. In particular, an odd herd
+// must not send its middle cow straight through the saddle. The shallows
+// extend 12.9 m each way, so narrow the pitch only on a crowded side.
+function splitBank(h,i,n){
+ const centre=grounds.spring.z,span=12.55;
+ const gap=1.72+.92*Math.abs(Math.cos(h.angle));
+ const offset=Math.abs(h.z-centre)<.18?0:clamp(h.z-centre,-span,span);
+ const left=Math.max(0,span+offset-gap),right=Math.max(0,span-offset-gap);
+ // Keep the central lane on the same side as the horse comes to a halt.
+ const cut=Math.round(n*left/(left+right));
+ const upper=i<cut,count=upper?cut:n-cut;
+ const pitch=Math.min(1.53,(upper?left:right)/Math.max(1,count-1));
+ const lane=upper?cut-i-1:i-cut;
+ const side=upper?-1:1;
+ // Reuse the undisturbed lanes when the horse stops off to one side.
+ const normal=side*((i-(n-1)*.5)*1.53-offset);
+ const away=clamp(normal,gap+lane*pitch,span-side*offset-(count-lane-1)*pitch);
+ return centre+offset+side*away;
+}
 function step(s,p,dt,animals){
  p.time+=dt;
  const hands=handlers(p);
@@ -390,10 +410,12 @@ function step(s,p,dt,animals){
   if(atWater){
    // Even sixteen cows get their own stretch of bank. A calf's
    // muzzle reaches less far, so it steps a little closer.
-   const lane=order.indexOf(v)-(p.herd.length-1)*.5;
+   const rank=order.indexOf(v),lane=rank-(p.herd.length-1)*.5;
    const crew=p.riders.some((r,i)=>i>0&&r);
    const pitch=crew?clamp(10.71/Math.max(1,p.herd.length-1),1.53,3.57):1.53;
-   z=grounds.spring.z+lane*pitch;
+   const h=r.horse;
+   z=!crew&&h&&h.x>15.7&&Math.abs(h.z-grounds.spring.z)<12.55?
+    splitBank(h,rank,p.herd.length):grounds.spring.z+lane*pitch;
    x=creek(z)-(c.age<6?1.02:1.31);
    if(!crew&&v.x>12&&Math.abs(v.z-z)>2.6&&v.x<19)x=18.65;
    // A cow behind a pair of handlers cannot take the straight segment

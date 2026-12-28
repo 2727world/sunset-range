@@ -44,7 +44,7 @@ test('a mixed herd passes the gate, the horse and one another and drinks at the 
  }
 });
 test('calves, a broad horse and heavier cattle have room to stop for a meal without stealing each other’s slots',()=>{
- for(const seed of [5,6,7,8,41,46,60,61,62,64,77,83]){
+ for(const seed of [5,6,7,8,28,41,46,60,61,62,64,77,83,513]){
   const n=[4,6,8,11,13,16][seed%6],s=ranch(n,997*seed);s.day=seed+1;
   s.weather=['wind','frost','heat','rain','clear'][seed%5];
   for(const c of s.herd.slice(4)){
@@ -58,8 +58,28 @@ test('calves, a broad horse and heavier cattle have room to stop for a meal with
   for(const key of [start,...(start==='shade'?['east']:[]),'spring','gate']){
    doIt(s,'lead',{id:'guide',x:grounds[key].x,z:grounds[key].z});
    trailTick(s,key==='spring'?39:46);
+   if(key==='spring'){
+    assert.equal(herdReport(s).drank,n,'thirsty at creek, seed '+seed);
+    for(const v of s.outing.herd)assert(v.sip===1,'unfinished sip for '+v.id);
+   }
   }
   doIt(s,'stable');assert(s.today.pasture.full,'seed '+seed);
+ }
+});
+
+test('a rider can stop off centre by a bend without blocking the thirsty animals behind the horse',()=>{
+ for(const [size,dx,dz] of [[1,1.3,-1.2],[9,1.7,2.84],[15,2.27,-3.04],[16,3.3,.4]]){
+  const s=ranch(size,33);s.herd.length=size;s.weather='rain';
+  doIt(s,'turnout');doIt(s,'saddle');trailTick(s,3);doIt(s,'unlatch');
+  doIt(s,'lead',{id:'guide',x:grounds.west.x,z:grounds.west.z});trailTick(s,46);
+  doIt(s,'lead',{id:'guide',x:grounds.spring.x+dx,z:grounds.spring.z+dz});
+  for(let i=0;i<780;i++){
+   trailTick(s,.05);
+   for(const v of s.outing.herd)if(v.drinking){
+    assert(Math.abs(v.z-grounds.spring.z)<12.9&&creek(v.z)-v.x<=2.27);
+   }
+  }
+  assert.equal(herdReport(s).drank,size);
  }
 });
 
