@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {newRoom,enter,leave,command,advance,view,intent,validCode,roomId,isView} from '../public/core/coop.js';
 import {applyEvent,applySample,event,sample} from '../public/core/sync.js';
 import {herdReport,grounds} from '../public/core/pasture.js';
+import {nearby,cutInfo} from '../public/core/stockwork.js';
 import {cook} from './recipe.js';
 const payload=(m,i,op,v={})=>intent(view(m,i),{op,...v});
 const doIt=(m,i,op,v={})=>command(m,i,payload(m,i,op,v));
@@ -201,4 +202,39 @@ test('simultaneous ticket requests share the same cheese count even across diffe
  assert.ok(command(m,1,a[1]));assert.equal(s.stock[id],original-1);
  perform(m,1,'season',{i:1,id});
  assert.equal(s.stock[id],original-2);
+});
+
+test('a remote spectator can miss entire mounting and stock-work sequences and still receive a consistent next sample',()=>{
+ const m=begin(4,8);
+ perform(m,0,'turnout');perform(m,0,'unlatch');
+ for(let i=0;i<4;i++)perform(m,i,'saddle');
+ const base=json(view(m,3));
+ let remote=base;
+ const pulse=(dt,previous=remote)=>{
+  advance(m,dt);
+  const packet=json(sample(m)),next=applySample(previous,packet);
+  assert(next,'missed horse snapshot at '+m.game.outing.time);
+  assert.deepEqual(json(next.game),json(m.game));
+  assert.equal(applySample(next,packet),undefined);
+  return remote=next;
+ };
+ for(let n=0;n<12;n++)pulse(.36);
+ assert(remote.game.outing.riders.every(r=>r.horse.mode==='ride'));
+ for(let i=0;i<4;i++)perform(m,i,'lead',{id:'guide',x:-18+i*3,z:-5});
+ pulse(22,base);
+ const tag=nearby(m.game,0).id;
+ perform(m,0,'cutCow',{tag});
+ const started=remote=applyEvent(remote,json(event(m,3,remote.revision)));
+ const p=m.game.outing,r=p.riders[0];
+ for(let i=0;i<36&&r.cut;i++){
+  const q=cutInfo(p,r);
+  const {x,z}=q.arrived&&q.d>2.43?r:q.behind;
+  perform(m,0,'lead',{x,z});pulse(.81);
+ }
+ assert(!r.cut);pulse(.32,started);
+ assert.equal(started.game.outing.riders[0].cut.tag,tag);
+ assert.deepEqual(remote.game.today.herded,[tag]);assert.equal(remote.game.totals.herded,1);
+ perform(m,0,'saddle');remote=applyEvent(remote,json(event(m,3,remote.revision)));
+ pulse(.33);pulse(1.3);
+ assert.equal(remote.game.outing.riders[0].horse.mode,'stay');
 });
