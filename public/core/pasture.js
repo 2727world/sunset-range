@@ -294,6 +294,14 @@ function dogStep(p,dt){
  const dog=p.dog,r=p.riders[dog.seat],v=dog.tag?p.herd.find(o=>o.id===dog.tag):null;
  let x=r.x+1.65*Math.cos(r.angle)-.91*Math.sin(r.angle);
  let z=r.z-1.65*Math.sin(r.angle)-.91*Math.cos(r.angle);
+ if(!v&&r.picnic){
+  x=r.x-1.22*Math.cos(r.angle)+.54*Math.sin(r.angle);
+  z=r.z+1.22*Math.sin(r.angle)+.54*Math.cos(r.angle);
+  if(dist(dog,{x,z})<.35){
+   const delta=Math.atan2(r.x-dog.x,r.z-dog.z)-dog.angle;
+   dog.angle+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-dt*4,dt*4);
+  }
+ }
  if(v){
   const d=Math.max(.01,dist(v,r)),nx=(v.x-r.x)/d,nz=(v.z-r.z)/d;
   const side=dist(v,dog)>4.6?2.11:.2;
@@ -345,6 +353,12 @@ function step(s,p,dt){
     const spread=Math.min(k.r-1.7,rad*1.55);
     x=k.x+Math.sin(angle)*spread;z=k.z+Math.cos(angle)*spread;
    }
+  }else if(r.picnic){
+   // Leave the view downhill clear. Settle around the back and sides
+   // of the blanket in two loose rings instead of crowding the person.
+   const lane=(i*5)%8,turn=r.angle+Math.PI+(lane-3.5)*.397;
+   const gap=(i<8?3.56:5.91)+.38*Math.sin(v.id*1.14);
+   x=r.x+Math.sin(turn)*gap;z=r.z+Math.cos(turn)*gap;
   }else if(r.z<mouth-3&&r.speed>.9){
    // Follow behind a moving handler, spread out again when they stop.
    const lane=(i%3-1)*1.96,back=2.32+Math.floor(i/3)*1.83;

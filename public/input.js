@@ -1,3 +1,4 @@
+import {canSit} from './core/picnic.js';
 import {bindUtility} from './ui/utility.js';
 import {yardInput} from './ui/yard.js';
 import {patchInput} from './ui/gardening.js';
@@ -89,6 +90,7 @@ export function bindInput(app){
    else if(app.scene==='yard')dispatch('yardExit');
    else if(app.scene==='shed')dispatch('shedExit');
    else if(app.scene==='pasture'&&app.lens)dispatch('lens');
+   else if(app.scene==='pasture'&&app.game.outing.riders[app.net?.seat||0]?.picnic)dispatch('picnic');
    else if(app.scene==='slice')dispatch('closeSlice');
    else if(app.scene==='brush')dispatch('stopBrush');
    else if(app.scene==='feed')dispatch('endFeed');
@@ -129,7 +131,11 @@ export function bindInput(app){
   if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
   if(app.scene==='pasture'){
    if(app.lens)cmd=({KeyP:'lens',Space:'shutter',Enter:'shutter',KeyA:'lensStep/-1',KeyD:'lensStep/1',KeyW:'zoom/-1',KeyS:'zoom/1'})[e.code];
-   else cmd=e.code==='KeyE'&&app.game.outing.opened==null?'unlatch':trailCodes[e.code];
+   else {
+    const rider=app.game.outing.riders[app.net?.seat||0];
+    if(rider?.picnic)cmd=({Space:'enjoy/sip',KeyF:'enjoy/bite',KeyE:'picnic',KeyH:'guide'})[e.code];
+    else cmd=e.code==='KeyE'?(app.game.outing.opened==null?'unlatch':canSit(rider)?'picnic':'stable'):trailCodes[e.code];
+   }
   }
   if(app.scene==='counter'&&e.shiftKey&&/^Digit[123]$/.test(e.code)){
    e.preventDefault();transfer(app.station.i,Number(e.code.at(-1))-1);return;
@@ -269,7 +275,7 @@ export function bindInput(app){
    benchClick(app,slot,slot===prevSlot&&now-prevHit<310);prevHit=now;prevSlot=slot;
   }else if(app.scene==='shed')groundWalk(app,nx,ny);
   else if(app.scene==='pasture'){
-   if(app.lens)return;
+   if(app.lens||app.game.outing.riders[app.net?.seat||0]?.picnic)return;
    const tag=!app.game.outing.riders[app.net?.seat||0]?.cut&&app.stage.meadow?.pickCow(nx,ny);
    if(tag)return dispatch('stayCow/'+tag);
    const point=app.stage.meadow?.point(nx,ny,app.game.outing);

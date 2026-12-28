@@ -5,7 +5,7 @@ import {ico,set} from './kit.js';
 
 export const toyButton=()=>'<button type="button" hidden id="toy" class="glass" aria-label="按住蓄力，松手抛飞盘 · T">'+ico('Disc3',21)+
  '<span><b id="toyLabel">抛飞盘</b><small id="toyHint">按住 T，松手抛</small><i><em id="toyPower"></em></i></span></button>';
-const possible=app=>app.scene==='pasture'&&!app.lens&&!app.overlay&&app.game?.outing;
+const possible=app=>app.scene==='pasture'&&!app.lens&&!app.overlay&&app.game?.outing&&!app.game.outing.riders[player(app)]?.picnic;
 const player=app=>app.net?.seat||0;
 function start(app,id,x){
  if(!possible(app)||app.windup)return;
@@ -45,7 +45,7 @@ export function updateToy(app,now){
  if(!el||!p)return null;
  const seat=player(app),r=p.riders[seat],d=p.dog,stats=d.stats,f=d.disc;
  const u=app.windup;
- el.hidden=!r||!!r.horse&&r.horse.mode!=='stay'||p.opened==null||!f&&!u&&r.z>mouth-2.12;
+ el.hidden=!r||!!r.picnic||!!r.horse&&r.horse.mode!=='stay'||p.opened==null||!f&&!u&&r.z>mouth-2.12;
  if(el.hidden)return null;
  const pad=document.querySelector('.touch');
  el.classList.toggle('charging',!!u);

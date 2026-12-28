@@ -1,3 +1,4 @@
+import {breakControls,ridgeFrame} from './picnic.js';
 import {cutInfo,nearby,flowerTitle,settle} from '../core/stockwork.js';
 import {mounted,boarding,mounts} from '../core/horse.js';
 import {toyButton} from './disc.js';
@@ -119,6 +120,7 @@ export function trailScreen(s,net,close){
   ${p.herd.map(v=>`<button type="button" id="trOx${v.id}" data-c="stayCow/${v.id}" class="trail-cow" title="单独停留或跟上"><b></b><i></i></button>`).join('')}
   ${p.riders.map((r,i)=>r?`<span id="trLeader${i}" style="--tone:${colors[i]}">${i===seat?'我':esc(net?.players[i]?.name||'领队')}</span>`:'').join('')}</div>
   <div class="trail-dock">
+   ${breakControls()}
    <div id="trAdvice" class="glass" role="status"></div>
    <div id="openRange">${b('unlatch','打开木门 <kbd>E</kbd>','Fence','hot')}</div>
    <div class="trail-row" id="trailControl" ${p.opened==null?'hidden':''}>
@@ -164,7 +166,7 @@ function suggest(s,seat){
  const out=food&&Math.max(east,west)<stock;
  const following=me.free?'自由放养':'我在带队';
  if(at('shade')&&r.ridge<r.total)return ['','林荫小憩 · 与牛一起停留，'+r.ridge+'/'+r.total+' 头已歇好'];
- if(at('shade')&&r.ridge===r.total)return ['gate','林间休息好了 · 归栏后能缓解热浪带来的压力'];
+ if(at('shade')&&r.ridge===r.total)return ['gate',mounted(me)?'按 X 下马，铺开野餐毯歇歇脚':'牛群歇好了 · 可以坐下喝杯茶，或带队归栏'];
  if(food&&!out){
   const eating=mine.filter(v=>v.munch&&!v.ate).length;
   if(eating)return ['',eating+' 头正在吃草 · 试着用相机记录这一刻'];
@@ -186,6 +188,7 @@ export function trailFrame(s,stage,net,close){
  const p=s.outing,me=net?.seat||0,all=herdReport(s),r=p.riders[me];
  if(!r||!el('trTime'))return;
  set('trTime',clock(s.minute));
+ if(ridgeFrame(s,r,el))return;
  const closed=p.opened==null,story=assignment(s);
  el('trailControl').hidden=closed;el('openRange').hidden=!closed;
  el('pressJob').hidden=closed||!!r.cut;
@@ -264,7 +267,7 @@ export function trailFrame(s,stage,net,close){
    label.style.left=pt.x*100+'%';label.style.top=pt.y*100+'%';
    label.classList.toggle('now',key===id);
   }
-  set('tr'+id,id==='gate'?'收队地点':id==='spring'?'饮水':id==='shade'?'歇脚':(id==='west'?'风味':'快食')+' · '+Math.floor(s.grass[k.field]));
+  set('tr'+id,id==='gate'?'收队地点':id==='spring'?'饮水':id==='shade'?s.today.lunch&&!s.today.lunch.eaten?'野餐':'歇脚':(id==='west'?'风味':'快食')+' · '+Math.floor(s.grass[k.field]));
  }
  const boxes=[];
  function place(o,x,y,z,width){
@@ -297,7 +300,7 @@ export function trailFrame(s,stage,net,close){
  }
 }
 export function trailKeys(app,move,now,dt){
- const seat=app.net?.seat||0,r=app.game.outing?.riders[seat];if(!r)return;
+ const seat=app.net?.seat||0,r=app.game.outing?.riders[seat];if(!r||r.picnic)return;
  const dx=move.right||0,dz=-move.forward||0,n=Math.hypot(dx,dz);
  if(r.cut&&app.closeTrail&&n>.071){
   if(app.holding&&app.nextLead>now)return;
@@ -327,6 +330,11 @@ export function trailKeys(app,move,now,dt){
 }
 export function trailClick(app,op,id){
  const s=app.game;
+ if(op==='picnic'||op==='enjoy'){
+  app.holding=false;app.trailAim=null;app.windup=null;
+  app.stage.meadow.pan=app.stage.meadow.tilt=0;
+  return app.do({op,id});
+ }
  if(op==='cutCow'){
   app.holding=false;app.trailAim=null;app.stage.meadow.pan=0;
   const seat=app.net?.seat||0,r=s.outing.riders[seat];
@@ -344,7 +352,7 @@ export function trailClick(app,op,id){
    if(team.length>1){
     // Spread the leaders that choose the same destination without moving
     // the target outside the grazing or drinking radius.
-    x+=.73*Math.cos(a);z+=.86*Math.sin(a);
+    x+=(id==='shade'?2.76:.73)*Math.cos(a);z+=(id==='shade'?2.76:.86)*Math.sin(a);
    }
   }
   app.holding=false;app.stage.meadow.pan=app.stage.meadow.tilt=0;return app.do({op:'lead',id:'guide',x,z});

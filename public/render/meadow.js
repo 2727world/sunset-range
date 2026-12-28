@@ -142,7 +142,7 @@ function vegetation(scene,U){
   vertexShader:`
   uniform vec2 feed;
   uniform float uClock,uDusk,uWeather,frost;
-  uniform vec3 crop[16];
+  uniform vec3 crop[16],mats[4];
   attribute vec4 root;attribute vec3 props,tint;attribute float shade;
   varying vec3 col;
   void main(){
@@ -152,6 +152,8 @@ function vegetation(scene,U){
     vec2 d=root.xz-crop[i].xy;
     g-=crop[i].z*(1.-smoothstep(.27,2.3,dot(d,d)))*.78;
    }
+   // Flatten grass under the four blankets, preserving the forage ledger.
+   for(int i=0;i<4;i++)g-=mats[i].z*(1.-smoothstep(1.51,1.83,distance(root.xz,mats[i].xy)));
    float lift=root.w*clamp(g,.12,1.)*(1.-.71*dot(props.xy,vec2(1.)-feed.yx));
    float a=sin(props.z),b=cos(props.z);
    v.xz=mat2(a,b,-b,a)*v.xz;
@@ -357,7 +359,7 @@ function skyLife(scene){
 }
 export function makeMeadow(scene,assets,U){
  Object.assign(U,{feed:{value:new T.Vector2(1,1)},frost:{value:0},
-  noses:{value:Array.from({length:8},()=>new T.Vector3())},crop:{value:Array.from({length:16},()=>new T.Vector3())}});
+  mats:{value:Array.from({length:4},()=>new T.Vector3())},noses:{value:Array.from({length:8},()=>new T.Vector3())},crop:{value:Array.from({length:16},()=>new T.Vector3())}});
  soil(scene,U);vegetation(scene,U);
  return {...backdrop(scene,assets),birds:skyLife(scene)};
 }

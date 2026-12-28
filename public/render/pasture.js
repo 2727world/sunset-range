@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {blanket,teaView} from './picnic.js';
 import {stockMarkers} from './stockwork.js';
 import {cutInfo} from '../core/stockwork.js';
 import {stockHorse} from './horse.js';
@@ -158,13 +159,19 @@ export class Pasture{
    const actor=this.riders[i],r=p.riders[i];
    actor.root.visible=!!r&&(!lens||i!==seat);actor.halo.visible=!!r&&!lens&&!close;
    actor.call.visible=!!r&&!lens&&p.time-r.call<1.12;
+   if(!r?.picnic)actor.break?.reset();
+   U.mats.value[i].set(r?.x||0,r?.z||0,Number(!!r?.picnic));
    if(!r){if(this.horses[i])this.horses[i].root.visible=false;continue}
    pose(actor.root,r,false);
-   actor.update(t,mounted(r)?0:Math.min(1.57,r.speed/2.86),Math.max(0,1-(p.time-r.call)));
+   actor.update(t,mounted(r)?0:Math.min(1.57,r.speed/2.86),Math.max(0,1-(p.time-r.call)),!!r.picnic);
    if(r.horse){
     const h=this.horses[i]??=stockHorse(this.scene,this.assets.horse,i);
     h.step(p,r.horse,actor,dt,t,!lens||i!==seat||!mounted(r),motion,pose);
    }else if(this.horses[i])this.horses[i].root.visible=false;
+   if(r.picnic){
+    actor.break??=blanket(actor,i);
+    actor.break.step(s,r,t,dt,contour,motion);
+   }
    for(const m of [actor.halo,actor.call]){
     m.position.copy(actor.root.position);m.position.y+=.076;
    }
@@ -225,7 +232,8 @@ export class Pasture{
   const mine=group.length?group:p.herd;
   const centre=mine.reduce((u,v)=>({x:u.x+v.x/mine.length,z:u.z+v.z/mine.length}),{x:0,z:0});
   const far=dist(my,centre),pen=my.z>17;
-  const snap=!this.ready||!motion||!!lens!==this.lens;
+  const snap=!this.ready||!motion||!!lens!==this.lens||!!my.picnic!==(this.resting!=null);
+  if(!my.picnic)this.resting=null;
   this.lens=!!lens;
   const lerp=snap?1:1-Math.exp(-dt*6.42);
   if(lens){
@@ -243,6 +251,8 @@ export class Pasture{
    const h=Math.atan2(delta.y,Math.hypot(delta.x,delta.z));
    cam.position.copy(from);cam.lookAt(from.x+Math.sin(angle)*Math.cos(h),from.y+Math.sin(h),from.z+Math.cos(angle)*Math.cos(h));
    cam.fov=lens.fov;
+  }else if(my.picnic){
+   teaView(this,p,my,a);
   }else{
    const ride=saddleHeight(p,my.horse),cut=close&&cutInfo(p,my);
    const fov=close?portrait?62:53:45;
