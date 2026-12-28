@@ -62,15 +62,15 @@ for j in range(3):
  pipe((xx,y-.11,4.182),(xx,y-.891,4.374),.033,'iron')
  cylinder((xx,y-.865,4.25),.256,.196,'iron',14,top=.056)
  cylinder((xx,y-.865,4.136),.19,.026,'bulb')
-for j in [-1,1]:
- for i in range(4):
-  yy=y+.434+i*2.08
-  box((x+j*2.634,yy,.651),(.139,.19,1.174),'weathered_brown_planks')
-  for z in [.62,1.138]:box((x+j*4.263,yy,z),(3.31,.085,.154),'oak_wood_planks')
-for f in range(8):
- a=(f%4-1.5)*1.3
- box((x+a,y+7, .56+(f//4)*.838),(1.256,.974,.823),'wood_plank_wall',b=.043)
- box((x+a,y+6.489,.56+(f//4)*.838),(1.22,.04,.065),'brass')
+# The runtime inserts the working stalls, hay rack, compost, pump and
+# water trough in both the walkable yard and the cleaning view.
+box((x,y+8.536,5.386),(.184,.206,2.705),'crimson')
+for i in range(7):
+ xx=x+(i-3)*1.696
+ box((xx,y+8.678,2.613),(1.425,.109,1.544),'cream')
+ box((xx,y+8.739,2.613),(1.272,.025,1.399),'ink')
+ for k in [0,1]:
+  box((xx,y+8.769,2.613),(.044 if k else 1.367,.045,1.448 if k else .058),'paint')
 # Silos and loading pipes
 group('Silos')
 for j in range(2):

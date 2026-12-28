@@ -5,7 +5,7 @@ import {barnAct} from './barn-actions.js';
 import {box,node} from './food.js';
 import {beddingModel,armful,mound} from './bedding.js';
 import {timberBarn,fork,barrow} from './shed.js';
-import {barnReport,litter,barnBounds,barnTargets,teammateJob,roomForHelper} from '../core/barn.js';
+import {stallHerd,drinkingNow,barnReport,litter,barnBounds,barnTargets,teammateJob,roomForHelper} from '../core/barn.js';
 import {roll,clamp} from '../core/catalog.js';
 import {followAngle} from '../core/steering.js';
 import {growth} from './herd-detail.js';
@@ -89,9 +89,13 @@ export class Barn{
   return {x:.5+.5*point.x,y:.5-.5*point.y};
  }
  herd(s,r,p,progress,dt,initial,stroke){
-  const slots=animalPlaces;
+  const slots=animalPlaces,serving=p?.op==='fillTrough';
+  const group=drinkingNow(s);
+  const wait=!initial&&!serving&&this.cows.some(c=>c?.sip>this.t);
+  const guests=stallHerd(s,initial?[]:this.occupants||[],wait?[]:group,slots.length);
+  this.occupants=guests.map(c=>c?.id);
   for(let i=0;i<slots.length;i++){
-   const c=s.herd[i];let cow=this.cows[i];
+   const c=guests[i];let cow=this.cows[i];
    const key=c&&c.id+'/'+c.breed;
    if(cow&&key!==cow.key){cow.dispose();this.scene.remove(cow.ox);this.cows[i]=cow=null}
    if(!c)continue;
@@ -101,7 +105,8 @@ export class Barn{
    }
    const [side,z]=slots[i],t=this.t;
    growth(cow,c);
-   if(p?.op==='fillTrough'&&progress>.34&&c.water<90) cow.sip=t+2.25+.75*roll(c.id);
+   if(initial)cow.sip=0;
+   if(serving&&progress>.34&&group.includes(c))cow.sip=t+2.25+.75*roll(c.id);
    const drink=(cow.sip||0)>t;
    const interest=drink||Math.sin(t*.617+i*1.416)>.14;
    const k=initial?1:1-Math.exp(-dt*4.7);

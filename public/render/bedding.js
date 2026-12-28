@@ -114,10 +114,10 @@ export function armful(parent){
  }
  return batchStatic(root,{all:true});
 }
-export function beddingModel(scene,i){
+export function beddingModel(scene,i,light=false){
  const root=node(scene),dirty=node(root),fresh=node(root);
  const soil=blob(root,0,.013,0,1.86,1.64,.59);
- mound(dirty,.591,.473,.215,i+51,true,411);
- mound(fresh,.586,.488,.137,i+17,false,764);
+ mound(dirty,.591,.473,.215,i+51,true,light?71:411);
+ mound(fresh,.586,.488,.137,i+17,false,light?139:764);
  return {root,dirty,fresh,soil};
 }

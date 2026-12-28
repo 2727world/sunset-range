@@ -22,6 +22,24 @@ export const barnBounds=(x,z)=>({x:clamp(x,-4.38,4.38),z:clamp(z,-2.39,3.85)});
 export const distanceTo=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const popcount=n=>(n>>>0).toString(2).replaceAll('0','').length;
 export const thirsty=s=>s.herd.filter(c=>c.water<90);
+export const drinkingNow=s=>thirsty(s).slice(0,Math.min(s.waterTank,4));
+// Keep the current occupants where possible. For larger herds, make room
+// for the exact batch about to receive water, even beyond the sixth cow.
+export function stallHerd(s,old,group,n=6){
+ const slots=Array.from({length:n},(_,i)=>s.herd.find(c=>old[i]===c.id));
+ const reserved=new Set(group);
+ for(const c of group){
+  if(slots.includes(c))continue;
+  let index=slots.indexOf(undefined);
+  if(index<0)index=slots.findLastIndex(a=>!reserved.has(a));
+  if(index>=0)slots[index]=c;
+ }
+ for(const c of s.herd){
+  const index=slots.indexOf(undefined);if(index<0)break;
+  if(!slots.includes(c))slots[index]=c;
+ }
+ return slots;
+}
 export function bedding(s){
  if(s.today.bedding)return s.today.bedding;
  const n=s.barn>=100?0:Math.min(6,3+Math.ceil((100-s.barn)/34));
@@ -81,7 +99,7 @@ export function barnWork(s,a){
   return {minutes:1};
  }
  if(a.op==='fillTrough'){
-  const cows=thirsty(s).slice(0,Math.min(s.waterTank,4));
+  const cows=drinkingNow(s);
   for(const c of cows)tend(s,c,'water');
   return {minutes:3,text:'水槽放水 · '+cows.length+' 头牛饮足，余水 '+s.waterTank+' 份'};
  }
@@ -151,4 +169,17 @@ export function roomForHelper(at,others){
   if(fits(q))return q;
  }
  return start;
+}
+
+// The yard uses the footprint of the Blender building. Spread the stalls
+// apart for the overhead work camera, but keep one set of floor positions.
+export const barnSpace={x:-22,z:-11.502,sx:.676,sz:.824};
+export const atBarn=({x,z})=>Math.abs(x-barnSpace.x)<3.119&&z<=-7.61&&z>=-13.66;
+export const toWorkroom=({x,z})=>barnBounds((x-barnSpace.x)/barnSpace.sx,(z-barnSpace.z)/barnSpace.sz);
+export function toBarn({x,z}){
+ // Leave shoulder room after the zoom back to the yard. The projecting
+ // handle has less horizontal clearance than the rest of the back wall.
+ const dx=clamp(x*barnSpace.sx,-2.69,2.69);
+ const stop=dx>.22&&dx<1.56?-12.944:-13.224;
+ return {x:barnSpace.x+dx,z:Math.max(stop,barnSpace.z+z*barnSpace.sz)};
 }

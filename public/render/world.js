@@ -1,3 +1,5 @@
+import {yardBarn} from './shed.js';
+import {atBarn} from '../core/barn.js';
 import {homestead} from './homestead.js';
 import {appearance} from '../core/wardrobe.js';
 import {swingDoor} from '../core/entrance.js';
@@ -129,7 +131,7 @@ export class Range {
    this.weather=precipitation(this.scene);
    this.scene.add(assets.diner,assets.ranch);
    this.doors=['DoorL','DoorR','Chime'].map(k=>assets.diner.getObjectByName(k));
-   this.home=homestead(this.scene);
+   this.home=homestead(this.scene);this.yardBarn=yardBarn(this.scene);
    this.gallery=dinerGallery(this.scene);
    this.doorAngle=0;this.register=till(assets.diner);this.special=specialBoard(this.scene);
    this.rotor=assets.ranch.getObjectByName('Rotor');
@@ -222,6 +224,7 @@ export class Range {
  near(){
    if(this.driving)return 'truck';
    const x=this.person.x,z=this.person.z;
+   if(atBarn(this.person))return 'workroom';
    const vals=Object.entries(sites).map(([id,s])=>[id,Math.hypot(x-s.at[0],z-s.at[1]),s.reach]);
    vals.push(['truck',this.truck.position.distanceTo(this.person),3.6]);
    for(const [i,w] of this.cows)vals.push(['cow'+i,this.person.distanceTo(w.ox.position),2.28]);
@@ -327,7 +330,10 @@ export class Range {
    hemi.color.set(0xc2dfff).lerp(new T.Color(0xe2bebc),dusk).lerp(new T.Color(0x739be9),dark);
    hemi.intensity=(.46+(.44*storm))*(.31+.69*day);
    scene.environmentIntensity=.091+day*.16;
-   this.lamp.intensity=3.16+3.14*dusk;
+   const inBarn=here.x< -12&&here.z<1;
+   if(inBarn)this.lamp.position.set(-22.163,3.09,-12.231);
+   else this.lamp.position.set(14.72,2.61,-7.04);
+   this.lamp.intensity=inBarn?9.24+6.17*dusk:3.16+3.14*dusk;
    hidden.forEach((l,i)=>{l.intensity=([8,8,18,9][i])*(.57+.43*dusk)});
    bulbs.forEach(b=>b.material.opacity=b.userData.base*(.16+.84*dusk));
    for (const m of this.glowing)m.emissiveIntensity=m.userData.glow*(.12+.62*dusk);
@@ -467,6 +473,7 @@ export class Range {
    this.positionCamera(animate?walk:0,animate?dt:0);
    this.light(s.minute,s.weather,t);
    this.home(s,animate?t:0,this.camera.position);
+   this.yardBarn(s,animate?t:0,this.camera.position);
  }
  positionCamera(walk,dt=0){
    const pos=this.person,cam=this.camera;

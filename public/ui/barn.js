@@ -1,4 +1,4 @@
-import {teammateJob,barnReport,barnTargets,barnBounds,distanceTo,inReach,workSpot,barnGuard} from '../core/barn.js';
+import {toWorkroom,toBarn,teammateJob,barnReport,barnTargets,barnBounds,distanceTo,inReach,workSpot,barnGuard} from '../core/barn.js';
 import {clock} from '../core/catalog.js';
 import {followAngle,wrapAngle} from '../core/steering.js';
 import {button as b,iconBtn as ib,ico,set} from './kit.js';
@@ -14,12 +14,16 @@ const jobs={
  done:['牛舍已整理好','回牧场','干爽的垫草能降低今晚的患病风险']
 };
 const waterOps=new Set(['pumpWell','fillTrough']);
-export function enterBarn(app,target){
+export function enterBarn(app,target,walked=false){
  app.clearModal();app.ranch.land=null;
  const seat=app.net?.seat||0;
  app.shed={x:(seat%2?-1:1)*(.28+Math.floor(seat/2)*.72),z:3.62,speed:0,angle:Math.PI,
   goal:null,focus:'',near:null,progress:0,boost:0,stroke:'',action:null,mode:target||'fork',pointer:null,
-  pending:null,latched:false,wide:false,signature:'',day:app.game.day};
+  pending:null,latched:false,wide:false,signature:'',day:app.game.day,walked};
+ if(walked){
+  Object.assign(app.shed,toWorkroom(app.world.person),{angle:wrapAngle(app.world.yaw+Math.PI)});
+  app.resetKeys();
+ }
  app.draw();
  if(waterOps.has(target))barnAction(app,'shedGo',target);
 }
@@ -64,6 +68,10 @@ export function barnAction(app,op,id){
  const u=app.shed,s=app.game;
  if(op==='shedExit'){
   app.shed=null;if(!app.net)app.store(true);
+  if(u.walked){
+   app.resetKeys();app.world.place(toBarn(u),wrapAngle(u.angle-Math.PI),-.12);
+   return app.draw();
+  }
   app.draw();return app.go(app.ranch.page==='water'?'water':'barn',true);
  }
  if(op==='shedWide'){u.wide=!u.wide;return}

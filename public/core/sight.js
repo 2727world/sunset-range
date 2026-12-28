@@ -33,7 +33,8 @@ function overhead(x,y,z){
  if(x>17.94&&x<18.385&&Math.abs(z+7.558)<.49&&y>1.95&&y<2.81)return true;
  if(Math.abs(x-15)<3.93&&z< -2.3&&z> -11.5&&(y>2.793||
    y>2.61&&(z> -5.46||Math.abs(x-15)<.59&&Math.abs(z+8)<.6)))return true;
- if(Math.abs(x+22)<6.57&&z< -6.22&&z> -16.3&&y>3.79)return true;
+ if(Math.abs(x+22)<6.57&&z< -6.22&&z> -16.3&&
+   (y>3.79||y>3.12&&Math.abs(z+13.866)<.48&&(Math.abs(x+22)<.438||Math.abs(Math.abs(x+22)-3.488)<.438)))return true;
  return Math.abs(x+8.6)<1.852&&Math.abs(z-10)<.57&&y>=2.51;
 }
 export function occluded(x,y,z,t,cows,door,crew){

@@ -135,3 +135,31 @@ test('a teammate can see the working lever over disposable packets while only a 
  assert.equal(teammateJob(barnTargets(m.game),pose),undefined);
  command(m,1,{op:'spot',id:'herd'});move(pose);assert(!m.players[1].pose);
 });
+
+test('putting the barn tools down never leaves the player inside the rail or well handle',async()=>{
+ const {atBarn,toBarn,toWorkroom,barnBounds}=await import('../public/core/barn.js');
+ const {blocked}=await import('../public/core/navigation.js');
+ for(let x=-4.5;x<=4.5;x+=.071)for(let z=-2.5;z<=3.91;z+=.09){
+  const a=barnBounds(x,z),p=toBarn(a);
+  assert.ok(atBarn(p));assert.ok(!blocked(p.x,p.z));
+  const b=toWorkroom(p);
+  assert.ok(Math.abs(b.x-a.x)<.402&&Math.abs(b.z-a.z)<.646);
+  const q=toBarn(b);
+  assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<.0001);
+ }
+});
+
+test('the six stalls contain exactly the next one to four drinkers, even at sixteen head',async()=>{
+ const {stallHerd,drinkingNow}=await import('../public/core/barn.js');
+ const s={herd:Array.from({length:16},(_,i)=>({id:i+100,water:i<6?100:58})),waterTank:1};
+ let seats=s.herd.slice(0,6).map(c=>c.id);
+ for(const litres of [1,3,5,2,0]){
+  s.waterTank=litres;
+  const served=drinkingNow(s),line=stallHerd(s,seats,served);
+  assert.equal(new Set(line).size,6);assert.equal(line.filter(v=>served.includes(v)).length,Math.min(litres,4));
+  for(const v of served)v.water=100;
+  seats=line.map(c=>c.id);
+  assert.deepEqual(stallHerd(s,seats,[]),line);
+ }
+ assert.equal(s.herd.filter(c=>c.water<90).length,0);
+});

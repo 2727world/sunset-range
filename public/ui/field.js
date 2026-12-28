@@ -85,7 +85,7 @@ export function updateField(s,world,markers=true){
  if(driving){set('fuel',s.fuel.toFixed(1));set('speed',Math.round(Math.abs(world.speed)*3.6))}
  const near=world.near(),c=s.herd.find(c=>'cow'+c.id===near);
  const mission=s.today.route;
- const task=mission?updateDash(mission,world,s.fuel):driving?'停车下车':c?'照料 '+c.name:locations[near]?.[2]||'';
+ const task=mission?updateDash(mission,world,s.fuel):driving?'停车下车':near==='workroom'?'拿起牛舍工具':c?'照料 '+c.name:locations[near]?.[2]||'';
  if(box.dataset.text!==task){
   box.dataset.text=task;
   box.innerHTML=task?b('interact','<kbd>E</kbd><span>'+esc(task)+'</span>',null,'glass action'):'';

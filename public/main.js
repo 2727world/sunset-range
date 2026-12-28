@@ -427,6 +427,7 @@ class RangeApp{
   }
   const key=this.world.near();
   if(!key)return this.open('map');
+  if(key==='workroom')return enterBarn(this,null,true);
   if(key==='truck'){
    if(this.net)return this.go('gas');
    const err=this.world.ride();

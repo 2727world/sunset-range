@@ -2,9 +2,9 @@ import * as T from 'three';
 import {box,node,mesh,mat,disc,oval,rim,cable} from './food.js';
 import {batchStatic,blob,tex,glow} from './assets.js';
 import {roll} from '../core/catalog.js';
-import {mound} from './bedding.js';
+import {mound,beddingModel} from './bedding.js';
 import {pipework} from './well.js';
-import {fixtures} from '../core/barn.js';
+import {fixtures,barnSpace,litter,barnReport} from '../core/barn.js';
 
 const pi=Math.PI;
 const red=0x9c3926,paint=0x285959,cream=0xffdfa5,oak=0x855130;
@@ -324,4 +324,49 @@ export function fork(scene){
  cable(root,[[-.11,1.632,0],[-.083,1.55,0],[0,1.442,0],[.083,1.55,0],[.11,1.632,0]],.018,tin);
  span(root,[-.11,1.632,0],[.11,1.632,0],.035,oak);
  batchStatic(root,{all:true});return root;
+}
+
+// Seen through the open barn door from the field. Reuse the same station
+// models, water gauges, feed bowls and seeded litter as the work scene.
+export function yardBarn(scene){
+ const room=node(scene),g=node(room);
+ const wood=rough('oak_wood_planks',0xffe4c6),grain=rough('grass_ground',0xffc959);
+ const panes=new T.MeshStandardMaterial({color:0xc7e2e4,emissive:0xffe9b5,emissiveIntensity:.33});
+ for(let k=-3;k<=3;k++){
+  const x=k*2.51;
+  box(g,x,2.744,-4.737,1.849,1.824,.053,panes);
+  windowFrame(g,x,2.74,1.83,1.77,wood);
+  box(g,x-1.255,2.11,-4.728,.171,4.152,.164,wood);
+ }
+ box(g,0,4.726,-2.87,14.306,.158,.186,wood);
+ for(const x of [-5.16,0,5.16])lamp(g,x,3.45,-2.87);
+ for(const y of [.19,1.601,3.825])box(g,0,y,-4.787,17.04,.151,.18,wood);
+ for(const x of [-3.096,3.096]){
+  box(g,x,.013,.413,.159,.026,8.71,tin);
+  for(let i=0;i<53;i++)box(g,x,.03,4.67-i*.157,.138,.009,.05,0x282121);
+ }
+ pens(g,wood,grain);compost(g,wood,grain);
+ const pipe=pipework(g,room);
+ straw(g,298,8.78,.008,8.415,34);
+ batchStatic(g,{all:true});
+ const beds=Array.from({length:6},(_,i)=>beddingModel(room,i,true));
+ room.position.set(barnSpace.x,.132,barnSpace.z);
+ room.scale.set(barnSpace.sx,1,barnSpace.sz);
+ let last='';
+ return (s,t,cam)=>{
+  room.visible=Math.abs(cam.x+22)<12&&cam.z>-16.4&&cam.z<8.57;
+  if(!room.visible)return;
+  const r=barnReport(s),status=[s.seed,s.day,s.today.bedding?.cleared,s.today.bedding?.laid,r.n].join('/');
+  pipe.step(s,r,null,0,t,0,true);
+  panes.emissiveIntensity=s.minute>1170?.043:s.weather==='rain'?.277:.64;
+  if(last===status)return;
+  last=status;
+  const slots=litter(s);
+  beds.forEach((b,i)=>{
+   const p=slots[i];b.root.visible=!!p;if(!p)return;
+   b.root.position.set(p.x,0,p.z);b.root.rotation.y=i*1.23;
+   b.dirty.visible=p.op==='fork';b.fresh.visible=p.op==='done';
+   b.soil.material.opacity=b.dirty.visible?.6:b.fresh.visible?.35:.13;
+  });
+ };
 }
