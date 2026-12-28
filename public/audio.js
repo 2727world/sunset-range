@@ -106,6 +106,8 @@ export class Sound{
     play(1490,4250,.126,.12,'noise');play(3940,721,.435,.087,'noise',.083);break;
    case 'fetch':
     play(1620,2460,.162,.073);play(2170,1780,.215,.075,'sine',.244);break;
+   case 'cutCow':
+    play(700,1045,.178,.045,'triangle');play(916,1442,.246,.035,'sine',.174);break;
    case 'saddle':
     play(904,1322,.23,.043,'sine');play(1537,1066,.256,.036,'sine',.174);break;
    case 'bark':

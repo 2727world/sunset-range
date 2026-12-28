@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {cutCommand,endCut,moveCut,validCut,validHerded} from './stockwork.js';
 import {hitch,mounted,boarding,horseTick,saddleCommand,validHorse} from './horse.js';
 import {discTallies,throwDisc,chase,validDisc,trainedAt} from './disc.js';
 import {clamp,one,roll} from './catalog.js';
@@ -8,7 +9,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=c=>c.fed?0:c.age<6?3.3:6.2;
-export const trailWords=new Set(['turnout','saddle','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture']);
+export const trailWords=new Set(['turnout','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -143,7 +144,12 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  if(!rider)return '领队尚未到达';
  const mine=p.herd.filter(v=>v.leader===seat);
  switch(a.op){
-  case 'saddle':return saddleCommand(p,rider,seat);
+  case 'cutCow':return cutCommand(s,seat,a.tag);
+  case 'saddle':{
+   const err=saddleCommand(p,rider,seat);
+   if(!err)delete rider.cut;
+   return err;
+  }
   case 'unlatch':
    if(p.opened!=null)return '木门已经打开';
    if(rider.z<mouth||Math.abs(rider.x)>8.5)return '回到门边再开门';
@@ -156,7 +162,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    if(a.z<mouth&&p.opened==null)return '按 E 或点「打开木门」先放牛';
    const goal=safeTarget(p,a.x,a.z);
    rider.tx=goal.x;rider.tz=goal.z;rider.pace=Number(a.run===true);
-   if(a.id==='guide'){rider.free=false;rider.rest=false}
+   if(a.id==='guide'){delete rider.cut;rider.free=false;rider.rest=false}
    if(a.value==null)rider.heading=null;
    else {rider.heading=a.value;if(!mounted(rider)&&!boarding(rider))rider.angle=a.value+Math.PI}
    return '';
@@ -172,6 +178,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    if(!v)return '没有找到这头牛';
    if(v.leader!==seat)return '这头牛现在由另一位伙伴带领';
    if(v.missed)return '它掉队了，先吹短哨召回';
+   if(rider.cut?.tag===v.id)delete rider.cut;
    v.parked=!v.parked;v.waiting=v.parked||rider.rest;
    if(v.parked)v.speed=0;
    return '';
@@ -180,6 +187,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    const team=p.riders.flatMap((r,i)=>r?[i]:[]);
    if(team.length<2||p.herd.length<2)return '至少需要两位领队、两头牛才能分队';
    if(p.herd.every((v,j)=>v.leader===team[j%team.length]))return '大家已经分好队了';
+   endCut(p);
    p.herd.forEach((v,j)=>{
     v.leader=team[j%team.length];v.missed=v.waiting=v.parked=false;
    });
@@ -191,7 +199,8 @@ export function trailCommand(s,a,seat=0,seats=[0]){
   case 'roundUp':
   case 'whistle':{
    if(p.time-rider.call<1.15)return '先让它们跟上来';
-   if(a.op==='roundUp'){for(const v of p.herd)v.leader=seat;p.dog.tag=0}
+   delete rider.cut;
+   if(a.op==='roundUp'){endCut(p);for(const v of p.herd)v.leader=seat;p.dog.tag=0}
    rider.call=p.time;rider.rest=rider.free=false;p.called++;
    for(const v of p.herd)if(v.leader===seat){v.missed=v.waiting=v.parked=false}
    return '';
@@ -202,16 +211,17 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    if(p.dog.tag&&p.time-p.dog.at<15)return '麦粒正在接牛';
    const ox=mine.sort((a,b)=>Number(b.missed)-Number(a.missed)||dist(b,rider)-dist(a,rider))[0];
    if(p.dog.disc){delete p.dog.disc;p.dog.stats.streak=0}
+   delete rider.cut;
    p.dog.tag=ox.id;p.dog.at=p.time;p.dog.seat=seat;
    rider.rest=false;return '';
   }
   case 'roam':
    if(p.opened==null)return '先打开木门';
-   rider.free=!rider.free;rider.rest=false;
+   delete rider.cut;rider.free=!rider.free;rider.rest=false;
    for(const v of mine)v.missed=v.waiting=v.parked=false;
    return '';
   case 'waitHerd':
-   rider.tx=rider.x;rider.tz=rider.z;rider.rest=!rider.rest;return '';
+   delete rider.cut;rider.tx=rider.x;rider.tz=rider.z;rider.rest=!rider.rest;return '';
   case 'stable':case 'abandonTrail':return finish(s,a.op==='abandonTrail');
   default:return '先带牛群回到围栏';
  }
@@ -303,6 +313,7 @@ function step(s,p,dt){
  const weather=s.weather==='rain'?.9:1,open=gateLift(p)>.9;
  for(let i=0;i<p.herd.length;i++){
   const v=p.herd[i],r=p.riders[v.leader],c=s.herd.find(c=>c.id===v.id);
+  if(r.cut?.tag===v.id){moveCut(s,p,r,v,c,dt,stride);continue}
   const to=dist(v,r),recall=p.time-r.call<12,dog=p.dog.tag===v.id&&p.dog.bark>=p.dog.at;
   const free=r.free&&!dog;
   if(open&&!free&&!v.parked&&!recall&&!dog&&to>13+c.trust*.065&&c.age<9&&r.pace&&r.speed>4.5)v.missed=true;
@@ -398,6 +409,7 @@ export function migrateOuting(s){
  });
 }
 export function validOuting(s){
+ if(!validHerded(s))return false;
  const p=s.outing;if(p==null)return true;
  const old=p.v===undefined;
  const finite=(v,keys)=>keys.every(k=>Number.isFinite(v?.[k]));
@@ -406,8 +418,8 @@ export function validOuting(s){
  const seat=id=>Number.isInteger(id)&&id>=0&&id<4&&!!p.riders[id];
  return s.state==='ranch'&&(!s.today.pasture||!old&&p.walk)&&!s.today.route&&finite(p,['time','called'])&&p.time>=0&&
   Array.isArray(p.used)&&p.used.length===2&&p.used.every(n=>Number.isFinite(n)&&n>=0)&&
-  Array.isArray(p.riders)&&p.riders.length===4&&!!p.riders[0]&&p.riders.every(v=>v===null||
-    within(v)&&validHorse(v.horse,p,v)&&(v.heading==null||Number.isFinite(v.heading)&&Math.abs(v.heading)<=Math.PI)&&finite(v,['tx','tz','call','pace'])&&pos(v.tx,v.tz)&&(old||typeof v.free==='boolean'))&&
+  Array.isArray(p.riders)&&p.riders.length===4&&!!p.riders[0]&&p.riders.every((v,i)=>v===null||
+    within(v)&&validCut(s,p,v,i)&&validHorse(v.horse,p,v)&&(v.heading==null||Number.isFinite(v.heading)&&Math.abs(v.heading)<=Math.PI)&&finite(v,['tx','tz','call','pace'])&&pos(v.tx,v.tz)&&(old||typeof v.free==='boolean'))&&
   Array.isArray(p.herd)&&p.herd.length>0&&p.herd.length<=16&&new Set(p.herd.map(c=>c.id)).size===p.herd.length&&
   (old||p.v===2&&typeof p.walk==='boolean'&&(p.opened===null||Number.isFinite(p.opened)&&p.opened<=p.time)&&
    within(p.dog)&&validDisc(p.dog,p.time)&&seat(p.dog.seat)&&finite(p.dog,['at','bark'])&&(!p.dog.tag||p.herd.some(v=>v.id===p.dog.tag)))&&

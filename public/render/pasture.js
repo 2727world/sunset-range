@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {stockMarkers} from './stockwork.js';
+import {cutInfo} from '../core/stockwork.js';
 import {stockHorse} from './horse.js';
 import {mounted,saddleHeight} from '../core/horse.js';
 import {throwingDisc} from './disc.js';
@@ -66,7 +68,7 @@ export class Pasture{
   this.camera=new T.PerspectiveCamera(49,1,.05,410);
   this.atm=sky(this.scene);
   const U=this.atm.U;
-  this.land=makeMeadow(this.scene,assets,U);
+  this.land=makeMeadow(this.scene,assets,U);this.stockWork=stockMarkers(this.scene);
   this.rain=precipitation(this.scene);
   this.sun=new T.DirectionalLight(0xffe6b6,3.31);
   this.sun.castShadow=true;this.sun.shadow.mapSize.set(2048,2048);
@@ -119,7 +121,7 @@ export class Pasture{
   this.sun.color.set(rain?0xcedff7:0xffefce).lerp(new T.Color(0xffb66a),U.uDusk.value);
   if(t-this.shadow>.093){this.sun.shadow.needsUpdate=true;this.shadow=t}
   if(motion)this.land.rotor.rotation.z+=dt*(s.weather==='wind'?1.61:.58);
-  this.land.birds(t);
+  this.land.birds(t);this.stockWork(p,seat,lens,t);
   const lift=gateLift(p);
   for(const {pivot,side} of this.land.gates)pivot.rotation.y=-side*3.048*lift*lift*(3-2*lift);
   this.rain.visible=motion&&(rain||cold);
@@ -219,7 +221,7 @@ export class Pasture{
    cam.position.copy(from);cam.lookAt(from.x+Math.sin(angle)*Math.cos(h),from.y+Math.sin(h),from.z+Math.cos(angle)*Math.cos(h));
    cam.fov=lens.fov;
   }else{
-   const ride=saddleHeight(p,my.horse);
+   const ride=saddleHeight(p,my.horse),cut=close&&cutInfo(p,my);
    const fov=close?portrait?62:53:45;
    const yaw=close?my.angle-pi:0;
    const auto=!walking&&far>6&&p.opened!=null&&my.heading==null;
@@ -228,15 +230,30 @@ export class Pasture{
    const guided=close&&!my.free&&my.heading==null&&p.opened!=null;
    const sideView=guided?clamp((16-my.z)*.19,0,1):0;
    const bearing=auto?Math.atan2(my.x-centre.x,my.z-centre.z):yaw+sideView*1.09;
-   const want=flight?flight.angle-pi:(close?bearing:0)+(this.pan||0);
+   const want=cut?my.cut.angle:flight?flight.angle-pi:(close?bearing:0)+(this.pan||0);
    this.orbit=snap?want:followAngle(this.orbit??0,want,dt,walking?8.2:3.1);
    const dir=new T.Vector3(Math.sin(this.orbit),0,Math.cos(this.orbit));
-   const distance=flight?(portrait?9.31:8.1):close?(portrait?10.84:8.41)+(pen?.82:0)+1.34*sideView+.89*ride:Math.max(98,Math.min(137,66/a));
-   const elev=flight?.314:close?(pen?.422:.281)+(this.tilt||0):1.13;
+   let distance=cut?clamp(10.4+cut.d*.81,12,portrait?30:25):flight?(portrait?9.31:8.1):close?(portrait?10.84:8.41)+(pen?.82:0)+1.34*sideView+.89*ride:Math.max(98,Math.min(137,66/a));
+   const elev=cut?.697:flight?.314:close?(pen?.422:.281)+(this.tilt||0):1.13;
    const ahead=flight?2.8:close?(portrait?2.65:1.81)*(1-sideView)+sideView*.51:0;
    const look=close?new T.Vector3(my.x,heightAt(my.x,my.z)+.84+ride*.456,my.z).addScaledVector(dir,-ahead):
     new T.Vector3(portrait?my.x*.5:-5,1.2,3);
-   if(flight){
+   if(cut){
+    // Frame the animal, both possible approaches and the rider, not
+    // just a centre point that would put the flank off a portrait screen.
+    const pts=[my,cut.v,cut.behind],dx=Math.sin(my.cut.angle),dz=Math.cos(my.cut.angle);
+    const across=v=>v.x*dz-v.z*dx,along=v=>v.x*dx+v.z*dz;
+    const range=fn=>.5*(Math.min(...pts.map(fn))+Math.max(...pts.map(fn)));
+    const u=range(across),v=range(along)-.65;
+    look.x=u*dz+v*dx;look.z=v*dz-u*dx;
+    look.y=heightAt(look.x,look.z)+.82;
+    const f=Math.tan(fov*pi/360);
+    for(const pt of pts){
+     const down=along(pt)-v,near=down*Math.cos(elev);
+     distance=Math.max(distance,(Math.abs(across(pt)-u)+.94)/(f*a*.705)+near,
+      (Math.abs(down)*Math.sin(elev)+1.46)/(f*.612)+near);
+    }
+   }else if(flight){
     const follow=p.dog.disc&&p.dog.seat===seat?clamp((p.time-flight.start)*1.11,0,1):0;
     const trail=p.dog.disc?.phase==='return'?p.dog:flight;
     look.x+=follow*(trail.x-my.x)*.52;look.z+=follow*(trail.z-my.z)*.52;

@@ -226,3 +226,29 @@
  #ride{min-height:28px}
  #ride small{display:none}
 }
+#sortHerd{position:absolute;z-index:2;top:calc(var(--top) + 135px);right:var(--right);padding:8px 13px;gap:9px;text-align:left;min-height:45px}
+#sortHerd .ic{color:#ffcc77}
+#sortHerd b{font-size:13px}
+#sortHerd small{font-size:12px;color:#f7dfb6}
+#sortHerd.working{border-color:#9ae1ca;top:calc(var(--top) + 67px)}
+@media(max-width:710px) and (min-height:501px){#sortHerd.working{top:calc(var(--top) + 96px)}}
+@media(max-height:500px){#sortHerd.working{top:calc(var(--top) + 49px)}}
+#sortHerd:disabled{opacity:.8}
+#flowerGoal,#hoofTarget{position:absolute;transform:translate(-50%,-100%);font-size:13px;padding:5px 9px;white-space:nowrap;pointer-events:none;border-radius:20px}
+#flowerGoal{background:#ffd589;color:#3e311f}
+#hoofTarget{color:#163d39;background:#b2fae8e6;font-size:12px}
+.trail-pins .trail-cow:has(b){max-width:126px}
+.trail-screen:has(#sortHerd.working) .trail-cow{pointer-events:none!important}
+@media(max-width:710px) and (min-height:501px){
+ #sortHerd{top:calc(var(--top) + 164px);padding:5px 8px;max-width:47%;gap:5px}
+ #sortHerd b{font-size:12px}
+ #sortHerd small{font-size:10px}
+}
+@media(max-height:500px){
+ #sortHerd{top:calc(var(--top) + 92px);padding:6px 8px;min-height:31px;gap:5px}
+ #sortHerd small{display:none}
+ #sortHerd b{font-size:12px}
+}
+@media(max-height:500px),(max-width:710px){
+ #flowerGoal,#hoofTarget{font-size:10px;padding:4px 6px}
+}

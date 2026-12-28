@@ -1,3 +1,4 @@
+import {cutInfo,nearby,flowerTitle,settle} from '../core/stockwork.js';
 import {mounted,boarding,mounts} from '../core/horse.js';
 import {toyButton} from './disc.js';
 import {safeTarget,gateLift,near as inside} from '../core/range.js';
@@ -87,7 +88,9 @@ function compass(p){
   <path fill="#2d513d" d="M-27-20l4-9 4 9h-8M-20-17l5-11 5 11"/>
   <path fill="none" stroke="#ecd6a8" stroke-width="1.35" d="M-10 18H-5M10 18H5"/>
   ${p.herd.map(v=>`<circle id="ox-dot${v.id}" r="1.16" stroke="#201a14" stroke-width=".49"/>`).join('')}
-  <circle id="dog-dot" r=".91" fill="white"/>
+  <circle id="dest-dot" r="3.24" fill="#f3a32989" stroke="#ffdc79" stroke-width=".84" visibility="hidden"/>
+  <circle id="flank-dot" r="1.9" fill="#86ffef" stroke="#174c46" stroke-width=".49" visibility="hidden"/>
+  <circle id="dog-dot"  r=".91" fill="white"/>
   <path id="rider-dot" fill="#fff6c8" stroke="#322011" stroke-width=".43" d="M0 -3.1L2.02 2.41L0 1.03L-2.02 2.41Z"/>
  </svg><small id="sidePace"></small>
  <button type="button" id="ride" data-c="saddle" class="glass" title="唤马或下马 · X">
@@ -110,6 +113,8 @@ export function trailScreen(s,net,close){
    (net?ib('team','Users','协作与分工','glass'):ib('pause','Menu','暂停','glass'))}</div>
   <button hidden id="pressJob" data-c="lens" class="glass">${ico('Camera',22)}<span><strong id="pressTitle"></strong><small id="pressHelp"></small></span></button>
   ${toyButton()}${compass(p)}
+  <button data-c="cutCow" hidden id="sortHerd" class="glass">${ico('Footprints',21)}<span><b id="sortLabel"></b><small id="sortHint"></small></span></button>
+  <div id="flowerGoal" class="glass" hidden></div><span id="hoofTarget" hidden>站到这里</span>
   <div class="trail-pins">${loc.map(([id,point])=>`<button class="pin" id="trPin-${id}" data-c="way/${id}">${ico(stations[id],15)}${point.title}</button>`).join('')}
   ${p.herd.map(v=>`<button type="button" id="trOx${v.id}" data-c="stayCow/${v.id}" class="trail-cow" title="单独停留或跟上"><b></b><i></i></button>`).join('')}
   ${p.riders.map((r,i)=>r?`<span id="trLeader${i}" style="--tone:${colors[i]}">${i===seat?'我':esc(net?.players[i]?.name||'领队')}</span>`:'').join('')}</div>
@@ -132,6 +137,13 @@ function suggest(s,seat){
  if(me.horse?.mode==='call')return ['','牧马正在赶来 · 停下脚步，等它靠近就能上马'];
  if(boarding(me))return ['',me.horse.mode==='up'?'踩上马镫，握好缰绳':'松开马镫，落地站稳'];
  if(gateLift(p)<.88)return ['','门闩已拉开 · 让牛群依次出门'];
+ const driving=cutInfo(p,me);
+ if(driving){
+  const {arrived,d,v,flank}=driving,name=s.herd.find(c=>c.id===v.id).name;
+  const text=arrived?d<2.32?'往回退两步，给它留点空间':'停在圈外，等它站稳':
+    flank?'绕到蓝色蹄印上，别挡在牛前面':d>5.62?'点蓝色蹄印靠近牛，再慢慢跟上':d<2.21?'离得太近了，向旁边让一点':'慢慢跟着蓝色蹄印，把牛赶向黄旗';
+  return ['',name+' · '+text];
+ }
  const urgent=mine.find(v=>v.missed);
  if(p.dog.tag)return ['', '麦粒正在接 '+s.herd.find(c=>c.id===p.dog.tag).name+' · 在前面等它们'];
  if(urgent)return ['fetch',s.herd.find(c=>c.id===urgent.id).name+' 掉队了，派麦粒去接，或吹哨召回'];
@@ -176,10 +188,42 @@ export function trailFrame(s,stage,net,close){
  set('trTime',clock(s.minute));
  const closed=p.opened==null,story=assignment(s);
  el('trailControl').hidden=closed;el('openRange').hidden=!closed;
- el('pressJob').hidden=closed;
+ el('pressJob').hidden=closed||!!r.cut;
  set('pressTitle',s.today.picture?'已登报 +$'+s.today.picture.pay:'报社约拍 · '+story.title);
  set('pressHelp',s.today.picture?'P 拍照留念':story.hint+' · P');
  const horse=r.horse,mode=horse?.mode;
+ const driving=cutInfo(p,r),cut=el('sortHerd');
+ const wanted=driving?.v||(mounted(r)&&nearby(s,me));
+ const name=wanted?s.herd.find(c=>c.id===wanted.id).name:'';
+ cut.hidden=!mounted(r)||closed||!driving&&r.z>15.8;
+ cut.disabled=!wanted||!!p.dog.tag;
+ cut.classList.toggle('working',!!driving);
+ set('sortLabel',driving?'结束赶牛':wanted?'赶牛 · '+name:p.herd.some(v=>v.leader===me&&!s.today.herded?.includes(v.id))?'靠近牛再赶':'今日已练完');
+ set('sortHint',driving?flowerTitle(driving.dest.field)+' · '+Math.ceil(driving.left)+' m':'B 赶进花甸 · 可选');
+ for(const [id,c] of [['dest-dot',driving?.dest],['flank-dot',driving?.behind]]){
+  const dot=el(id);dot.setAttribute('visibility',c?'visible':'hidden');
+  if(c){dot.setAttribute('cx',c.x);dot.setAttribute('cy',c.z)}
+ }
+ const last=s.today.herded?.at(-1)||0;
+ if(stage.lastDrive&&s.today.herded?.includes(stage.lastDrive)){
+  const cow=s.herd.find(c=>c.id===stage.lastDrive);
+  stage.goodDrive={until:p.time+5,name:cow?.name||'这头牛'};
+  stage.lastDrive=0;
+ }else stage.lastDrive=r.cut?.tag||0;
+ if(!last||stage.goodDrive?.until-p.time>6)stage.goodDrive=null;
+ for(const [id,mark,h] of [['flowerGoal',driving?.dest,1.72],['hoofTarget',driving?.behind,.63]]){
+  const o=el(id),pt=mark&&stage.project(mark.x,h,mark.z);
+  o.hidden=!pt||pt.x<.1||pt.x>.9||pt.y<.1||pt.y>.817||id==='hoofTarget'&&(driving.arrived||Math.hypot(mark.x-r.x,mark.z-r.z)<1.2);
+  if(!o.hidden&&id==='flowerGoal'){
+   const atlas=el('ride').getBoundingClientRect();
+   if(pt.x*innerWidth<atlas.right+53&&pt.y*innerHeight<atlas.bottom+24)o.hidden=true;
+  }
+  if(!o.hidden){
+   o.style.left=pt.x*100+'%';o.style.top=pt.y*100+'%';
+   if(id==='flowerGoal')set(id,(driving.arrived?'站稳 '+Math.round(r.cut.still*100/settle)+'%':flowerTitle(driving.dest.field)+' · '+Math.round(driving.left)+' 米'));
+  }
+ }
+
  const travel=mounted(r);
  el('ride').disabled=boarding(r);
  set('rideTitle',boarding(r)?mode==='up'?'正在上马':'正在下马':travel?'下马':mode==='call'?'取消唤马':'唤马 · '+mounts[me]);
@@ -197,7 +241,8 @@ export function trailFrame(s,stage,net,close){
  if(stable)stable.disabled=all.out<all.total||all.inside<all.total||!inside(r,grounds.gate);
 
  const [key,msg]=suggest(s,me),mine=herdReport(s,me);
- set('trAdvice',(net?'我带 '+mine.total+' 头　·　':'')+msg);
+ const good=stage.goodDrive;
+ set('trAdvice',!driving&&good?.until>p.time?good.name+' 进了花甸 · 信任 +9，心情 +8':(net?'我带 '+mine.total+' 头　·　':'')+msg);
  set('waitLabel',r.rest?'跟上':'停队');
  const group=el('groupLabel');
  if(group){
@@ -237,9 +282,10 @@ export function trailFrame(s,stage,net,close){
  for(const v of [...p.herd].sort((a,b)=>Number(b.missed)-Number(a.missed))){
   const label=el('trOx'+v.id),cow=stage.cows.get(v.id);
   if(!label||!cow)continue;
+  if(driving&&driving.v!==v){label.hidden=true;continue}
   const c=s.herd.find(c=>c.id===v.id),progress=v.drinking?v.sip:v.munch?v.graze:0;
   const active=v.drinking||v.munch&&!v.ate;
-  const word=v.missed?'掉队！':v.parked?(active?v.drinking?'留·饮水':'留·吃草':'停留'):v.drinking?'饮水':active?'吃草':v.rested>=4.8?'歇好了':v.ate&&v.drank?'✓':v.ate?'饱':v.drank?'饮足':'';
+  const word=driving?.v===v?'赶往花甸':v.missed?'掉队！':v.parked?(active?v.drinking?'留·饮水':'留·吃草':'停留'):v.drinking?'饮水':active?'吃草':v.rested>=4.8?'歇好了':v.ate&&v.drank?'✓':v.ate?'饱':v.drank?'饮足':'';
   label.hidden=(!close&&!word&&p.herd.length>6)||!place(label,v.x,cow.ox.scale.y*1.7+.16,v.z,word?32:21);
   if(label.hidden)continue;
   label.classList.toggle('lost',v.missed);label.classList.toggle('parked',!!v.parked);label.style.setProperty('--tone',colors[v.leader]);
@@ -253,6 +299,14 @@ export function trailFrame(s,stage,net,close){
 export function trailKeys(app,move,now,dt){
  const seat=app.net?.seat||0,r=app.game.outing?.riders[seat];if(!r)return;
  const dx=move.right||0,dz=-move.forward||0,n=Math.hypot(dx,dz);
+ if(r.cut&&app.closeTrail&&n>.071){
+  if(app.holding&&app.nextLead>now)return;
+  app.holding=true;app.nextLead=now+89;
+  const a=r.cut.angle,inc=(move.run?1.95:1.17)/Math.max(.64,n);
+  app.do({op:'lead',move:true,...safeTarget(app.game.outing,
+   r.x+(dx*Math.cos(a)+dz*Math.sin(a))*inc,r.z+(dz*Math.cos(a)-dx*Math.sin(a))*inc),run:!!move.run});
+  return;
+ }
  if(app.closeTrail&&n>.071){
   const a=steer(app.holding&&app.trailAim!=null?app.trailAim:r.angle-Math.PI,{...move,side:0},dt);
   app.trailAim=a.angle;
@@ -268,11 +322,16 @@ export function trailKeys(app,move,now,dt){
   const inc=(mounted(r)?move.run?2.18:1.25:move.run?1.65:.93)/Math.max(.62,n);
   app.do({op:'lead',move:true,...safeTarget(app.game.outing,r.x+dx*inc,r.z+dz*inc),run:!!move.run});
  }else if(app.holding){
-  app.holding=false;app.do({op:'lead',x:r.x,z:r.z,value:app.closeTrail?app.trailAim:null});
+  app.holding=false;app.do({op:'lead',x:r.x,z:r.z,value:app.closeTrail&&!r.cut?app.trailAim:null});
  }
 }
 export function trailClick(app,op,id){
  const s=app.game;
+ if(op==='cutCow'){
+  app.holding=false;app.trailAim=null;app.stage.meadow.pan=0;
+  const seat=app.net?.seat||0,r=s.outing.riders[seat];
+  return app.do({op,tag:r.cut?.tag||nearby(s,seat)?.id});
+ }
  if(op==='saddle'){
   app.holding=false;app.trailAim=null;app.windup=null;
   return app.do({op});
