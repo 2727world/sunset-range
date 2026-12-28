@@ -28,6 +28,17 @@ for(const [asset,names] of Object.entries(rigs)){
    const box=new Box3().setFromObject(part,true);
    assert(!box.isEmpty()&&[...box.min,...box.max].every(Number.isFinite),key);
   }
+  if(asset==='wildlife'){
+   for(const id of ['Hare','Drake','Fox','Fawn']){
+    const head=scene.getObjectByName(id+'Head');
+    for(const mat of ['pupil','catchLight']){
+     const eyes=scene.getObjectByName(id+'Head_'+mat);
+     assert.equal(eyes?.parent,head,id+' '+mat);
+     const box=new Box3().setFromObject(eyes,true);
+     assert(box.min.x<-.03&&box.max.x>.03,'both eyes must follow the skull, including when feeding');
+    }
+   }
+  }
   if(asset==='rancher'){
    const face=scene.getObjectByName('Face');
    const skin=face.getObjectByName('Face_skin');
