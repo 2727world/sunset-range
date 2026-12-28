@@ -1,3 +1,4 @@
+import {streetLimit} from './highway.js';
 import {prepOps} from './prep.js';
 import {fieldOps} from './farm.js';
 import {action,createSave,tick} from './life.js';
@@ -133,7 +134,7 @@ function permitted(s,a){
  if(s.state==='ranch')return ranchOps.has(a.op)&&!(a.op==='chore'&&a.id==='long');
  return s.state==='open'&&kitchenOps.has(a.op)&&(!s.review||['next','end'].includes(a.op));
 }
-const coords=z=>Array.isArray(z)&&z.length===4&&z.every(Number.isFinite)&&Math.abs(z[0])<=70&&Math.abs(z[1])<=42&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
+const coords=z=>Array.isArray(z)&&z.length===4&&z.every(Number.isFinite)&&Math.abs(z[0])<=streetLimit(z[0])&&z[1]>=-48&&z[1]<=96&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
 function addWork(p,a){
  if(a.op==='cow'||a.op==='chore'||fieldOps.has(a.op)||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
  if(a.op==='lift')p.work.grill++;

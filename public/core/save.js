@@ -1,3 +1,4 @@
+import {validRoute} from './route.js';
 import {validCombo} from './letters.js';
 import {restoreBook,validBook} from './stock.js';
 import {trims,rangeOf,mold} from './prep.js';
@@ -115,7 +116,9 @@ function business(s){
 export function validSave(s){
  try{
   const r=s?.today?.route;
-  if(r&&(!record(r)||![0,1].includes(r.step)||typeof r.east!=='boolean'||!num(r.x,-63,63)||!num(r.z,-30,36)||!num(r.angle)||!num(r.elapsed,0)||s.state!=='ranch'))return false;
+  if(r&&(!validRoute(r)||s.state!=='ranch'||s.today.job))return false;
+  const fare=s?.today?.freight;
+  if(fare&&(!record(fare)||typeof fare.east!=='boolean'||!numbers(fare,['pay','prompt','base','smooth','metres','seconds','litres'])))return false;
   return isSave(s)&&business(s)&&validOuting(s)&&farmValid(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&

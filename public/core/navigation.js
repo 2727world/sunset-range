@@ -1,6 +1,7 @@
+import {highwayStart,onExtension,streetLimit,roadPose,safeRoadX} from './highway.js';
 // Coordinates are the Blender footprints in metres (+Z faces the highway).
 // The junction and both delivery bays are part of the walkable space.
-export const bounds={west:-38,east:30,back:-18,front:13.5,road:23,outer:32,end:63};
+export const bounds={west:-38,east:30,back:-18,front:13.5,road:23,outer:32,end:highwayStart};
 const walls=[
  [-7.17,7.17,-4.94,-4.55],[-7.11,-6.79,-4.88,4.75],[6.77,7.18,-4.88,-3.15],[6.77,7.18,-1.51,4.75],
  [-3.72,-1.5,3.82,4.58],[-7.06,-1.12,4.61,4.98],[1.12,7.06,4.61,4.98],[-4.98,4.98,-1.69,-.42],
@@ -25,14 +26,15 @@ walls.push([11.8,13.65,-3.25,-2.92],[16.35,18.3,-3.25,-2.92],[-15.31,-12.23,-5.6
 for(const x of [44,-49])for(const side of [-3.36,3.36])walls.push([x+side-.13,x+side+.13,25.78,26.04]);
 for(let x=-65;x<63;x+=18)walls.push([x-.16,x+.16,27.84,28.16]);
 // No break between the pasture fence and the shoulder. Keep a visual rail
-// wherever we stop the player, even at the two ends of the road.
+// on each side of the old highway as it joins the two winding routes.
 const {west,east,back,front,outer,end}=bounds;
 walls.push([-end,west,front-.11,front+.11],[east,end,front-.11,front+.11],
- [-end,end,outer-.1,outer+.1],[-end-.1,-end+.1,front,outer],[end-.1,end+.1,front,outer]);
+ [-end,end,outer-.1,outer+.1]);
 
 export const walkerRadius=.31;
 export function inside(x,z,r=0){
- return z>=back+r&&z<=outer-r&&Math.abs(x)<=end-r&&
+ if(Math.abs(x)>end)return onExtension(x,z,r);
+ return z>=back+r&&z<=outer-r&&
    (z>=front+r||x>=west+r&&x<=east-r);
 }
 export function blocked(x,z,r=walkerRadius){
@@ -77,7 +79,14 @@ export function cowFits(c,t){
 }
 export function driveable(t,cows=[]){
  const {x,z,sn,cs}=t,a=Math.abs(sn),b=Math.abs(cs),ex=width*b+length*a,ez=width*a+length*b;
- if(!inside(x,z)||Math.abs(x)+ex>=end||z-ez<=back||z+ez>=outer)return false;
+ if(!inside(x,z))return false;
+ if(Math.abs(x)+ex>end){
+  // Four corners plus side midpoints at the rail, even on tight bends.
+  for(const u of [-width,width])for(const v of [-length,0,length]){
+   const px=x+cs*u+sn*v,pz=z-sn*u+cs*v;
+   if(!onExtension(px,pz,.035))return false;
+  }
+ }else if(z-ez<=back||z+ez>=outer)return false;
  // SAT on both sets of axes catches a corner clipping a gate while turning.
  for(const v of walls){
   if(x<v[0]-ex||x>v[1]+ex||z<v[2]-ez||z>v[3]+ez)continue;
@@ -103,7 +112,7 @@ export function free(x,z,t,cows=[],r=walkerRadius){
 // an old save or parking over a map marker can invalidate yesterday's pose.
 export function safePoint(x,z,t,cows=[]){
  if(free(x,z,t,cows))return {x,z};
- if(Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<70&&Math.abs(z)<40){
+ if(Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<streetLimit(x)+6&&Math.abs(z)<108){
   for(let i=1;i<=36;i++){
    const count=8+3*i,d=.158*i;
    for(let j=0;j<count;j++){
@@ -156,5 +165,10 @@ export function driveStep(start,distance,turn,cows){
 export function restartTruck(route){
  if(!route)return pickup(6.77,9.34,-1.12);
  const {east,step}=route;
+ if(route.v===2&&step>=2){
+  const p=roadPose(safeRoadX(route),east);
+  return pickup(p.x,p.z,p.angle);
+ }
+ if(route.v===2)return pickup(east?-12:4,10.8,0);
  return pickup(east?-12:4,step?bounds.road:10.8,step?(east?1:-1)*Math.PI/2:0);
 }

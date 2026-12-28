@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {blocked,free,cowBody,hitsCow,driveStep,driveable,pickup,dismount,safePoint,walkStep,restartTruck} from '../public/core/navigation.js';
 import {sites,Range} from '../public/render/world.js';
-import {startHaul,haulStep} from '../public/core/route.js';
+import {startHaul,haulStep,transferHay} from '../public/core/route.js';
+import {trip,roadZ,roadPose,bay,routeLength,direction} from '../public/core/highway.js';
 import * as T from 'three';
 
 test('every travel point has a walkable route from the yard, including the diner and kitchen doors and cabin stairs',()=>{
@@ -10,7 +11,7 @@ test('every travel point has a walkable route from the yard, including the diner
  const id=(x,z)=>Math.round((x+64)/pitch)+n*Math.round((z+19)/pitch);
  const t=restartTruck();
  const consider=p=>{
-  if(seen[p])return;
+  if(p<0||p>=n*m||p%n===0||p%n===n-1||seen[p])return;
   if(!free((p%n)*pitch-64,Math.floor(p/n)*pitch-19,t)){seen[p]=2;return}
   seen[p]=1;queue.push(p);
  };
@@ -26,13 +27,15 @@ test('every travel point has a walkable route from the yard, including the diner
 });
 test('no way around rear ridge or highway rail, even on a long frame or at a corner',()=>{
  const truck=restartTruck();
- for(const [x,z] of [[-40,-12],[-40,13],[32,-2],[30.3,13.3],[14,-18.4],[0,32.01],[63,16],[-63,28]]){
+ for(const [x,z] of [[-40,-12],[-40,13],[32,-2],[30.3,13.3],[14,-18.4],[0,32.01],[884,28],[-766,11],[215,87]]){
   assert.ok(blocked(x,z));assert.ok(!driveable(pickup(x,z,Math.PI*.63)));
  }
  const p={x:-36,z:11};walkStep(p,0,-60,truck,[]);assert.ok(p.z>-17.6&&p.z<-17);
  walkStep(p,-12,-4,truck,[]);assert.ok(p.x>-37.6&&p.x<-37);
  const q={x:31,z:23};walkStep(q,0,-25,truck,[]);assert.ok(q.z>13.85);
- walkStep(q,60,0,truck,[]);assert.ok(q.x<62.6&&q.x>62);
+ walkStep(q,60,0,truck,[]);assert.ok(q.x<=63&&q.x>62);
+ walkStep(q,0,9,truck,[]);walkStep(q,28,0,truck,[]);assert.ok(q.x>90&&q.x<92);
+ walkStep(q,100,0,truck,[]);assert.ok(q.x<148&&q.x>101);
  const run=driveStep(pickup(-35,-11,Math.PI),18,0,[]);
  assert.ok(run.stopped&&run.travel>2&&run.t.z>-15.3);
  const slide={x:1.3,z:5.8};walkStep(slide,2,-2,truck,[]);
@@ -62,6 +65,9 @@ test('both delivery routes can be driven, recovered and parked without resetting
    assert.ok(!stopped,JSON.stringify(t));vehicle=t;
    return haulStep(s,t.x,t.z,t.angle,vel,1);
   };
+  assert.equal(transferHay(s),'');
+  while(r.busy)haulStep(s,r.x,r.z,0,0,.25);
+  assert.equal(r.step,1);
   advance(6,0);
   assert.equal(advance(2,0),'turn');
   // A quarter turn of radius 4.2 m finishes at the centre of the highway.
@@ -71,10 +77,42 @@ test('both delivery routes can be driven, recovered and parked without resetting
    truck:new T.Group(),person:new T.Vector3(),bodies:[],positionCamera(){},speed:8
   });
   Object.assign(r,{x:36,z:-13,angle:0});world.resumeHaul(r);
-  assert.equal(r.step,1);assert.equal(r.elapsed,3);assert.equal(r.z,23);
+  assert.equal(r.step,2);assert.equal(r.elapsed,1.5);assert.equal(r.z,23);
   world.recover(r);vehicle=world.truckBody();assert.ok(driveable(vehicle));
-  assert.equal(r.elapsed,3);assert.equal(world.speed,0);assert.equal(r.parked,false);
+  assert.equal(r.elapsed,1.5);assert.equal(world.speed,0);assert.equal(r.parked,false);
   assert.equal(s.fuel,28);assert.equal(s.minute,601);assert.equal(s.money,20);assert.equal(s.today.km,0);
-  assert.equal(advance(r.east?56:53,0,0),'park');
+  assert.equal(advance(r.east?56:53,0,0),'');
+  assert.equal(r.step,2);assert.equal(r.cargo,8);
+ }
+});
+
+test('full roads are continuous at every turn, the stopping areas are reachable and the rails contain the pickup',()=>{
+ for(const east of [true,false]){
+  const d=direction(east),road=trip(east);
+  assert.ok(routeLength(east)>800);
+  let t=pickup(0,23,d*Math.PI/2);
+  for(let i=1;i<=road.end-4;i++){
+   const x=i*d,p=roadPose(x,east);
+   const length=Math.hypot(p.x-t.x,p.z-t.z);
+   const next=driveStep(t,length,p.angle-t.angle,[]);
+   assert.equal(next.stopped,false,'clipped '+x);
+   assert.ok(Math.abs(next.t.z-p.z)<.92,'drift '+x);
+   t=next.t;
+   assert.ok(blocked(x,roadZ(x)+9.42));
+   if(i>63)assert.ok(blocked(x,roadZ(x)-9.74));
+   if(i>94&&i%8===0){
+    for(const side of [-1,1]){
+     const wall=driveStep(pickup(x,p.z,side>0?0:Math.PI),14,0,[]);
+     assert.ok(wall.stopped);assert.ok(wall.travel<7);
+    }
+   }
+  }
+  assert.equal(driveStep(t,6,0,[]).stopped,true);
+  for(const i of [0,1]){
+   const [x,z]=bay(east,i);
+   const vehicle=pickup(x,z,d*Math.PI/2);
+   assert.ok(driveable(vehicle));assert.ok(dismount(vehicle));
+   assert.ok(free(...Object.values(safePoint(x,roadZ(x)+9.8,null))));
+  }
  }
 });
