@@ -1,3 +1,4 @@
+import {roadZ as highwayZ} from '../core/highway.js';
 import * as T from 'three';
 import {tex,canvasMap,blob} from './assets.js';
 import {bounds} from '../core/navigation.js';
@@ -128,8 +129,8 @@ function ridges(scene){
     // The innermost ridge used to cut through the rear field corners.
     const edge=Math.min((Math.cos(a)<0?35:39)/Math.abs(Math.cos(a)),21/Math.abs(Math.sin(a)));
     const d=Math.max(edge,42+27*k+6*Math.sin(a*5+k))+21*t+roll(i%n+k*31+j*74)*2;
-    const roadZ=Math.sin(a)*d;
-    const corridor=d<84?clamp((Math.abs(roadZ-23)-11.5)/11,0,1):1;
+    const roadZ=Math.sin(a)*d-(highwayZ(-6+Math.cos(a)*d)-23);
+    const corridor=clamp((Math.abs(roadZ-23)-12.5)/16,0,1);
     const h=(points[i%n]*Math.pow(t,1.27)+roll(i%n+j*91+k*27)*.75)*corridor-1;
     pos.push(-6+Math.cos(a)*d,h,Math.sin(a)*d);
     uv.push(i*.28+k,h*.24);
@@ -243,8 +244,7 @@ function forest(scene) {
  scene.add(m);
 }
 export function horizon(scene){ridges(scene);forest(scene)}
-// Weathered rails, galvanized caps, amber reflectors and striped barricades.
-// All five runs share a single draw call and the simulation's boundary values.
+// Weathered rails, galvanized caps and amber reflectors at the ranch junction.
 function roadside(scene){
  const {west,east,front,outer,end}=bounds;
  const pieces=[],obj=new T.Object3D(),color=new T.Color();
@@ -264,19 +264,6 @@ function roadside(scene){
     rail(x,h,z,.071,.051,.194,0x413224);
    }
    if(j%3===0)rail(x,1.087,z,.081,.116,.189,0xffac44);
-  }
- }
- for(const x of [-end,end]){
-  const n=7,dz=(outer-front)/n;
-  for(let i=0;i<=n;i++){
-   const z=front+i*dz;
-   rail(x,.659,z,.177,1.31,.176,0x644f39);
-   rail(x,1.32,z,.179,.086,.178,0xffb531);
-   if(i===n)continue;
-   for(const y of [.5,1.067]){
-    rail(x,y,z+dz/2,.105,.286,dz+.016,0xfff6d4);
-    for(let k=0;k<5;k++)rail(x,y,z+dz*(k+.5)/5,.121,.29,.232,0xcd491d,.46);
-   }
   }
  }
  const group=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.84}),pieces.length);
