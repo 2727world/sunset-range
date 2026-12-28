@@ -139,6 +139,7 @@ txt((-.78,.953,1.49),'$ 0.00',.333,'display',.002,0,(pi/2+.19,0,0),font='anton',
 for x in [-.11,.73]:
  box((x,.818,1.235),(.43,.395,.036),'cast',b=.015)
  box((x,.818,1.257),(.399,.37,.012),'ivory')
+for x in (-4.398,4.398):coffee(x,1.075,1.218)
 # Ring bell
 cylinder((.33,.81,1.244),.119,.052,'ink',20)
 ell((.33,.81,1.287),(.105,.105,.067),'brass',n=22)
@@ -158,15 +159,38 @@ for sg in [-1,1]:
    for j in range(10):
     box((x+(j-4.5)*.198,yy+side*.178,1.021),(.196,.128,.643),'leather_red_02' if j not in (4,5) else 'cream',b=.045)
    box((x,yy+side*.281,1.382),(2.06,.241,.032),'chrome',b=.013)
-  for u in [-.56,.56]:
-   cylinder((x+u,y,.204),.195,.084,'iron')
-   cylinder((x+u,y,.546),.06,.7,'chrome')
+  # Cantilever booth: the chrome pedestal and its bolted shoe sit by
+  # the wall. Guests can slide in without passing through a floor post.
+  leg=x+sg*.557
+  cylinder((leg,y,.185),.224,.072,'iron',24)
+  cylinder((leg,y,.223),.185,.035,'chrome',24,top=.114)
+  cylinder((leg,y,.558),.087,.642,'chrome',24)
+  for j in range(8):
+   a=j*tau/8
+   cylinder((leg+.199*cos(a),y+.199*sin(a),.224),.012,.01,'steel',6)
+  cylinder((leg,y,.829),.103,.109,'zinc',24,top=.209)
+  beam((leg,y,.5),(leg-sg*.285,y,.861),.074,.083,'steel')
+  box((x,y,.87),(1.82,.16,.026),'iron',b=.008)
   box((x,y,.932),(1.9,.81,.098),'wood_table',b=.04)
   box((x,y,.918),(1.912,.821,.04),'chrome',b=.015)
   settable(x+sg*.673,y,.981)
-  coffee(x-sg*.55,y+.18,.981)
-  box((x-sg*.3,y-.183,.988),(.43,.282,.012),'cream',.1)
-  for off in [-1,1]:box((x-sg*.3+off*.16,y-.18,.996),(.012,.181,.007),'brass')
+  # Thin, laminated lunch cards at the aisle end; the china belongs
+  # to the diners, so the bare table has no abandoned coffee mugs.
+  bx=x-sg*.704
+  for off in [-1,1]:
+   by=y+off*.183
+   box((bx,by,.9826),(.32,.277,.0026),'cream',b=.001)
+   for j in [-1,1]:
+    box((bx+j*.144,by,.9842),(.005,.262,.0005),'crimson')
+   box((bx,by+off*.086,.9844),(.247,.046,.0005),'petrol')
+   txt((bx,by+off*.086,.9849),'SUNSET',.185,'ivory',.0002,0,(0,0,0 if off==1 else pi),font='bevan',height=.026)
+   for j in range(5):
+    box((bx-.036*sg,by+off*(.032-.029*j),.9846),(.162-.011*(j%3),.005,.001),'tobacco')
+    box((bx+.086*sg,by+off*(.032-.029*j),.9846),(.032,.005,.001),'brass')
+  for off in [-1,1]:
+   box((x,y+off*.405,.943),(1.811,.007,.009),'brass',b=.002)
+   for j in range(5):
+    ell((x+(j-2)*.416,y+off*.411,.916),(.008,.005,.008),'brass',n=7,k=4)
 # Hanging enamel shades, detailed vents and deco menu
 group('Fixtures')
 for x,y in [(-5.63,-3.25),(5.63,-3.25),(-5.83,.52),(5.83,.52)]+[(x,.85) for x in [-3.7,-1.85,0,1.85,3.7]]:

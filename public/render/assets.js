@@ -407,7 +407,7 @@ export function makeHuman(asset,index,player=false){
   rig.Frames.visible=[1,6,7].includes(i);rig.Bun.visible=!player&&i===1;
   rig.Studs.visible=[1,3,7].includes(i);
   rig.Face.scale.set([1.05,.956,1.085,.962,1.119,.97,1.04,.94][i],1.019,1);
-  root.scale.set(player?1:[1.03,.946,.98,.924,1.146,.975,.995,.965][i],player?1:[1.02,.955,1,1.024,1,.984,1.03,.967][i],player?1:i===4?1.21:1);
+  root.scale.set(player?1:[1.03,.946,.98,.924,1.146,.975,.995,.965][i],player?1:[1.02,.955,1,1.024,1,.984,1.03,.967][i],player?1:i===4?1.084:1);
  }
  wear({face:i,hat:0,coat:i%4});
  const shadow=blob(root,0,.018,0,1.13,1.13,.73);

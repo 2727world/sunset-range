@@ -161,32 +161,19 @@ export class Stage{
     w.lights.hidden[2].intensity*=.34;
     const g=w.guests[0];
     if(g){
-     g.root.position.z=.021;
-     // Preserve the gaze and the delayed nod/shake from the visitor rig.
      g.rig.Face.rotation.x+=.077;
      g.rig.Face.rotation.y+=.021;
-     g.rig.ElbowL.rotation.x=-.64;g.rig.ElbowR.rotation.x=-.53;
     }
   }else if(greeting){
     // Stay on the till side of the counter. Frame the face beside the
     // ticket on desktop and above it when the receipt docks at the bottom.
     const portrait=this.aspect<=1,g=w.guests[0];
-    if(g){
-     const age=w.clock-g.time;
-     if(!this.prefs.motion||s.review)g.root.position.z=-.176;
-     const stop=Math.min(1,Math.max(0,(age-1.04)*3.2));
-     const nod=this.prefs.motion?Math.sin(Math.max(0,Math.min(1,(age-1.38)*1.56))*Math.PI):0;
-     g.rig.Face.rotation.x+=nod*.184+.04;
-     g.rig.Face.rotation.y+=portrait?-.006:-.122;
-     g.rig.ElbowL.rotation.x-=stop*.42+nod*.37;
-     g.rig.ElbowR.rotation.x-=stop*.63;
-     g.rig.ArmR.rotation.x-=stop*.18;
-    }
+    if(g)g.rig.Face.rotation.y+=portrait?-.006:-.122;
     cam.position.set(portrait?.09:.124,1.735,portrait?-2.118:-1.99);
     const bias=portrait?0:Math.atan(.344*this.aspect*.35)+Math.atan(.04/1.814);
     cam.rotation.set(portrait?-.169:-.07,Math.PI-bias,0,'YXZ');
     cam.updateMatrixWorld();w.player.root.visible=false;
-    focus=(g?.root.position.z??-.176)+1.92;
+    focus=(g?.root.position.z??.181)+1.92;
     w.renderer.toneMappingExposure=1.12;
     w.lights.hidden[2].intensity*=.57;
   }

@@ -24,7 +24,8 @@ import {Highway} from './highway.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {sky,earth,landscape,precipitation} from './valley.js';
 import {makeCow,makeHuman,loadWorld,blob,glow,tex,canvasMap} from './assets.js';
-import {clamp,people} from '../core/catalog.js';
+import {clamp} from '../core/catalog.js';
+import {visitors} from './visitors.js';
 
 const PI=Math.PI;
 function laneError(t){
@@ -297,34 +298,6 @@ export class Range {
     c.ox.visible=Math.hypot(b.x-x,b.z-z)>3.85&&b.z<z+1.25;
    }
  }
- syncPeople(s){
-   const current=s.ticket?.person||s.review?.person;
-   const seen=s.reviews.filter(r=>r.day===s.day&&r.accepted&&r.person!==current);
-   const ids=s.state==='open'&&current?[current,...new Set(seen.map(r=>r.person))].slice(0,4):[];
-   const n=s.ticket?.id||0;
-   const waiting=s.day===1&&s.awaitGuest&&n+1<s.today.orders?
-    ['sam','jo','tom'][n+(s.today.group||s.today.letter?0:1)]:null;
-   const line=waiting&&!ids.includes(waiting);
-   const key=[s.day,s.today.scores.length-(s.review?1:0),...ids,line?waiting:''].join(',');
-   if(this.guestKey===key)return;
-   this.guestKey=key;
-   for(const h of this.guests){h.root.removeFromParent();h.dispose()}this.guests=[];
-   ids.forEach((id,i)=>{
-    const human=makeHuman(this.assets.rancher,Object.keys(people).indexOf(id));
-    this.scene.add(human.root);human.time=this.clock;
-    if(i){
-     const side=i===1?-1:1;
-     human.root.position.set(side*5.73,.68,3.25+(i===3?-.69:.69));
-     human.root.rotation.y=i===3?0:PI;
-    }else{human.root.position.set(.09,.16,1.98);human.root.rotation.y=PI}
-    this.guests.push(human);
-   });
-   if(line){
-    const h=makeHuman(this.assets.rancher,Object.keys(people).indexOf(waiting));
-    h.root.position.set(-1.17,.165,2.09);h.root.rotation.y=PI-.42;
-    h.waiting=true;this.scene.add(h.root);this.guests.push(h);
-   }
- }
  light(min,weather,t){
    const scene=this.scene,atm=this.atm.U;
    const dark=clamp((min-1103)/124,0,1),dusk=Math.max(clamp((min-870)/206,0,1),clamp((568-min)/218,0,1));
@@ -453,7 +426,6 @@ export class Range {
    if(this.player.root.visible)this.player.travel(t,dt,height,true,move.act||0);
    else this.player.cycle=null;
    this.rotor.rotation.z+=dt*(s.weather==='wind'?1.48:.42);
-   this.syncPeople(s);
    for(const [id,c] of this.cows){
     const v=penStep(c,t,dt,pos,vehicle,this.bodies,this.partners);
     c.ox.position.set(v.x,.008,v.z);c.ox.rotation.y=v.angle;
@@ -461,36 +433,14 @@ export class Range {
     if(v.look)c.rig.Head.rotation.y=v.glance+.023*Math.sin(t*1.79+id);
    }
    this.register(s);
-   const arrival=this.guests[0],shopping=s.state==='open';
-   const people=shopping||this.driving?[]:[pos,...this.partners.values()];
-   const door=swingDoor(this.doorAngle,people,dt,shopping&&s.awaitGuest&&arrival&&t-arrival.time<.32);
+   const arrivals=visitors(this,s,dt,animate);
+   const near=s.state==='open'?arrivals:this.driving?[]:[pos,...this.partners.values()];
+   const door=swingDoor(this.doorAngle,near,dt);
    this.bell=door.open&&!this.wasOpen;this.wasOpen=door.open;
    this.doorAngle=door.angle;
    this.doors[0].rotation.y=-this.doorAngle;
    this.doors[1].rotation.y=this.doorAngle;
    this.doors[2].rotation.x=Math.sin(t*13)*this.doorAngle*.28;
-   this.guests.forEach((g,i)=>{
-     if(g.waiting){
-      g.update(t+1.7,0);
-      g.rig.Face.rotation.x-=.12+.092*Math.cos(t*1.73);
-      g.rig.Face.rotation.y+=Math.sin(t*.62)*.26;
-      g.rig.ElbowL.rotation.x=-1.05;
-      return;
-     }
-     const age=t-g.time;
-     if(!i)g.root.position.z=Math.max(-.176,1.98-age*1.59);
-     if(s.review&&g.served==null)g.served=t;
-     const reaction=g.served==null?-1:t-g.served;
-     const glance=i||!animate?0:reaction>=0?Math.exp(-1.57*(reaction-.63)**2):.62*Math.exp(-2*(age-1.74)**2);
-     const pleased=i!==0||!s.review||s.review.accepted;
-     if(i)g.update(t+i,0,.56,true,pleased,glance);
-     else g.travel(t,dt,height,true,0,pleased,glance);
-     if(animate&&!i&&reaction>1){
-      const q=reaction-1,reply=Math.sin(q*7.78)*Math.exp(-q*1.65);
-      if(pleased)g.rig.Face.rotation.x+=reply*.189;
-      else g.rig.Face.rotation.y+=reply*.347;
-     }
-   });
    this.positionCamera(animate?walk:0,animate?dt:0);
    this.light(s.minute,s.weather,t);
    this.home(s,animate?t:0,this.camera.position);

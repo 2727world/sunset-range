@@ -81,7 +81,7 @@ export function stepCycle(actor,dt){
 // On a stair the two boots can stand on different treads. On a hillside
 // the sole rotates with the local tangent rather than a step discontinuity.
 const sole=[[-.099,.124],[.011,.124],[.069,.108],[.196,.108],[.219,.096]];
-function footprint(root,ground,x,z,roll,stepped){
+export function footprint(root,ground,x,z,roll,stepped){
  const a=root.rotation.y,s=sin(a),c=cos(a),p=root.position,k=root.scale;
  const X=p.x+c*x*k.x+s*z*k.z,Z=p.z-s*x*k.x+c*z*k.z;
  const at=(u,w)=>ground?ground(X+c*u*k.x+s*w*k.z,Z-s*u*k.x+c*w*k.z):p.y;
