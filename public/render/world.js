@@ -1,3 +1,5 @@
+import {packedRolls} from './hay.js';
+import {troughs} from './trough.js';
 import {yardBarn} from './shed.js';
 import {atBarn} from '../core/barn.js';
 import {homestead} from './homestead.js';
@@ -131,7 +133,8 @@ export class Range {
    this.weather=precipitation(this.scene);
    this.scene.add(assets.diner,assets.ranch);
    this.doors=['DoorL','DoorR','Chime'].map(k=>assets.diner.getObjectByName(k));
-   this.home=homestead(this.scene);this.yardBarn=yardBarn(this.scene);
+   this.home=homestead(this.scene);this.yardBarn=yardBarn(this.scene);this.troughs=troughs(this.scene);
+   this.bales=packedRolls(this.scene,assets.ranch);
    this.gallery=dinerGallery(this.scene);
    this.doorAngle=0;this.register=till(assets.diner);this.special=specialBoard(this.scene);
    this.rotor=assets.ranch.getObjectByName('Rotor');
@@ -474,6 +477,8 @@ export class Range {
    this.light(s.minute,s.weather,t);
    this.home(s,animate?t:0,this.camera.position);
    this.yardBarn(s,animate?t:0,this.camera.position);
+   this.troughs(s,animate?t:0,this.camera.position);
+   this.bales(this.camera.position,this.quality==='low');
  }
  positionCamera(walk,dt=0){
    const pos=this.person,cam=this.camera;

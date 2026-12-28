@@ -106,12 +106,29 @@ for run in [(-34,-7.4,-28,-7.4),(-25,-7.4,-17,-7.4),(-14,-7.4,-9.8,-7.4),
 group('Troughs')
 for x in [-26,-15]:
  for y in [3.756,-5.97]:
-  box((x,y,.367),(3.03,.826,.64),'zinc',b=.077)
-  box((x,y,.664),(3.052,.847,.096),'chrome',b=.046)
-  box((x,y,.712),(2.893,.695,.018),'petrol' if y>0 else 'almond',b=.008)
-  if y<0:
-   for j in range(36):
-    ell((x+(random.random()-.5)*2.62,y+(random.random()-.5)*.46,.738),(.17,.101,.047+random.random()*.071),'grit' if j%2 else 'almond',random.random(),n=7,k=4)
+  # Real side walls and a rolled rim. The water and loose feed are drawn
+  # at their current levels, not baked into the zinc shell.
+  box((x,y,.112),(3.02,.803,.116),'zinc',b=.035)
+  for side in [-1,1]:
+   box((x,y+side*.388,.405),(2.97,.049,.571),'galvanized',b=.016)
+   box((x+side*1.476,y,.405),(.064,.814,.572),'zinc',b=.014)
+   box((x,y+side*.392,.681),(3.093,.088,.076),'chrome',b=.034)
+   box((x+side*1.504,y,.681),(.084,.761,.076),'chrome',b=.032)
+   for z in [.183,.528]:
+    box((x,y+side*.415,z),(2.984,.018,.038),'steel',b=.009)
+   for j in [-1.425,-.716,0,.716,1.425]:
+    box((x+j,y+side*.419,.398),(.053,.028,.525),'zinc',b=.009)
+    for z in [.163,.617]:
+     pipe((x+j,y+side*.423,z),(x+j,y+side*.446,z),.021,'steel',6)
+  for j in [-1.31,-.425,.425,1.31]:
+   box((x+j,y,.052),(.173,.892,.097),'iron',b=.021)
+  if y>0:
+   pipe((x+1.149,y-.232,.15),(x+1.149,y-.232,.76),.045,'galvanized',14)
+   pipe((x+1.149,y-.232,.721),(x+1.149,y+.096,.721),.042,'chrome',14)
+   pipe((x+1.149,y+.096,.751),(x+1.149,y+.096,.667),.041,'brass')
+   pipe((x+1.149,y-.235,.749),(x+1.149,y-.235,.849),.017,'brass')
+   tire((x+1.149,y-.235,.858),.088,.012,'cherry',0,16,6)
+   for j in range(3):box((x+1.149,y-.235,.857),(.018,.162,.016),'cherry',j*tau/6)
 # Windmill tower
 group('Mill')
 wx=-11.72;wy=9.12
@@ -137,10 +154,15 @@ tire((wx,wy-1.079,9.231),2.449,.026,'zinc',(pi/2,0,0),44,6)
 tire((wx,wy-1.079,9.231),1.343,.026,'zinc',(pi/2,0,0),32,6)
 pipe((wx,wy-1.219,9.231),(wx,wy-.934,9.231),.291,'crimson',22)
 group('Hay')
-for j,(x,y,z) in enumerate([(-33,4,.73),(-31.46,4,.73),(-29.92,4,.73),(-32.26,4,1.99),(-30.74,4,1.99),(-32.23,2.68,.73),(-30.52,2.68,.73),(-13,5,.73),(-14.56,5,.73)]):
- cylinder((x,y,z),.746,1.286,'almond',25,(pi/2,0,0))
- for i in range(8):tire((x,y-.644,z),.09+.091*i,.019,'grit',(pi/2,0,0),17,5)
- for s in [-1,1]:tire((x,y+s*.432,z),.738,.022,'rope',(pi/2,0,0),19,5)
+paint('baledHay','d3a052',.93)
+for j,(x,y,z) in enumerate([(-33,4,.753),(-31.46,4,.753),(-29.92,4,.753),(-32.26,4,2.031),(-30.74,4,2.031),(-32.23,2.68,.753),(-30.52,2.68,.753),(-13,5,.753),(-14.56,5,.753)]):
+ # Slightly compressed where the binder went around each roll.
+ profile=[(-.641,.673),(-.618,.729),(-.49,.746),(-.43,.723),(-.365,.745),
+          (-.16,.749),(.21,.746),(.366,.743),(.43,.724),(.491,.744),(.618,.728),(.641,.669)]
+ rings([(d,q,q)for d,q in profile],'baledHay',44,c=(x,y,z),r=(pi/2,0,0),texture=.0064)
+ for s in [-1,1]:
+  tire((x,y+s*.432,z),.729,.014,'rope',(pi/2,0,0),45,5)
+  tire((x,y+s*.446,z),.735,.006,'canvas',(pi/2,0,0),45,5)
 # Home
 group('Cabin')
 cx=15;cy=8

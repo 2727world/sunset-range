@@ -137,3 +137,25 @@ test('distant herd shares its growth, coat and pivots, returning the full face a
  detail(cow,11*ox.scale.y);assert(!cow.far);
  detail(cow,19);assert.equal(cow.layers,layer);
 });
+
+test('the nine bundled straw rolls have full local coordinates, valid strand normals and distance culling',async()=>{
+ const {packedRolls}=await import('../public/render/hay.js');
+ const {Group}=await import('three');
+ const bin=await readFile(new URL('../public/models/ranch.glb',import.meta.url));
+ const {scene}=await loader.parseAsync(bin.buffer.slice(bin.byteOffset,bin.byteOffset+bin.byteLength),'');
+ const field=new Group(),step=packedRolls(field,scene);
+ let n=0;
+ scene.getObjectByName('Hay').traverse(o=>{
+  const v=o.geometry?.getAttribute('spool');if(!v)return;
+  for(let i=0;i<v.count;i++){
+   assert.ok(Math.abs(v.getZ(i))<=1.002&&Math.hypot(v.getX(i),v.getY(i))<1.04);
+   n++;
+  }
+ });
+ assert.ok(n>3000);
+ assert.deepEqual(field.children.map(v=>v.count),[7,2]);
+ const normals=field.children[0].geometry.getAttribute('normal');
+ for(let i=0;i<normals.count;i++)assert.ok(Math.abs(new Vector3().fromBufferAttribute(normals,i).length()-1)<.0001);
+ step({x:-14,z:-3},true);assert.deepEqual(field.children.map(x=>x.visible),[false,true]);
+ step({x:2,z:7},false);assert.ok(field.children.every(v=>!v.visible));
+});

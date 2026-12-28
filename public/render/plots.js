@@ -1,3 +1,4 @@
+import {fieldRoll} from './hay.js';
 import * as T from 'three';
 import {gardeningTools} from './garden-tools.js';
 import {node,mesh,box,disc,rim,mat,oval,cable} from './food.js';
@@ -87,18 +88,10 @@ function fieldCrop(parent,U){
 }
 function rollBale(root){
  const p=node(root);
- const straw=mat(0xcfa040,.83),stalk=mat(0xe1b559,.82),twine=mat(0x846136,.76);
+ const twine=mat(0x846136,.76);
  const g=node(p,0,.566,0);g.rotation.z=Math.PI/2;
- disc(g,0,0,0,.561,1.08,straw);
- for(const y of [-.34,.34]){
-  rim(g,0,y,0,.562,.016,twine);
-  for(let i=0;i<6;i++)rim(g,0,Math.sign(y)*.54,0,.071+i*.084,.014,i%2?stalk:twine);
- }
- for(let i=0;i<51;i++){
-  const a=i*tau/51;
-  const s=box(g,.558*Math.cos(a),0,.558*Math.sin(a),.017,.981+roll(i)*.17,.022,i%3?stalk:straw);
-  s.rotation.set(roll(i+8)*.05,a,0);
- }
+ fieldRoll(g);
+ for(const y of [-.359,.359])rim(g,0,y,0,.566,.016,twine);
  blob(p,0,.036,0,2.1,1.43,.69);batchStatic(p,{all:true});return p;
 }
 export function hayfield(scene,U){
