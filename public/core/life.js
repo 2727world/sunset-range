@@ -140,6 +140,7 @@ export const seasonGoal=s=>[
  ['手作工坊','亲手称重、成型并装盘 20 块肉饼',s.totals.formed||0,20],
  ['公路餐车','让车队领队验收通过一笔团餐',s.totals.convoys||0,1],
  ['独家菜单','保存三款自己设计的肉馅',s.recipes.length-4,3],
+ ['马背巡牧','与伙伴们累计骑行 500 米',s.totals.ridden||0,500],
  ['装车能手','完成 3 次邻场装车交接',s.totals.packed||0,3],
  ['田野收获','亲自收割并处理四捆干草',s.totals.bales||0,4],
  ['后院菜农','收获 24 份自种蔬菜',s.totals.picked||0,24],
@@ -467,6 +468,7 @@ function endDay(s,auto) {
  if(!auto&&s.herd.some(c=>!c.fed||c.water<40))logs.push('有牛没有吃饱或喝足水，明天记得巡栏。');
  const day=s.today.pasture;
  if(day)logs.push('放牧 · '+(day.fresh??day.ate)+' 头吃鲜草，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');
+ if(s.today.ridden)logs.push('马背巡牧 · 今天骑行 '+s.today.ridden+' 米。');
  if(s.today.ramble)logs.push('散步 · 平均走了 '+s.today.ramble.distance+' 米，没有扣除草量。');
  if(s.today.dogPlay){
   const d=s.today.dogPlay;

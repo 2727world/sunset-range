@@ -1,3 +1,4 @@
+import {mounted,boarding,mounts} from '../core/horse.js';
 import {toyButton} from './disc.js';
 import {safeTarget,gateLift,near as inside} from '../core/range.js';
 import {assignment,grounds,herdReport,near,availableCow,forage} from '../core/pasture.js';
@@ -88,7 +89,10 @@ function compass(p){
   ${p.herd.map(v=>`<circle id="ox-dot${v.id}" r="1.16" stroke="#201a14" stroke-width=".49"/>`).join('')}
   <circle id="dog-dot" r=".91" fill="white"/>
   <path id="rider-dot" fill="#fff6c8" stroke="#322011" stroke-width=".43" d="M0 -3.1L2.02 2.41L0 1.03L-2.02 2.41Z"/>
- </svg><small id="sidePace"></small></div>`;
+ </svg><small id="sidePace"></small>
+ <button type="button" id="ride" data-c="saddle" class="glass" title="唤马或下马 · X">
+ <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 27c7-7 6-9 7-13l-4-1c-1-5 4-8 10-8l3-3 1 6 6 9c2 3-2 6-5 4l-6-3c-1 4 0 6 2 9Z"/><path d="M12 6 5 8 2 16l4-1-2 5m16-9-6 6m11-2-6 5M4 27h16"/><circle cx="19" cy="12" r=".8"/></svg>
+ <span><b id="rideTitle"></b><small id="rideTip"></small></span></button></div>`;
 }
 export function trailScreen(s,net,close){
  const seat=net?.seat||0,host=!seat,p=s.outing,trip=p.walk?'林间散步':'山谷放牧';
@@ -124,7 +128,9 @@ function suggest(s,seat){
  const p=s.outing,me=p.riders[seat],r=herdReport(s,seat),all=herdReport(s);
  const mine=p.herd.filter(v=>v.leader===seat);
  const at=key=>near(me,grounds[key]);
- if(p.opened==null)return ['unlatch',p.walk?'散步不扣草量 · 跟牛一起慢走，培养信任':'开门让牛自由找草、喝水。你也可以亲自带路。'];
+ if(p.opened==null)return ['unlatch',mounted(me)?'坐稳了 · 开门后按方向键移动，按住 Shift 快跑':p.walk?'散步不扣草量 · 跟牛一起慢走，培养信任':'开门让牛自由找草、喝水。你也可以亲自带路。'];
+ if(me.horse?.mode==='call')return ['','牧马正在赶来 · 停下脚步，等它靠近就能上马'];
+ if(boarding(me))return ['',me.horse.mode==='up'?'踩上马镫，握好缰绳':'松开马镫，落地站稳'];
  if(gateLift(p)<.88)return ['','门闩已拉开 · 让牛群依次出门'];
  const urgent=mine.find(v=>v.missed);
  if(p.dog.tag)return ['', '麦粒正在接 '+s.herd.find(c=>c.id===p.dog.tag).name+' · 在前面等它们'];
@@ -173,6 +179,11 @@ export function trailFrame(s,stage,net,close){
  el('pressJob').hidden=closed;
  set('pressTitle',s.today.picture?'已登报 +$'+s.today.picture.pay:'报社约拍 · '+story.title);
  set('pressHelp',s.today.picture?'P 拍照留念':story.hint+' · P');
+ const horse=r.horse,mode=horse?.mode;
+ const travel=mounted(r);
+ el('ride').disabled=boarding(r);
+ set('rideTitle',boarding(r)?mode==='up'?'正在上马':'正在下马':travel?'下马':mode==='call'?'取消唤马':'唤马 · '+mounts[me]);
+ set('rideTip',travel?(horse.speed>5?'跑步':horse.speed>.45?'快步':'驻足')+' · '+Math.round(horse.metres)+' m':mode==='call'?'停下等它靠近':document.querySelector('.touch')?'骑马巡牧':'X 骑马巡牧');
  set('freeLabel',r.free?'跟我走':'自由放养');
  set('dogLabel',p.dog.tag?'接牛中':'派麦粒');
  const xy=(id,v)=>el(id).setAttribute('transform','translate('+v.x.toFixed(2)+' '+v.z.toFixed(2)+') rotate('+(180-v.angle*180/Math.PI)+')');
@@ -221,7 +232,7 @@ export function trailFrame(s,stage,net,close){
  }
  p.riders.forEach((v,i)=>{
   const label=el('trLeader'+i);if(!label)return;
-  label.hidden=!v||i===me&&close||!place(label,v.x,2.08,v.z,23);
+  label.hidden=!v||i===me&&close||!place(label,v.x,mounted(v)?2.91:2.08,v.z,23);
  });
  for(const v of [...p.herd].sort((a,b)=>Number(b.missed)-Number(a.missed))){
   const label=el('trOx'+v.id),cow=stage.cows.get(v.id);
@@ -247,14 +258,14 @@ export function trailKeys(app,move,now,dt){
   app.trailAim=a.angle;
   if(app.holding&&app.nextLead>now)return;
   app.holding=true;app.nextLead=now+92;
-  const inc=move.run?1.65:.93;
+  const inc=mounted(r)?move.run?2.18:1.25:move.run?1.65:.93;
   app.do({op:'lead',move:true,value:a.angle,...safeTarget(app.game.outing,r.x+a.x*inc,r.z+a.z*inc),run:!!move.run});
   return;
  }
  if(n>.071){
   if(app.holding&&app.nextLead>now)return;
   app.holding=true;app.nextLead=now+92;
-  const inc=(move.run?1.65:.93)/Math.max(.62,n);
+  const inc=(mounted(r)?move.run?2.18:1.25:move.run?1.65:.93)/Math.max(.62,n);
   app.do({op:'lead',move:true,...safeTarget(app.game.outing,r.x+dx*inc,r.z+dz*inc),run:!!move.run});
  }else if(app.holding){
   app.holding=false;app.do({op:'lead',x:r.x,z:r.z,value:app.closeTrail?app.trailAim:null});
@@ -262,6 +273,10 @@ export function trailKeys(app,move,now,dt){
 }
 export function trailClick(app,op,id){
  const s=app.game;
+ if(op==='saddle'){
+  app.holding=false;app.trailAim=null;app.windup=null;
+  return app.do({op});
+ }
  if(op==='way'&&Object.hasOwn(grounds,id)){
   let {x,z}=grounds[id];
   if(app.net){

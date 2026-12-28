@@ -106,8 +106,8 @@
 
 .trail-atlas,#pressJob,.lens-head,.range-finder,.lens-dock,.focus-square{position:absolute}
 .trail-atlas{top:calc(var(--top) + 66px);left:var(--left);width:148px;display:grid;justify-items:center;color:#feefce;filter:drop-shadow(0 2px 5px #130c0299)}
-.trail-atlas svg{width:100%;border:1px solid #fbe4b465;border-radius:14px;background:#18302cbd}
-.trail-atlas small{border-radius:8px;background:#13251eea;padding:4px 9px;margin-top:-5px;font-size:12px;white-space:nowrap}
+.trail-atlas>svg{width:100%;border:1px solid #fbe4b465;border-radius:14px;background:#18302cbd}
+.trail-atlas>small{border-radius:8px;background:#13251eea;padding:4px 9px;margin-top:-5px;font-size:12px;white-space:nowrap}
 #pressJob{right:var(--right);top:calc(var(--top) + 66px);text-align:left;padding:9px 13px;gap:10px}
 #pressJob svg{color:var(--gold)}
 #pressJob strong{font-size:.91rem;color:#fff1cc}
@@ -151,7 +151,7 @@
 }
 @media(max-width:710px){
  .trail-atlas{width:101px;top:calc(var(--top) + 96px)}
- .trail-atlas small{font-size:10px;padding:3px 5px}
+ .trail-atlas>small{font-size:10px;padding:3px 5px}
  #pressJob{top:calc(var(--top) + 96px);max-width:49%;padding:7px;gap:5px}
  #pressJob small{font-size:.72rem;white-space:normal}
  #pressJob .ic{height:19px;width:19px;flex:none}
@@ -183,7 +183,7 @@
  .trail-screen .trail-zones,.trail-screen .trail-actions{width:auto}
  .trail-screen .trail-actions .ic,.trail-screen .wait-herd{display:none}
  .trail-atlas{width:87px;top:calc(var(--top) + 49px)}
- .trail-atlas small{font-size:10px}
+ .trail-atlas>small{font-size:10px}
  #pressJob{top:calc(var(--top) + 49px);padding:6px 9px}
  #pressJob small{display:none}
  #pressJob strong{font-size:12px}
@@ -211,4 +211,18 @@
  #toy{top:calc(var(--top) + 92px);min-height:31px;padding:5px 8px;gap:5px}
  #toy small{display:none}
  #toy b{font-size:12px}
+}
+#ride{display:flex;align-items:center;gap:9px;text-align:left;min-height:46px;padding:7px 10px;color:#ffeec9;margin-top:8px;width:100%;white-space:nowrap;touch-action:manipulation}
+#ride svg{width:27px;height:27px;color:#ffd17a;flex-shrink:0}
+#ride b{font-size:13px}
+#ride small{color:#ffe1af;font-size:11px}
+@media(max-width:710px),(max-height:500px){
+ #ride{padding:5px 4px;margin-top:4px;min-height:36px;gap:4px;justify-content:center}
+ #ride svg{width:19px;height:19px}
+ #ride b{font-size:11px}
+ #ride small{font-size:10px}
+}
+@media(max-height:500px){
+ #ride{min-height:28px}
+ #ride small{display:none}
 }

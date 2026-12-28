@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {stockHorse} from './horse.js';
+import {mounted,saddleHeight} from '../core/horse.js';
 import {throwingDisc} from './disc.js';
 import {sky,precipitation} from './valley.js';
 import {coat} from './care.js';
@@ -71,7 +73,7 @@ export class Pasture{
   const sh=this.sun.shadow;sh.normalBias=.023;sh.bias=-.00018;sh.autoUpdate=false;sh.needsUpdate=true;
   Object.assign(sh.camera,{left:-32,right:32,top:32,bottom:-32,near:.3,far:147});sh.camera.updateProjectionMatrix();
   this.scene.add(this.sun,this.sun.target,new T.HemisphereLight(0xc6e3ff,0xe0ba83,1.31));
-  this.ray=new T.Raycaster();this.t=0;this.shadow=-1;this.cows=new Map();this.riders=[];
+  this.ray=new T.Raycaster();this.t=0;this.shadow=-1;this.cows=new Map();this.riders=[];this.horses=[];
   this.target=new T.Vector3();this.ready=false;
   this.dog=collie(this.scene,assets.sheepdog);this.toy=throwingDisc(this.scene);
   this.way=band(this.scene,.52,0xffe6a1,.092);
@@ -133,9 +135,13 @@ export class Pasture{
    const actor=this.riders[i],r=p.riders[i];
    actor.root.visible=!!r&&(!lens||i!==seat);actor.halo.visible=!!r&&!lens&&!close;
    actor.call.visible=!!r&&!lens&&p.time-r.call<1.12;
-   if(!r)continue;
+   if(!r){if(this.horses[i])this.horses[i].root.visible=false;continue}
    pose(actor.root,r,false);
-   actor.update(t,Math.min(1.57,r.speed/2.86),Math.max(0,1-(p.time-r.call)));
+   actor.update(t,mounted(r)?0:Math.min(1.57,r.speed/2.86),Math.max(0,1-(p.time-r.call)));
+   if(r.horse){
+    const h=this.horses[i]??=stockHorse(this.scene,this.assets.horse,i);
+    h.step(p,r.horse,actor,dt,t,!lens||i!==seat||!mounted(r),motion,pose);
+   }else if(this.horses[i])this.horses[i].root.visible=false;
    for(const m of [actor.halo,actor.call]){
     m.position.copy(actor.root.position);m.position.y+=.076;
    }
@@ -189,7 +195,8 @@ export class Pasture{
  }
  frame(p,my,a,seat,close,lens,dt,motion,aim){
   const cam=this.camera,portrait=a<.94;
-  const walking=my.speed>.12||my.heading!=null;
+  const walking=my.speed>.12||my.heading!=null&&Math.abs(my.angle-(this.lastHeading??my.angle))>.001;
+  this.lastHeading=my.angle;
   this.scene.fog.density=close||lens?.0076:.0014;
   const group=p.herd.filter(v=>v.leader===seat);
   const mine=group.length?group:p.herd;
@@ -212,6 +219,7 @@ export class Pasture{
    cam.position.copy(from);cam.lookAt(from.x+Math.sin(angle)*Math.cos(h),from.y+Math.sin(h),from.z+Math.cos(angle)*Math.cos(h));
    cam.fov=lens.fov;
   }else{
+   const ride=saddleHeight(p,my.horse);
    const fov=close?portrait?62:53:45;
    const yaw=close?my.angle-pi:0;
    const auto=!walking&&far>6&&p.opened!=null&&my.heading==null;
@@ -223,10 +231,10 @@ export class Pasture{
    const want=flight?flight.angle-pi:(close?bearing:0)+(this.pan||0);
    this.orbit=snap?want:followAngle(this.orbit??0,want,dt,walking?8.2:3.1);
    const dir=new T.Vector3(Math.sin(this.orbit),0,Math.cos(this.orbit));
-   const distance=flight?(portrait?9.31:8.1):close?(portrait?10.84:8.41)+(pen?.82:0)+1.34*sideView:Math.max(98,Math.min(137,66/a));
+   const distance=flight?(portrait?9.31:8.1):close?(portrait?10.84:8.41)+(pen?.82:0)+1.34*sideView+.89*ride:Math.max(98,Math.min(137,66/a));
    const elev=flight?.314:close?(pen?.422:.281)+(this.tilt||0):1.13;
    const ahead=flight?2.8:close?(portrait?2.65:1.81)*(1-sideView)+sideView*.51:0;
-   const look=close?new T.Vector3(my.x,heightAt(my.x,my.z)+.84,my.z).addScaledVector(dir,-ahead):
+   const look=close?new T.Vector3(my.x,heightAt(my.x,my.z)+.84+ride*.456,my.z).addScaledVector(dir,-ahead):
     new T.Vector3(portrait?my.x*.5:-5,1.2,3);
    if(flight){
     const follow=p.dog.disc&&p.dog.seat===seat?clamp((p.time-flight.start)*1.11,0,1):0;

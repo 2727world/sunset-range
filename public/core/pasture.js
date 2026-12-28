@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {hitch,mounted,boarding,horseTick,saddleCommand,validHorse} from './horse.js';
 import {discTallies,throwDisc,chase,validDisc,trainedAt} from './disc.js';
 import {clamp,one,roll} from './catalog.js';
 import {dist,near,grounds,allowed,safeTarget,trailAim,constrain,creek,mouth,gateLift} from './range.js';
@@ -7,7 +8,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=c=>c.fed?0:c.age<6?3.3:6.2;
-export const trailWords=new Set(['turnout','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture']);
+export const trailWords=new Set(['turnout','saddle','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -28,7 +29,7 @@ function start(s,seats,a){
  const riders=Array(4).fill(null);
  seats.forEach((id,j)=>{
   const x=(j-(seats.length-1)/2)*1.36;
-  riders[id]={x,z:24.3,tx:x,tz:24.3,angle:Math.PI,heading:null,speed:0,rest:false,free:false,call:-9,pace:0};
+  riders[id]={x,z:24.3,tx:x,tz:24.3,angle:Math.PI,heading:null,speed:0,rest:false,free:false,call:-9,pace:0,horse:hitch(id)};
  });
  for(const c of s.herd)c.checked??=false;
  const dog=dogAt(riders[seats[0]],seats[0]);
@@ -79,6 +80,11 @@ function finish(s,abort){
    }
   }
  }
+ const ridden=Math.round(p.riders.reduce((sum,r)=>sum+(r?.horse?.metres||0),0));
+ if(ridden>0){
+  s.today.ridden=(s.today.ridden||0)+ridden;
+  s.totals.ridden=(s.totals.ridden||0)+ridden;
+ }
  const stats=p.dog.stats;
  if(stats?.throws){
   const gain=stats.caught-(s.today.dogPlay?.caught||0);
@@ -89,7 +95,7 @@ function finish(s,abort){
  const changed=r.fresh||r.out;
  if(changed){
   const summary={count:r.total,ate:r.ate,drank:r.drank,full,used:p.used.map(one),seconds:one(p.time),abort,bonus:extra,
-   fresh:r.fresh,walked:newWalks,bonds:newBonds,ridge:r.ridge,distance:Math.round(h.reduce((d,v)=>d+v.walk,0)/h.length)};
+   fresh:r.fresh,walked:newWalks,bonds:newBonds,ridge:r.ridge,ridden,distance:Math.round(h.reduce((d,v)=>d+v.walk,0)/h.length)};
   if(p.walk)s.today.ramble=summary;
   else s.today.pasture=summary;
   if(newBonds)s.totals.bonds=(s.totals.bonds||0)+newBonds;
@@ -137,6 +143,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  if(!rider)return '领队尚未到达';
  const mine=p.herd.filter(v=>v.leader===seat);
  switch(a.op){
+  case 'saddle':return saddleCommand(p,rider,seat);
   case 'unlatch':
    if(p.opened!=null)return '木门已经打开';
    if(rider.z<mouth||Math.abs(rider.x)>8.5)return '回到门边再开门';
@@ -151,7 +158,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    rider.tx=goal.x;rider.tz=goal.z;rider.pace=Number(a.run===true);
    if(a.id==='guide'){rider.free=false;rider.rest=false}
    if(a.value==null)rider.heading=null;
-   else {rider.heading=a.value;rider.angle=a.value+Math.PI}
+   else {rider.heading=a.value;if(!mounted(rider)&&!boarding(rider))rider.angle=a.value+Math.PI}
    return '';
   }
   case 'throwDisc':return throwDisc(s,a,seat);
@@ -283,11 +290,12 @@ function dogStep(p,dt){
   }
   if(d<3.7&&dog.bark>=dog.at||p.time-dog.at>24)dog.tag=0;
  }
- stride(p,dog,x,z,v?(dog.stats?.caught>=trainedAt?10.3:8.52):Math.min(6.11,Math.max(2.12,dist(dog,r)*1.44)),dt,.27);
+ stride(p,dog,x,z,v?(dog.stats?.caught>=trainedAt?10.3:8.52):Math.min(mounted(r)?10.45:6.11,Math.max(2.12,dist(dog,r)*1.44)),dt,.27);
 }
 function step(s,p,dt){
  p.time+=dt;
  for(const r of p.riders)if(r){
+  if(horseTick(p,r,dt,stride))continue;
   stride(p,r,r.tx,r.tz,r.pace?6.78:r.free?3.36:2.62,dt);
   if(r.heading!=null)r.angle=r.heading+Math.PI;
  }
@@ -337,7 +345,8 @@ function step(s,p,dt){
   }
   for(const rider of p.riders)if(rider){
    const d=Math.max(.02,dist(v,rider));
-   if(d<1.21){sx+=(v.x-rider.x)*(1.21-d)/d;sz+=(v.z-rider.z)*(1.21-d)/d}
+   const reach=mounted(rider)?2.24:1.21;
+   if(d<reach){sx+=(v.x-rider.x)*(reach-d)/d;sz+=(v.z-rider.z)*(reach-d)/d}
   }
   const slow=free&&v.visited&&dist(v,{x,z})<5.2;
   const max=(2.27+roll(c.id*71)*.56+c.trust*.007+(recall?1.07:0)+(dog?1.94:0))*
@@ -376,7 +385,8 @@ export function trailTick(s,seconds){
 export function migrateOuting(s){
  const p=s.outing;if(!p||p.v!==undefined||!validOuting(s))return;
  p.v=2;p.walk=false;p.opened=-2;
- for(const r of p.riders)if(r){
+ for(const [id,r] of p.riders.entries())if(r){
+  r.horse=hitch(id);
   const target=safeTarget(p,r.tx*2.76,r.tz*2.53);
   Object.assign(r,safeTarget(p,r.x*2.76,r.z*2.53),{tx:target.x,tz:target.z,free:false});
  }
@@ -397,7 +407,7 @@ export function validOuting(s){
  return s.state==='ranch'&&(!s.today.pasture||!old&&p.walk)&&!s.today.route&&finite(p,['time','called'])&&p.time>=0&&
   Array.isArray(p.used)&&p.used.length===2&&p.used.every(n=>Number.isFinite(n)&&n>=0)&&
   Array.isArray(p.riders)&&p.riders.length===4&&!!p.riders[0]&&p.riders.every(v=>v===null||
-    within(v)&&(v.heading==null||Number.isFinite(v.heading)&&Math.abs(v.heading)<=Math.PI)&&finite(v,['tx','tz','call','pace'])&&pos(v.tx,v.tz)&&(old||typeof v.free==='boolean'))&&
+    within(v)&&validHorse(v.horse,p,v)&&(v.heading==null||Number.isFinite(v.heading)&&Math.abs(v.heading)<=Math.PI)&&finite(v,['tx','tz','call','pace'])&&pos(v.tx,v.tz)&&(old||typeof v.free==='boolean'))&&
   Array.isArray(p.herd)&&p.herd.length>0&&p.herd.length<=16&&new Set(p.herd.map(c=>c.id)).size===p.herd.length&&
   (old||p.v===2&&typeof p.walk==='boolean'&&(p.opened===null||Number.isFinite(p.opened)&&p.opened<=p.time)&&
    within(p.dog)&&validDisc(p.dog,p.time)&&seat(p.dog.seat)&&finite(p.dog,['at','bark'])&&(!p.dog.tag||p.herd.some(v=>v.id===p.dog.tag)))&&

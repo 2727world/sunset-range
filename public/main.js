@@ -457,7 +457,7 @@ class RangeApp{
    return;
   }
   if(a.op==='lead')return;
-  if(['unlatch','roam','fetch','throwDisc','picture'].includes(a.op)){
+  if(['unlatch','saddle','roam','fetch','throwDisc','picture'].includes(a.op)){
    if(a.op!=='picture')this.audio.fx(a.op);this.store(true);return;
   }
   if(a.op==='stayCow'){

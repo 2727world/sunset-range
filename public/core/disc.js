@@ -11,6 +11,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function planThrow(s,seat,power,side=0){
  const p=s.outing,d=p.dog,r=p.riders[seat];
  if(!r||p.opened==null||r.z>mouth-2)return {error:'先走到木门外的草地'};
+ if(r.horse&&r.horse.mode!=='stay')return {error:'先下马，再陪麦粒抛飞盘'};
  if(d.tag)return {error:'麦粒还在接牛'};
  if(d.disc)return {error:'等麦粒把飞盘送回来'};
  if(![side,power].every(Number.isFinite)||Math.abs(side)>1||power<0||power>1)return {error:'重新握住飞盘'};

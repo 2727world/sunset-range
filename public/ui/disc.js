@@ -45,7 +45,7 @@ export function updateToy(app,now){
  if(!el||!p)return null;
  const seat=player(app),r=p.riders[seat],d=p.dog,stats=d.stats,f=d.disc;
  const u=app.windup;
- el.hidden=!r||p.opened==null||!f&&!u&&r.z>mouth-2.12;
+ el.hidden=!r||!!r.horse&&r.horse.mode!=='stay'||p.opened==null||!f&&!u&&r.z>mouth-2.12;
  if(el.hidden)return null;
  const pad=document.querySelector('.touch');
  el.classList.toggle('charging',!!u);

@@ -106,6 +106,8 @@ export class Sound{
     play(1490,4250,.126,.12,'noise');play(3940,721,.435,.087,'noise',.083);break;
    case 'fetch':
     play(1620,2460,.162,.073);play(2170,1780,.215,.075,'sine',.244);break;
+   case 'saddle':
+    play(904,1322,.23,.043,'sine');play(1537,1066,.256,.036,'sine',.174);break;
    case 'bark':
     for(const offset of [0,.29]){
      play(268,109,.165,.139,'triangle',offset);
@@ -198,13 +200,23 @@ export class Sound{
    this.moos-=elapsed;
    if(this.moos<0&&(s.outing||world?.person.x< -9)){this.fx('cow');this.moos=13+Math.random()*26}
    this.walk-=elapsed;
-   if(moving&&this.walk<=0){
+   if(moving&&this.walk<=0&&!['ride','up','down'].includes(s.outing?.riders[seat]?.horse?.mode)){
     this.burst(indoors?285:1560,139,.21,.215,'noise');
     this.burst(113,53,.14,.092,'sine');this.walk=moving>1?.259:.372;
    }
   }
   if(s.outing){
    const p=s.outing,r=p.riders[seat]||p.riders[0];
+   const mount=r.horse;
+   this.trot=(this.trot||0)-elapsed;
+   if(mount?.speed>.51&&this.trot<=0&&Math.hypot(mount.x-r.x,mount.z-r.z)<17){
+    const fast=mount.speed>5,close=mount.mode==='ride'?1:.57;
+    for(const delay of fast?[0,.098,.21]:[0,.139]){
+     this.burst(174,59,.141,.154*close,'triangle',delay);
+     this.burst(841,339,.083,.139*close,'noise',delay);
+    }
+    this.trot=fast?.376:.488;
+   }
    const scope=p.herd.filter(v=>Math.hypot(v.x-r.x,v.z-r.z)<10);
    if(p.dog.bark>=0&&p.time-p.dog.bark<.4&&p.dog.bark!==this.barked){
     this.barked=p.dog.bark;this.fx('bark');
