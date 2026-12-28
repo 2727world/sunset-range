@@ -1,3 +1,4 @@
+import {barnInput,feedHerd} from './chores.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {joinTable} from '../public/platform/vibe.js';
@@ -195,11 +196,14 @@ test('the reliable channel reassembles larger day histories and a leaving guest 
   host.send=(msg,to)=>{if(msg.t==='part'){chunks++;assert(msg.body.length<=6400)}send(msg,to)};
   for(let j=0;j<12;j++){
    const stock=t.views[0].at(-1).game;
-   if(stock.waterTank<stock.herd.length)a.send({op:'chore',id:'pump'});
    if(stock.feedStock<stock.herd.length)a.send({op:'chore',id:'hay'});
-   a.send({op:'cow',task:'check',tag:'all'});a.send({op:'cow',task:'groom',tag:'all'});
-   a.send({op:'cow',task:'feed',tag:'all',value:'hay'});
-   a.send({op:'cow',task:'water',tag:'all'});
+   for(const c of stock.herd)a.send({op:'cow',task:'brush',tag:c.id});
+   feedHerd(stock,v=>a.send(v));
+   for(let k=0;k<10;k++){
+    const now=t.views[0].at(-1).game;
+    if(!now.herd.some(c=>c.water<90))break;
+    a.send(barnInput(now,now.waterTank?'fillTrough':'pumpWell'));
+   }
    if(j<2){
     a.send({op:'open'});for(let row=0;row<10&&t.views[0].at(-1).game.ticket;row++){a.send({op:'refuse'});a.send({op:'next'})}
    }else a.send({op:'sleep'});

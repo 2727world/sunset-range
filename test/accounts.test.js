@@ -25,7 +25,7 @@ test('a single healthy steer can bridge to the next animal without buying a ship
  assert.equal(Math.floor(q.grams/initial.daily),22);
  assert(readyIn(s.herd[2])>=45);
  const old=animalCost(x);
- ok(s,'cow',{tag:102,task:'feed',value:'mix'});
+ for(let i=0;i<3;i++)ok(s,'cow',{tag:102,task:'offer',value:'mix',i});
  assert.equal(animalCost(x),cents(old+feedUnit*2));
  const raised=quoteCow(x);
  assert.equal(cents(valueOf(raised,raised.total)),cents(animalCost(x)+62));

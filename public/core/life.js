@@ -10,7 +10,7 @@ import {flow,sold,bulkValue,charges,billTotal,valueOf,cents,closeBooks} from './
 import {trailCommand,trailTick,trailWords} from './pasture.js';
 import {startHaul,endHaul,transferHay,fuelRate} from './route.js';
 import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf,caseCost,refill} from './catalog.js';
-import {ranchStart,tend,purchase,processCow,releaseBox,consolidate,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
+import {ranchStart,feedSupper,tend,purchase,processCow,releaseBox,consolidate,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
 import {makeKitchen,heatStep} from './fire.js';
 import {stockRoom,operate,newTicket,menuPrice,remember,houseOrder,judge,clearServed} from './kitchen.js';
 
@@ -153,18 +153,12 @@ function cowAction(s,a){
   if(!c.manger)log(s,'亲手饲喂 · #'+c.id+' '+c.name+'，心情与信任提升');
   return '';
  }
- const animals=a.tag==='all'&&['feed','water','groom','walk','check'].includes(a.task)?s.herd:s.herd.filter(c=>c.id===a.tag);
- let err='请选择耳标',count=0;
- for (const c of animals){
-   const e=tend(s,c,a.task,a.value);
-   if(e){err=e;continue}
-   if(a.task==='feed')s.today.fed++;
-   count++;
- }
- if(!count)return err;
- work(s,({check:6,gate:3,water:4,groom:9,brush:9,walk:13,feed:8,vet:30,mate:25,rename:0}[a.task]??6)*count,1.55);
- if(a.task==='mate')log(s,'#'+animals[0].id+' '+animals[0].name+' 配种成功，预计第 '+(s.day+animals[0].pregnant)+' 天产犊。');
- if(a.tag==='all')log(s,'本次照料 '+count+' / '+animals.length+' 头。');
+ if(a.tag==='all')return '请去放牧，或在围场逐头照料';
+ if(['feed','walk','groom','water'].includes(a.task))return '请用料盆手喂、刷毛、出门散步或到牛舍开阀饮水';
+ const c=s.herd.find(c=>c.id===a.tag);
+ const error=tend(s,c,a.task,a.value);if(error)return error;
+ work(s,({check:3,gate:3,brush:9,vet:30,mate:25,rename:0}[a.task]??6),1.55);
+ if(a.task==='mate')log(s,'#'+c.id+' '+c.name+' 配种成功，预计第 '+(s.day+c.pregnant)+' 天产犊。');
  return '';
 }
 export function ranchAction(s,a,seat=0,seats=[0]) {
@@ -219,6 +213,10 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    if(a.i&&s.today.letter)return '首桌已留给食客来信，请先取消邀请';
    return reserveGroup(s,a);
   case 'startHaul':return startHaul(s,a.id);
+  case 'silo':
+   if(!s.owns.silo||typeof a.value!=='boolean')return '请先安装自动饲喂机';
+   if((s.siloOn!==false)===a.value)return '饲喂机已经是这个设置';
+   s.siloOn=a.value;log(s,a.value?'已开启收工补喂':'已关闭收工补喂');return '';
   case 'cow':return cowAction(s,a);
   case 'chore':{
     if(!has(chores,id))return '没有这项工作';
@@ -455,6 +453,7 @@ function endDay(s,auto) {
    for(const c of s.herd){c.food=100;c.water=100;c.clean=94;c.calm=clamp(c.calm+4);c.fed=true}
    s.barn=100;s.hygiene=86;s.dishes=0;
  }
+ if(!auto)feedSupper(s,logs);
  if(!auto&&s.herd.some(c=>!c.fed||c.water<40))logs.push('有牛没有吃饱或喝足水，明天记得巡栏。');
  const day=s.today.pasture;
  if(day)logs.push('放牧 · '+(day.fresh??day.ate)+' 头吃鲜草，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');

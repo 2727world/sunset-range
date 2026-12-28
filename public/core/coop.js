@@ -19,8 +19,8 @@ const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>roomAlphabet[n%roomAlphabet.length]).join('');
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
-const hostOnly=new Set(['invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set([...barnOps,...prepOps,...fieldOps,...trailWords,'invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+const hostOnly=new Set(['invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
+const ranchOps=new Set([...barnOps,...prepOps,...fieldOps,...trailWords,'silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
  'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
@@ -95,6 +95,7 @@ function guard(s,a){
    const c=s.herd.find(c=>c.id===a.tag);
    return [c?.fed,c?.field,c?.manger?.bites,!c?.fed&&!!s.farm.hay].join('/');
   }
+  if(op==='silo')return String(s.siloOn!==false);
   if(op==='keep')return String(!!s.herd.find(c=>c.id===a.tag)?.keep);
   if(op==='limit')return String(s.today.limit||0);
   if(op==='menu')return s.menu.join(',');

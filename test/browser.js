@@ -62,7 +62,7 @@ async function solo(){
  await click('origin/F07');await click('prepStock/F07');await click('prepQty/4');
  assert.equal(await page.locator('#gramsSlider').inputValue(),'360');
  await click('closePanel');await page.keyboard.press('u');
- await click('go/herd');await click('all/check');await click('turnout');
+ await click('go/herd');await click('turnout');
  await page.locator('.trail-screen').waitFor();
  await page.keyboard.press('e');await cmd('way/east').waitFor();
  await page.keyboard.press('2');await page.keyboard.press('Space');
@@ -170,11 +170,17 @@ async function startSolo(touch){
  const user=await open(touch);
  const {page,click,slot}=user;
  await click('start');await page.locator('.field-screen').waitFor();
- await click('go/herd');await click('all/check');
- if(touch)await click('all/feed');
- await click('closePanel');await click('pause');await click('main');
+ await click('go/herd');
+ assert.equal(await page.locator('[data-c^="all/"]').count(),0);
+ await click('animal/'+(touch?102:101));await click('handFeed');
+ for(let i=0;i<3;i++){
+  await page.keyboard.down('Space');
+  try{await page.waitForFunction(k=>document.getElementById('mouth'+k)?.style.transform==='scaleX(1)',i)}
+  finally{await page.keyboard.up('Space')}
+ }
+ await click('endFeed');await click('closePanel');await click('pause');await click('main');
  await page.locator('.front').waitFor();
- assert((await slot()).herd.every(c=>c.checked));
+ assert((await slot()).herd[touch?1:0].checked);
  return user;
 }
 async function team(desktop,mobile){
@@ -192,11 +198,14 @@ async function team(desktop,mobile){
  await mobile.click('role/drink');await mobile.cmd('role/drink').and(b.locator('.on')).waitFor();
  await Promise.all([click('ready'),mobile.click('ready')]);
  await Promise.all([page.locator('.field-screen').waitFor(),b.locator('.field-screen').waitFor()]);
- await mobile.click('go/herd');await mobile.click('all/check');
+ await mobile.click('go/herd');await mobile.click('enterBarn/fillTrough');
  await page.locator('.goal').filter({hasText:'放牧'}).waitFor();
- await click('go/herd');await click('all/feed');await click('all/water');
- await page.locator('.h-step').filter({hasText:'饮足 4/4'}).waitFor();
- await click('closePanel');await click('go/start');await click('open');
+ await click('go/herd');await b.locator('#shedHold.ready').waitFor();
+ const valve=await b.locator('#shedHold').boundingBox();
+ await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:valve.x+12,y:valve.y+12}]});
+ try{await page.locator('.h-step').filter({hasText:'饮足 4/4'}).waitFor()}
+ finally{await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})}
+ await click('closePanel');await click('go/start');await click('open');await click('confirmed');
  await Promise.all([page.locator('.counter').waitFor(),b.locator('.pouring').waitFor()]);
  await click('drop');await b.locator('#grillNow').filter({hasText:'1 号'}).waitFor();
  await click('bay/fry');

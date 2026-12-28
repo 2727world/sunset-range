@@ -19,48 +19,40 @@ export function dailyNote(c){
  return '已照料';
 }
 export function herdPlan(s){
- const n=s.herd.length,day=s.today.pasture;
- const count=fn=>s.herd.filter(fn).length;
- const checked=count(c=>c.checked),fed=count(c=>c.fed),wet=count(c=>c.water>=90);
- const ready=s.herd.filter(availableCow),out=ready.length;
- const need=Math.ceil(ready.reduce((a,c)=>a+forage(c),0));
- const left=s.herd.filter(c=>!availableCow(c)&&(!c.fed||c.water<90));
- const care=s.herd.filter(needsCare);
- const missed=s.herd.find(c=>!c.fed||c.water<90);
- const show=left[0]??care[0]??missed;
- const step=checked<n?0:fed<n||wet<n?1:care.length||s.barn<43?2:3;
- const outdoor=!day&&out>0&&s.minute<=1230;
- const busy=day?day.full?'已归栏':day.abort?'提前收队':'已收队':!out?'全群留栏':'已入夜';
- const first=ready.length?Math.min(...ready.map(forage)):0;
- const dry=Math.max(...s.grass)<first;
- const w=weatherTable[s.weather],weather=w.name+' '+w.temp+'°C';
- const climate=s.weather==='heat'?'热天可先去溪边饮水。':s.weather==='rain'?'雨天走慢些，归栏后查看被毛。':s.weather==='frost'?'霜冻时草恢复慢，可改喂干草。':'';
- const ration=day?'东坡用草 '+day.used[0]+' · 西坡 '+day.used[1]:outdoor?
-  '带 '+out+' 头，约需 '+need+' 份草。'+(dry?'两片草场都不够吃，建议舍饲优质干草。':s.grass[0]+s.grass[1]<need?'鲜草不足，归栏后补饲干草。':'东坡采食快，西坡更添风味。')+climate:
-  out?'天已晚，留在牛舍喂一份日粮并补水。':'幼犊、身体虚弱或今天看过兽医的牛需要舍饲。';
- const feed=missed?b('cowSelect/'+(left[0]||missed).id,'去补给','Wheat','slim prime'):b('feedDesk','查看饲喂','Wheat','slim');
- const action=outdoor?b('turnout','牵牛放牧','Footprints',dry?'slim':'prime'):feed;
- const summary=day?(left.length?'还有 '+left.length+' 头留栏牛需要补给。':day.full?'全群吃饱喝足，信任和心情上升。':'漏喂的牛仍可在围场补饲、补水。'):'选择一片草场，等牛吃完，再去溪边、回木门。';
- const plan=[
-  ['早晨巡栏',checked===n?'已检查 '+n+' 头，今晚生病风险降低':'查看病弱牛、孕牛与新生幼犊',checked===n,
-   b('all/check',checked===n?'已巡检':'巡检全群','ClipboardCheck','slim'+(!step?' prime':''),checked===n)],
-  ['放牧或舍饲','饲喂 '+pair(fed,n)+'　饮足 '+pair(wet,n),fed===n&&wet===n,action],
-  ['归栏护理',care.length?care.length+' 头需照料，先看'+esc(care[0].name):s.barn<43?'牛舍需要清扫':step<2?'全群吃饱喝足后，复查清洁与健康':'体况平稳，可刷毛或查看肉质',step===3,
-   care.length?b('cowSelect/'+care[0].id,'去照料','HandHeart','slim'):s.barn>=43?b('feedDesk','查看牛只','HandHeart','slim'):b('go/barn','去清扫','Brush','slim')],
-  ['备肉开店',s.prep?'制饼台还有一批肉，装盘后可开店。':s.shipments.length?'已有 '+s.shipments.length+' 批在途，冷库可查到货日。':s.record.length?'在冷库按耳标查库存和顾客评分。':'开局有自养肉。达标牛可签约，两天后交货。',false,
+ const n=s.herd.length,day=s.today.pasture,ramble=s.today.ramble;
+ const checked=s.herd.filter(c=>c.checked).length,fed=s.herd.filter(c=>c.fed).length,wet=s.herd.filter(c=>c.water>=90).length;
+ const ready=s.herd.filter(availableCow),left=s.herd.filter(c=>!availableCow(c)&&(!c.fed||c.water<90));
+ const hungry=ready.filter(c=>!c.fed),infant=left.find(c=>c.age<3&&!c.fed);
+ const need=Math.ceil(hungry.reduce((a,c)=>a+forage(c),0));
+ const first=Math.min(...hungry.map(forage)),dry=hungry.length>0&&Math.max(...s.grass)<first;
+ const care=infant||s.herd.find(needsCare)||left[0]||s.herd.find(c=>!c.fed);
+ const weather=weatherTable[s.weather],out=ready.length>0&&s.minute<=1230;
+ const walk=!!day||!hungry.length;
+ const summary=day?'今天有 '+(day.fresh??day.ate)+' 头吃鲜草 · 东坡用草 '+day.used[0]+' · 西坡 '+day.used[1]:
+  walk?'今天出门不扣草量，慢走陪伴能增加信任。':
+  dry?'两坡都缺草，建议手喂干草，给草场一天休息。':
+  '约需 '+need+' 份鲜草，可省 '+hungry.length+' 份干草。'+(s.weather==='heat'?'热天记得去松林歇脚。':'西坡更添风味，东坡采食快。');
+ const feed=care?b('cowSelect/'+care.id,infant?'去喂奶':'去照料','HandHeart','slim prime'):
+  wet<n?b('enterBarn/fillTrough','去水槽','Waves','slim prime'):b('feedDesk','看牛只','HandHeart','slim');
+ const step=fed<n&&out&&!walk&&!dry?0:fed<n||wet<n||care?1:s.barn<75?2:3;
+ const trip=out?b(walk?'turnout/walk':'turnout',walk?'带群散步':'开门放牧','Footprints',walk||dry?'slim':'prime'):b('feedDesk','去手喂','Milk','slim');
+ const desk=[
+  [walk?'陪牛走走':'山谷放养',out?'可出门 '+ready.length+' 头 · 东坡 '+Math.floor(s.grass[0])+' / 西坡 '+Math.floor(s.grass[1]):ready.length?'天色已晚，留栏护理':'今天牛只需要留栏照料',!!day?.full||!!ramble?.full,trip],
+  ['围场护理','饲喂 '+pair(fed,n)+'　饮足 '+pair(wet,n)+'　巡检 '+pair(checked,n),fed===n&&wet===n&&!care,feed],
+  ['牛舍换草','清洁度 '+Math.round(s.barn)+'% · 堆肥 '+s.farm.compost+' 袋',s.barn===100,
+    b('enterBarn',s.barn===100?'去牛舍':s.today.bedding?'继续整理':'亲手打扫','Shovel','slim'+(step===2?' prime':''))],
+  ['备肉开店',s.prep?'制饼台还有半成品。':s.shipments.length?'已有 '+s.shipments.length+' 批在途。':'在冷库按耳标查库存和口碑。',false,
     s.prep?b('go/prep','继续制饼','Beef','slim prime'):s.record.length?b('coldTab/road','查耳标','ClipboardList','slim'):b('coldTab/plan','看供给','Calculator','slim'+(step===3?' prime':''))]
  ];
- return `<div class="husbandry"><div class="h-title"><strong>今日养牛流程</strong><small>第 ${s.day} 天 · ${weather} · ${n} 头</small></div>
-  ${plan.map(([name,sub,ok,cta],i)=>`<div class="h-step ${i===step?'next':''} ${ok?'done':''}">
+ const photo=assignment(s);
+ return `<div class="husbandry"><div class="h-title"><strong>今天的牧场</strong><small>第 ${s.day} 天 · ${weather.name} ${weather.temp}°C · ${n} 头</small></div>
+  ${desk.map(([name,sub,ok,cta],i)=>`<div class="h-step ${i===step?'next':''} ${ok?'done':''}">
    <i>${ok?ico('Check',15):i+1}</i><div><b>${name}</b><small>${sub}</small></div>${cta}</div>`+
-   (i===1?`<div class="h-trip">
-    <div>${day?'<strong>'+busy+'　'+day.ate+' 头采食 · '+day.drank+' 头饮足</strong>':
-     '东坡 '+Math.floor(s.grass[0])+'　西坡 '+Math.floor(s.grass[1])+'　·　'+(outdoor?dry?'草场待恢复':'可放牧':busy)}</div>
-    ${ration}${outdoor||day?'<br>'+summary:''}
-    ${outdoor?'<br>'+b('feedDesk',dry?'前往舍饲补给':'赶时间？直接舍饲','Wheat','clear tiny'):''}</div>`:'')).join('')}
- </div>`+
- (left.length?tip('留栏照料 · '+left.map(c=>esc(c.name)+'（'+(!c.fed&&c.age<3?'喂代乳料':c.fed?'补清水':c.vet?'今日就诊':'体弱')+'）').join('、'),'Milk'):'')+
- (show&&step>=1&&(!outdoor||care.length||left.length)?row(esc(show.name)+' · #'+show.id,advice(show,s),b('cowSelect/'+show.id,'去照料','','tiny'),'HeartPulse'):'');
+   (i===0?`<div class="h-trip">${summary}
+    ${ramble?'<br>散步 '+ramble.distance+' 米 · '+ramble.bonds+' 头结伴同行。':''}
+    ${out?'<br>'+(s.today.picture?'报社已付 $'+s.today.picture.pay:'报社约拍「'+photo.title+'」 · $12–22'):''}
+    </div>`:'')+(i===1&&left.length?tip('留栏 · '+left.map(c=>esc(c.name)+'（'+(!c.fed&&c.age<3?'喂代乳料':c.fed?'补清水':c.vet?'今日就诊':'体弱')+'）').join('、'),'Milk'):'')).join('')}
+ </div>`;
 }
 export function advice(c,s){
  const notes=[];
@@ -119,7 +111,7 @@ export function trailScreen(s,net,close){
   <div class="trail-dock">
    <div id="trAdvice" class="glass" role="status"></div>
    <div id="openRange">${b('unlatch','打开木门 <kbd>E</kbd>','Fence','hot')}</div>
-   <div class="trail-row" id="trailControl">
+   <div class="trail-row" id="trailControl" ${p.opened==null?'hidden':''}>
     <div class="trail-zones glass">${['west','east','spring','shade','gate'].map(id=>b('way/'+id,'<span>'+grounds[id].title+'<small id="tr'+id+'"></small></span>',stations[id],'clear')).join('')}</div>
     <div class="trail-actions">${actions}</div>
    </div>

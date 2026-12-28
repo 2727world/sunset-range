@@ -1,3 +1,4 @@
+import {cleanBarn,feedHerd,waterHerd} from './chores.js';
 import test from 'node:test';
 import {createSave,action,readyStock,tick,guests} from '../public/core/life.js';
 import {sum} from '../public/core/catalog.js';
@@ -12,7 +13,7 @@ import assert from 'node:assert/strict';
 // A deterministic rancher, using only public commands. One game year = 112 nights.
 function year(policy,seed=42,days=112){
  const s=createSave(seed),q=(op,o={})=>{const err=action(s,{op,...o});if(err)throw new Error('d'+s.day+' '+JSON.stringify({op,...o})+' '+err)};
- const chore=id=>q('chore',{id}),cow=(task,tag='all',value)=>q('cow',{task,tag,value});
+ const chore=id=>q('chore',{id}),cow=(task,tag,value)=>q('cow',{task,tag,value}),send=a=>q(a.op,a);
  let requested=0,done=0,sales=0,used=0,lost=0,batches=0,income=0,profit=0,firstReady=0,net=0,group=0,harvests=[];
  for(let i=1;i<=days;i++){
   if(s.day!==i)throw Error('day '+s.day);
@@ -27,13 +28,10 @@ function year(policy,seed=42,days=112){
   if(s.money>550&&!s.owns.awning)q('upgrade',{id:'awning'});
   if(s.money>650&&!s.owns.pump)q('upgrade',{id:'pump'});
   if(s.money>770&&!s.owns.solar)q('upgrade',{id:'solar'});
-  if(s.barn<65)chore('muck');
-  cow('check');cow('groom');
+  if(s.barn<65)cleanBarn(s,send);
+  for(const c of s.herd)cow('brush',c.id);
   if(s.feedStock<s.herd.length+1)chore('hay');
-  if(s.herd.some(c=>c.water<90)){
-   if(s.waterTank<s.herd.length)chore('pump');cow('water');
-  }
-  cow('feed','all','hay');
+  waterHerd(s,send);feedHerd(s,send);
   for(const c of s.herd)if(c.health<75)cow('vet',c.id);
   for(const [id,n] of Object.entries(s.stock))if(n<3)q('stock',{id});
   if(s.condition<48)chore('repair');

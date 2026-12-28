@@ -48,7 +48,7 @@ async function shift(pages){
   await snap(2,'FedTogether');
   await Promise.all([click(1,'endFeed'),click(2,'endFeed')]);
   console.log('two players alternated three bites of one ration');
-  await click(1,'all/check');await host.locator('.goal').filter({hasText:'放牧'}).waitFor();
+  await host.locator('.goal').filter({hasText:'放牧'}).waitFor();
   await click(1,'turnout');await allWait('.trail-screen');await t(550);await cl('unlatch');await allWait('#trailControl');
   await click(3,'roundUp');await allWait('[data-c=splitHerd]');await click(0,'splitHerd');
   await allWait('[data-c=roundUp]');

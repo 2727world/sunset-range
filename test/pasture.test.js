@@ -1,3 +1,4 @@
+import {feedHerd,waterHerd} from './chores.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,action,tick} from '../public/core/life.js';
@@ -51,9 +52,9 @@ test('young calves, sick cows, milk feeding, checkup and saved movement validati
  const bad=structuredClone(s);bad.outing.herd[1].leader=3;assert(!validSave(bad));
  bad.outing.herd[1].leader=0;bad.outing.herd[1].x=700;assert(!validSave(bad));
  action(s,{op:'abandonTrail'});assert(!s.today.pasture);
- assert.equal(action(s,{op:'cow',tag:'all',task:'check'}),'');
+ assert.equal(action(s,{op:'cow',tag:105,task:'check'}),'');
  assert(action(s,{op:'cow',tag:'all',task:'check'}));
- assert.equal(action(s,{op:'cow',tag:105,task:'feed',value:'mix'}),'');
+ for(let i=0;i<3;i++)assert.equal(action(s,{op:'cow',tag:105,task:'offer',value:'hay',i}),'');
  assert.equal(s.feedStock,37);assert.equal(s.herd.at(-1).food,100);
 });
 test('full herd can always reach water and return to the gate in a rainstorm',()=>{
@@ -106,19 +107,19 @@ test('day three calf is named in the checklist after adults come home and costs 
  const s=createSave(5);
  const run=(op,options={})=>assert.equal(action(s,{op,...options}),'',op);
  for(let i=0;i<2;i++){
-  for(const task of ['check','feed','water','groom'])run('cow',{task,tag:'all',value:'mix'});
+  feedHerd(s,a=>run(a.op,a),'mix');waterHerd(s,a=>run(a.op,a));for(const c of s.herd)run('cow',{task:'brush',tag:c.id});
   run('sleep');run('morning');
  }
  const calf=s.herd.at(-1);
  assert.equal(s.day,3);assert.equal(calf.age,0);
- run('cow',{task:'check',tag:'all'});start(s);
+ start(s);
  lead(s,'west',0,32);lead(s,'spring',0,32);lead(s,'gate',0,32);run('stable');
  assert.equal(s.today.pasture.count,4);assert.equal(s.herd.length,5);
  assert.equal(dailyNote(calf),'待喂奶');assert.match(agenda(s)[2],/105/);
  assert.match(herdPlan(s),/饲喂 4\/5/);assert.match(herdPlan(s),/cowSelect\/105/);
  const food=s.feedStock,water=s.waterTank;
- run('cow',{task:'feed',tag:calf.id,value:'mix'});assert.equal(dailyNote(calf),'待补水');
- run('cow',{task:'water',tag:calf.id});assert.equal(dailyNote(calf),'已照料');
+ feedHerd(s,a=>run(a.op,a));assert.equal(dailyNote(calf),'待补水');
+ waterHerd(s,a=>run(a.op,a));assert.equal(dailyNote(calf),'已照料');
  assert.equal(s.feedStock,food-1);assert.equal(s.waterTank,water-1);
  assert.match(herdPlan(s),/饲喂 5\/5/);assert(validSave(s));
 });

@@ -29,7 +29,7 @@ test('a partial swath survives overnight, a bale can only be stored once and hay
  assert.equal(s.farm.hay,6);assert.equal(s.fuel,33.2);assert.equal(s.farm.rows[0].growth,0);
  reject(s,'bale',{i:0,task:'sell'});
  const basis=animalCost(c);
- s.feedStock=0;apply(s,'cow',{task:'feed',tag:c.id,value:'hay'});
+ s.feedStock=0;for(let i=0;i<3;i++)apply(s,'cow',{task:'offer',tag:c.id,value:'hay',i});
  assert.equal(s.farm.hay,5);assert.equal(s.feedStock,0);assert.equal(animalCost(c),basis);
  reject(s,'cow',{task:'feed',tag:c.id,value:'hay'});
 });

@@ -388,7 +388,11 @@ class RangeApp{
    if(err)this.toast(err,true);else this.audio.fx('truck');
    return;
   }
-  if(key.startsWith('cow'))return this.click('cowSelect/'+key.slice(3));
+  if(key.startsWith('cow')){
+   const tag=+key.slice(3),c=this.game.herd.find(v=>v.id===tag);
+   if(c&&!c.checked)this.do({op:'cow',task:'check',tag},'靠近巡检 · '+c.name+' '+(c.health<60?'需要兽医':'健康 '+Math.round(c.health)));
+   return this.click('cowSelect/'+tag);
+  }
   this.go(key,true);
  }
  toggleView(){

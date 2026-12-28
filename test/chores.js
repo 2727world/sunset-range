@@ -20,3 +20,17 @@ export function pump(s,send){
   if(s.waterTank<=previous)throw new Error('Water level did not rise');
  }
 }
+
+export function feedHerd(s,send,food='hay'){
+ for(const c of s.herd){
+  if(c.fed&&!c.manger)continue;
+  for(let i=c.manger?.bites??0;i<3;i++)send({op:'cow',tag:c.id,task:'offer',value:c.age<3?'hay':food,i});
+ }
+}
+export function waterHerd(s,send){
+ let count=0;
+ while(barnReport(s).thirst){
+  if(++count>14)throw new Error('Herd is still thirsty');
+  send(barnInput(s,s.waterTank?'fillTrough':'pumpWell'));
+ }
+}

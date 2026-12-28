@@ -47,7 +47,7 @@ export function geneticRange(c,breed){
 export function metrics(c) {
   const condition=(c.health*2+c.clean+c.calm+Math.min(100,c.food*1.24)+Math.min(100,c.water*1.2))/6;
   const marble=clamp(c.genes*.48+c.fat*1.3+condition*.16-(c.kg<390?13:0));
-  const flavor=clamp(34+c.age*1.04+c.grass*.18+c.health*.18+c.calm*.09);
+  const flavor=clamp(34+c.age*1.04+c.grass*.18+c.health*.18+c.calm*.09+Math.min(5,(c.rangeDays||0)*.45));
   const tender=clamp(33+marble*.27+c.calm*.21+condition*.21-Math.max(0,c.age-25)*1.25);
   const juice=clamp(27+marble*.47+condition*.18+c.water*.13);
   const quality=clamp((marble+flavor+tender+juice+condition)/5);
@@ -67,6 +67,7 @@ export function feedCost(c,r){
 export function feedPlan(s,c,val){
  if(!c||!has(rations,val))return {error:'日粮没有登记'};
  if(c.fed)return {error:'今天已经喂过'};
+ if(val==='pasture')return {error:'鲜草要到牧场开门放养，留栏可手喂干草或混合日粮'};
  const milk=c.age<3,r=rations[val];
  const amount=milk?1:feedCost(c,r);
  const grass=milk||val==='hay'?0:r.grass*(c.age<6?2.4:5);
@@ -106,7 +107,7 @@ export function tend(s,c,action,val) {
       c.water=100;s.waterTank--;break;
     case 'brush':case 'groom':
       if(c.brushed)return '今天刷过毛了';
-      c.clean=100;c.calm=clamp(c.calm+13);c.trust=clamp(c.trust+(action==='brush'?19:12));c.brushed=true;
+      c.checked=true;c.clean=100;c.calm=clamp(c.calm+13);c.trust=clamp(c.trust+(action==='brush'?19:12));c.brushed=true;
       if(action==='brush')c.calm=clamp(c.calm+5);break;
     case 'walk':
       if(c.walked)return '今天已经散过步';
@@ -115,7 +116,7 @@ export function tend(s,c,action,val) {
     case 'vet':
       if(c.vet)return '兽医今天已来过';
       if(s.money<24)return '出诊费需要 $24';
-      flow(s,'care',-24);c.basis=cents(animalCost(c)+24);c.vet=true;c.health=clamp(c.health+27);break;
+      c.checked=true;flow(s,'care',-24);c.basis=cents(animalCost(c)+24);c.vet=true;c.health=clamp(c.health+27);break;
     case 'mate': {
       const {reason}=breeding(s,c);
       if(reason)return reason;
@@ -150,6 +151,30 @@ export function purchase(s,breed,kind='calf') {
   animal.basis=price;animal.water=75;animal.food=69;
   if(!young)animal.keep=true;
   s.herd.push(animal);return '';
+}
+// The feeder covers a missed supper. Never pre-empt tomorrow's pasture
+// or take milk from a calf. Share the exact hay draw with the UI preview.
+export function supperPlan(s){
+ const enabled=!!s.owns.silo&&s.siloOn!==false;
+ const candidates=s.herd.filter(c=>!c.fed&&c.age>=3).sort((a,b)=>a.food-b.food||a.id-b.id);
+ const home=Math.min(candidates.length,s.farm.hay);
+ const stock=Math.min(candidates.length-home,s.feedStock);
+ return {enabled,home,stock,missing:candidates.length-home-stock,candidates};
+}
+export function feedSupper(s,logs){
+ const {enabled,home,stock,missing,candidates}=supperPlan(s);
+ if(!enabled||!candidates.length)return;
+ let count=0;
+ for(const c of candidates){
+  const trust=c.trust,calm=c.calm;
+  if(tend(s,c,'feed','hay'))continue;
+  c.trust=trust;c.calm=calm;count++;
+ }
+ if(count){
+  s.today.fed+=count;s.today.supper=count;
+  logs.push('饲喂机补喂 '+count+' 头 · 自收干草 '+home+' 份，料仓 '+stock+' 份。');
+ }
+ if(missing)logs.push('饲喂机缺料，仍有 '+missing+' 头断奶牛没吃上。');
 }
 export function nightHerd(s,logs) {
   const w=weatherTable[s.weather],born=[];
@@ -189,7 +214,6 @@ export function nightHerd(s,logs) {
   s.herd.push(...born);
   s.barn=one(clamp(s.barn-s.herd.length*2.7));
   s.grass=s.grass.map(x=>one(clamp(x+w.growth*(s.owns.field?11:7))));
-  if(s.owns.silo)for(const c of s.herd)tend(s,c,'feed',c.feed);
 }
 export const yieldGrams=c=>Math.floor(c.kg*1000*.39/100)*100;
 export const contracts={whole:['全量自留',1],butcher:['留两成 · 其余分销',.2],prime:['留 8% · 其余分销',.08]};

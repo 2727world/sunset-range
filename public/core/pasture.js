@@ -98,7 +98,11 @@ const stories=[
 ];
 export function assignment(s){
  const i=s.day===1?0:s.day===2?1:s.day===3?2:s.day===4?3:s.day===5?4:Math.floor(roll(s.seed+s.day*971)*stories.length);
- const [title,hint,id]=stories[i];
+ const herd=s.outing?.herd??s.herd.filter(availableCow);
+ const walk=s.outing?s.outing.walk:s.today.pasture||herd.every(c=>c.fed);
+ const grazable=s.outing?herd.some(v=>v.ate&&!v.fedBefore||!v.ate&&Math.max(...s.grass)>=forage(s.herd.find(c=>c.id===v.id))):
+  herd.some(c=>!c.fed&&Math.max(...s.grass)>=forage(c));
+ const [title,hint,id]=stories[i===0&&(walk||!grazable)||i===4&&herd.length<2?2:i];
  return {title,hint,id};
 }
 export function photoQuote(s,seat,tag){
