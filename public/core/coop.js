@@ -22,7 +22,7 @@ export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
 const hostOnly=new Set(['invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set([...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+const ranchOps=new Set([...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
  'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
@@ -98,6 +98,11 @@ function guard(s,a){
   if(op==='cow'&&a.task==='offer'){
    const c=s.herd.find(c=>c.id===a.tag);
    return [c?.fed,c?.field,c?.manger?.bites,!c?.fed&&!!s.farm.hay].join('/');
+  }
+  if(op==='packLunch'||op==='unpack')return [s.today.lunch?.id,!!s.today.lunch?.eaten].join('/');
+  if(op==='picnic'||op==='enjoy'){
+   const q=s.outing?.riders[a.seat]?.picnic;
+   return [q?.since,q?.kind,!!s.today.lunch?.eaten].join('/');
   }
   if(op==='silo')return String(s.siloOn!==false);
   if(op==='keep')return String(!!s.herd.find(c=>c.id===a.tag)?.keep);
@@ -244,13 +249,16 @@ export function advance(m,seconds){
  // Gathering, trading animals and returning cannot re-earn a completed task.
  const herd=s.outing?.herd,done=v=>Number(v.ate)+Number(v.drank);
  const before=herd?.map(done);
+ const resting=()=>s.outing?.riders.reduce((n,r)=>n+Number(!!r?.picnic?.kind),0);
+ const hands=resting();
  m.seconds+=seconds;tick(s,seconds);
  if(herd)for(let j=0;j<herd.length;j++){
   const v=herd[j];
   m.players[v.leader].work.trail+=done(v)-before[j];
  }
  if(!s.k?.cup?.running)m.tap=null;
- if(was!==scope(s))touch(m);else m.seq++;
+ // A finished sip/bite is a discrete event including the shared supplies.
+ if(was!==scope(s)||hands!==resting())touch(m);else m.seq++;
 }
 export function view(m,i){
  const {seq,revision,phase,players,game,result,call,tap}=m;

@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {picnic,restTick} from './picnic.js';
 import {cutCommand,endCut,moveCut,validCut,validHerded} from './stockwork.js';
 import {hitch,mounted,boarding,horseTick,saddleCommand,validHorse} from './horse.js';
 import {discTallies,throwDisc,chase,validDisc,trainedAt} from './disc.js';
@@ -9,7 +10,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=c=>c.fed?0:c.age<6?3.3:6.2;
-export const trailWords=new Set(['turnout','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture']);
+export const trailWords=new Set(['turnout','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -142,6 +143,8 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  if(!p)return a.op==='turnout'?start(s,seats,a):'还没有开始放牧';
  const rider=p.riders[seat];
  if(!rider)return '领队尚未到达';
+ if(a.op==='picnic'||a.op==='enjoy')return picnic(s,seat,a);
+ if(rider.picnic&&!['abandonTrail','stable','picture'].includes(a.op))return '先收起野餐毯再出发';
  const mine=p.herd.filter(v=>v.leader===seat);
  switch(a.op){
   case 'cutCow':return cutCommand(s,seat,a.tag);
@@ -305,6 +308,7 @@ function dogStep(p,dt){
 function step(s,p,dt){
  p.time+=dt;
  for(const r of p.riders)if(r){
+  if(r.picnic){restTick(s,r);continue}
   if(horseTick(p,r,dt,stride))continue;
   stride(p,r,r.tx,r.tz,r.pace?6.78:r.free?3.36:2.62,dt);
   if(r.heading!=null)r.angle=r.heading+Math.PI;
@@ -356,7 +360,7 @@ function step(s,p,dt){
   }
   for(const rider of p.riders)if(rider){
    const d=Math.max(.02,dist(v,rider));
-   const reach=mounted(rider)?2.24:1.21;
+   const reach=rider.picnic?2.78:mounted(rider)?2.24:1.21;
    if(d<reach){sx+=(v.x-rider.x)*(reach-d)/d;sz+=(v.z-rider.z)*(reach-d)/d}
   }
   const slow=free&&v.visited&&dist(v,{x,z})<5.2;

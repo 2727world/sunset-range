@@ -1,3 +1,4 @@
+import {packLunch,eatLunch,lunches} from './picnic.js';
 import {cleaningOps,utilityWork} from './utility.js';
 import {yardOps,yardWork} from './yard.js';
 import {barnOps,barnWork} from './barn.js';
@@ -234,6 +235,17 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    if((s.siloOn!==false)===a.value)return '饲喂机已经是这个设置';
    s.siloOn=a.value;log(s,a.value?'已开启收工补喂':'已关闭收工补喂');return '';
   case 'cow':return cowAction(s,a);
+  case 'packLunch':{
+    const err=packLunch(s,id);if(err)return err;
+    work(s,8,.62);
+    log(s,'野餐篮 · '+lunches[id].name+'，装好带去松林山脊');
+    return '';
+  }
+  case 'unpack':{
+    if(!eatLunch(s))return '今天没有剩余的便当';
+    work(s,10,.12);log(s,'在小屋吃完了'+lunches[s.today.lunch.id].name);
+    return '';
+  }
   case 'chore':{
     if(!has(chores,id))return '没有这项工作';
     const [name,price,duration]=chores[id];
@@ -465,6 +477,8 @@ function endDay(s,auto) {
    for(const c of s.herd){c.food=100;c.water=100;c.clean=94;c.calm=clamp(c.calm+4);c.fed=true}
    s.barn=100;s.hygiene=86;s.dishes=0;
  }
+ if(eatLunch(s))logs.push('收工后吃完了剩下的'+lunches[s.today.lunch.id].name+'。');
+ if(s.today.tea)logs.push('在山脊喝茶歇脚，恢复了体力。');
  if(!auto)feedSupper(s,logs);
  if(!auto&&s.herd.some(c=>!c.fed||c.water<40))logs.push('有牛没有吃饱或喝足水，明天记得巡栏。');
  const day=s.today.pasture;
