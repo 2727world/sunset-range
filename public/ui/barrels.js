@@ -25,7 +25,7 @@ export function entries(s){
   ${b('barrel/'+id,'去起点','ArrowRight','prime slim full')}</article>`;
  }).join('')}</div>
  <p>到位后第一次移动才计时。用方向键或摇杆控制，直线按住 Shift 加速。也可以点亮起的蹄印，或沿赛道拖动。</p>
- <small>碰桶加 2.50 秒，绕反会退回进度。无碰撞且用时不超过 15.70 秒得金章，21.50 秒内得银章，完赛得铜章。蓝色光点会重放本机最佳路线。</small></div>`,
+ <small>碰桶加 2.50 秒，绕反会退回进度。无碰撞且用时不超过 15.70 秒得金章，21.50 秒内得银章，完赛得铜章。奖杯会摆上餐厅柜台。蓝色光点会重放本机最佳路线。</small></div>`,
  {icon:'Trophy',cls:'medium',foot:b('back','继续巡牧','ArrowLeft','full')});
 }
 export function raceHud(){
@@ -138,7 +138,7 @@ export function barrelFrame(app){
   const delta=result.previous-result.time;
   set('finishBadge',courseNames[q.id]+'　/　'+medal[gradeOf(result)]);
   set('finishTime',clockRun(result.time));
-  set('finishDelta',!result.previous?'第一次完赛！':delta>0?'刷新纪录 · 快了 '+clockRun(delta):delta===0?'追平纪录':'距纪录 '+clockRun(-delta));
+  set('finishDelta',!result.previous?'首次完赛！奖杯已放在餐厅柜台':delta>0?'刷新纪录 · 快了 '+clockRun(delta):delta===0?'追平纪录':'距纪录 '+clockRun(-delta));
   set('runSplits',result.splits.map((n,j)=>'第 '+(j+1)+' 桶 '+(n/100).toFixed(2)).join('　')+'　·　碰桶 '+q.faults+' 次');
   return true;
  }

@@ -142,7 +142,7 @@ export function observation(s,seat,id,at){
  if(q.v.flight)return {error:'它受惊了，停下脚步，别吹哨'};
  if(d<w.shy-.04||r.speed>.57)return {error:'放慢脚步，留出一点距离'};
  const old=s.sightings?.[id],first=!old,gold=q.rare&&!old?.gold;
- return {first,gold,rare:q.rare,improved:first||gold,name:w.name,title:q.rare?w.habit:'初见'+w.name};
+ return {first,gold,rare:q.rare,improved:first||gold,name:w.name,title:q.rare?w.habit:(first?'初见':'再见到')+w.name};
 }
 export function recordWild(s,seat,id,at){
  const shot=observation(s,seat,id,at);

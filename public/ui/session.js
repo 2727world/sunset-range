@@ -1,3 +1,5 @@
+import {gradeOf,courseNames,clockRun} from '../core/barrels.js';
+import {wildlife} from '../core/wildlife.js';
 import {patrons} from '../core/letters.js';
 import {brief} from './letters.js';
 import {assignments,calls,spots} from '../core/coop.js';
@@ -6,14 +8,39 @@ import {ingredientList} from '../core/kitchen.js';
 import {people,styles,breeds,traits} from '../core/catalog.js';
 import {button as b,iconBtn as ib,esc,dialog,title,tip,row,metric,kv,ico,money,duration,field,tabs} from './kit.js';
 
+// A visitor can notice the day's work without replacing a special order,
+// a regular's usual recipe or any information needed to cook their meal.
+function counterTalk(s,t){
+ const {barrels,finds,dogPlay,picture,pasture}=s.today;
+ const lines=[];
+ if(barrels){
+  const {id,best}=barrels;
+  const time=clockRun(best.time);
+  lines.push(gradeOf(best)===3?'今天的'+courseNames[id]+'只用了 '+time+'？下次我得赶早，亲眼看看最后那个弯。':
+   !best.faults?'听说你今天绕了三只桶，一只都没碰。换我来，第二只就得去捡帽子。':
+   '我在路边听到蹄声了。记住啊，眼睛先看下一个桶，马会跟着你转。');
+ }
+ const rare=finds?.find(q=>q.gold);
+ if(rare)lines.push({
+  Hare:'听说你拍到了那只竖起耳朵的兔子。我经过西坡时，只见过它的白尾巴。',
+  Fox:'东坡那只狐狸扑进草里的时候，你真按下了快门？下次带我也去等一回。',
+  Fawn:'松林那头小鹿肯在你面前低头吃草，看来你走路比我轻。',
+  Drake:'白石溪那只鸭子一头扎进水里的样子，我家小孩看了能笑一天。'
+ }[rare.id]);
+ else if(finds?.length)lines.push('听说你在'+wildlife[finds[0].id].place+'看到了'+wildlife[finds[0].id].name+'。明早我也去那儿碰碰运气。');
+ if(picture)lines.push('报社那张《'+picture.title+'》是你拍的吧？我认得你家的牛。');
+ if(dogPlay?.caught)lines.push('你家的麦粒今天接了 '+dogPlay.caught+' 次飞盘。它一听见风声，耳朵就竖起来了。');
+ if(pasture?.full&&pasture.fresh)lines.push('今天路过溪边，看见你家牛喝完水慢慢往回走。我也来歇歇脚。');
+ return lines[t.id];
+}
 export function meet(s) {
  const t=s.ticket,g=people[t.person];
- const greeting=t.letter?patrons[t.person].line:t.group?'给车队带 '+t.group+' 份，先按小票做一份给我试吃。75 分通过，剩下的由协作厨房照样制作。':t.matchingHouse?'我就等这款招牌！和上次一样，多付四块也值。':t.repeat?'上次的口味很合适，今天还是老样子。':g.line;
+ const greeting=t.letter?patrons[t.person].line:t.group?'给车队带 '+t.group+' 份，先按小票做一份给我试吃。75 分通过，剩下的由协作厨房照样制作。':t.matchingHouse?'我就等这款招牌！和上次一样，多付四块也值。':t.repeat?'上次的口味很合适，今天还是老样子。':counterTalk(s,t)||g.line;
  return `<aside class="arrival">
    <div class="docket"><div class="docket-body">
     <div class="overline">GUEST № ${String(t.id+1).padStart(2,'0')}　/　${String(s.today.orders).padStart(2,'0')}</div>
     <h2>${g.name} <small>${g.job} · ${traits[g.trait]}</small></h2>
-    <p>“${greeting}”</p>${t.letter?brief(t):''}
+    <p>“${esc(greeting)}”</p>${t.letter?brief(t):''}
     ${t.surprise?'':kv(esc(t.lotName)+' · '+t.lot,styles[t.style].name+' × '+t.patties)}
     <div class="order-list">${ingredientList(t).map(n=>'<span>'+esc(n)+'</span>').join('')}</div>
     </div><footer><strong>${money(t.price)}</strong>${b('accept','接单下厨','ChefHat','prime')}</footer>

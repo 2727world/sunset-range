@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {prize} from './prize.js';
 import {node,mesh,box,cable,disc,mat} from './food.js';
 import {batchStatic,canvasMap,tex} from './assets.js';
 import {framed,frameVersion,watchFrames} from '../core/prints.js';
@@ -56,12 +57,14 @@ function slot(wall,x,y,tilt){
  };
 }
 export function dinerGallery(scene){
+ const trophy=prize(scene);
  const wall=board(scene,2.099,'VALLEY   NOTES');
  const slots=[slot(wall,-.312,.173,.027),slot(wall,.312,.165,-.045),
   slot(wall,-.312,-.277,-.038),slot(wall,.312,-.275,.027)];
  let last=-1;
  watchFrames();
- return ()=>{
+ return s=>{
+  trophy(s);
   const version=frameVersion();
   if(version===last)return;
   last=version;

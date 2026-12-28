@@ -104,7 +104,11 @@ export class Stage{
     focus=dist*.86;
    }
   }else if(panel==='start'&&s.state==='ranch'){
-   if(board){
+   if(s.bestRuns?.right||s.bestRuns?.left){
+    const tight=this.aspect<1.32;
+    cam.position.set(tight?1.264:.435,1.74,-3.253);
+    cam.lookAt(tight?1.069:.046,1.459,1.55);
+   }else if(board){
     const tight=this.aspect<1.5;
     cam.position.set(tight?.53:.132,1.699,-3.32);
     cam.lookAt(tight?.095:-.493,1.494,1.55);
