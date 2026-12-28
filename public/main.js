@@ -1,3 +1,5 @@
+import {receipt} from './ui/freight.js';
+import {atBay,legacy,distance} from './core/route.js';
 import {trailClick,trailScreen,trailFrame,trailKeys} from './ui/pasture.js';
 import {controls} from './core/steering.js';
 import {startFeed,endFeed,offerFrame} from './ui/offering.js';
@@ -85,6 +87,7 @@ class RangeApp{
   let html='';
   if(which==='team'&&this.net)html=teamBoard(this.net);
   if(which==='ranch')html=panel(this.game,this.ranch,this.net);
+  if(which==='receipt')html=receipt(this.game.today.freight);
   if(which==='map')html=mapPanel(this.game,this.world);
   if(which==='pause')html=pause(this.s);
   if(which==='guide')html=guide(this.chapter);
@@ -268,7 +271,14 @@ class RangeApp{
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');
      }
     if(s.today.route){
-     if(world.routeEvent==='turn'){this.toast(s.today.route.east?'向左沿公路行驶，在东边货站停下':'向右沿公路行驶，在西边货站停下');this.audio.fx('bell')}
+     const event=world.routeEvent;
+     if(event==='turn'){this.toast(s.today.route.east?'左转进入东线':'右转进入西线');this.audio.fx('bell')}
+     if(event==='loaded'||event==='receipt'){
+      this.toast(event==='loaded'?'货物已固定，先直行到路口':'第一站已签收 · 还剩 4 捆');
+      this.audio.fx('bell');this.store(true);
+     }
+     if(event==='retry')this.toast('请回到收货区停稳后再卸货',true);
+     if(event==='bump')this.toast('发生碰撞，注意减速和转向',true);
      if(world.routeEvent==='park'){this.do({op:'finishHaul'});return}
     }
     if(now>=this.nextUI&&this.scene==='field'){
@@ -345,8 +355,16 @@ class RangeApp{
  interact(){
   const r=this.game.today.route;
   if(r){
-   if(r.step&&Math.hypot((r.east?44:-49)-r.x,23-r.z)<5.1){this.world.speed=0;return}
-   return this.confirm('取消送货吗？','货物将退回，无法获得本次报酬。',()=>this.do({op:'abortHaul'},'已退回货物'),'结束委托');
+   if(r.busy)return;
+   if(legacy(r)){
+    if(r.step&&distance(r)<5.1){this.world.speed=0;return}
+   }else{
+    if(atBay(r)&&!r.parked){this.world.speed=0;return}
+    if(!r.step||atBay(r))return this.do({op:'transferHay'});
+    if(!this.game.fuel)return this.click('quitTrip');
+    return this.toast('跟随导航，到收货区停稳再按 E 卸货');
+   }
+   return this.click('quitTrip');
   }
   const key=this.world.near();
   if(!key)return this.open('map');
@@ -403,12 +421,15 @@ class RangeApp{
   }
   this.motionTime=performance.now()+710;
   this.audio.fx(a.op==='cow'?a.task:a.op==='chore'?a.id:a.op);
+  if(a.op==='transferHay'){
+   this.resetKeys();this.audio.fx('bale');this.store(true);return;
+  }
   if(a.op==='startHaul'){
    this.previousView=this.world.view;this.world.resumeHaul(s.today.route);
-   this.hintUntil=0;this.clearModal();this.toast('W 前进 · A / D 转向 · 空格制动 · E 取消');
+   this.hintUntil=0;this.clearModal();
   }
   if(a.op==='finishHaul'||a.op==='abortHaul'){
-   if(a.op==='finishHaul'){this.audio.fx('bell');success=s.log[0].text}
+   if(a.op==='finishHaul'){this.audio.fx('bell');success=s.today.freight?null:s.log[0].text}
    this.world.park();this.world.view=this.previousView||1;this.world.travel('gas');
    this.clearModal();
   }
@@ -441,7 +462,9 @@ class RangeApp{
     if(!manual)this.draw();
     this.redraw(!['invite','thaw','trim','mill','weigh','form','reshape','pack','packLoose'].includes(a.op)&&
      !(manual&&['cut','ground'].includes(s.prep?.step)));
-    this.storeWork(!manual||['cut','ground'].includes(s.prep?.step));
+    if(['startHaul','abortHaul','finishHaul'].includes(a.op))this.store(true);
+    else this.storeWork(!manual||['cut','ground'].includes(s.prep?.step));
+    if(a.op==='finishHaul'&&s.today.freight)this.open('receipt');
   }
  }
  async click(cmd){
@@ -525,7 +548,10 @@ class RangeApp{
   if(op==='handFeed'&&this.overlay==='ranch')return startFeed(this);
   if(this.scene==='feed')return op==='endFeed'?endFeed(this):undefined;
   if(op==='closePanel'){this.clearModal();return}
-  if(this.mode==='play'&&this.s.today.route&&['go','map','cowSelect'].includes(op))return this.toast('送货途中，按 E 可以取消委托');
+  if(this.mode==='play'&&this.s.today.route){
+   if(op==='quitTrip')return this.confirm('取消送货吗？','退回剩余货物，本次不结算运费。已经消耗的油和时间不会退回。',()=>this.do({op:'abortHaul'},'已返回车库'),'结束委托');
+   if(['go','map','cowSelect','stockBook'].includes(op))return this.toast('送货中，点导航右上角的 × 可以退单');
+  }
   if(op==='rescue'&&this.scene==='field'&&!this.ranch.land){
    this.clearModal();this.resetKeys();
    this.toast(this.world.recover(this.game.today.route));return;

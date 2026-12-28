@@ -2,7 +2,7 @@ import {fieldSummary} from './farm.js';
 import {teamStrip,teamButton} from './session.js';
 import {needsCare} from './pasture.js';
 import {availableCow} from '../core/pasture.js';
-import {distance,targetOf} from '../core/route.js';
+import {dashboard,updateDash} from './freight.js';
 import {clock,dateOf,weatherTable,breeds} from '../core/catalog.js';
 import {currentEvent,volume} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,set,ico,dialog,tip,weatherIcons,money} from './kit.js';
@@ -61,7 +61,7 @@ export function fieldScreen(s,world,prefs,net){
   </div>
   <div id="crewBar">${net?teamStrip(net):''}</div><div id="partnerTags"></div>
   <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
-  ${s.today.route?'<button class="haul glass" data-c="interact"><span id="turn">'+ico('ArrowRight',26)+'</span><span><b id="waypoint"></b><small id="metres"></small></span></button>':''}
+  ${s.today.route?dashboard(s.today.route):''}
   <div id="markers"></div><div id="reticle"></div><div id="context"></div>
   <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}${b('rescue','脱困','','tiny clear')}</div>
   <div class="field-bottom">
@@ -85,15 +85,7 @@ export function updateField(s,world,markers=true){
  if(driving){set('fuel',s.fuel.toFixed(1));set('speed',Math.round(Math.abs(world.speed)*3.6))}
  const near=world.near(),c=s.herd.find(c=>'cow'+c.id===near);
  const mission=s.today.route;
- if(mission){
-   const [x,z]=targetOf(mission);
-   const a=Math.atan2(x-mission.x,z-mission.z)-world.truck.rotation.y;
-   const n=document.getElementById('turn');
-   if(n)n.style.transform='rotate('+(-Math.PI/2-a)+'rad)';
-   set('waypoint',mission.step?(mission.east?'东边货站':'西边货站'):'驶向公路交叉口');
-   set('metres',Math.round(distance(mission))+' m　·　'+(mission.step&&distance(mission)<7?'制动停车':Math.floor(mission.elapsed)+' 秒'));
- }
- const task=mission?(mission.step&&distance(mission)<5.1?'制动交货':'取消送货'):driving?'停车下车':c?'照料 '+c.name:locations[near]?.[2]||'';
+ const task=mission?updateDash(mission,world,s.fuel):driving?'停车下车':c?'照料 '+c.name:locations[near]?.[2]||'';
  if(box.dataset.text!==task){
   box.dataset.text=task;
   box.innerHTML=task?b('interact','<kbd>E</kbd><span>'+esc(task)+'</span>',null,'glass action'):'';

@@ -1,3 +1,4 @@
+import {freightBoard} from './freight.js';
 import {nurseryLink,maternity,breedCommand} from './nursery.js';
 import {mailButton,letters,mailFooter,mailInput,mailCommand} from './letters.js';
 import {stockLink,mass} from './stock.js';
@@ -181,7 +182,7 @@ export function panel(s,u,net){
     job('food',s)+job('nap',s)+title('休息到稍晚')+bar(...[30,60,120,240].map(n=>b('advance/'+n,n>=60?n/60+' 小时':'半小时','','slim')))+
     (net?'':job('long',s))+title('结束这一天')+tip('过夜会结算牧草、繁育、冷链和成本。若还没营业，今天将暂停接客。','BedDouble')+
     b('sleep',net?.seat?'请房主结束今天':'睡到明天','BedDouble','prime full',!!net?.seat);break;
-  case 'gas':content=net?tip('多人牧场使用供应社的送货服务，驾驶委托可在单人牧场体验。','Truck')+job('job',s)+job('gas',s):nums(metric('余油',one(s.fuel)+' L'),metric('今日里程',s.today.km.toFixed(2)+' km'))+job('gas',s)+row('用自己的皮卡送货','乡道货站 · 经过路口后转弯，在收货点停车。基础 $78，75 秒内到达另奖 $18。',b('startHaul',s.today.job?'已完成':'装车出发','Truck','prime',s.today.job),'Route')+job('job',s)+
+  case 'gas':content=net?tip('多人牧场使用供应社的送货服务，驾驶委托可在单人牧场体验。','Truck')+job('job',s)+job('gas',s):nums(metric('余油',one(s.fuel)+' L'),metric('今日里程',s.today.km.toFixed(2)+' km'))+job('gas',s)+freightBoard(s)+job('job',s)+
     tip('可步行到皮卡旁按 E 上车。W / S 加减速，A / D 转向，空格制动，V 切换视角。','Truck')+b('go/truck','前往皮卡','Truck','prime full');break;
   case 'office':content=book(s,u,net);break;
   case 'road':content=market(s,u);break;
@@ -339,7 +340,8 @@ export function ranchCommand(app,op,id){
    if(waiting)return app.confirm('现在就营业吗？','还有 '+waiting+' 头牛需要喂食或补水。开店后今天不能再回围场。',()=>yes({op}),'继续营业');
    return yes({op});
   }
-  case 'startHaul':case 'practice':case 'morning':return yes({op});
+  case 'startHaul':return yes({op,id:id||undefined});
+  case 'practice':case 'morning':return yes({op});
   default:return deliCommand(app,op,id);
  }
  app.redraw(u.animal!=='breed'&&['ration','balance','remaining','animal','animalTab'].includes(op));
