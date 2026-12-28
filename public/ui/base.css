@@ -1,3 +1,4 @@
+@import "./nursery.css";
 @import "./front.css";
 @font-face{font-family:Bevan;src:url(./fonts/bevan.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Anton;src:url(./fonts/anton.woff2) format("woff2");font-display:swap}
@@ -158,3 +159,19 @@ html.calm *,html.calm *:before,html.calm *:after{transition:none!important;anima
  .btn.full{min-height:39px}
 }
 
+
+/* Keep all chapters visible, even on a narrow phone. */
+.manual-guide .sheet-body>.tabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin-bottom:14px;overflow:visible}
+.manual-guide .sheet-body>.tabs .btn{padding:6px 3px;min-height:37px}
+.manual-guide .prose>p{margin:5px 0 10px}
+.manual-guide .prose .row .btn{white-space:nowrap}
+.guide-keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 21px}
+.guide-keys section h3{font-size:1rem;margin-bottom:4px}
+.guide-keys section>div{display:flex;justify-content:space-between;align-items:center;gap:6px;border-bottom:1px dashed #b48b6155;padding:5px 0;font-size:.88rem}
+.guide-keys kbd{font:500 .86rem/1.4 var(--mono),var(--ch);color:#1c544d;border:1px solid #c4b497;box-shadow:0 1px #b8a282;border-radius:4px;padding:2px 7px;white-space:nowrap;background:#fff9e8}
+@media(max-width:580px){
+ .manual-guide .sheet-body>.tabs{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:11px}
+ .manual-guide .sheet-body>.tabs .btn{min-height:33px;font-size:13px}
+ .guide-keys{grid-template-columns:minmax(0,1fr)}
+ .manual-guide .row .btn{padding:7px 9px;font-size:.84rem}
+}

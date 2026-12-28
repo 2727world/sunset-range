@@ -1,0 +1,39 @@
+.ranch-panel .btn.nursery-link{width:100%;background:#174b40;color:#fff9da;border:0;gap:8px;min-height:44px;margin-bottom:10px;padding:9px 12px}
+.ranch-panel .btn.nursery-link:hover:enabled{background:#215b4d}
+.nursery-link span{margin-left:auto;white-space:normal;color:#ffd392;text-align:right;font-size:.83rem}
+.nursery-top,.nursery-name,.nursing,.expect>div,.nursery-steps li{display:flex;align-items:center;gap:9px}
+.nursery-top{margin-bottom:11px}
+.nursery-top b{color:var(--teal);font-size:1.25rem}
+.nursery-name{flex-wrap:wrap;margin:8px 0 10px;gap:4px 9px;font-size:.88rem;color:#806044}
+.nursery-name b{font-size:1.06rem;color:var(--ink)}
+.nursery .expect{background:linear-gradient(116deg,#16473d,#246155);border-radius:11px;color:#fff7e2;padding:12px 15px}
+.nursery .expect div{justify-content:space-between;flex-wrap:wrap;font-size:.97rem}
+.expect b{color:#ffce84;font:1.72rem var(--mono);vertical-align:middle}
+.nursery .expect small{color:#d1ebd9}
+.expect progress{display:block;width:100%;height:6px;margin:8px 0 11px;border:none;border-radius:4px;appearance:none;overflow:hidden;background:#0a352a}
+.expect progress::-webkit-progress-bar{background:#0a352a}
+.expect progress::-webkit-progress-value{background:#ffc676;border-radius:5px}
+.expect progress::-moz-progress-bar{background:#ffc676}
+.nursery-steps{margin:6px 0;padding:0;counter-reset:stage}
+.nursery-steps li{padding:12px 0;counter-increment:stage;border-bottom:1px solid var(--line);font-size:.94rem}
+.nursery-steps li::before{content:counter(stage);border-radius:50%;width:23px;height:23px;background:#ebd5ae;display:grid;place-items:center;font:1rem var(--mono);flex-shrink:0}
+.nursery .checks{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.checks span{display:flex;align-items:center;gap:3px;background:#e2ead3;color:#215441;border-radius:6px;padding:6px 7px;font-size:.86rem;flex-wrap:wrap}
+.checks span.lack{background:#ffe1c6;color:#942d1c}
+.checks span b{margin-left:auto;font-family:var(--mono);font-size:.86rem}
+.nursery .nursing{background:#f6dfb3;border-radius:8px;padding:10px;margin:8px 0;font-size:.92rem}
+.nursery #sire{width:100%;font-size:.94rem}
+.nursery .inherit{margin:8px 0;font-size:.89rem}
+.nursery .inherit b{color:var(--teal)}
+.nursery .caption{margin:7px 0}
+@media(max-width:385px){
+ .nursery-link>svg:last-child,.nursery .checks svg{display:none}
+ .ranch-panel .btn.nursery-link{padding:8px;gap:5px}
+ .nursery .checks span{padding:5px 6px}
+ .nursery .nursing,.nursery .expect{padding:9px}
+ .nursery .section{flex-wrap:wrap}
+}.nursery .breed-help{margin-left:auto;padding:4px 5px;min-height:28px;color:var(--teal);white-space:nowrap}
+.nursery .next-calving{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:10px}
+.next-calving .btn{flex:none}
+.nursery .nursing b{overflow-wrap:anywhere}
+@media(max-width:420px){.nursery .breed-help .ic{display:none}.nursery .breed-help{font-size:12px}}

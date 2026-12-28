@@ -18,6 +18,32 @@ export function makeAnimal(id,breed,name,age=7,kg=217,sex='F',base=null) {
 }
 export const phase=c=>c.age<5?'幼犊':c.age<12?'生长':c.age<17||c.kg<440?'育肥':'成牛';
 export const capacity=s=>s.owns.field?16:8;
+// Gestation is compressed for new bookings. Unfinished bookings from
+// earlier releases keep their remaining nights and original due date.
+export const pregnancyNights=9,serviceFee=48;
+export function nursery(s){
+ const reserved=s.herd.filter(c=>c.pregnant).length,limit=capacity(s);
+ return {reserved,limit,vacant:limit-s.herd.length-reserved};
+}
+export function breeding(s,c){
+ const {vacant}=nursery(s);
+ const checks=[
+  ['月龄',c.age,17,'继续饲养，还需约 '+Math.max(1,Math.ceil((17-c.age)*100/11))+' 晚'],
+  ['体重',c.kg,410,'喂混饲、补水，保持健康增重'],
+  ['健康',c.health,72,'请兽医出诊，保持清洁和饮水'],
+  ['心情',c.calm,50,'刷毛、散步，避免饥渴和拥挤'],
+  ['空栏',vacant,1,s.owns.field?'围场已满，先安排其他成牛出栏':'到集市扩建围场或安排其他成牛出栏'],
+  ['现金',s.money,serviceFee,'营业或接送货单赚取配种费']
+ ];
+ const failed=checks.find(([,v,min])=>v<min);
+ const reason=c.sex!=='F'?'请选择母牛':c.pregnant?'已经怀孕，无需再次配种':
+  failed?failed[0]+'不足，'+failed[3]:'';
+ return {checks,reason,ready:!reason,due:s.day+(c.pregnant||pregnancyNights)};
+}
+export function geneticRange(c,breed){
+ const mid=(c.genes+breeds[breed].marble)*.5;
+ return [Math.round(clamp(mid-3)),Math.round(clamp(mid+3))];
+}
 export function metrics(c) {
   const condition=(c.health*2+c.clean+c.calm+Math.min(100,c.food*1.24)+Math.min(100,c.water*1.2))/6;
   const marble=clamp(c.genes*.48+c.fat*1.3+condition*.16-(c.kg<390?13:0));
@@ -29,7 +55,7 @@ export function metrics(c) {
 }
 export function ranchStart(){
   const herd=[makeAnimal(101,'angus','黑莓',20,527),makeAnimal(102,'hereford','雪线',18,492,'M'),makeAnimal(103,'aka','胡桃',12,366),makeAnimal(104,'charolais','奶糖',3,118)];
-  herd[0].pregnant=2;herd[0].keep=true;
+  herd[0].pregnant=2;herd[0].term=pregnancyNights;herd[0].sire='angus';herd[0].keep=true;
   herd[1].field=herd[3].field=1;
   for(const c of herd)c.basis=animalCost(c);
   return {herd,freezer:[],nextTag:105,grass:[85,72],barn:76,feedStock:38,waterTank:10,record:[],shipments:[],cuts:[],lots:[],serial:11,recipes:structuredClone(formulas),feature:null};
@@ -90,13 +116,13 @@ export function tend(s,c,action,val) {
       if(c.vet)return '兽医今天已来过';
       if(s.money<24)return '出诊费需要 $24';
       flow(s,'care',-24);c.basis=cents(animalCost(c)+24);c.vet=true;c.health=clamp(c.health+27);break;
-    case 'mate':
-      if(c.sex!=='F'||c.age<17||c.kg<410||c.pregnant)return '需要未孕成年母牛';
-      if(c.health<72||c.calm<50)return '等它的健康和心情恢复再预约';
-      if(s.herd.length+s.herd.filter(v=>v.pregnant).length>=capacity(s))return '没有空余犊牛栏';
-      if(s.money<48)return '预约需要 $48';
+    case 'mate': {
+      const {reason}=breeding(s,c);
+      if(reason)return reason;
       if(!has(breeds,val))return '请选择种源';
-      flow(s,'livestock',-48);c.pregnant=84;c.sire=val;break;
+      flow(s,'livestock',-serviceFee);
+      c.term=c.pregnant=pregnancyNights;c.sire=val;break;
+    }
     case 'rename': {
       const n=idName(val,8);
       if(!n)return '请填写名字';
@@ -106,17 +132,24 @@ export function tend(s,c,action,val) {
   }
   return '';
 }
-export const marketPrice=(s,type)=>Math.round(breeds[type].cost*(.92+roll(s.seed+s.day*37+breeds[type].cost)*.16));
-export function purchase(s,breed) {
+// An older heifer costs more than a weaned calf. The premium is part
+// of her basis and separate from the service charge for a future calf.
+export const marketPrice=(s,type,kind='calf')=>Math.round(breeds[type].cost*(.92+roll(s.seed+s.day*37+breeds[type].cost)*.16)*(kind==='heifer'?1.8:1));
+export const lotSex=id=>id%3?'F':'M';
+export function purchase(s,breed,kind='calf') {
   if(!has(breeds,breed))return '没有这种牛';
-  const price=marketPrice(s,breed);
-  if(s.herd.length+s.herd.filter(c=>c.pregnant).length>=capacity(s))return '预留产犊位后，围场已满';
+  if(!['calf','heifer'].includes(kind))return '请选择小牛或适龄母牛';
+  const price=marketPrice(s,breed,kind);
+  if(nursery(s).vacant<=0)return '预留产犊位后，围场已满';
   if(s.money<price)return '购牛款不足';
   flow(s,'livestock',-price);
   const id=s.nextTag++;
-  const calf=makeAnimal(id,breed,'小牛 '+id,7,213+Math.round(roll(id)*47),id%3?'F':'M');
-  calf.basis=price;calf.water=75;calf.food=69;
-  s.herd.push(calf);return '';
+  const young=kind==='calf';
+  const animal=young?makeAnimal(id,breed,'小牛 '+id,7,213+Math.round(roll(id)*47),lotSex(id)):
+    makeAnimal(id,breed,'母牛 '+id,18,420,'F');
+  animal.basis=price;animal.water=75;animal.food=69;
+  if(!young)animal.keep=true;
+  s.herd.push(animal);return '';
 }
 export function nightHerd(s,logs) {
   const w=weatherTable[s.weather],born=[];
@@ -143,8 +176,10 @@ export function nightHerd(s,logs) {
       const sire=c.sire||'angus',id=s.nextTag++;
       const calf=makeAnimal(id,roll(id)<.5?c.breed:sire,'小牛 '+id,0,37+Math.round(roll(id*2)*7),roll(id*3)<.55?'F':'M',
         Math.round(clamp((c.genes+breeds[sire].marble)*.5+roll(id)*6-3)));
-      calf.basis=48;calf.parent=c.name+' × '+breeds[sire].name;born.push(calf);
-      logs.push(c.name+' 产下一头小牛，耳标 '+id+'。');
+      calf.basis=serviceFee;calf.parent=c.name+' × '+breeds[sire].name;
+      calf.dam=c.id;calf.born=s.day+1;calf.field=c.field;
+      delete c.term;born.push(calf);
+      logs.push(c.name+' 产下 #'+id+'，到围场的「繁育」页喂第一瓶奶。');
     }
     c.food=one(clamp(c.food-47));c.water=one(clamp(c.water-47*w.water));
     c.checked=c.grazed=c.brushed=c.vet=c.fed=c.walked=false;

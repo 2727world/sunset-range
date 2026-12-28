@@ -1,3 +1,4 @@
+import {validRoute} from './route.js';
 import {validCombo} from './letters.js';
 import {restoreBook,validBook} from './stock.js';
 import {trims,rangeOf,mold} from './prep.js';
@@ -115,7 +116,9 @@ function business(s){
 export function validSave(s){
  try{
   const r=s?.today?.route;
-  if(r&&(!record(r)||![0,1].includes(r.step)||typeof r.east!=='boolean'||!num(r.x,-63,63)||!num(r.z,-30,36)||!num(r.angle)||!num(r.elapsed,0)||s.state!=='ranch'))return false;
+  if(r&&(!validRoute(r)||s.state!=='ranch'||s.today.job))return false;
+  const fare=s?.today?.freight;
+  if(fare&&(!record(fare)||typeof fare.east!=='boolean'||!numbers(fare,['pay','prompt','base','smooth','metres','seconds','litres'])))return false;
   return isSave(s)&&business(s)&&validOuting(s)&&farmValid(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
@@ -126,7 +129,9 @@ export function validSave(s){
    [s.totals,s.today].every(a=>['bales','picked','handFed','hayUsed'].every(k=>a[k]===undefined||integer(a[k],0,1e9)))&&
    new Set(s.herd.map(c=>c.id)).size===s.herd.length&&s.herd.length+s.herd.filter(c=>c.pregnant).length<=16&&
    s.herd.every(c=>has(breeds,c.breed)&&str(c.name,16)&&num(c.kg,25,850)&&num(c.age,0)&&Number.isSafeInteger(c.id)&&num(c.id,1)&&list(c.history,14)&&c.history.every(h=>nums(h,3))&&
-     numbers(c,['genes','grass','pregnant'])&&(!c.sire||has(breeds,c.sire))&&['F','M'].includes(c.sex)&&
+     numbers(c,['genes','grass'])&&integer(c.pregnant,0,84)&&(!c.pregnant||c.sex==='F')&&
+     (c.term==null||integer(c.term,Math.max(1,c.pregnant),84))&&(c.dam==null||integer(c.dam,1,s.nextTag-1))&&
+     (c.born==null||integer(c.born,1,s.day))&&(!c.sire||has(breeds,c.sire))&&['F','M'].includes(c.sex)&&
      (c.manger===undefined||c.fed===true&&record(c.manger)&&integer(c.manger.bites,1,2)&&typeof c.manger.home==='boolean')&&
      [0,1].includes(c.field)&&has(rations,c.feed)&&['food','water','clean','fat','calm','health','trust'].every(k=>num(c[k],0,100)))&&
    list(s.recipes,16)&&s.recipes.length>=4&&s.recipes.every(r=>str(r?.name,24)&&!validateRecipe(r))&&

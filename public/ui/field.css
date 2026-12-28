@@ -239,3 +239,52 @@
  .field-screen:not(.on-route):has(#driving:not([hidden])) :is(.goal,.needs){display:none}
  .field-screen:not(.on-route) .driver{top:calc(var(--top) + 58px);max-width:calc(100vw - 2 * var(--right));white-space:nowrap}
 }
+
+/* Two drops on a single waybill. Keep navigation out of the steering area. */
+.haul-job{padding:12px 14px;background:linear-gradient(132deg,#103d39,#205c4b);border-radius:12px;margin:10px 0;color:var(--cream)}
+.haul-job>div,.haul-foot,.directions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.haul-job>div{font-size:.85rem;flex-wrap:wrap}
+.haul-job>div b{font-size:1.03rem}
+.haul-job>div strong{color:var(--gold);font:1rem var(--mono)}
+.haul-job p,.ranch-panel .haul-job small{font-size:.83rem;color:#d0e5d2;line-height:1.6}
+.haul-job p{margin:7px 0}
+.journey{display:block;width:100%;height:43px}
+.haul-job .journey{height:52px}
+.revenue{background:#17473f;border-radius:12px;text-align:center;color:#ffca82;padding:14px}
+.revenue b{font:1.74rem var(--mono);margin-left:11px;vertical-align:middle}
+.revenue svg{vertical-align:middle}
+.sheet .revenue small{color:#fff6da}
+.on-route .haul.glass{display:block;width:min(300px,44vw);padding:10px 14px;background:linear-gradient(125deg,#17251df5,#0f352bf2);border:1px solid #ffddad66}
+.haul .directions{min-height:40px}
+.haul .directions .btn{pointer-events:auto;color:var(--cream);min-width:33px;min-height:33px;background:#ffffff12}
+.haul .directions b{font-size:1rem}
+.haul .directions small{margin-top:2px}
+.haul-foot{color:#fff4d3;font-size:.8rem}
+.on-route #context:not(:empty) .action{color:#2f1a06;background:#ffc174;border-color:#ffdeae}
+.on-route #context .action kbd{color:white;background:#63331f}
+.on-route #reticle{display:none}
+.on-route .driver{gap:6px;white-space:nowrap}
+.on-route .driver .btn{min-height:38px}
+@media(max-width:880px) and (min-height:501px){
+ .on-route .haul.glass{top:calc(var(--top) + 58px);width:min(304px,90vw)}
+ .on-route #context,.touch .on-route #context{bottom:calc(var(--bottom) + 104px);right:var(--right);left:auto;transform:none}
+ .on-route .field-bottom .switch-view{width:42px;min-height:43px}
+ .on-route .driver{padding:5px 8px;font-size:.8rem;gap:3px}
+ .on-route .driver .btn{margin-left:4px;padding:6px 8px}
+ .on-route .driver b{font-size:.875rem}
+}
+@media(max-height:500px){
+ .on-route .haul.glass{top:var(--top);width:240px;padding:6px 10px}
+ .on-route .haul .directions{min-height:32px}
+ .on-route .haul .journey{height:25px}
+ .on-route .clockbox,.on-route .help{display:none}
+ .on-route .skyline{justify-content:flex-end}
+ .on-route #context,.touch .on-route #context{bottom:calc(var(--bottom) + 62px);right:var(--right);left:auto;transform:none}
+ .on-route .driver{padding:4px 7px}
+}
+@media(max-width:370px){
+ .on-route .driver .ic{display:none}
+}
+
+.haul .drive-help{display:block;font-size:.78rem;text-align:center;color:#ffdaa1;margin-top:6px;white-space:normal}
+@media(max-height:500px){.on-route .haul:has(.drive-help:not([hidden])) .journey{display:none}}

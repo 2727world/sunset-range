@@ -189,3 +189,16 @@ test('reliable stove updates carry the beef draw, samples carry a plated slice m
  assert.equal(layer.melt,m.game.k.stack.at(-1).melt);
  assert.ok(!before.game.k.stack.at(-1).melt,'merge leaves previous sample unchanged');
 });
+
+test('simultaneous ticket requests share the same cheese count even across different burners',()=>{
+ const m=begin(2),s=m.game;perform(m,0,'open');
+ const {lot,style,cheese:id}=s.ticket;
+ assert.ok(id&&s.ticket.patties===1);
+ for(const i of [0,1])perform(m,i,'drop',{i,lot,style});
+ const a=[0,1].map(i=>payload(m,i,'season',{id,i,quick:true}));
+ const original=s.stock[id];
+ assert.equal(command(m,0,a[0]),'');
+ assert.ok(command(m,1,a[1]));assert.equal(s.stock[id],original-1);
+ perform(m,1,'season',{i:1,id});
+ assert.equal(s.stock[id],original-2);
+});

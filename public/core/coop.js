@@ -1,3 +1,4 @@
+import {streetLimit} from './highway.js';
 import {prepOps} from './prep.js';
 import {fieldOps} from './farm.js';
 import {action,createSave,tick} from './life.js';
@@ -133,7 +134,7 @@ function permitted(s,a){
  if(s.state==='ranch')return ranchOps.has(a.op)&&!(a.op==='chore'&&a.id==='long');
  return s.state==='open'&&kitchenOps.has(a.op)&&(!s.review||['next','end'].includes(a.op));
 }
-const coords=z=>Array.isArray(z)&&z.length===4&&z.every(Number.isFinite)&&Math.abs(z[0])<=70&&Math.abs(z[1])<=42&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
+const coords=z=>Array.isArray(z)&&z.length===4&&z.every(Number.isFinite)&&Math.abs(z[0])<=streetLimit(z[0])&&z[1]>=-48&&z[1]<=96&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
 function addWork(p,a){
  if(a.op==='cow'||a.op==='chore'||fieldOps.has(a.op)||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
  if(a.op==='lift')p.work.grill++;
@@ -170,6 +171,7 @@ export function command(m,i,raw){
  if(i!==0&&hostOnly.has(op))return '请让房主确认此步骤';
  if(raw.at!==scope(s)||raw.guard!==guard(s,{...raw,seat:i}))return '队友刚完成了操作，已同步最新状态';
  const a={op};
+ if(raw.quick===true)a.quick=true;
  for(const k of ['value','i','to','x','z','serial','tag','grams','run','light','grill','id','task','style','lot','size','cut']){
   const v=raw[k];
   if(v===null||typeof v==='boolean'||Number.isFinite(v)||typeof v==='string'&&v.length<=56)a[k]=v;

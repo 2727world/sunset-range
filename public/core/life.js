@@ -7,7 +7,7 @@ import {prepOps,prepAction,usable} from './prep.js';
 import {reserveGroup,quoteGroup,groupTicket,gradeGroup} from './catering.js';
 import {flow,sold,bulkValue,charges,billTotal,valueOf,cents,closeBooks} from './accounts.js';
 import {trailCommand,trailTick,trailWords} from './pasture.js';
-import {startHaul,endHaul} from './route.js';
+import {startHaul,endHaul,transferHay,fuelRate} from './route.js';
 import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf,caseCost,refill} from './catalog.js';
 import {ranchStart,tend,purchase,processCow,releaseBox,consolidate,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
 import {makeKitchen,heatStep} from './fire.js';
@@ -120,8 +120,8 @@ export function work(s,mins,effort=1) {
  s.minute+=spent;
 }
 export function drive(s,dist) {
- if(!Number.isFinite(dist)||dist<0||s.fuel<dist*.014)return false;
- s.fuel-=dist*.014;s.today.km+=dist*.001;return true;
+ if(!Number.isFinite(dist)||dist<0||s.fuel<dist*fuelRate)return false;
+ s.fuel-=dist*fuelRate;s.today.km+=dist*.001;return true;
 }
 export const seasonGoal=s=>[
  ['第一桌','送出一份顾客接受的汉堡',s.totals.guests,1],
@@ -159,6 +159,7 @@ function cowAction(s,a){
  }
  if(!count)return err;
  work(s,({check:6,gate:3,water:4,groom:9,brush:9,walk:13,feed:8,vet:30,mate:25,rename:0}[a.task]??6)*count,1.55);
+ if(a.task==='mate')log(s,'#'+animals[0].id+' '+animals[0].name+' 配种成功，预计第 '+(s.day+animals[0].pregnant)+' 天产犊。');
  if(a.tag==='all')log(s,'本次照料 '+count+' / '+animals.length+' 头。');
  return '';
 }
@@ -167,6 +168,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
  if(s.state!=='ranch')return '营业期间无法离开厨房';
  if(s.today.route){
    if(a.op==='abortHaul'){s.today.route=null;return ''}
+   if(a.op==='transferHay')return transferHay(s);
    if(a.op!=='finishHaul')return '先完成或取消送货委托';
    const cash=s.money,err=endHaul(s);
    if(!err){work(s,35,1.1);log(s,'亲自送货，收到 $'+(s.money-cash))}
@@ -202,7 +204,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
   case 'convoy':
    if(a.i&&s.today.letter)return '首桌已留给食客来信，请先取消邀请';
    return reserveGroup(s,a);
-  case 'startHaul':return startHaul(s);
+  case 'startHaul':return startHaul(s,a.id);
   case 'cow':return cowAction(s,a);
   case 'chore':{
     if(!has(chores,id))return '没有这项工作';
@@ -238,7 +240,8 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     log(s,name);break;
   }
   case 'buy': {
-    const error=purchase(s,id);if(error)return error;work(s,32);log(s,'新牛已进围场');break;
+    const error=purchase(s,id,a.value);if(error)return error;
+    work(s,32);log(s,'#'+s.herd.at(-1).id+(a.value==='heifer'?' 适龄母牛已入栏，可到围场查看繁育条件':' 小牛已进围场'));break;
   }
   case 'keep':{
     const c=s.herd.find(x=>x.id===a.tag);
