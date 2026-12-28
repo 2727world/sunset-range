@@ -363,15 +363,15 @@ export function makeHuman(asset,index,player=false){
   if(last&&sameClothes(last,v))return;
   last={face:v.face,hat:v.hat,coat:v.coat};i=v.face;
   const suit=player?threads[v.coat]:null;
-  const hair=[0x482617,0x5f3621,0x33221d,0x241917,0x44342a,0x9c4928,0x51483e,0x1e1615][i];
+  const hair=!player&&i===0?0x68625d:[0x482617,0x5f3621,0x33221d,0x241917,0x44342a,0x9c4928,0x51483e,0x1e1615][i];
   const skin=new T.Color(skins[i]);
   const darken=(c,f)=>new T.Color(c).multiplyScalar(f).getHex();
   const skinShade=(rgb,t)=>skin.clone().lerp(new T.Color(rgb),t).getHex();
-  const shirt=suit?.shirt??shirts[i];
+  const shirt=suit?.shirt??(i===0?0x334a66:shirts[i]);
   const colors={
     hair,strand:darken(hair,1.39),lash:darken(hair,.48),skin:skins[i],lip:skinShade(0x8c291e,.72),
     lid:skinShade(0x46170f,.93),wrinkle:skinShade(0x781f12,.56),nail:skinShade(0xe5b798,.29),
-    hat:[0x67422c,0x99542e,0x30445e,0x774329,0xb98d54,0x355842,0x7d4b34,0x674d41][i],
+    hat:[0x98262b,0x99542e,0x30445e,0x774329,0xb98d54,0x355842,0x7d4b34,0x674d41][i],
     iris:[0x578075,0x724323,0x472f1e,0x456b77,0x684130,0x58897f,0x7f5e36,0x513721][i],
     shirt,shirtDark:darken(shirt,.52),jeans:[0x364962,0x39444f,0x314153,0x455b6e,0x333839,0x4a5a78,0x283a4d,0x40506b][i],
     duck:[0xa05932,0x325059,0x375367,0x773829,0x663a26,0x486348,0x404157,0x764030][i],
@@ -388,14 +388,18 @@ export function makeHuman(asset,index,player=false){
     const apron=suit&&group==='Apron'&&m.name==='brown_leather';
     obj.material=dyed(m,apron?suit.apron:colors[m.name]);
   }
-  const brim=player?v.hat===0:[0,4,5].includes(i),cap=player?v.hat===1:[2,6].includes(i);
+  const brim=player?v.hat===0:[4,5].includes(i),cap=player?v.hat===1:[0,2,6].includes(i);
+  for(const [key,which] of [['HighwayCap',0],['Stethoscope',1],['Hauler',2],['Turquoise',4],['ForestPin',5],['PressPass',7]]){
+   rig[key].visible=!player&&i===which;
+  }
+  rig.CapLetters.visible=player||i!==0;
   rig.Hat.visible=brim;rig.Cap.visible=cap;
   rig.Plume.visible=brim&&i!==4;
   rig.Rangefinder.visible=!player&&i===3;
   rig.ShopPatch.visible=!player&&(i===1||i===6);
   rig.Clinic.visible=i===1;rig.Garage.visible=i===6;
   dress(outside);
-  rig.Beard.visible=[0,4].includes(i);rig.Stache.visible=[0,2,4,6].includes(i);
+  rig.Beard.visible=i===4||player&&i===0;rig.Stache.visible=[0,2,4,6].includes(i);
   rig.Freckles.visible=[1,5].includes(i);
   rig.HairLong.visible=[3,5,7].includes(i);rig.Fringe.visible=!cap;
   rig.Crown.visible=!brim&&!cap;rig.SideLocks.scale.set(cap?.89:1,cap?.771:1,cap?.89:1);

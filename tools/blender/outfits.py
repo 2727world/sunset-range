@@ -110,3 +110,74 @@ def wardrobe(patch):
  pipe((-.126,-.155,1.298),(-.1,-.155,1.305),.0029,'ivory',6)
  for i in [-1,1]:
   stroke([(-.1,-.155,1.305,.003),(-.095,-.155,1.305+i*.006,.002),(-.087,-.155,1.305+i*.006,.0015)],'ivory',5,1)
+
+ # Visitors keep their own occupational details when the player switches face.
+ group('HighwayCap',(0,-.137,1.745),'Cap')
+ # Contrasting ivory front panel cut on the existing crown, and a rolled
+ # edge above the bill. A separate fabric badge sits tangent to its centre.
+ panel=[]
+ for z,w,d,y in hermite([(1.707,.122,.144,.006),(1.722,.126,.146,.006),
+     (1.763,.115,.136,.009),(1.798,.091,.111,.009),(1.817,.039,.055,.005),(1.822,.009,.019,.004)],3):
+  panel.append([(w*sin(t*.081),y-d*cos(t*.081),z) for t in range(-12,13)])
+ surface(panel,'cream',False)
+ for j in [0,-1]:cord([r[j] for r in panel],.002,'crimson',6)
+ cord(panel[1],.0031,'crimson',7)
+ patch([(-.032,-.143,1.772),(-.035,-.151,1.74),(-.028,-.155,1.729),(0,-.157,1.718),
+  (.028,-.155,1.729),(.035,-.151,1.74),(.032,-.143,1.772),(0,-.142,1.778)],'ink',.013)
+ patch([(-.029,-.145,1.77),(-.031,-.152,1.742),(-.026,-.156,1.732),(0,-.158,1.722),
+  (.026,-.156,1.732),(.031,-.152,1.742),(.029,-.145,1.77),(0,-.144,1.774)],'crimson',.002)
+ txt((0,-.155,1.747),'7',.029,'ivory',.0016,0,(1.273,0,0),font='bevan',height=.034)
+ for side in [-1,1]:
+  for j in range(3):
+   a=1.23+.212*j
+   x=side*.115*sin(a);y=.007-.136*cos(a)
+   ell((x,y,1.753),(.004,.004,.004),'coal',n=6,k=4)
+ group('Hauler',(0,-.15,1.35),'Rancher')
+ # Reflective tabs on the shoulders, a flash of checked orange on the left.
+ for side in [-1,1]:
+  for j,mat in enumerate(['honey','milk','honey']):
+   p=[(side*x,y-.004,z-.012*j) for x,y,z in [(.056,-.171,1.343),(.143,-.14,1.373),(.143,-.14,1.384),(.056,-.171,1.354)]]
+   patch(p if side==1 else p[::-1],mat,.012)
+ group('Turquoise',(0,-.157,1.394),'Rancher')
+ for side in [-1,1]:
+  cord([(side*.065,-.112,1.485),(side*.026,-.15,1.429),(side*.006,-.163,1.38),
+    (side*.014,-.164,1.281),(side*.022,-.151,1.219)],.0047,'hatBand',8,4)
+  pipe((side*.022,-.151,1.219),(side*.024,-.15,1.171),.006,'brass',9)
+  ell((side*.024,-.15,1.17),(.008,.008,.011),'steel',n=10,k=6)
+ ell((0,-.169,1.392),(.038,.012,.045),'steel',n=22,k=8)
+ ell((0,-.179,1.392),(.03,.01,.036),'brass',n=18,k=8)
+ ell((0,-.188,1.392),(.022,.008,.028),'mint',n=18,k=8)
+ group('Stethoscope',(0,-.12,1.38),'Rancher')
+ # Binaural tubes, soft eartips and the rolled steel bell on the opposite end.
+ for side in [-1,1]:
+  path=[(0,.113,1.482),(side*.092,.069,1.496),(side*.124,-.013,1.495),
+   (side*.144,-.108,1.443),(side*.153,-.139,1.374),(side*.167,-.134,1.268)]
+  cord(path,.0082,'petrol',9,4)
+ for side in [-1,1]:
+  path=[(-.167,-.134,1.268),(-.167+side*.035,-.144,1.198),
+   (-.167+side*.031,-.141,1.152),(-.167+side*.017,-.141,1.154)]
+  cord(path,.0041,'chrome',8,4)
+  ell(path[-1],(.008,.008,.008),'ink',n=10,k=6)
+ pipe((.167,-.134,1.268),(.143,-.142,1.211),.0062,'brass',8)
+ for y,r,m in [(-.141,.032,'zinc'),(-.15,.029,'steel'),(-.157,.024,'milk')]:
+  cylinder((.143,y,1.211),r,.009,m,21,(pi/2,0,0))
+ group('PressPass',(0,-.164,1.264),'Rancher')
+ for side in [-1,1]:
+  cord([(0,.11,1.487),(side*.105,.02,1.51),(side*.094,-.128,1.461),
+        (side*.083,-.156,1.429),(side*.059,-.159,1.361),(0,-.158,1.282)],.0051,'crimson',6,4)
+ box((0,-.159,1.225),(.113,.012,.135),'ink',b=.006)
+ box((0,-.167,1.225),(.104,.006,.127),'ivory',b=.003)
+ box((0,-.171,1.258),(.101,.003,.038),'crimson')
+ box((0,-.17,1.289),(.024,.009,.018),'steel',b=.002)
+ txt((0,-.174,1.258),'PRESS',.084,'ivory',.001,0,font='anton',height=.026)
+ for j in range(4):box((.02,-.171,1.227-.011*j),(.049-.008*(j%2),.003,.005),'ink')
+ box((-.027,-.171,1.208),(.035,.004,.044),'mint')
+ ell((-.027,-.174,1.212),(.009,.002,.011),'cream',n=9,k=6)
+ ell((-.027,-.174,1.194),(.014,.002,.008),'cream',n=9,k=5)
+ for j in range(13):box((-.041+.0068*j,-.171,1.176),(.002+.001*(j%3),.003,.013),'ink')
+ group('ForestPin',(0,-.157,1.766),'Hat')
+ cylinder((0,-.156,1.767),.029,.009,'brass',21,(pi/2,0,0))
+ cylinder((0,-.162,1.767),.025,.006,'pine',21,(pi/2,0,0))
+ for z,w in [(1.757,.017),(1.766,.013),(1.774,.009)]:
+  patch([(-w,-.167,z),(w,-.167,z),(0,-.167,z+.013)],'ivory')
+ box((0,-.167,1.754),(.004,.003,.008),'ivory')
