@@ -1,5 +1,7 @@
+import {swingDoor} from '../core/entrance.js';
+import {chase,floorAt as height} from '../core/sight.js';
 import {specialBoard} from './special.js';
-import {blocked,free,safePoint,courtyard,dismount,pickup,cowBody,cowFits,hitsCow,driveable,driveStep,walkStep,restartTruck,walkerRadius} from '../core/navigation.js';
+import {safePoint,courtyard,dismount,pickup,cowBody,cowFits,hitsCow,driveable,driveStep,walkStep,restartTruck,walkerRadius} from '../core/navigation.js';
 export {blocked} from '../core/navigation.js';
 import {growth} from './herd-detail.js';
 import {Farmland} from './farm.js';
@@ -37,8 +39,6 @@ export const sites={
  road:{label:'集市',at:[2.24,8.22],spot:[1.28,12.2],yaw:.24,target:2.33,reach:4.25},
  office:{label:'账房',at:[16.92,-8.11],spot:[15.73,-6.98],yaw:-.84,target:1.69,reach:2.07}
 };
-const height=(x,z)=>Math.abs(x)>highwayStart?roadY(x)+.03:Math.abs(x)<7.58&&Math.abs(z)<5.55?.159:Math.abs(x-15)<3.7&&Math.abs(z+6.8)<4.18?.384:
- Math.abs(x+22)<6.25&&Math.abs(z+11.46)<4.5?.136:Math.abs(z-23)<4?.025:.008;
 export function newRenderer(canvas,quality='high'){
  const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:quality!=='low',powerPreference:'high-performance',preserveDrawingBuffer:false});
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
@@ -412,7 +412,7 @@ export class Range {
     const dx=aim.x*rate,dz=aim.z*rate;
     const start=safePoint(pos.x,pos.z,vehicle,this.bodies);
     const ox=pos.x=start.x,oz=pos.z=start.z;
-    if(dx||dz)walkStep(pos,dx,dz,vehicle,this.bodies);
+    if(dx||dz)walkStep(pos,dx,dz,vehicle,this.bodies,this.doorAngle);
     pos.y=height(pos.x,pos.z);
     const stride=rate?Math.hypot(pos.x-ox,pos.z-oz)/rate:0;
     walk=stride*(running?1.37:.9);
@@ -443,11 +443,11 @@ export class Range {
     c.update(t,active?.26:0,active&&(Math.cos(a*.64)>.68||c.c.fed),near);
    }
    this.register(s);
-   const arrival=this.guests[0],nearDoor=p=>Math.abs(p.x)<1.91&&Math.abs(p.z-4.78)<2.07;
-   const swinging=s.state==='open'?s.awaitGuest&&arrival&&t-arrival.time<.32:
-    nearDoor(pos)||[...this.partners.values()].some(nearDoor);
-   this.bell=Boolean(swinging&&!this.wasOpen);this.wasOpen=swinging;
-   this.doorAngle+=((swinging?1.485:0)-this.doorAngle)*(1-Math.exp(-dt*(swinging?13:4.25)));
+   const arrival=this.guests[0],shopping=s.state==='open';
+   const people=shopping||this.driving?[]:[pos,...this.partners.values()];
+   const door=swingDoor(this.doorAngle,people,dt,shopping&&s.awaitGuest&&arrival&&t-arrival.time<.32);
+   this.bell=door.open&&!this.wasOpen;this.wasOpen=door.open;
+   this.doorAngle=door.angle;
    this.doors[0].rotation.y=-this.doorAngle;
    this.doors[1].rotation.y=this.doorAngle;
    this.doors[2].rotation.x=Math.sin(t*13)*this.doorAngle*.28;
@@ -492,18 +492,12 @@ export class Range {
    if(this.view===1)first();
    else{
     const center=pos.clone();center.y+=this.driving?1.55:1.26;
-    const tilt=clamp(this.pitch-.155,-1.26,1.02),cos=Math.cos(tilt);
-    const t=this.driving?null:this.truckBody();
-    let range=this.driving?6.7:3.31;
-    for(let d=.09;d<range+.09;d+=.09){
-      const px=pos.x-forward.x*d*cos,pz=pos.z-forward.z*d*cos;
-      // The chase camera looks over the livestock rail at the eastbound
-      // loading pad. Retain the collision test for the cab and all buildings.
-      const aboveFence=this.driving&&px> -14&&px< -10&&pz>6.96&&pz<7.96&&center.y-d*Math.sin(tilt)>1.72;
-      if(!aboveFence&&!free(px,pz,t,this.bodies,.142)){
-       range=Math.max(0,d-.12);break;
-      }
-    }
+    const t=this.driving?null:this.truckBody(),length=this.driving?6.7:3.31;
+    const desired=clamp(this.pitch-.155,-1.26,1.02);
+    const view=chase(center,rot,desired,length,t,this.bodies,this.doorAngle,this.partners,this.autoLift,dt);
+    this.autoLift=desired-view.tilt;
+    const tilt=view.tilt,cos=Math.cos(tilt);
+    let range=view.range;
     // A wall must push the camera in immediately. Ease the return, and
     // retain the player's true pitch when we switch to eyes/cab clearance.
     this.arm=dt&&range>this.arm?this.arm+(range-this.arm)*(1-Math.exp(-dt*9)):range;
@@ -513,8 +507,6 @@ export class Range {
     }else{
       cam.position.copy(center).addScaledVector(forward,-range*cos);
       cam.position.y=Math.max(.44,center.y-range*Math.sin(tilt));
-      if(Math.abs(cam.position.x)<7.53&&Math.abs(cam.position.z)<5.2)cam.position.y=Math.min(cam.position.y,3.09);
-      if(Math.abs(cam.position.x-15)<3.7&&Math.abs(cam.position.z+7.9)<3.5)cam.position.y=Math.min(cam.position.y,2.94);
       cam.lookAt(center.addScaledVector(forward,this.driving?2.44:2.07));
     }
    }

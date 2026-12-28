@@ -116,3 +116,32 @@ test('full roads are continuous at every turn, the stopping areas are reachable 
   }
  }
 });
+
+test('the camera clears a low fence but stays below pendant lamps, awning, and solid geometry',async()=>{
+ const {chase,occluded,floorAt}=await import('../public/core/sight.js');
+ const pos={x:-10.63,y:1.27,z:4.32};
+ const clear=chase(pos,Math.PI/2,-.245,3.31,null,[],0);
+ assert.equal(clear.range,3.31);
+ assert(clear.tilt<-.245);
+ for(const [x,z,h] of [[15,-1.52,.107],[15,-2,.227],[15,-2.41,.351],[15,-2.9,.384],[0,5.91,.105]]){
+  assert.equal(floorAt(x,z),h);
+ }
+ assert(occluded(5.83,2.35,-.52,null,[],0));
+ assert(occluded(0,2.74,5.89,null,[],0));
+ assert(occluded(0,1.66,4.78,null,[],0));
+ assert(!occluded(0,1.66,4.78,null,[],1.53));
+ const t=restartTruck();
+ for(const place of Object.values(sites)){
+  const [x,z]=place.spot,y=floorAt(x,z)+1.26;
+  let lift=0;
+  for(let i=0;i<72;i++){
+   const yaw=i*Math.PI/12,tilt=[-.815,-.231,.506][Math.floor(i/24)];
+   const v=chase({x,z,y},yaw,tilt,3.31,t,[],0,null,lift,1/45);
+   lift=tilt-v.tilt;
+   const k=v.range*Math.cos(v.tilt);
+   if(k<.85)continue;
+   const lens=[x+Math.sin(yaw)*k,y-v.range*Math.sin(v.tilt),z+Math.cos(yaw)*k];
+   assert(!occluded(...lens,t,[],0),place.label+' '+lens);
+  }
+ }
+});

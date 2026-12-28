@@ -25,3 +25,31 @@ test('all kitchen stations share an unobstructed line to the side entrance',()=>
  walkStep(pos,-14,0,null,[]);
  assert.ok(pos.x<-5.4);
 });
+
+test('both glass leaves open away from arriving shoulders, wait, and close without sweeping through another visitor',async()=>{
+ const {doorContact,swingDoor}=await import('../public/core/entrance.js');
+ for(const sign of [-1,1])for(const start of [-.78,-.45,0,.45,.78])for(const dt of [1/120,1/24,.08,.17]){
+  const v={x:start,z:4.78-2.41*sign};
+  let a=0,rang=0,open=false,waited=false;
+  for(let i=0;i<Math.ceil(1.61/dt);i++){
+   const near=Math.abs(v.z-4.78)<.54;
+   if(near&&!waited){
+    waited=true;
+    for(let j=0;j<12;j++)a=swingDoor(a,[v],dt).angle;
+    assert(Math.abs(a)>1.4);
+   }
+   const last={...v};
+   walkStep(v,0,dt*4.65*sign,null,[],a);
+   const q=swingDoor(a,[v],dt);
+   if(q.open&&!open)rang++;
+   open=q.open;a=q.angle;
+   assert(Math.abs(v.z-last.z)<=4.65*dt+.001);
+   assert(!doorContact(v.x,v.z,.385,a),JSON.stringify({v,a,sign,dt}));
+   if(near)assert.equal(Math.sign(a),sign);
+  }
+  assert((v.z-4.78)*sign>2.4,JSON.stringify({v,sign,a,dt}));
+  assert.equal(rang,1);
+  for(let j=0;j<256;j++)a=swingDoor(a,[v],1/60).angle;
+  assert.equal(a,0);
+ }
+});
