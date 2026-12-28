@@ -57,7 +57,8 @@ export function spaceHerd(p,animals,dt){
  }
  for(const b of animals){
   align(b);
-  b.mass=b.v.waiting||b.v.parked?16:p.riders[b.v.leader].cut?.tag===b.v.id?9:1;
+  const rider=p.riders[b.v.leader];
+  b.mass=b.v.waiting||b.v.parked?16:rider.hello?.tag===b.v.id?24:rider.cut?.tag===b.v.id?9:1;
  }
  for(let pass=0;pass<4;pass++){
   let collisions=0;

@@ -118,6 +118,7 @@ class RangeApp{
   }
  }
  resetKeys(){
+  this.petTrace=this.petHold=null;
   clearUtility(this);clearYard(this);releaseShed(this);this.windup=null;
   if(this.ranch.land?.hands)this.ranch.land.hands.pointer=null;
   if(this.offer){this.offer.finger=null;this.offer.pull=0}
@@ -457,7 +458,7 @@ class RangeApp{
    return;
   }
   if(a.op==='lead')return;
-  if(['unlatch','picnic','enjoy','cutCow','saddle','roam','fetch','throwDisc','picture'].includes(a.op)){
+  if(['unlatch','greet','stroke','picnic','enjoy','cutCow','saddle','roam','fetch','throwDisc','picture'].includes(a.op)){
    if(a.op!=='picture')this.audio.fx(a.op);this.store(true);return;
   }
   if(a.op==='stayCow'){

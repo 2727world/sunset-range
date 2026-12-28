@@ -128,6 +128,10 @@ function guard(s,a){
    const v=s.outing?.herd.find(v=>v.id===a.tag);
    return [v?.leader,!!v?.parked].join('/');
   }
+  if(op==='greet'||op==='stroke'){
+   const h=s.outing?.riders[a.seat]?.hello;
+   return [h?.tag,h?.since,h?.n].join('/');
+  }
   if(op==='cutCow')return String(s.outing?.riders[a.seat]?.cut?.tag??0);
   if(op==='saddle')return s.outing?.riders[a.seat]?.horse?.mode??'stay';
   if(op==='throwDisc')return String(s.outing?.dog.stats?.throws||0);

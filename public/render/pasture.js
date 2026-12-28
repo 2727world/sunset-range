@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {resetReach,meet,greetView} from './greet.js';
 import {blanket,teaView} from './picnic.js';
 import {stockMarkers} from './stockwork.js';
 import {cutInfo} from '../core/stockwork.js';
@@ -160,6 +161,7 @@ export class Pasture{
    actor.root.visible=!!r&&(!lens||i!==seat);actor.halo.visible=!!r&&!lens&&!close;
    actor.call.visible=!!r&&!lens&&p.time-r.call<1.12;
    if(!r?.picnic)actor.break?.reset();
+   if(!r?.hello)resetReach(actor);
    U.mats.value[i].set(r?.x||0,r?.z||0,Number(!!r?.picnic));
    if(!r){if(this.horses[i])this.horses[i].root.visible=false;continue}
    pose(actor.root,r,false);
@@ -218,6 +220,7 @@ export class Pasture{
    else if(v.munch)U.crop.value[i].set(v.x,v.z,v.graze);
    if(v.drinking&&ring<8)U.noses.value[ring++].set(creek(v.z)-.16,v.z,cow.low);
   }
+  meet(this,s,seat,t,dt);
   this.frame(p,my,aspect,seat,close,lens,dt,motion,aim);
   herdDetail(this.cows,this.camera,lens&&this.cows.get(lens.tag));
   this.atm.m.position.copy(this.camera.position);
@@ -232,7 +235,8 @@ export class Pasture{
   const mine=group.length?group:p.herd;
   const centre=mine.reduce((u,v)=>({x:u.x+v.x/mine.length,z:u.z+v.z/mine.length}),{x:0,z:0});
   const far=dist(my,centre),pen=my.z>17;
-  const snap=!this.ready||!motion||!!lens!==this.lens||!!my.picnic!==(this.resting!=null);
+  const snap=!this.ready||!motion||!!lens!==this.lens||!!my.picnic!==(this.resting!=null)||!!my.hello!==(this.browTime!=null);
+  if(!my.hello)this.browTime=null;
   if(!my.picnic)this.resting=null;
   this.lens=!!lens;
   const lerp=snap?1:1-Math.exp(-dt*6.42);
@@ -251,6 +255,8 @@ export class Pasture{
    const h=Math.atan2(delta.y,Math.hypot(delta.x,delta.z));
    cam.position.copy(from);cam.lookAt(from.x+Math.sin(angle)*Math.cos(h),from.y+Math.sin(h),from.z+Math.cos(angle)*Math.cos(h));
    cam.fov=lens.fov;
+  }else if(my.hello){
+   greetView(this,p,my,a);
   }else if(my.picnic){
    teaView(this,p,my,a);
   }else{

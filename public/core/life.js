@@ -490,6 +490,7 @@ function endDay(s,auto) {
   const d=s.today.dogPlay;
   logs.push('和麦粒玩飞盘 · 凌空接住 '+d.caught+' / '+d.throws+' 次'+(d.record?'，最远 '+d.record+' 米。':'。'));
  }
+ if(s.today.petted?.length)logs.push('回应呼唤 · '+s.today.petted.length+' 头牛走近你，接受了抚摸。');
  if(s.today.picture)logs.push('小镇报社 · 「'+s.today.picture.title+'」稿费 $'+s.today.picture.pay+'。');
  if(s.today.handFed)logs.push('亲手喂完 '+s.today.handFed+' 头牛，增进心情和信任。');
  const bills=charges(s,auto);

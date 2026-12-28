@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {approach,greetCommand,validHello} from './greet.js';
 import {bodies,spaceHerd} from './flock.js';
 import {picnic,restTick} from './picnic.js';
 import {cutCommand,endCut,moveCut,validCut,validHerded} from './stockwork.js';
@@ -11,7 +12,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=c=>c.fed?0:c.age<6?3.3:6.2;
-export const trailWords=new Set(['turnout','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture']);
+export const trailWords=new Set(['turnout','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -147,6 +148,8 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  if(!p)return a.op==='turnout'?start(s,seats,a):'还没有开始放牧';
  const rider=p.riders[seat];
  if(!rider)return '领队尚未到达';
+ if(a.op==='greet'||a.op==='stroke')return greetCommand(s,seat,a);
+ if(rider.hello&&!['abandonTrail','stable','roundUp','splitHerd'].includes(a.op))return '先和它挥手告别';
  if(a.op==='picnic'||a.op==='enjoy')return picnic(s,seat,a);
  if(rider.picnic&&!['abandonTrail','stable','picture'].includes(a.op))return '先收起野餐毯再出发';
  const mine=p.herd.filter(v=>v.leader===seat);
@@ -194,7 +197,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    const team=p.riders.flatMap((r,i)=>r?[i]:[]);
    if(team.length<2||p.herd.length<2)return '至少需要两位领队、两头牛才能分队';
    if(p.herd.every((v,j)=>v.leader===team[j%team.length]))return '大家已经分好队了';
-   endCut(p);
+   endCut(p);for(const r of p.riders)if(r)delete r.hello;
    p.herd.forEach((v,j)=>{
     v.leader=team[j%team.length];v.missed=v.waiting=v.parked=false;
    });
@@ -207,7 +210,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
   case 'whistle':{
    if(p.time-rider.call<1.15)return '先让它们跟上来';
    delete rider.cut;
-   if(a.op==='roundUp'){endCut(p);for(const v of p.herd)v.leader=seat;p.dog.tag=0}
+   if(a.op==='roundUp'){endCut(p);for(const r of p.riders)if(r)delete r.hello;for(const v of p.herd)v.leader=seat;p.dog.tag=0}
    rider.call=p.time;rider.rest=rider.free=false;p.called++;
    for(const v of p.herd)if(v.leader===seat){v.missed=v.waiting=v.parked=false}
    return '';
@@ -332,6 +335,7 @@ function step(s,p,dt,animals){
  const order=p.herd.slice().sort((a,b)=>a.z-b.z||a.id-b.id);
  for(let i=0;i<p.herd.length;i++){
   const v=p.herd[i],r=p.riders[v.leader],c=animals[i].stock;
+  if(r.hello?.tag===v.id){animals[i].driven=true;approach(p,r,v,c,dt,stride);continue}
   animals[i].driven=r.cut?.tag===v.id;
   if(animals[i].driven){moveCut(s,p,r,v,c,dt,stride);continue}
   const to=dist(v,r),recall=p.time-r.call<12,dog=p.dog.tag===v.id&&p.dog.bark>=p.dog.at;
@@ -447,7 +451,7 @@ export function migrateOuting(s){
  });
 }
 export function validOuting(s){
- if(!validHerded(s))return false;
+ if(!validHerded(s)||!validHello(s))return false;
  const p=s.outing;if(p==null)return true;
  const old=p.v===undefined;
  const finite=(v,keys)=>keys.every(k=>Number.isFinite(v?.[k]));
