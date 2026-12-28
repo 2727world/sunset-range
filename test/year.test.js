@@ -1,4 +1,4 @@
-import {cleanBarn,feedHerd,waterHerd} from './chores.js';
+import {maintain,cleanBarn,feedHerd,waterHerd} from './chores.js';
 import test from 'node:test';
 import {createSave,action,readyStock,tick,guests} from '../public/core/life.js';
 import {sum} from '../public/core/catalog.js';
@@ -34,8 +34,8 @@ function year(policy,seed=42,days=112){
   waterHerd(s,send);feedHerd(s,send);
   for(const c of s.herd)if(c.health<75)cow('vet',c.id);
   for(const [id,n] of Object.entries(s.stock))if(n<3)q('stock',{id});
-  if(s.condition<48)chore('repair');
-  if(s.hygiene<60||s.dishes>4)chore('wash');
+  if(s.condition<48)maintain(s,send,'repair');
+  if(s.hygiene<60||s.dishes>4)maintain(s,send,'wash');
   const limit=policy==='steady'?(timeline(s,140,6).limit??12)-Math.ceil((guests(s)+1)*200/140):48;
   const n=policy!=='diner'?([48,32,16,8].slice(+(s.rep<80)+ +(s.rep<65)+ +(s.rep<50)).find(n=>n<=limit)||0):0;
   // Make the standard batches from a single package, reserving the rest for the next morning.

@@ -1,3 +1,4 @@
+import {taskAt} from '../public/core/utility.js';
 import {standAt,barnBounds,barnTargets,barnReport} from '../public/core/barn.js';
 
 export function barnInput(s,op=barnReport(s).next,order=0){
@@ -33,4 +34,14 @@ export function waterHerd(s,send){
   if(++count>14)throw new Error('Herd is still thirsty');
   send(barnInput(s,s.waterTank?'fillTrough':'pumpWell'));
  }
+}
+
+export function maintain(s,send,id){
+ for(let n=0;n<24;n++){
+  const q=taskAt(s,id);
+  if(q.done)return;
+  const i=q.marks.findIndex((_,i)=>!(q.bits&(1<<i)));
+  send({op:q.op,i,to:q.serial});
+ }
+ throw Error('Unfinished '+id);
 }

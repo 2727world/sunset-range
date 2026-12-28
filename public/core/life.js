@@ -1,3 +1,4 @@
+import {cleaningOps,utilityWork} from './utility.js';
 import {yardOps,yardWork} from './yard.js';
 import {barnOps,barnWork} from './barn.js';
 import {invite,quoteLetter,letterTicket,gradeLetter,letterHistory} from './letters.js';
@@ -19,8 +20,8 @@ export const chores={
  hay:['采购 36 份日粮',32,20,'料仓最多存 180 份'],
  pump:['打满水罐',0,8,'风车井可提供 24 份清水'],
  muck:['清扫牛舍',0,32,'降低牛群患病概率'],
- wash:['洗手与清洗餐具',0,12,'恢复卫生，清除积油和脏盘'],
- repair:['保养烤台',12,28,'恢复铁板的蓄热效率'],
+ wash:['刷洗餐具与台面',0,12,'用海绵擦掉残渍，再开水冲净归架'],
+ repair:['保养烤台',12,28,'刮掉焦垢，紧固螺栓后付套件费，恢复蓄热'],
  food:['做一份员工餐',5,20,'补足饱腹感'],
  nap:['小睡一小时',0,60,'恢复精力'],
  gas:['给皮卡加油',0,0,'每升 $0.30，按实际加油量收费'],
@@ -192,6 +193,11 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    return '';
  }
  if(s.minute>=1440&&!['sleep','closeDay'].includes(a.op))return '已经午夜，回屋休息吧';
+ if(cleaningOps.has(a.op)){
+  const result=utilityWork(s,a);if(typeof result==='string')return result;
+  work(s,result.minutes,1.2);if(result.text)log(s,result.text);
+  return '';
+ }
  if(yardOps.has(a.op)){
   const result=yardWork(s,a);if(typeof result==='string')return result;
   work(s,result.minutes,1.1);if(result.text)log(s,result.text);
@@ -231,6 +237,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     const [name,price,duration]=chores[id];
     const restock=id==='supplies'?refill(s.stock):null,cost=restock?.cost??price;
     if(s.money<cost&&cost>0)return '现金不足，可以替邻居送货';
+    if(id==='wash'||id==='repair')return '请到洗消台使用工具';
     if(id==='job'||id==='gas')return '请在车库装车或加油';
     if(id==='hay'&&s.feedStock>144)return '请给料仓留出 36 份空间';
     if(id==='muck'||id==='pump')return '请到牛舍里使用工具';
@@ -244,8 +251,6 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(restock&&!restock.ids.length)return '暂无不足四份的配料';
     flow(s,['hay','supplies'].includes(id)?'inventory':'upkeep',-cost);work(s,duration,id==='nap'?0:1.4);
     if(id==='hay')s.feedStock+=36;
-    if(id==='wash'){s.hygiene=100;s.dishes=0;s.today.clean=true}
-    if(id==='repair')s.condition=100;
     if(id==='food')s.hunger=100;
     if(id==='nap')s.fatigue=clamp(s.fatigue-32);
     if(restock)for(const key of restock.ids)s.stock[key]+=6;
