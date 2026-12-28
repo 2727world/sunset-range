@@ -1,3 +1,4 @@
+import {hotOil} from './sear.js';
 import * as T from 'three';
 import {soften} from './cheese.js';
 import {clamp,roll} from '../core/catalog.js';
@@ -8,7 +9,7 @@ import {hotLine,pads} from './line.js';
 import {batchStatic,blob} from './assets.js';
 const pi=Math.PI;
 const steel=mat(0xd9d9dc,.29,.91),black=mat(0x211d19,.4,.22),chrome=mat(0xdddddd,.11,.96);
-function steam(parent,x,y,z) {
+function steam(parent,x,y,z,fryer=false) {
  const root=node(parent,x,y,z);
  const geo=new T.PlaneGeometry(1,1);
  const u={uClock:{value:0},uSmoke:{value:0},uSteam:{value:0}};
@@ -34,18 +35,17 @@ function steam(parent,x,y,z) {
  });
  const a=mesh(root,geo,m);
  a.castShadow=false;a.receiveShadow=false;a.renderOrder=4;
- const drops=new T.InstancedMesh(new T.SphereGeometry(1,6,4),mat(0xffd373,.09,.39),92);root.add(drops);
+ const drops=fryer?new T.InstancedMesh(new T.SphereGeometry(1,6,4),mat(0xffd373,.09,.39),92):null;
+ if(drops)root.add(drops);
  const o=new T.Object3D();
- const grease=oval(root,0,.003,0,.096,.004,.106,mat(0x433421,.24,.63),48);grease.castShadow=false;
- return (clock,p,fryer=false)=>{
+ return (clock,p,cue)=>{
   root.visible=!!p;if(!p)return;
-  const sizzle=fryer?.86:clamp((p.skin[p.face]-62)/75,0,1)*p.water;
-  u.uClock.value=clock+x*91;u.uSteam.value=sizzle;u.uSmoke.value=p.smoke||0;
-  a.visible=sizzle>.015||p.smoke>.05;
-  grease.visible=!fryer&&x<.9;
-  const rad=fryer?.27:.191+p.oil*.137;
-  grease.scale.x=rad;grease.scale.z=rad*.9;
-  drops.count=Math.round((fryer?1:.76)*sizzle*92);
+  const sizzle=cue?.steam??.86;
+  u.uClock.value=clock+x*91;u.uSteam.value=sizzle;u.uSmoke.value=cue?.smoke??0;
+  a.visible=sizzle>.015||u.uSmoke.value>.05;
+  if(!drops)return;
+  const rad=.27;
+  drops.count=Math.round(sizzle*92);
   for(let i=0;i<drops.count;i++){
    const t=(clock*(3.4+roll(i*162)*2)+roll(i*11+5))%1;
    const side=i*2.4+roll(i*3+5)*3,r=rad*(.715+.64*roll(i*121+1));
@@ -102,7 +102,8 @@ export class Kitchen {
   const camera=this.camera=new T.PerspectiveCamera(34,1,.03,18);
   studio(scene,env);
   this.line=hotLine(scene);
-  this.steam=pads.map((x,i)=>i===3||i===4?null:steam(scene,...x));
+  this.steam=pads.map((x,i)=>i===3||i===4?null:steam(scene,...x,i===5));
+  this.oil=pads.slice(0,3).map((v,i)=>hotOil(scene,...v,i===2));
   this.lids=pads.slice(0,3).map(v=>lid(scene,...v));
   this.stains=pads.slice(0,3).map(([x,y,z])=>blob(scene,x,y+.005,z,.71,.7,.7));
   this.board=blob(scene,0,.036,.67,.811,.81,.7);
@@ -156,10 +157,11 @@ export class Kitchen {
  reset(){
   for(const m of this.patties.values())m.free();
   for(const m of this.layers.values())detach(m);
+  this.oil.forEach(o=>o.reset());
   this.patties.clear();this.layers.clear();this.grip=null;
   this.inspect=-1;this.angle=0;this.camReady=false;
  }
- step(k,dt,aspect,selected=0){
+ step(k,dt,aspect,selected=0,motion=true){
   const now=this.clock+=dt,scene=this.scene;
   this.line.coals.update(now,k);
   [k.heat,k.coal].forEach((n,i)=>{this.line.dials[i].rotation.y=2-.8*n});
@@ -208,8 +210,10 @@ export class Kitchen {
   };
   for(let i=0;i<3;i++){
    const p=k.pans[i];this.lids[i].visible=!!p?.lid;
-   this.stains[i].visible=!!p;this.steam[i](now,p);
+   this.stains[i].visible=!!p;
    if(p)burger(p,...pads[i],i);
+   const cue=this.oil[i].update(now,p,k.plates[i],p&&this.patties.get(p.serial),dt,motion);
+   this.steam[i](now,p,cue);
   }
   const grip=this.grip;
   if(grip&&k.pans[grip.i]?.serial===grip.serial&&this.inspect===-1){
@@ -219,7 +223,7 @@ export class Kitchen {
    this.tools.rotation.set(-.13,-grip.dx*.44,.19*grip.dx);
    if(grip.to>=0&&grip.to<3&&!k.pans[grip.to])this.slotMarks[grip.to].visible=true;
   }
-  this.steam[5](now,k.fryer?.down?k.fryer:null,true);
+  this.steam[5](now,k.fryer?.down?k.fryer:null);
   if(k.toast)layer('toast',k.toast,...pads[3],1.161);
   this.line.pot(k,now,dt);
   let h=.032;

@@ -1,3 +1,4 @@
+import {reaction} from './core/sizzle.js';
 // All sound is synthesized locally, including the wind, grease and vehicle engine.
 export class Sound{
  constructor(enabled){this.enabled=enabled;this.cool=0;this.walk=0;this.moos=4;this.spark=0}
@@ -15,7 +16,9 @@ export class Sound{
    for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
    this.wind=this.loop('lowpass',488);
    this.rain=this.loop('highpass',5200);
-   this.hiss=this.loop('bandpass',3600);
+   this.hiss=this.loop('highpass',3850);
+   this.fat=this.loop('bandpass',1370);
+   this.sounds=new Map();
    this.tap=this.loop('bandpass',1760);
    this.motor=this.loop('lowpass',136,true);
   }
@@ -118,7 +121,7 @@ export class Sound{
  }
  muteAmbience(){
   if(!this.ctx)return;
-  for(const loop of [this.wind,this.rain,this.motor,this.hiss,this.tap])loop.set(0,.066);
+  for(const loop of [this.wind,this.rain,this.motor,this.hiss,this.fat,this.tap])loop.set(0,.066);
  }
  frame(s,world,dt,moving,land){
   if(!this.ctx||!this.enabled)return;
@@ -154,8 +157,35 @@ export class Sound{
    this.tap.filter.frequency.setTargetAtTime(1060+cup.liquid*2310,t,.071);
    this.burst(306+cup.liquid*390,550+cup.liquid*330,.11,.021,'sine');
   }
-  const sizzle=s.k?s.k.pans.reduce((n,p)=>n+(p?Math.min(1,Math.max(0,(p.skin[p.face]-61)/82))*p.water:0),s.k.fryer?.down?.44+s.k.fryer.moisture*.5:0):0;
-  this.hiss.set(Math.min(.168,sizzle*.096),.12);
-  if(sizzle&&Math.random()<sizzle*.37)this.burst(2000+Math.random()*5000,1100,.039+Math.random()*.092,.1,'noise');
+  const k=s.k&&!s.review?s.k:null,seen=new Set();
+  const fried=k?.fryer?.down?.44+k.fryer.moisture*.5:0;
+  let activity=fried,rendered=0;
+  if(k)k.pans.forEach((p,i)=>{
+   if(!p)return;
+   const {sizzle,spit,oil}=reaction(p,k.plates[i]);
+   seen.add(p.serial);
+   const prev=this.sounds.get(p.serial);
+   const fresh=!prev||p.flips!==prev.flips||p.pressed!==prev.pressed||i!==prev.pad;
+   this.sounds.set(p.serial,{flips:p.flips,pressed:p.pressed,pad:i});
+   if(!sizzle)return;
+   // Steam fizzes continuously. Hot grease makes short, irregular pops.
+   activity+=sizzle;rendered+=spit*(.51+.8*oil);
+   const chance=Math.min(1,elapsed*(1.4+spit*10));
+   if(fresh){
+    const delay=prev&&prev.flips!==p.flips?.309:.062;
+    this.burst(6270,1730,.486,.37*sizzle,'noise',delay);
+    this.burst(1820,411,.227,.18*sizzle,'noise',delay+.02);
+   }
+   for(let j=0;j<2;j++)if(Math.random()<chance*(j?.41:1)){
+    const pop=.04+.15*Math.random(),delay=Math.random()*.061;
+    this.burst(2450+Math.random()*4930,840+1270*Math.random(),.023+Math.random()*.059,pop*spit,'noise',delay);
+    if(Math.random()<.37)this.burst(960+Math.random()*530,309,.057,pop*spit*.32,'sine',delay);
+   }
+  });
+  for(const id of this.sounds.keys())if(!seen.has(id))this.sounds.delete(id);
+  this.hiss.set(Math.min(.173,activity*.106)*(1+.095*Math.sin(t*18.4)),.062);
+  this.fat.set(Math.min(.204,rendered*.145)*(1+.151*Math.sin(t*13.8)),.054);
+  this.fat.filter.frequency.setTargetAtTime(1250+486*Math.sin(t*5.8),t,.08);
+  if(fried&&Math.random()<fried*.37)this.burst(2000+Math.random()*5000,1100,.039+Math.random()*.092,.1,'noise');
  }
 }

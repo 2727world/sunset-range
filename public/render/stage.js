@@ -186,7 +186,7 @@ export class Stage{
   if(this.lastTarget!=='kitchen'){bench.camReady=false;this.lastTarget='kitchen'}
   this.renderer.toneMappingExposure=1;
   if(bench.inspect!==u.inspect){bench.angle=u.inspect===4?.105:0;bench.inspect=u.inspect;if(!this.prefs.motion)bench.camReady=false}
-  bench.step(s.k,dt,this.aspect,u.i);
+  bench.step(s.k,dt,this.aspect,u.i,this.prefs.motion);
   const inspect=u.inspect===4;
   this.film.render(bench.scene,bench.camera,{bloom:.117,focus:inspect?1.72:0,strength:1.15,off:this.prefs.quality!=='high'});
  }
