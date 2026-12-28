@@ -126,6 +126,8 @@ export function drive(s,dist) {
 export const seasonGoal=s=>[
  ['第一桌','送出一份顾客接受的汉堡',s.totals.guests,1],
  ['牧场领队','全群吃饱喝足，亲自清点归栏',s.totals.outings||0,1],
+ ['老朋友','与牛群慢走同行 8 头次',s.totals.bonds||0,8],
+ ['随行摄影师','为小镇报社拍 3 张牧场照片',s.totals.pictures||0,3],
  ['自家招牌','卖出 8 份自养牛肉汉堡',s.totals.own,8],
  ['牧场主','培养出一头综合品质 88 以上的牛',Math.max(0,...s.herd.map(c=>metrics(c).quality),...s.record.map(c=>c.quality)),88],
  ['值得绕路','收获 15 次五星评价',s.totals.stars,15],
@@ -175,13 +177,18 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    return err;
  }
  if(s.outing||trailWords.has(a.op)){
+   const walk=s.outing?.walk,previous=walk?s.today.ramble:s.today.pasture;
    const error=trailCommand(s,a,seat,seats);
    if(error)return error;
-   const day=s.today.pasture;
-   if(day&&!s.outing){
-     if(day.full)s.totals.outings=(s.totals.outings||0)+1;
-     work(s,day.abort?38:18,1.12);
-     log(s,(day.abort?'提前收队':'清点归栏')+' · 采食 '+day.ate+'/'+day.count+' 头，饮足 '+day.drank+' 头。'+(day.full?'全群信任与心情提升。':''));
+   if(a.op==='picture'){
+    const q=s.today.picture;
+    flow(s,'press',q.pay);log(s,'小镇报社选中「'+q.title+'」，收到稿费 $'+q.pay);
+   }
+   const day=walk?s.today.ramble:s.today.pasture;
+   if(day&&!s.outing&&previous!==day){
+     if(!walk&&day.full)s.totals.outings=(s.totals.outings||0)+1;
+     work(s,day.abort?24:8,1.12);
+     log(s,(day.abort?'提前收队':walk?'散步归来':'清点归栏')+' · 平均 '+day.distance+' 米 · '+(walk?'':day.fresh+' 头吃草 · ')+day.bonds+' 头结伴同行。');
    }
    return '';
  }
@@ -448,7 +455,9 @@ function endDay(s,auto) {
  }
  if(!auto&&s.herd.some(c=>!c.fed||c.water<40))logs.push('有牛没有吃饱或喝足水，明天记得巡栏。');
  const day=s.today.pasture;
- if(day)logs.push('放牧 · '+day.ate+' 头采食，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');
+ if(day)logs.push('放牧 · '+(day.fresh??day.ate)+' 头吃鲜草，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');
+ if(s.today.ramble)logs.push('散步 · 平均走了 '+s.today.ramble.distance+' 米，没有扣除草量。');
+ if(s.today.picture)logs.push('小镇报社 · 「'+s.today.picture.title+'」稿费 $'+s.today.picture.pay+'。');
  if(s.today.handFed)logs.push('亲手喂完 '+s.today.handFed+' 头牛，增进心情和信任。');
  const bills=charges(s,auto);
  nightHerd(s,logs);nightCold(s,logs);nextHarvest(s,logs);

@@ -31,6 +31,7 @@ test('steady analog input, keyboard aliases, angular wrap and frame rates',()=>{
 test('a close-up rider can pivot, back up and resume a normal waypoint',()=>{
  const s=createSave(82);
  assert.equal(action(s,{op:'turnout'}),'');
+ assert.equal(action(s,{op:'unlatch'}),'');
  const me=s.outing.riders[0],x=me.x,z=me.z;
  assert.ok(action(s,{op:'lead',x,z,value:100}));
  assert.equal(action(s,{op:'lead',x,z,value:-Math.PI/2}),'');

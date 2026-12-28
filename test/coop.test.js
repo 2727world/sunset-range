@@ -66,13 +66,13 @@ test('independent stations can change concurrently, duplicate flips, charges and
  perform(m,0,'next');assert(command(m,0,flip));assert.equal(s.ticket.id,1);
 });
 test('lost member hands off their cows, host leaving closes the table, countdown loss cancels ready',()=>{
- const m=begin(3);perform(m,0,'turnout');
- const lead=(i,k)=>perform(m,i,'lead',{x:grounds[k].x,z:grounds[k].z});
- lead(0,'east');lead(1,'west');lead(2,'spring');advance(m,18);
+ const m=begin(3);perform(m,0,'turnout');perform(m,0,'unlatch');
+ const lead=(i,k)=>perform(m,i,'lead',{id:'guide',x:grounds[k].x,z:grounds[k].z});
+ lead(0,'east');lead(1,'west');lead(2,'spring');advance(m,32);
  assert.equal(herdReport(m.game).ate,3);assert.equal(herdReport(m.game).drank,1);
  leave(m,2);assert.equal(herdReport(m.game,0).total,3);
- assert(doIt(m,1,'abandonTrail'));perform(m,0,'roundUp');lead(0,'east');advance(m,19);
- lead(0,'spring');advance(m,16);lead(0,'gate');advance(m,14);
+ assert(doIt(m,1,'abandonTrail'));perform(m,0,'roundUp');lead(0,'east');advance(m,31);
+ lead(0,'spring');advance(m,32);lead(0,'gate');advance(m,29);
  perform(m,0,'stable');assert(m.game.today.pasture.full);
  leave(m,0);assert.equal(m.phase,'closed');assert(!m.result);
  const q=newRoom();enter(q,0,'F');enter(q,1,'R');for(const i of [0,1])perform(q,i,'ready',{value:true});
@@ -92,7 +92,7 @@ test('full sync, station events and independent samples survive packet loss, mal
   const next=applyEvent(v,msg);assert(next,op);
   assert.deepEqual(next.game,json(m.game));v=next;
  };
- pulse(1);reliable(2,'turnout');const early=json(sample(m));
+ pulse(1);reliable(2,'turnout');reliable(2,'unlatch');const early=json(sample(m));
  perform(m,3,'lead',{x:1,z:-6});advance(m,2);advance(m,5);pulse(8);
  assert.equal(applySample(v,early),undefined);
  reliable(0,'abandonTrail');reliable(0,'open');const {style,lot}=m.game.ticket;
@@ -118,31 +118,31 @@ test('full sync, station events and independent samples survive packet loss, mal
 
 test('the leader at each meal and drink gets credit once, even after gathering and splitting again',()=>{
  const m=begin(),s=m.game,score=()=>m.players.map(p=>p.work.trail);
- const go=(i,k)=>perform(m,i,'lead',{x:grounds[k].x,z:grounds[k].z});
- perform(m,0,'turnout');
- go(0,'west');go(1,'east');go(2,'spring');
- let v=json(view(m,0));advance(m,18);
+ const go=(i,k)=>perform(m,i,'lead',{id:'guide',x:grounds[k].x,z:grounds[k].z});
+ perform(m,0,'turnout');perform(m,0,'unlatch');
+ perform(m,3,'roam');go(0,'west');go(1,'east');go(2,'spring');
+ let v=json(view(m,0));advance(m,32);
  assert.deepEqual(score(),[1,1,1,0]);
  v=applySample(v,json(sample(m)));
  assert.deepEqual(v.players.map(p=>p.work.trail),score());
  const stale=payload(m,1,'roundUp');
  perform(m,3,'roundUp');assert(command(m,1,stale));
  assert.equal(herdReport(s,3).total,4);
- go(3,'east');advance(m,22);assert.deepEqual(score(),[1,1,1,2]);
+ go(3,'east');advance(m,36);assert.deepEqual(score(),[1,1,1,2]);
  perform(m,2,'splitHerd');
  assert(doIt(m,3,'splitHerd'));
  assert.deepEqual(s.outing.herd.map(c=>c.leader),[0,1,2,3]);
  for(const i of [0,1,2,3])go(i,'spring');
- advance(m,25);assert.deepEqual(score(),[2,2,1,3]);assert.equal(s.today.fed,4);
+ advance(m,35);assert.deepEqual(score(),[2,2,1,3]);assert.equal(s.today.fed,4);
  for(const i of [0,1,2,3])go(i,'gate');
- advance(m,19);perform(m,0,'stable');perform(m,0,'sleep');
+ advance(m,31);perform(m,0,'stable');perform(m,0,'sleep');
  assert.equal(m.result.members.reduce((n,p)=>n+p.work.trail,0),8);
  assert.deepEqual(m.result.members.map(p=>p.work.trail),score());
  assert(isView(view(m,2)));perform(m,0,'morning');assert.deepEqual(score(),[0,0,0,0]);
 });
 
 test('only the current leader can toggle a specific animal and handoff clears a hold',()=>{
- const m=begin();perform(m,0,'turnout');
+ const m=begin();perform(m,0,'turnout');perform(m,0,'unlatch');
  assert(doIt(m,1,'stayCow',{tag:101}));
  const hold=payload(m,0,'stayCow',{tag:101});
  assert.equal(command(m,0,hold),'');

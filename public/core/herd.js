@@ -155,7 +155,7 @@ export function nightHerd(s,logs) {
   const w=weatherTable[s.weather],born=[];
   for (const c of s.herd) {
     const b=breeds[c.breed],r=rations[c.feed],kid=c.age<6;
-    const weatherStress=s.weather==='heat'?Math.max(0,100-b.heat)*.4*(s.owns.awning?.18:1):s.weather==='frost'?(c.breed==='highland'?0:8):0;
+    const weatherStress=s.weather==='heat'?Math.max(0,100-b.heat)*.4*(s.owns.awning||c.shade?.18:1):s.weather==='frost'?(c.breed==='highland'?0:8):0;
     const poor=c.food<36||c.water<30;
     const crowd=Math.max(0,s.herd.filter(a=>a.field===c.field).length-capacity(s)*.55);
     c.calm=one(clamp(c.calm+(c.brushed?4:-2)+(c.walked?3:0)+c.trust*.035-2*crowd-weatherStress-(poor?14:0)));
@@ -182,7 +182,7 @@ export function nightHerd(s,logs) {
       logs.push(c.name+' 产下 #'+id+'，到围场的「繁育」页喂第一瓶奶。');
     }
     c.food=one(clamp(c.food-47));c.water=one(clamp(c.water-47*w.water));
-    c.checked=c.grazed=c.brushed=c.vet=c.fed=c.walked=false;
+    c.checked=c.grazed=c.brushed=c.vet=c.fed=c.walked=c.shade=c.accompanied=false;
     delete c.manger;
     if(s.owns.pump)c.water=100;
   }

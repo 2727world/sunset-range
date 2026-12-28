@@ -6,9 +6,9 @@ import {scalarTree} from './save.js';
 // relative to its revision and can be applied without earlier samples.
 const motionKeys=['minute','hunger','fatigue'];
 const panKeys=['seconds','contact','brown','skin','marks','core','peak','oil','melt','smoke','water'];
-const cowKeys=['food','water','calm','fed','feed'];
-const oxKeys=['x','z','speed','angle','graze','sip','walk','waiting','missed','munch','drinking','ate','drank','field','plot'];
-const riderKeys=['x','z','tx','tz','speed','angle','pace','rest','heading'];
+const cowKeys=['food','water','calm','fed','feed','checked','trust'];
+const oxKeys=['x','z','speed','angle','graze','sip','walk','waiting','missed','munch','drinking','ate','drank','field','plot','visited','look','rested','bond','parked','relaxUntil','forageX','forageZ','next'];
+const riderKeys=['x','z','tx','tz','speed','angle','pace','rest','heading','free'];
 const access=(o,keys)=>o?keys.map(k=>o[k]??null):null;
 function merge(o,keys,values){
  if(!o||!values||!Array.isArray(values)||values.length!==keys.length)throw Error('incomplete snapshot');
@@ -28,7 +28,7 @@ export function sample(m){
   msg.hobs=k.pans.map(v=>access(v,panKeys));
   msg.plate=k.stack.map(v=>v.type==='meat'?access(v,panKeys):v.melt??null);
  }else if(p){
-  msg.trip={trail:m.players.map(p=>p?.work.trail??null),time:p.time,used:p.used,fed:s.today.fed,grass:s.grass,herd:p.herd.map(v=>access(v,oxKeys)),
+  msg.trip={trail:m.players.map(p=>p?.work.trail??null),time:p.time,dog:p.dog,used:p.used,fed:s.today.fed,grass:s.grass,herd:p.herd.map(v=>access(v,oxKeys)),
    farm:s.herd.map(c=>access(c,cowKeys)),riders:p.riders.map(v=>access(v,riderKeys))};
  }else if(s.state==='ranch')msg.poses=m.players.map(p=>p?.pose??null);
  return msg;
@@ -49,7 +49,7 @@ export function applySample(prev,msg){
     v.players=v.players.map((q,i)=>q?{...q,work:{...q.work,trail:d.trail[i]}}:null);
     s.grass=d.grass;s.today={...s.today,fed:d.fed};
     s.herd=zip(s.herd,cowKeys,d.farm);
-    s.outing={...p,time:d.time,used:d.used,herd:zip(p.herd,oxKeys,d.herd),riders:zip(p.riders,riderKeys,d.riders)};
+    s.outing={...p,time:d.time,dog:d.dog,used:d.used,herd:zip(p.herd,oxKeys,d.herd),riders:zip(p.riders,riderKeys,d.riders)};
    }else if(s.state==='ranch')v.players=v.players.map((p,i)=>p?{...p,pose:msg.poses[i]}:null);
   }
   if(isView(v))return v;

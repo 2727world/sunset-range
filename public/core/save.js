@@ -5,7 +5,7 @@ import {trims,rangeOf,mold} from './prep.js';
 import {validHandwork} from './handwork.js';
 import {farmStart,farmValid,crops} from './farm.js';
 import {cashKeys,billNames,coldDays} from './accounts.js';
-import {validOuting,releaseHerd} from './pasture.js';
+import {validOuting,releaseHerd,migrateOuting} from './pasture.js';
 import {cuts,sizes,hotSides,isDrink,upgradeKitchen} from './sides.js';
 import {isSave} from './life.js';
 import {breeds,weatherTable,styles,people,pantry,rations,has,section} from './catalog.js';
@@ -30,7 +30,8 @@ const logEntry=entry=>record(entry)&&num(entry.day)&&str(entry.time)&&str(entry.
 const validTrip=p=>!p||numbers(p,['count','ate','drank','seconds','bonus'])&&nums(p.used,2)&&
  typeof p.abort==='boolean'&&typeof p.full==='boolean';
 const amounts=(x,types)=>x===undefined||record(x)&&Object.entries(x).every(([k,v])=>has(types,k)&&num(v));
-const numericDay=d=>(d?.limit==null||[0,1,3,5].includes(d.limit))&&amounts(d?.flows,cashKeys)&&amounts(d?.bills,billNames)&&['items','tradeCost','spoilage','coldWaste','used','profit','margin'].every(k=>d?.[k]===undefined||num(d[k]))&&validTrip(d?.pasture)&&numbers(d,['start','fed','made','income','tips','good','lost','km','orders','house','waste','items'])&&
+const numericDay=d=>(d?.limit==null||[0,1,3,5].includes(d.limit))&&amounts(d?.flows,cashKeys)&&amounts(d?.bills,billNames)&&['items','tradeCost','spoilage','coldWaste','used','profit','margin'].every(k=>d?.[k]===undefined||num(d[k]))&&validTrip(d?.pasture)&&validTrip(d?.ramble)&&
+ (!d?.picture||record(d.picture)&&integer(d.picture.pay,12,22)&&str(d.picture.title,32)&&integer(d.picture.seat,0,3)&&integer(d.picture.tag,1,1e8))&&numbers(d,['start','fed','made','income','tips','good','lost','km','orders','house','waste','items'])&&
  list(d.scores,10)&&d.scores.every(x=>num(x,0,100))&&num(d.orders,0,10);
 const integer=(x,min,max)=>Number.isInteger(x)&&num(x,min,max);
 const validExtras=extras=>extras===undefined||record(extras)&&Object.entries(extras).every(([id,q])=>record(q)&&(
@@ -123,13 +124,13 @@ export function validSave(s){
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
-   validBook(s.meatBook)&&list(s.record,25)&&s.record.every(validHistory)&&strings(s.badges,16)&&strings(s.menu,15)&&
+   validBook(s.meatBook)&&list(s.record,25)&&s.record.every(validHistory)&&strings(s.badges,32)&&strings(s.menu,15)&&
    record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.house||r.last&&str(r.blend,24)&&has(breeds,r.breed)&&r.recipe)&&(!r.recipe||!validateRecipe(r.recipe))&&(!r.last||order(r.last)))&&
    record(s.owns)&&numericDay(s.today)&&(s.totals?.outings==null||num(s.totals.outings,0))&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
-   [s.totals,s.today].every(a=>['bales','picked','handFed','hayUsed'].every(k=>a[k]===undefined||integer(a[k],0,1e9)))&&
+   [s.totals,s.today].every(a=>['bales','picked','handFed','hayUsed','pictures','bonds'].every(k=>a[k]===undefined||integer(a[k],0,1e9)))&&
    new Set(s.herd.map(c=>c.id)).size===s.herd.length&&s.herd.length+s.herd.filter(c=>c.pregnant).length<=16&&
    s.herd.every(c=>has(breeds,c.breed)&&str(c.name,16)&&num(c.kg,25,850)&&num(c.age,0)&&Number.isSafeInteger(c.id)&&num(c.id,1)&&list(c.history,14)&&c.history.every(h=>nums(h,3))&&
-     numbers(c,['genes','grass'])&&integer(c.pregnant,0,84)&&(!c.pregnant||c.sex==='F')&&
+     numbers(c,['genes','grass'])&&(c.rangeDays==null||integer(c.rangeDays,0,1e9))&&integer(c.pregnant,0,84)&&(!c.pregnant||c.sex==='F')&&
      (c.term==null||integer(c.term,Math.max(1,c.pregnant),84))&&(c.dam==null||integer(c.dam,1,s.nextTag-1))&&
      (c.born==null||integer(c.born,1,s.day))&&(!c.sire||has(breeds,c.sire))&&['F','M'].includes(c.sex)&&
      (c.manger===undefined||c.fed===true&&record(c.manger)&&integer(c.manger.bites,1,2)&&typeof c.manger.home==='boolean')&&
@@ -157,6 +158,7 @@ export function resumeSave(s){
   // animals to the player without discarding their progress on the trail.
   if(s.meatBook===undefined&&validSave(s))restoreBook(s);
   if(s.outing&&validSave(s)){
+   migrateOuting(s);
    for(let i=1;i<s.outing.riders.length;i++)if(s.outing.riders[i])releaseHerd(s,i,0);
   }
   if(record(s.k)){

@@ -142,9 +142,9 @@ test('VibeHub four-person table agrees on one order, one shift and the next day,
   t.beat(3010);assert.equal(latest(3).phase,'playing');
   b.send({op:'cow',task:'check',tag:101});
   assert(latest(3).game.herd[0].checked);
-  c.send({op:'turnout'});
+  c.send({op:'turnout'});c.send({op:'unlatch'});
   d.send({op:'lead',move:true,x:1,z:-6});t.beat(2100);
-  assert(latest(0).game.outing.riders[3].z<4);
+  assert(latest(0).game.outing.riders[3].z<23);
   for(const flush of t.packets.splice(0))flush();
   assert.equal(latest(0).game.outing.riders[3].z,latest(3).game.outing.riders[3].z);
   a.send({op:'abandonTrail'});a.send({op:'open'});
@@ -179,7 +179,7 @@ test('late motion cannot override a reliable stop or consume a later action inde
  const t=transport(),a=await t.join(0),b=await t.join(1);
  try{
   for(const q of [a,b])q.send({op:'ready',value:true});
-  t.beat(3001);a.send({op:'turnout'});
+  t.beat(3001);a.send({op:'turnout'});a.send({op:'unlatch'});
   let saved;const guest=t.links[1];guest.sendRealtimeToHost=packet=>{saved=packet};
   b.send({op:'lead',move:true,x:-7,z:-2});b.send({op:'lead',x:1,z:-6});
   guest.sendToHost(saved);t.beat(1000);

@@ -112,6 +112,7 @@ function guard(s,a){
    const v=s.outing?.herd.find(v=>v.id===a.tag);
    return [v?.leader,!!v?.parked].join('/');
   }
+  if(op==='roam')return String(s.outing?.riders[a.seat]?.free);
   if(op==='waitHerd')return String(s.outing?.riders[a.seat]?.rest);
   return '';
  }
