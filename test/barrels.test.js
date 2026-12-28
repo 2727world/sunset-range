@@ -104,3 +104,19 @@ test('a teammate can practise while another grazes, receives motion and a reliab
  doIt(1,'barrel',{id:'left'});advance(m,.1);leave(m,1);
  assert(!p.riders[1]);assert.equal(herdReport(m.game,0).total,p.herd.length);assert(validSave(m.game));
 });
+
+test('a quicker time with a fault and a slower clean gold ride preserve both accomplishments, in either order',async()=>{
+ const {bestOf,topMedal}=await import('../public/core/barrels.js');
+ const fast={day:1,time:1470,splits:[410,759,1120],faults:1,seat:0};
+ const clean={day:2,time:1548,splits:[430,776,1150],faults:0,seat:1};
+ const s=createSave();s.day=2;
+ for(const [a,b] of [[fast,clean],[clean,fast]]){
+  const best=bestOf(a,b);
+  assert.equal(best.time,fast.time);assert.equal(gradeOf(best),2);assert.equal(topMedal(best),3);
+  assert.equal(a.wonGold,undefined);assert.equal(b.wonGold,undefined);
+  s.bestRuns={left:best};
+  assert.equal(action(s,{op:'wear',id:9,i:1,style:1}),'');
+  assert.ok(validSave(readSave(JSON.stringify(s))));
+  best.wonGold='gold';assert.ok(!validSave(s));
+ }
+});

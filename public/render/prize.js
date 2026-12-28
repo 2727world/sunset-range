@@ -1,7 +1,7 @@
 // The wooden base stays in the same spot as each course earns a rosette.
 // Only the engraved type and metal change when a faster run arrives.
 import * as T from 'three';
-import {gradeOf} from '../core/barrels.js';
+import {topMedal} from '../core/barrels.js';
 import {batchStatic,canvasMap,tex,blob} from './assets.js';
 import {node,box,disc,mesh,rim,cable} from './food.js';
 
@@ -89,7 +89,7 @@ export function prize(scene){
    }
    let last='';
    update=(a,b)=>{
-    const la=gradeOf(a),lb=gradeOf(b);
+    const la=topMedal(a),lb=topMedal(b);
     const time=Math.min(a?.time??Infinity,b?.time??Infinity);
     const key=time+'-'+la+'-'+lb;
     if(last===key)return;

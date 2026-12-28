@@ -16,6 +16,15 @@ export function gradeOf(run){
  if(!run)return 0;
  return !run.faults&&run.time<=1570?3:run.time<=2150?2:1;
 }
+// A fault can beat a clean time even with the penalty. The ghost uses
+// the fastest splits, while earned ribbons can only improve.
+export const topMedal=r=>r?.wonGold?3:gradeOf(r);
+export function bestOf(prior,run){
+ const faster=!prior||run.time<prior.time||run.time===prior.time&&run.faults<prior.faults;
+ const best=faster?run:prior;
+ if(gradeOf(best)<3&&(topMedal(prior)===3||gradeOf(run)===3))return {...best,wonGold:true};
+ return best;
+}
 export const medal=['未完赛','铜章','银章','金章'];
 export const clockRun=n=>(n/100).toFixed(2)+' 秒';
 export const timeAt=(p,q)=>q.result?.time??(q.start==null?0:Math.round(100*(p.time-q.start))+q.faults*250);
@@ -108,7 +117,7 @@ function settleRun(s,r,seat){
  const run={time,faults:q.faults,day:s.day,splits:[...q.splits],seat};
  const book=s.bestRuns??={},prior=book[id];
  const record=!prior||time<prior.time||time===prior.time&&run.faults<prior.faults;
- if(record)book[id]=run;
+ book[id]=bestOf(prior,run);
  const day=s.today.barrels??={n:0,best:run,id,clear:0};
  day.n++;if(day.best.time>time){day.best=run;day.id=id}
  if(!run.faults)day.clear++;
@@ -197,7 +206,8 @@ function validResult(s,r){
 }
 export function validAwards(s){
  const runs=s.bestRuns,d=s.today?.barrels;
- return (runs===undefined||runs&&typeof runs==='object'&&!Array.isArray(runs)&&Object.keys(runs).every(k=>has(courseNames,k)&&validResult(s,runs[k])))&&
+ return (runs===undefined||runs&&typeof runs==='object'&&!Array.isArray(runs)&&Object.keys(runs).every(k=>has(courseNames,k)&&validResult(s,runs[k])&&
+   (runs[k].wonGold===undefined||runs[k].wonGold===true&&runs[k].time<=1570)))&&
   (s.totals?.runs===undefined||int(s.totals.runs))&&
   (d===undefined||d&&int(d.n,1,s.totals.runs)&&int(d.clear,0,d.n)&&has(courseNames,d.id)&&validResult(s,d.best)&&d.best.day===s.day&&runs?.[d.id]?.time<=d.best.time);
 }

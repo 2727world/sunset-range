@@ -1,5 +1,5 @@
 import {wear,keepClothes} from './wardrobe.js';
-import {clockRun,courseNames,gradeOf,medal} from './barrels.js';
+import {clockRun,courseNames,gradeOf,topMedal,medal} from './barrels.js';
 import {collection,wildlife} from './wildlife.js';
 import {packLunch,eatLunch,lunches} from './picnic.js';
 import {cleaningOps,utilityWork} from './utility.js';
@@ -147,7 +147,7 @@ export const seasonGoal=s=>[
  ['独家菜单','保存三款自己设计的肉馅',s.recipes.length-4,3],
  ['默契牧手','把牛赶进花甸，退开让它停稳 6 次',s.totals.herded||0,6],
  ['马背巡牧','与伙伴们累计骑行 500 米',s.totals.ridden||0,500],
- ['马背生风','在左手、右手绕桶两条线路都拿到金章',Object.values(s.bestRuns||{}).filter(r=>gradeOf(r)===3).length,2],
+ ['马背生风','在左手、右手绕桶两条线路都拿到金章',Object.values(s.bestRuns||{}).filter(r=>topMedal(r)===3).length,2],
  ['装车能手','完成 3 次邻场装车交接',s.totals.packed||0,3],
  ['田野收获','亲自收割并处理四捆干草',s.totals.bales||0,4],
  ['后院菜农','收获 24 份自种蔬菜',s.totals.picked||0,24],

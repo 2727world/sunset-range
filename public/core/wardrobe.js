@@ -1,5 +1,5 @@
 import {collection} from './wildlife.js';
-import {gradeOf} from './barrels.js';
+import {topMedal} from './barrels.js';
 
 // Stable indices are used on the wire and in v1 saves. The first four also
 // match the original farmhands, so an older room keeps its familiar faces.
@@ -16,7 +16,7 @@ export const threads=[
  ['丰收',0x6c7939,0xd95835,0xbf713a,0x5a652d,0xffec9d,'sprout','采收自种蔬菜',12,s=>s.totals.picked],
  ['老位置',0xa5253e,0xf2ce9d,0x362327,0x982537,0xffe5a5,'heart','让同一位客人满意两次',2,s=>Math.max(0,...Object.values(s.regulars).map(r=>r.visits||0))],
  ['林间来信',0x344168,0xb57741,0x463852,0x414d73,0xf6cd78,'antlers','拍齐四种野生动物',4,s=>collection(s).found],
- ['疾驰',0x383144,0x914765,0x211d2b,0x432d52,0xffcd65,'shoe','在任一绕桶路线摘金',1,s=>Number(Object.values(s.bestRuns||{}).some(r=>gradeOf(r)===3))],
+ ['疾驰',0x383144,0x914765,0x211d2b,0x432d52,0xffcd65,'shoe','在任一绕桶路线摘金',1,s=>Number(Object.values(s.bestRuns||{}).some(r=>topMedal(r)===3))],
  ['麦粒搭档',0x557ea3,0xededcb,0xc4a161,0x304261,0xffe1a3,'paw','和麦粒完成飞盘接球',6,s=>s.totals.catches],
  ['炉火',0x472322,0xaa3523,0x422622,0xa42c21,0xffad54,'flame','售出自养牛肉汉堡',8,s=>s.totals.own]
 ].map(([name,vest,shirt,hat,apron,trim,icon,goal='',target=0,measure])=>({name,vest,shirt,hat,apron,trim,icon,goal,target,measure}));

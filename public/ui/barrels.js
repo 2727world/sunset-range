@@ -1,4 +1,4 @@
-import {barrels,courseNames,courses,raceGoal,turnAt,gradeOf,medal,timeAt,clockRun,finishZ} from '../core/barrels.js';
+import {barrels,courseNames,courses,raceGoal,turnAt,gradeOf,topMedal,medal,timeAt,clockRun,finishZ} from '../core/barrels.js';
 import {mounted} from '../core/horse.js';
 import {safeTarget,dist} from '../core/range.js';
 import {clamp} from '../core/catalog.js';
@@ -21,7 +21,7 @@ export function entries(s){
    <path d="M.7 8.9L2.5 6.4L2.55 9.42ZM1 5.1L-1.45 4.58L.05 6.54ZM-.77 -.5L.8 -2L.58 .31ZM-2.06 5L-.7 7.5L.04 4.68Z" fill="#ffb350"/>
   </g>
   ${barrels.map(({x,z},j)=>`<circle cx="${x}" cy="${z}" r="1.82" fill="#bb5a36"/><text x="${x}" y="${z+.79}" font-size="2.28" font-weight="bold" text-anchor="middle" fill="#fff6dd">${j===2?3:i?2-j:j+1}</text>`).join('')}
-  </svg><small>${best?medal[gradeOf(best)]+' · '+clockRun(best.time):i?'先左转，再右转两次':'先右转，再左转两次'}</small>
+  </svg><small>${best?medal[topMedal(best)]+' · '+clockRun(best.time):i?'先左转，再右转两次':'先右转，再左转两次'}</small>
   ${b('barrel/'+id,'去起点','ArrowRight','prime slim full')}</article>`;
  }).join('')}</div>
  <p>到位后第一次移动才计时。用方向键或摇杆控制，直线按住 Shift 加速。也可以点亮起的蹄印，或沿赛道拖动。</p>
