@@ -32,4 +32,8 @@
  .nursery .checks span{padding:5px 6px}
  .nursery .nursing,.nursery .expect{padding:9px}
  .nursery .section{flex-wrap:wrap}
-}
+}.nursery .breed-help{margin-left:auto;padding:4px 5px;min-height:28px;color:var(--teal);white-space:nowrap}
+.nursery .next-calving{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:10px}
+.next-calving .btn{flex:none}
+.nursery .nursing b{overflow-wrap:anywhere}
+@media(max-width:420px){.nursery .breed-help .ic{display:none}.nursery .breed-help{font-size:12px}}

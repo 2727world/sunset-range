@@ -16,7 +16,7 @@ function overview(e){
 }
 export function freightBoard(s){
  const available=!s.today.job&&s.minute<=1260;
- return title('自驾送货','每日限 1 单')+
+ return title('自驾送货 · 每日 1 单',b('manual/haul','怎么送货','CircleHelp','clear tiny'))+
   (available?[true,false].map(e=>{
    const road=trip(e),need=fuelNeeded(e);
    return `<div class="haul-job">

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,action} from '../public/core/life.js';
 import {validSave,readSave} from '../public/core/save.js';
-import {breeding,geneticRange,makeAnimal,nursery,pregnancyNights,purchase,serviceFee,tend} from '../public/core/herd.js';
+import {breeding,geneticRange,makeAnimal,nursery,pregnancyNights,marketPrice,purchase,serviceFee,tend} from '../public/core/herd.js';
 import {breeds} from '../public/core/catalog.js';
 const night=s=>{for(const op of ['sleep','morning'])assert.equal(action(s,{op}),'')};
 const book=(s,c)=>action(s,{op:'cow',tag:c.id,task:'mate',value:'wagyu'});
@@ -46,4 +46,21 @@ test('old 84-night pregnancy remains on schedule and malformed counters are refu
  const s=createSave(),c=s.herd[0];c.pregnant=69;delete c.term;delete c.sire;
  night(s);assert.equal(breeding(s,c).due,70);assert.ok(validSave(s));
  for(const n of [-1,2.1,85]){c.pregnant=n;assert.equal(validSave(s),false)}
+});
+test('a heifer can be selected, bought and booked immediately without changing calf prices or filling reserved space',()=>{
+ for(const seed of [2,42,726,1228]){
+  const s=createSave(seed),price=marketPrice(s,'hereford','heifer'),cash=s.money;
+  assert.equal(marketPrice(s,'hereford','calf'),marketPrice(s,'hereford'));
+  assert.ok(price>marketPrice(s,'hereford'));
+  const before=structuredClone(s);
+  assert.ok(action(s,{op:'buy',id:'hereford',value:'invalid'}));
+  assert.deepEqual(s,before);
+  assert.equal(action(s,{op:'buy',id:'hereford',value:'heifer'}),'');
+  const c=s.herd.at(-1);
+  assert.ok(c.keep&&breeding(s,c).ready);assert.equal(c.sex,'F');
+  assert.equal(s.money,cash-price);assert.equal(c.basis,price);
+  assert.equal(book(s,c),'');assert.equal(c.pregnant,pregnancyNights);
+  assert.equal(s.money,cash-price-serviceFee);assert.equal(nursery(s).vacant,1);
+  assert.ok(validSave(s));
+ }
 });

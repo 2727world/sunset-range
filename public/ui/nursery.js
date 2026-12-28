@@ -14,11 +14,15 @@ function best(s){
  const cows=otherMothers(s);
  return cows.find(c=>breeding(s,c).ready)||cows[0]||s.herd[0];
 }
+function nurseryFocus(s){
+ const baby=s.herd.find(v=>v.born===s.day&&(!v.fed||v.manger));
+ return (baby?s.herd.find(v=>v.id===baby.dam)||baby:null)||best(s);
+}
 export function nurseryLink(s){
- const cows=otherMothers(s),next=cows[0],ready=cows.filter(c=>breeding(s,c).ready);
+ const cows=otherMothers(s),ready=cows.filter(c=>breeding(s,c).ready),next=nurseryFocus(s);
  const newborn=s.herd.find(c=>c.born===s.day&&(!c.fed||c.manger));
- const event=!cows.length?'缺少母牛':newborn?'新生 #'+newborn.id+' · 待喂奶':next?.pregnant?
-   esc(next.name)+' · 第 '+(s.day+next.pregnant)+' 天产犊':ready.length?ready.length+' 头可配种':'查看配种条件';
+ const event=newborn?'新生 #'+newborn.id+' · 待喂奶':!cows.length?'缺少母牛':ready.length?ready.length+' 头可配种':
+  next.pregnant?esc(next.name)+' · 第 '+(s.day+next.pregnant)+' 天产犊':'查看配种条件';
  return b('nursery',ico('HandHeart',19)+'<b>牛群繁育</b><span>'+event+'</span>'+ico('ChevronRight',17),'','nursery-link');
 }
 function children(s,c){
@@ -30,6 +34,7 @@ function children(s,c){
 }
 function pregnancy(s,c,plan){
  const term=c.term||84,past=term-c.pregnant;
+ const ready=otherMothers(s).find(v=>breeding(s,v).ready);
  return `<div class="expect">
  <div><span>还要过 <b>${c.pregnant}</b> 晚</span><strong>第 ${plan.due} 天产犊</strong></div>
  <progress aria-label="孕期" max="${term}" value="${past}"></progress>
@@ -38,7 +43,9 @@ function pregnancy(s,c,plan){
  <li><div class="flex"><b>今天喂饱、补水，保持清洁</b><small>${c.fed?'已喂饱':'还没喂食'} · ${c.water>89?'水量充足':'可补水'} · 清洁 ${c.clean}</small></div>${link(c,'去照料')}</li>
  <li><div class="flex"><b>正常营业，或回木屋过夜</b><small>每结算一晚，倒计时减少 1。无需重复配种。</small></div>${b('go/house','去木屋','','slim')}</li>
  <li><div class="flex"><b>第 ${plan.due} 天早上回来喂奶</b><small>小牛自动入栏，未满 3 月龄每天喂 1 份代乳料。</small></div></li>
- </ol>`;
+ </ol>
+ <div class="next-calving"><small>${ready?esc(ready.name)+' 今天可以配种。':'产犊后检查母牛条件，选种源再预约。'}</small>
+ ${ready?b('animal/'+ready.id,'去配种','HandHeart','slim'):nursery(s).vacant>1?b('heifers','看适龄母牛','','slim'):''}</div>`;
 }
 function eligibility(s,c,u,plan){
  const v=breeds[u.sire],range=geneticRange(c,v.id);
@@ -63,15 +70,17 @@ export function maternity(s,u,c){
  const plan=breeding(s,c),{limit,reserved,vacant}=nursery(s);
  const list=s.herd.map(v=>b('animal/'+v.id,'<strong>'+esc(v.name)+'</strong><small>'+badge(v,s)+'</small>','',v.id===c.id?'selected':'')).join('');
  let main;
- if(c.age<3)main=tip(esc(c.parent||'幼犊')+' · 未断奶，满 3 月龄再放牧。','Milk')+link(c,'去照料');
+ if(c.age<3)main=tip(esc(c.parent||'幼犊')+' · 未断奶，满 3 月龄再放牧。','Milk')+
+   (c.fed&&!c.manger?link(c,'去照料'):b('nurse/'+c.id,'亲手喂奶','Milk','prime'))+
+   (s.herd.some(v=>v.id===c.dam)?b('animal/'+c.dam,'查看母牛','','slim'):'');
  else if(!mom(c))main=tip('公牛不能怀孕。选一头母牛，再从服务站选择种源。','Info')+
-   (otherMothers(s).length?b('animal/'+best(s).id,'查看母牛','ArrowRight','prime'):b('market/buy','去集市补栏','Fence','prime'));
+   (otherMothers(s).length?b('animal/'+best(s).id,'查看母牛','ArrowRight','prime'):b('heifers','去集市看母牛','Fence','prime'));
  else main=c.pregnant?pregnancy(s,c,plan):eligibility(s,c,u,plan);
  return `<section class="nursery">
  <div class="nursery-top"><div class="flex"><b>牛群繁育</b><small>在栏 ${s.herd.length} · 待产预留 ${reserved} · 空栏 ${vacant} / ${limit}</small></div>
  ${b('animalTab/care','日常照料','ArrowLeft','slim')}</div>
  <div class="tags" id="feedDesk">${list}</div>
- <div class="nursery-name"><b>#${c.id} ${esc(c.name)}</b>${breeds[c.breed].name} · ${mom(c)?'母':'公'} · ${c.kg} kg</div>
+ <div class="nursery-name"><b>#${c.id} ${esc(c.name)}</b>${breeds[c.breed].name} · ${mom(c)?'母':'公'} · ${c.kg} kg ${b('manual/breed','怎么繁育','CircleHelp','clear tiny breed-help')}</div>
  ${children(s,c)}${main}</section>`;
 }
 export function breedCommand(app,op,id){
@@ -83,8 +92,7 @@ export function breedCommand(app,op,id){
   app.redraw();return app.click('handFeed');
  }
  if(op==='nursery'){
-  const baby=s.herd.find(v=>v.born===s.day&&(!v.fed||v.manger));
-  u.cow=(s.herd.find(v=>v.id===baby?.dam)||best(s)).id;
+  u.cow=nurseryFocus(s).id;
   u.animal='breed';return app.redraw();
  }
  const c=s.herd.find(c=>c.id===u.cow),breed=u.sire;

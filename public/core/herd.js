@@ -132,17 +132,24 @@ export function tend(s,c,action,val) {
   }
   return '';
 }
-export const marketPrice=(s,type)=>Math.round(breeds[type].cost*(.92+roll(s.seed+s.day*37+breeds[type].cost)*.16));
-export function purchase(s,breed) {
+// An older heifer costs more than a weaned calf. The premium is part
+// of her basis and separate from the service charge for a future calf.
+export const marketPrice=(s,type,kind='calf')=>Math.round(breeds[type].cost*(.92+roll(s.seed+s.day*37+breeds[type].cost)*.16)*(kind==='heifer'?1.8:1));
+export const lotSex=id=>id%3?'F':'M';
+export function purchase(s,breed,kind='calf') {
   if(!has(breeds,breed))return '没有这种牛';
-  const price=marketPrice(s,breed);
+  if(!['calf','heifer'].includes(kind))return '请选择小牛或适龄母牛';
+  const price=marketPrice(s,breed,kind);
   if(nursery(s).vacant<=0)return '预留产犊位后，围场已满';
   if(s.money<price)return '购牛款不足';
   flow(s,'livestock',-price);
   const id=s.nextTag++;
-  const calf=makeAnimal(id,breed,'小牛 '+id,7,213+Math.round(roll(id)*47),id%3?'F':'M');
-  calf.basis=price;calf.water=75;calf.food=69;
-  s.herd.push(calf);return '';
+  const young=kind==='calf';
+  const animal=young?makeAnimal(id,breed,'小牛 '+id,7,213+Math.round(roll(id)*47),lotSex(id)):
+    makeAnimal(id,breed,'母牛 '+id,18,420,'F');
+  animal.basis=price;animal.water=75;animal.food=69;
+  if(!young)animal.keep=true;
+  s.herd.push(animal);return '';
 }
 export function nightHerd(s,logs) {
   const w=weatherTable[s.weather],born=[];

@@ -160,7 +160,7 @@ class RangeApp{
    this.mode='play';this.nextSave=performance.now()+9000;
    this.world.team(null,0,false);this.world.view=read('view',1)===3?3:1;
    this.world.travel(this.s.k?'cook':'herd');
-   if(this.s.today.route)this.world.resumeHaul(this.s.today.route);
+   if(this.s.today.route){this.previousView=this.world.view;this.world.resumeHaul(this.s.today.route)}
    this.hintUntil=performance.now()+11500;
    this.time=performance.now();this.draw();this.store(true);
   }catch(e){this.problem(e)}
@@ -456,6 +456,10 @@ class RangeApp{
     this.drawCounter();this.store();
   }else{
     if(['contract','buy'].includes(a.op))this.ranch.animal='care';
+    if(a.op==='buy'&&a.value==='heifer'){
+      this.ranch.cow=s.herd.at(-1).id;this.ranch.animal='breed';
+      this.world.travel('herd');this.ranch.page='herd';
+    }
     if(a.op==='grind'||(['pack','packLoose'].includes(a.op)&&!s.prep)){
       this.ranch.page='start';this.ranch.groupTray=s.lots.at(-1)?.id;
     }
@@ -463,7 +467,7 @@ class RangeApp{
     if(a.op==='cow'&&a.task==='rename')this.ranch.animal='detail';
     const manual=['crank','slice','loadHopper'].includes(a.op);
     if(!manual)this.draw();
-    this.redraw(!['invite','thaw','trim','mill','weigh','form','reshape','pack','packLoose'].includes(a.op)&&
+    this.redraw(!['invite','buy','thaw','trim','mill','weigh','form','reshape','pack','packLoose'].includes(a.op)&&
      !(manual&&['cut','ground'].includes(s.prep?.step)));
     if(['startHaul','abortHaul','finishHaul'].includes(a.op))this.store(true);
     else this.storeWork(!manual||['cut','ground'].includes(s.prep?.step));
@@ -497,7 +501,9 @@ class RangeApp{
     this.s.awaitGuest=false;this.station=kitchenState();this.draw();this.store(true);return;
   }
   if(op==='guide'||op==='manual'){
-   this.chapter=op==='manual'?id:this.scene==='counter'?'grill':this.scene==='pasture'?'trail':'start';return this.open('guide');
+   this.chapter=op==='manual'?id:this.scene==='counter'?'grill':this.scene==='pasture'?'trail':
+    this.scene==='field'&&this.game?.today.route?'haul':this.scene==='feed'?'ranch':'start';
+   return this.open('guide');
   }
   if(op==='settings'||op==='account')return this.open(op);
   if(op==='sound'||op==='quality'||op==='motion'||op==='control'){

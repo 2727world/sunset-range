@@ -36,6 +36,18 @@ async function solo(){
  const desktop=await open(),{page,click,slot,cmd}=desktop;
  await click('start');await page.locator('.field-screen').waitFor();
  assert(await page.locator('#view').evaluate(c=>!!c.getContext('webgl2')&&c.width>0));
+ await click('go/herd');await click('nursery');
+ assert.match(await page.locator('.expect').innerText(),/第 3 天产犊/);
+ await click('animal/103');assert.ok(await cmd('tend/mate').isDisabled());
+ await click('animal/101');await click('manual/breed');
+ await page.locator('.prose').filter({hasText:'第一瓶奶'}).waitFor();
+ await click('back');await click('heifers');await click('buy/hereford');await click('back');
+ assert.equal((await slot()).herd.length,4);
+ await click('closePanel');await click('map');await click('go/gas');await click('startHaul/east');
+ await click('interact');await page.locator('#cargo').filter({hasText:'8/8'}).waitFor();
+ await page.keyboard.press('h');await page.locator('.prose').filter({hasText:'两站签收'}).waitFor();
+ await click('back');await click('quitTrip');await click('confirmed');
+ assert.equal((await slot()).money,540);assert.equal((await slot()).today.route,null);
  await click('stockBook');
  assert.equal(await page.locator('#stockMass').innerText(),'15,600 g');
  assert.match(await page.locator('.beef-counts').innerText(),/13 块/);

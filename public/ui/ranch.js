@@ -13,7 +13,7 @@ import {contributions} from './session.js';
 import {herdPlan,advice,dailyNote} from './pasture.js';
 import {breeds,cuts,styles,pantry,labels,people,rations,upgrades,weatherTable,clock,dateOf,one,clamp,sum,caseCost,refill} from '../core/catalog.js';
 import {ingredientList} from '../core/kitchen.js';
-import {phase,metrics,siblings,capacity,marketPrice,foreignCost,quoteCow} from '../core/herd.js';
+import {phase,metrics,siblings,capacity,nursery,lotSex,serviceFee,marketPrice,foreignCost,quoteCow} from '../core/herd.js';
 import {chores,volume,servicePlan,shiftEstimate,seasonGoal,currentEvent} from '../core/life.js';
 import {button as b,iconBtn as ib,esc,ico,dialog,title,row,tip,stat,metric,money,kv,field,opt,tabs,groupNames,starRow,set} from './kit.js';
 
@@ -46,7 +46,7 @@ const select=(id,options,cur)=>'<select id="'+id+'">'+entries(options).map(([key
 const jump=(id,txt,ico)=>b('go/'+id,txt,ico,'slim');
 const cowRation=(r,current)=>b('ration/'+r.id,r.name,'','slim '+(r.id===current?'selected':''));
 export function ranchState(){
- return {page:'herd',cow:101,ration:'mix',animal:'care',...initPrep(),size:'house',need:0,cold:'stock',market:'stock',kind:'bun',book:'overview',sire:'angus'};
+ return {page:'herd',cow:101,ration:'mix',animal:'care',...initPrep(),size:'house',need:0,cold:'stock',market:'stock',livestock:'calf',kind:'bun',book:'overview',sire:'angus'};
 }
 function cattlePanel(s,u){
  const cow=s.herd.find(c=>c.id===u.cow)||s.herd[0];u.cow=cow.id;
@@ -100,8 +100,17 @@ function market(s,u){
   main=vals(upgrades).map(v=>row(v.name,v.info,b('upgrade/'+v.id,s.owns[v.id]?'已安装':money(v.price),s.owns[v.id]?'Check':'Hammer','',s.owns[v.id]))).join('');
  }else{
   const live=u.market==='buy';
-  main=(live?'':stockLink(s))+tip(live?'购买七月龄小牛。当前牛群 '+s.herd.length+' / '+capacity(s)+' 头，另需为怀孕母牛留出位置。':'每单 2,400 g（2.4 kg）鲜肉，次日送达。可做 17 块经典，余 20 g，或 26 块薄脆，余 60 g。自养库存足够时可不买。',live?'Fence':'Truck')+
-   vals(breeds).map(v=>row(v.name+'<small>'+v.origin+'</small>',v.taste+'　·　油花潜力 '+v.marble,b(u.market+'/'+v.id,money(live?marketPrice(s,v.id):foreignCost(s,v.id)),live?'Plus':'Truck','slim'))).join('');
+  const heifer=u.livestock==='heifer',room=nursery(s).vacant;
+  const stock=heifer?'已满 18 月龄、420 kg，默认留养。配种另付 '+money(serviceFee)+'，还需 1 个空栏。':
+   '本批为 7 月龄'+(lotSex(s.nextTag)==='F'?'母':'公')+'犊，仍需继续饲养。';
+  main=(live?tabs({calf:'育肥小牛',heifer:'适龄母牛'},u.livestock,'livestock')+
+   tip(stock+'扣除待产预留后，还有 '+room+' 个空栏。','Fence')+
+   (heifer?b('openNursery','查看我的母牛与预产日','HandHeart','full slim'):''):
+   stockLink(s)+tip('每单 2,400 g（2.4 kg）鲜肉，次日送达。可做 17 块经典，余 20 g，或 26 块薄脆，余 60 g。自养库存足够时可不买。','Truck'))+
+   vals(breeds).map(v=>{
+    const price=live?marketPrice(s,v.id,u.livestock):foreignCost(s,v.id);
+    return row(v.name+'<small>'+v.origin+'</small>',v.taste+'　·　油花潜力 '+v.marble,b(u.market+'/'+v.id,money(price),live?'Plus':'Truck','slim',live&&(s.money<price||room<1)));
+   }).join('');
  }
  return tabs({stock:'补配料',buy:'买牛',source:'可选外采',upgrade:'店铺设备'},u.market,'market')+'<div class="segment">'+main+'</div>';
 }
@@ -263,6 +272,9 @@ export function ranchCommand(app,op,id){
   }
   case 'chore':if(id==='long')return app.confirm('托管七天','每天支付 $16 托管费和店租等账单，鲜肉仍会过期。首次欠费会提前结束。',()=>yes({op:'chore',id}));
    return yes({op:'chore',id},id==='job'?'送货完成，收入 $58':chores[id][0]+' · 已完成');
+  case 'livestock':u.livestock=id;break;
+  case 'openNursery':app.go('herd');return breedCommand(app,'nursery');
+  case 'heifers':u.market='buy';u.livestock='heifer';return app.go('road');
   case 'market':u.market=id;if(u.page!=='road')return app.go('road');break;
   case 'supplyKind':u.kind=id;break;
   case 'book':u.book=id;break;
@@ -320,7 +332,15 @@ export function ranchCommand(app,op,id){
   }
   case 'repay':return yes({op,value:+id},'已归还本金');
   case 'reopen':return app.confirm('重新开始经营？','将用新的四头牛和启动资金重新开店，替换这次破产的进度。',()=>yes({op:'restart'}),'重新开业');
-  case 'buy':return app.confirm('购买小牛','支付 '+money(marketPrice(s,id))+'，把一头'+breeds[id].name+'小牛带回围场。',()=>yes({op,id},'新牛已加入围场'));
+  case 'buy':{
+   const value=u.livestock,heifer=value==='heifer',price=marketPrice(s,id,value);
+   const room=nursery(s).vacant,remaining=money(s.money-price);
+   const caution=room<2?'只剩一个栏位，买入后需再腾出一栏才能配种。':
+    s.money-price<serviceFee?'买入后余额不足配种费，请先继续经营。':'配种需另付 '+money(serviceFee)+' 并为小牛预留一栏。';
+   return app.confirm(heifer?'购买适龄母牛':'购买小牛','支付 '+money(price)+' 买入'+breeds[id].name+
+    (heifer?'母牛，18 月龄、420 kg。':'小牛，7 月龄。')+'买后余额 '+remaining+'。'+(heifer?caution:''),
+    ()=>yes({op,id,value},heifer?null:'新牛已加入围场'));
+  }
   case 'upgrade':return app.confirm('安装'+upgrades[id].name,upgrades[id].info+'，费用为 '+money(upgrades[id].price)+'。',()=>yes({op,id},'安装完成'));
   case 'stock':case 'source':case 'feature':case 'menu':case 'aging':return yes({op,id},({stock:'已补充 6 份',source:'预订 2,400 g，明天到货 · 可在牛肉账查看',feature:'已调整主推肉馅',menu:'已更新今晚的菜单',aging:'已调整熟成状态'})[op]);
   case 'remake':{

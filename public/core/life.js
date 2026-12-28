@@ -240,7 +240,8 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     log(s,name);break;
   }
   case 'buy': {
-    const error=purchase(s,id);if(error)return error;work(s,32);log(s,'新牛已进围场');break;
+    const error=purchase(s,id,a.value);if(error)return error;
+    work(s,32);log(s,'#'+s.herd.at(-1).id+(a.value==='heifer'?' 适龄母牛已入栏，可到围场查看繁育条件':' 小牛已进围场'));break;
   }
   case 'keep':{
     const c=s.herd.find(x=>x.id===a.tag);
