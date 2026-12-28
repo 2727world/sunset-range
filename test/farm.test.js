@@ -1,3 +1,4 @@
+import {cleanBarn} from './chores.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {action,createSave} from '../public/core/life.js';
@@ -46,7 +47,7 @@ test('weather, feed storage caps, sale and crop rotation have economic consequen
 });
 test('water and compost are finite, dry vegetables wait, homegrown produce is costed and reversible on the burger',()=>{
  const s=createSave(56);
- apply(s,'chore',{id:'muck'});reject(s,'chore',{id:'muck'});assert.equal(s.farm.compost,3);
+ cleanBarn(s,a=>apply(s,a.op,a));reject(s,'chore',{id:'muck'});assert.equal(s.farm.compost,3);
  apply(s,'plant',{i:2,id:'lettuce'});assert.equal(s.today.flows.inventory,-1);
  apply(s,'compost',{i:2});reject(s,'compost',{i:2});assert.equal(s.farm.compost,2);
  nextHarvest(s,[]);assert(!bedReady(s.farm.beds[2]));

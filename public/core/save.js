@@ -1,3 +1,4 @@
+import {validBedding} from './barn.js';
 import {validRoute} from './route.js';
 import {validCombo} from './letters.js';
 import {restoreBook,validBook} from './stock.js';
@@ -120,14 +121,14 @@ export function validSave(s){
   if(r&&(!validRoute(r)||s.state!=='ranch'||s.today.job))return false;
   const fare=s?.today?.freight;
   if(fare&&(!record(fare)||typeof fare.east!=='boolean'||!numbers(fare,['pay','prompt','base','smooth','metres','seconds','litres'])))return false;
-  return isSave(s)&&business(s)&&validOuting(s)&&farmValid(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
+  return isSave(s)&&business(s)&&validOuting(s)&&farmValid(s)&&validBedding(s)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
    validBook(s.meatBook)&&list(s.record,25)&&s.record.every(validHistory)&&strings(s.badges,32)&&strings(s.menu,15)&&
    record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.house||r.last&&str(r.blend,24)&&has(breeds,r.breed)&&r.recipe)&&(!r.recipe||!validateRecipe(r.recipe))&&(!r.last||order(r.last)))&&
    record(s.owns)&&numericDay(s.today)&&(s.totals?.outings==null||num(s.totals.outings,0))&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
-   [s.totals,s.today].every(a=>['bales','picked','handFed','hayUsed','pictures','bonds'].every(k=>a[k]===undefined||integer(a[k],0,1e9)))&&
+   [s.totals,s.today].every(a=>['bales','picked','handFed','hayUsed','pictures','bonds','barns'].every(k=>a[k]===undefined||integer(a[k],0,1e9)))&&
    new Set(s.herd.map(c=>c.id)).size===s.herd.length&&s.herd.length+s.herd.filter(c=>c.pregnant).length<=16&&
    s.herd.every(c=>has(breeds,c.breed)&&str(c.name,16)&&num(c.kg,25,850)&&num(c.age,0)&&Number.isSafeInteger(c.id)&&num(c.id,1)&&list(c.history,14)&&c.history.every(h=>nums(h,3))&&
      numbers(c,['genes','grass'])&&(c.rangeDays==null||integer(c.rangeDays,0,1e9))&&integer(c.pregnant,0,84)&&(!c.pregnant||c.sex==='F')&&

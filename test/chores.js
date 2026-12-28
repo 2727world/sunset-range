@@ -1,0 +1,22 @@
+import {standAt,barnBounds,barnTargets,barnReport} from '../public/core/barn.js';
+
+export function barnInput(s,op=barnReport(s).next,order=0){
+ const q=barnTargets(s).filter(p=>p.op===op)[order];
+ if(!q)throw new Error('No barn station for '+op);
+ const a={op,...(q.i==null?standAt(q):barnBounds(q.x,q.z+.73))};
+ if(q.i!=null)a.i=q.i;
+ return a;
+}
+export function cleanBarn(s,send){
+ let count=0;
+ while(barnReport(s).next!=='done'){
+  if(++count>24)throw new Error('Cannot complete bedding');
+  send(barnInput(s));
+ }
+}
+export function pump(s,send){
+ while(s.waterTank<24){
+  const previous=s.waterTank;send(barnInput(s,'pumpWell'));
+  if(s.waterTank<=previous)throw new Error('Water level did not rise');
+ }
+}

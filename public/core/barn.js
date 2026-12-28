@@ -1,0 +1,102 @@
+import {clamp,one,roll} from './catalog.js';
+import {tend} from './herd.js';
+
+// Metres, looking down the centre aisle. Keep the stations and collision
+// bounds identical on the host, in the renderer and for tap-to-walk.
+export const barnOps=new Set(['fork','tipCart','takeStraw','bedStall','pumpWell','fillTrough']);
+export const fixtures={
+ tipCart:{x:-3.65,z:-3.39,h:1.02,name:'堆肥口',icon:'Recycle',op:'tipCart',duration:1.14},
+ takeStraw:{x:-1.09,z:-3.39,h:1.15,name:'干垫草',icon:'Wheat',op:'takeStraw',duration:.71},
+ pumpWell:{x:1.34,z:-3.39,h:1.48,name:'井泵',icon:'Droplets',op:'pumpWell',duration:.69},
+ fillTrough:{x:3.82,z:-3.39,h:.95,name:'饮水槽',icon:'Waves',op:'fillTrough',duration:.96}
+};
+export const barnReach=1.59;
+export const standAt=p=>p.op==='tipCart'?{x:p.x,z:p.z+2.69}:p.op==='fillTrough'?{x:p.x-.74,z:p.z+1.12}:p.op==='pumpWell'?{x:p.x+.32,z:p.z+1.41}:{x:p.x+.15,z:p.z+1.18};
+export function inReach(p,a){
+ return p.op==='tipCart'?distanceTo(standAt(p),a)<.53:distanceTo(p,a)<=barnReach+.01;
+}
+export const barnBounds=(x,z)=>({x:clamp(x,-4.38,4.38),z:clamp(z,-2.39,3.85)});
+export const distanceTo=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+export const popcount=n=>(n>>>0).toString(2).replaceAll('0','').length;
+export const thirsty=s=>s.herd.filter(c=>c.water<90);
+export function bedding(s){
+ if(s.today.bedding)return s.today.bedding;
+ const n=s.barn>=100?0:Math.min(6,3+Math.ceil((100-s.barn)/34));
+ return {n,base:s.barn,cleared:0,tipped:0,straw:0,laid:0};
+}
+export function litter(s){
+ const b=bedding(s),seed=s.seed+s.day*713.31;
+ // Choose one of several rows on either side and vary their positions.
+ const order=[0,1,2,3,4,5].sort((a,k)=>roll(seed+a*23)-roll(seed+k*23));
+ return order.slice(0,b.n).map((slot,i)=>{
+  const x=(slot%2?1:-1)*(1.49+roll(seed+slot*13)*2.1);
+  const z=Math.floor(slot/2)*1.93-1.14+roll(seed+slot*43)*.54;
+  const op=b.laid&(1<<i)?'done':b.cleared&(1<<i)?'bedStall':'fork';
+  return {x,z,i,op,h:.24,duration:op==='fork'?1.05:.79,icon:op==='fork'?'Shovel':'Wheat',name:op==='fork'?'铲起':'铺草'};
+ });
+}
+export function barnReport(s){
+ const b=bedding(s),cleared=popcount(b.cleared),laid=popcount(b.laid),cart=cleared-b.tipped;
+ const next=cleared<b.n?'fork':cart?'tipCart':laid===b.n?'done':b.straw?'bedStall':'takeStraw';
+ return {...b,cleared,cart,laid,next,thirst:thirsty(s).length};
+}
+export function barnTargets(s){
+ const r=barnReport(s);
+ return [...litter(s).filter(p=>p.op==='fork'||p.op==='bedStall'&&r.straw>0),
+  ...Object.values(fixtures).filter(p=>({
+    tipCart:r.cart>0,takeStraw:!r.straw&&r.tipped===r.n&&r.n>r.laid,
+    pumpWell:s.waterTank<24,fillTrough:s.waterTank>0&&r.thirst>0
+  })[p.op])];
+}
+export function barnGuard(s,a){
+ const r=barnReport(s);
+ if(a.op==='pumpWell')return String(s.waterTank);
+ if(a.op==='fillTrough')return [s.waterTank,...thirsty(s).map(c=>c.id)].join('/');
+ if(a.op==='fork'||a.op==='bedStall')return litter(s)[a.i]?.op||'';
+ return [r.tipped,r.cart,r.straw].join('/');
+}
+export function barnWork(s,a){
+ if(!Number.isFinite(a.x)||!Number.isFinite(a.z)||distanceTo(a,barnBounds(a.x,a.z))>.02)return '先走进牛舍，再使用工具';
+ const p=barnTargets(s).find(v=>v.op===a.op&&v.i===a.i);
+ if(!p)return '这里已经处理过了，看看下一个位置';
+ if(!inReach(p,a))return '走近一点再动手';
+ if(a.op==='pumpWell'){
+  s.waterTank=Math.min(24,s.waterTank+4);
+  return {minutes:1};
+ }
+ if(a.op==='fillTrough'){
+  const cows=thirsty(s).slice(0,Math.min(s.waterTank,4));
+  for(const c of cows)tend(s,c,'water');
+  return {minutes:3,text:'水槽放水 · '+cows.length+' 头牛饮足，余水 '+s.waterTank+' 份'};
+ }
+ const b=s.today.bedding??=bedding(s);
+ const r=barnReport(s);
+ let minutes=2,text='';
+ if(a.op==='fork'){b.cleared|=1<<a.i;minutes=3}
+ if(a.op==='tipCart'){
+  b.tipped+=r.cart;
+  const amount=Math.min(12-s.farm.compost,Math.floor(2*b.tipped/b.n)-Math.floor(2*r.tipped/b.n));
+  s.farm.compost+=amount;
+  text='倒入 '+r.cart+' 堆旧垫料'+(amount?'，收获 '+amount+' 袋堆肥':s.farm.compost===12?'，堆肥仓已满':'，继续积肥');
+  minutes=4;
+ }
+ if(a.op==='takeStraw')b.straw=b.n-r.laid;
+ if(a.op==='bedStall'){b.laid|=1<<a.i;b.straw--}
+ // Carrying waste out and laying a fresh bed both matter overnight, even
+ // if the player leaves mid-job. Compute from the original dirt level.
+ const progress=(popcount(b.cleared)*.48+b.tipped*.2+popcount(b.laid)*.32)/b.n;
+ s.barn=one(b.base+(100-b.base)*progress);
+ if(b.laid===(1<<b.n)-1){
+  s.barn=100;s.today.mucked=true;s.totals.barns=(s.totals.barns||0)+1;
+  text='铲净旧垫料，铺好 '+b.n+' 处新草，牛舍清洁度 100';
+ }
+ return {minutes,text};
+}
+export function validBedding(s){
+ const b=s.today?.bedding;
+ if(b===undefined)return true;
+ if(!b||![b.n,b.cleared,b.tipped,b.straw,b.laid].every(n=>Number.isInteger(n)&&n>=0))return false;
+ if(b.n<1||b.n>6||!Number.isFinite(b.base)||b.base<0||b.base>=100||b.cleared>=(1<<b.n)||(b.laid&b.cleared)!==b.laid)return false;
+ if(b.tipped>popcount(b.cleared)||b.tipped<b.n&&(b.laid||b.straw))return false;
+ return !b.straw||b.straw+popcount(b.laid)===b.n;
+}

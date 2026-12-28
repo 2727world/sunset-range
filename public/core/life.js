@@ -1,3 +1,4 @@
+import {barnOps,barnWork} from './barn.js';
 import {invite,quoteLetter,letterTicket,gradeLetter,letterHistory} from './letters.js';
 import {moveMeat} from './stock.js';
 import {traceService} from './trace.js';
@@ -126,6 +127,7 @@ export function drive(s,dist) {
 export const seasonGoal=s=>[
  ['第一桌','送出一份顾客接受的汉堡',s.totals.guests,1],
  ['牧场领队','全群吃饱喝足，亲自清点归栏',s.totals.outings||0,1],
+ ['干草清香','亲手铲运并铺完 3 次牛舍',s.totals.barns||0,3],
  ['老朋友','与牛群慢走同行 8 头次',s.totals.bonds||0,8],
  ['随行摄影师','为小镇报社拍 3 张牧场照片',s.totals.pictures||0,3],
  ['自家招牌','卖出 8 份自养牛肉汉堡',s.totals.own,8],
@@ -193,6 +195,11 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    return '';
  }
  if(s.minute>=1440&&!['sleep','closeDay'].includes(a.op))return '已经午夜，回屋休息吧';
+ if(barnOps.has(a.op)){
+  const result=barnWork(s,a);if(typeof result==='string')return result;
+  work(s,result.minutes,1.48);if(result.text)log(s,result.text);
+  return '';
+ }
  if(fieldOps.has(a.op)){
   if(s.minute>=1200)return '天色太暗，明天早晨再来吧';
   const result=farmWork(s,a);if(typeof result==='string')return result;
@@ -221,7 +228,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(id==='job'&&(s.today.job||s.minute>1260))return '今天没有更多送货委托';
     if(id==='job'&&s.fuel<3)return '皮卡需要 3 升油';
     if(id==='hay'&&s.feedStock>144)return '请给料仓留出 36 份空间';
-    if(id==='muck'&&s.barn>=100)return '今天已经清扫干净';
+    if(id==='muck'||id==='pump')return '请到牛舍里使用工具';
     if(id==='long'){
       if(s.money<112||s.arrears)return '先还清欠费并备足 $112 托管费';
       const start=s.day;
@@ -232,11 +239,6 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(restock&&!restock.ids.length)return '暂无不足四份的配料';
     flow(s,['hay','supplies'].includes(id)?'inventory':'upkeep',-cost);work(s,duration,id==='nap'?0:1.4);
     if(id==='hay')s.feedStock+=36;
-    if(id==='pump')s.waterTank=24;
-    if(id==='muck'){
-     if(!s.today.mucked){s.farm.compost=Math.min(12,s.farm.compost+2);s.today.mucked=true}
-     s.barn=100;
-    }
     if(id==='wash'){s.hygiene=100;s.dishes=0;s.today.clean=true}
     if(id==='repair')s.condition=100;
     if(id==='food')s.hunger=100;
