@@ -1,3 +1,4 @@
+import {appearance} from '../core/wardrobe.js';
 import * as T from 'three';
 import {makeHuman,makeCow} from './assets.js';
 import {barnAct} from './barn-actions.js';
@@ -141,6 +142,7 @@ export class Barn{
     continue;
    }
    const h=this.player(i),[x,z,angle,pace]=pose;
+   h.wear(appearance(s,i));
    const op=teammateJob(visible,pose);
    // Smooth motion without interpolating the hand past a moving grip.
    const k=initial||!h.at||op?1:1-Math.exp(-14*dt);
@@ -201,7 +203,7 @@ export class Barn{
   this.fill.intensity=dusk?1.12:1.43;
   const fill=jobs.find(w=>w.p.op==='fillTrough'),pump=jobs.find(w=>w.p.op==='pumpWell');
   this.herd(s,r,fill?.p,fill?.t||0,dt,initial,pump?.t||0);
-  const h=this.player(net?.seat||0);h.root.visible=true;
+  const h=this.player(net?.seat||0);h.wear(appearance(s,net?.seat||0));h.root.visible=true;
   if(h.tools)h.tools.group.visible=false;
   const owner=jobs.find(w=>w.p.op==='tipCart')||jobs.find(w=>w.p.op==='fork');
   const remote=!!owner?.h;

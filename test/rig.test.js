@@ -113,3 +113,21 @@ test('packed arms meet all moving grips, the fork clears the floor and the tippe
  assert(floor>.003&&floor<.05,'scoop height '+floor);
  assert(clearance>.01&&clearance<.07,'compost lip '+clearance);
 });
+
+test('embroidery follows the packed back panel and stays below the shoulder yoke',async()=>{
+ const {seam}=await import('../public/render/embroidery.js');
+ const {rig:{Vest}}=await rig('rancher');
+ const shape=seam(Vest);
+ assert.equal(seam(Vest.clone()),shape);
+ const pos=shape.getAttribute('position'),uv=shape.getAttribute('uv');
+ assert.ok(pos.count>100);
+ let width=0,height=0;
+ for(let i=0;i<pos.count;i++){
+  assert.ok(pos.getZ(i)<-.078);
+  if((uv.getX(i)-.5)**2+(uv.getY(i)-.5)**2>.25)continue;
+  const x=pos.getX(i),y=pos.getY(i);
+  assert.ok(y<.061&&y>-.164&&Math.abs(x)<.112);
+  width=Math.max(Math.abs(x),width);height=Math.max(Math.abs(y+.052),height);
+ }
+ assert.ok(width>.081&&height>.086);
+});

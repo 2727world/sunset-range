@@ -1,3 +1,4 @@
+import {appearance} from '../core/wardrobe.js';
 import * as T from 'three';
 import {barrelField,arenaView} from './barrels.js';
 import {animal} from '../core/wildlife.js';
@@ -174,6 +175,7 @@ export class Pasture{
    if(!r?.hello)resetReach(actor);
    if(r?.picnic)U.mats.value[U.nMats.value++].set(r.x,r.z,1);
    if(!r){if(this.horses[i])this.horses[i].root.visible=false;continue}
+   actor.wear(appearance(s,i));
    pose(actor.root,r,false);
    actor.update(t,mounted(r)?0:Math.min(1.57,r.speed/2.86),Math.max(0,1-(p.time-r.call)),!!r.picnic);
    if(r.horse){

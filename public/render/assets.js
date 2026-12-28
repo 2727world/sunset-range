@@ -1,3 +1,5 @@
+import {sameClothes,threads} from '../core/wardrobe.js';
+import {sew} from './embroidery.js';
 import * as T from 'three';
 import {growth,loadSilhouette} from './herd-detail.js';
 import previews from './previews.json' with {type:'json'};
@@ -245,18 +247,21 @@ export function batchStatic(root,{all=false,exclude=[]}={}) {
  }
  return root;
 }
-const paintRig=(root,colors)=>{
+function dyed(original,color){
+ if(color==null)return original;
+ const key=original.uuid+':'+color;
+ if(!clones.has(key)){
+  const m=original.clone();m.color.set(color);m.onBeforeCompile=original.onBeforeCompile;
+  clones.set(key,m);
+ }
+ return clones.get(key);
+}
+const paintRig=(root,colors,swatches)=>{
  const parts={};root.traverse(o=>{
   if(!o.isMesh){if(o.name)parts[o.name]=o;return}
-  const name=o.material.name;
-  const color=colors[name];
-  if(color==null)return;
-  const key=o.material.uuid+':'+color;
-  if(!clones.has(key)){
-   const m=o.material.clone();m.color.set(color);m.onBeforeCompile=o.material.onBeforeCompile;
-   clones.set(key,m);
-  }
-  o.material=clones.get(key);
+  const m=o.material;
+  if(swatches)swatches.push([o,m,o.parent.name]);
+  o.material=dyed(m,colors[m.name]);
  });return parts;
 };
 const tagPlane=new T.PlaneGeometry(.072,.044);
@@ -335,45 +340,65 @@ function tSlow(t){return t*.74}
 const shirts=[0x567780,0x9a3725,0x8a673b,0x286359,0x364457,0x944f40,0x3c6658,0xb78145];
 const skins=[0xbe7852,0xd49a72,0x9b6245,0xebad87,0x75402d,0xdda27e,0xbb8159,0x8d513a];
 export function makeHuman(asset,index,player=false){
-  const root=asset.clone(),i=Math.max(0,index)%8;
- const hair=[0x482617,0x5f3621,0x33221d,0x241917,0x44342a,0x9c4928,0x51483e,0x1e1615][i];
- const skin=new T.Color(skins[i]);
- const darken=(c,f)=>new T.Color(c).multiplyScalar(f).getHex();
- const skinShade=(rgb,t)=>skin.clone().lerp(new T.Color(rgb),t).getHex();
- const rig=paintRig(root,{
-   hair,strand:darken(hair,1.39),lash:darken(hair,.48),skin:skins[i],lip:skinShade(0x8c291e,.72),
-   lid:skinShade(0x46170f,.93),wrinkle:skinShade(0x781f12,.56),nail:skinShade(0xe5b798,.29),
-   hat:[0x67422c,0x99542e,0x30445e,0x774329,0xb98d54,0x355842,0x7d4b34,0x674d41][i],
-   iris:[0x578075,0x724323,0x472f1e,0x456b77,0x684130,0x58897f,0x7f5e36,0x513721][i],
-   shirt:shirts[i],shirtDark:darken(shirts[i],.52),jeans:[0x364962,0x39444f,0x314153,0x455b6e,0x333839,0x4a5a78,0x283a4d,0x40506b][i],
-   duck:[0xa05932,0x325059,0x375367,0x773829,0x663a26,0x486348,0x404157,0x764030][i],
-   navy:i===1?0x176054:0x73322b,
-   gingham:[0xac3022,0x38675b,0xa76126,0xa92b25,0x7b412e,0xae352c,0x2c5970,0x366560][i]});
- const brim=player||[0,4,5].includes(i),cap=!player&&[2,6].includes(i);
- rig.Hat.visible=brim;rig.Cap.visible=cap;
- rig.Plume.visible=brim&&i!==4;
- rig.Rangefinder.visible=!player&&i===3;
- rig.ShopPatch.visible=!player&&(i===1||i===6);
- rig.Clinic.visible=i===1;rig.Garage.visible=i===6;
+ const root=asset.clone(),swatches=[],rig=paintRig(root,{},swatches);
+ let i=Math.max(0,index)%8,last,outside=true;
  const dress=(outdoors=true)=>{
+  outside=outdoors;
   rig.Apron.visible=player&&!outdoors;
   rig.FieldKit.visible=player&&outdoors;
   rig.Vest.visible=player?outdoors:[2,4,5].includes(i);
   rig.BreastPockets.visible=!rig.Vest.visible&&!rig.Apron.visible;
   rig.Bandana.visible=player?outdoors:[0,5].includes(i);
  };
- dress();
- rig.Beard.visible=[0,4].includes(i);rig.Stache.visible=[0,2,4,6].includes(i);
- rig.Freckles.visible=[1,5].includes(i);
- rig.HairLong.visible=[3,5,7].includes(i);rig.Fringe.visible=!cap;
- rig.Crown.visible=!brim&&!cap;rig.SideLocks.scale.set(cap?.89:1,cap?.771:1,cap?.89:1);
- rig.Cap.scale.set(1.054,1.19,1.086);
- rig.Frames.visible=[1,6,7].includes(i);rig.Bun.visible=!player&&i===1;
- rig.Studs.visible=[1,3,7].includes(i);
- rig.Face.scale.set([1.05,.956,1.085,.962,1.119,.97,1.04,.94][i],1.019,1);
- root.scale.set(player?1:[1.03,.946,.98,.924,1.146,.975,.995,.965][i],player?1:[1.02,.955,1,1.024,1,.984,1.03,.967][i],player?1:i===4?1.21:1);
+ function wear(v){
+  if(last&&sameClothes(last,v))return;
+  last={face:v.face,hat:v.hat,coat:v.coat};i=v.face;
+  const suit=player?threads[v.coat]:null;
+  const hair=[0x482617,0x5f3621,0x33221d,0x241917,0x44342a,0x9c4928,0x51483e,0x1e1615][i];
+  const skin=new T.Color(skins[i]);
+  const darken=(c,f)=>new T.Color(c).multiplyScalar(f).getHex();
+  const skinShade=(rgb,t)=>skin.clone().lerp(new T.Color(rgb),t).getHex();
+  const shirt=suit?.shirt??shirts[i];
+  const colors={
+    hair,strand:darken(hair,1.39),lash:darken(hair,.48),skin:skins[i],lip:skinShade(0x8c291e,.72),
+    lid:skinShade(0x46170f,.93),wrinkle:skinShade(0x781f12,.56),nail:skinShade(0xe5b798,.29),
+    hat:[0x67422c,0x99542e,0x30445e,0x774329,0xb98d54,0x355842,0x7d4b34,0x674d41][i],
+    iris:[0x578075,0x724323,0x472f1e,0x456b77,0x684130,0x58897f,0x7f5e36,0x513721][i],
+    shirt,shirtDark:darken(shirt,.52),jeans:[0x364962,0x39444f,0x314153,0x455b6e,0x333839,0x4a5a78,0x283a4d,0x40506b][i],
+    duck:[0xa05932,0x325059,0x375367,0x773829,0x663a26,0x486348,0x404157,0x764030][i],
+    navy:i===1?0x176054:0x73322b,
+    gingham:[0xac3022,0x38675b,0xa76126,0xa92b25,0x7b412e,0xae352c,0x2c5970,0x366560][i]};
+  if(suit){
+   Object.assign(colors,{duck:suit.vest,welt:darken(suit.vest,.48),hat:suit.hat,gingham:suit.apron});
+   if(suit.icon)colors.stitch=suit.trim;
+   sew(rig.Vest,suit);
+  }
+  // Reuse the original glTF material for every dye. Attached gloves, badges
+  // and tools belong to other scenes and must never be tinted by a fitting.
+  for(const [obj,m,group] of swatches){
+    const apron=suit&&group==='Apron'&&m.name==='brown_leather';
+    obj.material=dyed(m,apron?suit.apron:colors[m.name]);
+  }
+  const brim=player?v.hat===0:[0,4,5].includes(i),cap=player?v.hat===1:[2,6].includes(i);
+  rig.Hat.visible=brim;rig.Cap.visible=cap;
+  rig.Plume.visible=brim&&i!==4;
+  rig.Rangefinder.visible=!player&&i===3;
+  rig.ShopPatch.visible=!player&&(i===1||i===6);
+  rig.Clinic.visible=i===1;rig.Garage.visible=i===6;
+  dress(outside);
+  rig.Beard.visible=[0,4].includes(i);rig.Stache.visible=[0,2,4,6].includes(i);
+  rig.Freckles.visible=[1,5].includes(i);
+  rig.HairLong.visible=[3,5,7].includes(i);rig.Fringe.visible=!cap;
+  rig.Crown.visible=!brim&&!cap;rig.SideLocks.scale.set(cap?.89:1,cap?.771:1,cap?.89:1);
+  rig.Cap.scale.set(1.054,1.19,1.086);
+  rig.Frames.visible=[1,6,7].includes(i);rig.Bun.visible=!player&&i===1;
+  rig.Studs.visible=[1,3,7].includes(i);
+  rig.Face.scale.set([1.05,.956,1.085,.962,1.119,.97,1.04,.94][i],1.019,1);
+  root.scale.set(player?1:[1.03,.946,.98,.924,1.146,.975,.995,.965][i],player?1:[1.02,.955,1,1.024,1,.984,1.03,.967][i],player?1:i===4?1.21:1);
+ }
+ wear({face:i,hat:0,coat:i%4});
  const shadow=blob(root,0,.018,0,1.13,1.13,.73);
- return {root,rig,dress,dispose(){shadow.geometry.dispose();shadow.material.dispose()},update(t,speed=0,act=0,sitting=false,happy=true,lookDown=0){
+ return {root,rig,dress,wear,dispose(){shadow.geometry.dispose();shadow.material.dispose()},update(t,speed=0,act=0,sitting=false,happy=true,lookDown=0){
    shadow.visible=!sitting;
    const blink=Math.min(1,1.77*Math.pow(Math.max(0,Math.cos(t*1.6+i*3.7)),219));
    rig.Smile.visible=happy;rig.Frown.visible=!happy;
