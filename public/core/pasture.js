@@ -347,15 +347,30 @@ function step(s,p,dt,animals){
   }
   const a=i*2.39996+.67,rad=1.56+2.74*Math.sqrt(i/p.herd.length);
   const site=free?destination(s,p,v,c):'';
-  const atWater=free?site==='spring':dist(r,grounds.spring)<4.55;
+  const watching=dist(r,grounds.spring);
+  const atWater=free?site==='spring':watching<4.55||
+   watching<9.3&&Math.hypot(r.tx-grounds.spring.x,r.tz-grounds.spring.z)<6.4;
   let x=r.x+Math.sin(a)*rad,z=r.z+Math.cos(a)*rad;
   if(atWater){
    // Even sixteen cows get their own stretch of bank. A calf's
    // muzzle reaches less far, so it steps a little closer.
    const lane=order.indexOf(v)-(p.herd.length-1)*.5;
-   z=grounds.spring.z+lane*1.53;
+   const crew=p.riders.some((r,i)=>i>0&&r);
+   const pitch=crew?clamp(10.71/Math.max(1,p.herd.length-1),1.53,3.57):1.53;
+   z=grounds.spring.z+lane*pitch;
    x=creek(z)-(c.age<6?1.02:1.31);
-   if(v.x>12&&Math.abs(v.z-z)>2.6&&v.x<19)x=18.65;
+   if(!crew&&v.x>12&&Math.abs(v.z-z)>2.6&&v.x<19)x=18.65;
+   // A cow behind a pair of handlers cannot take the straight segment
+   // to its drinking lane. Stay on the near side of that pair until past it.
+   if(crew&&v.x>10&&v.x<21.64){
+    for(const u of p.riders)if(u&&u.x-v.x>-.86&&u.x-v.x<5.35){
+     const sign=v.z<u.z?-1:1,margin=mounted(u)?2.68:1.94;
+     if(Math.abs(v.z-u.z)<margin+.49&&(z-u.z)*sign<margin){
+      z=u.z+sign*margin;
+      if(u.x-v.x>1.12)x=Math.min(x,u.x+1.03);
+     }
+    }
+   }
   }else if(free){
    if(site==='exit'){x=Math.sin(a)*3.1;z=12.4}
    else if(site==='pause'){x=v.x;z=v.z}

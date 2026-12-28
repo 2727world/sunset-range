@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {action,createSave} from '../public/core/life.js';
 import {makeAnimal} from '../public/core/herd.js';
 import {grounds,herdReport,trailTick} from '../public/core/pasture.js';
-import {creek,dist} from '../public/core/range.js';
+import {creek,dist,waypoint} from '../public/core/range.js';
 import {validSave} from '../public/core/save.js';
 
 const doIt=(s,op,o={})=>assert.equal(action(s,{op,...o}),'',op);
@@ -60,5 +60,34 @@ test('calves, a broad horse and heavier cattle have room to stop for a meal with
    trailTick(s,key==='spring'?39:46);
   }
   doIt(s,'stable');assert(s.today.pasture.full,'seed '+seed);
+ }
+});
+
+test('four split teams leave space for calves to pass when all guides select the creek',()=>{
+ const players=[0,1,2,3];
+ for(const size of [4,8,16]){
+  const s=ranch(size,1);
+  const send=(op,i=0,o={})=>assert.equal(action(s,{op,...o},i,players),'',op);
+  for(let i=0;i<3;i++)send('cow',0,{task:'offer',tag:101,value:'mix',i});
+  send('turnout');
+  if(size>4)for(const i of players)if(size===16||i%2)send('saddle',i);
+  trailTick(s,4);
+  send('unlatch');send('roundUp',3);send('splitHerd');
+  for(const target of [null,'spring','gate']){
+   for(const i of players){
+    const place=target||(i%2?'west':'east');
+    send('lead',i,{id:'guide',...waypoint(s.outing,i,place)});
+   }
+   for(let t=0;t<410;t++){
+    trailTick(s,.1);
+    const q=herdReport(s);
+    if((!target&&q.ate===size)||(target==='spring'&&q.drank===size)||(target==='gate'&&q.inside===size))break;
+   }
+   const r=herdReport(s);
+   assert.equal(r.ate,size);
+   if(target)assert.equal(r.drank,size,'herd size '+size);
+   if(target==='gate')assert.equal(r.inside,size);
+   assert(validSave(s));
+  }
  }
 });

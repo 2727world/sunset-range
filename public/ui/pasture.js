@@ -3,7 +3,7 @@ import {breakControls,ridgeFrame} from './picnic.js';
 import {cutInfo,nearby,flowerTitle,settle} from '../core/stockwork.js';
 import {mounted,boarding,mounts} from '../core/horse.js';
 import {toyButton} from './disc.js';
-import {safeTarget,gateLift,near as inside} from '../core/range.js';
+import {waypoint,safeTarget,gateLift,near as inside} from '../core/range.js';
 import {assignment,grounds,herdReport,near,availableCow,forage} from '../core/pasture.js';
 import {steer} from '../core/steering.js';
 import {clock,weatherTable} from '../core/catalog.js';
@@ -351,16 +351,7 @@ export function trailClick(app,op,id){
   return app.do({op});
  }
  if(op==='way'&&Object.hasOwn(grounds,id)){
-  let {x,z}=grounds[id];
-  if(app.net){
-   const team=s.outing.riders.flatMap((v,i)=>v?[i]:[]),i=team.indexOf(app.net.seat);
-   const a=i*Math.PI*2/team.length+.215;
-   if(team.length>1){
-    // Spread the leaders that choose the same destination without moving
-    // the target outside the grazing or drinking radius.
-    x+=(id==='shade'?2.76:.73)*Math.cos(a);z+=(id==='shade'?2.76:.86)*Math.sin(a);
-   }
-  }
+  const {x,z}=waypoint(s.outing,app.net?.seat||0,id);
   app.holding=false;app.stage.meadow.pan=app.stage.meadow.tilt=0;return app.do({op:'lead',id:'guide',x,z});
  }
  if(op==='stayCow'){

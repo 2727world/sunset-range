@@ -52,3 +52,16 @@ export function safeTarget(p,x,z){
  if(p.opened===null)z=Math.max(z,mouth+.88);
  return boundPoint(x,z);
 }
+
+// Share the view of the creek from the slopes to either side. Stacking
+// several riders on the centre of the approach blocks calves behind them.
+export function waypoint(p,seat,id){
+ const {x,z}=grounds[id];
+ const team=p.riders.flatMap((v,i)=>v?[i]:[]);
+ if(team.length<=1)return {x,z};
+ const i=team.indexOf(seat);
+ if(id==='spring')return {x:x-(i<2?1.74:4.63),z:z+(i%2?1:-1)*3.82};
+ const a=i*Math.PI*2/team.length+.215;
+ const span=id==='shade'?2.76:id==='gate'?1.98:1.83;
+ return {x:x+span*Math.cos(a),z:z+span*Math.sin(a)};
+}

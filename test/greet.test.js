@@ -9,7 +9,7 @@ import {command,view,intent,advance,newRoom,enter,leave} from '../public/core/co
 import {sample,applySample,event,applyEvent} from '../public/core/sync.js';
 const doIt=(s,op,args={})=>assert.equal(action(s,{op,...args}),'',op);
 const json=v=>JSON.parse(JSON.stringify(v));
-test('any nearby animal can approach a walker, including a calf in a crowded herd, and closes its eyes after three gentle strokes',()=>{
+test('any nearby animal can approach a walker, including a calf in a crowded herd, and gains trust after three gentle strokes',()=>{
  for(const size of [4,16])for(const key of ['start','east','west','shade','spring']){
   const s=createSave();s.owns.field=true;s.herd[0].pregnant=0;
   while(s.herd.length<size)s.herd.push(makeAnimal(s.nextTag++,'angus','牛仔',9,310));
