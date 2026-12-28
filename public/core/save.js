@@ -1,3 +1,4 @@
+import {validPromise,validLine} from './neighbors.js';
 import {validClothes} from './wardrobe.js';
 import {validPicnic} from './picnic.js';
 import {validUtility} from './utility.js';
@@ -36,7 +37,7 @@ const logEntry=entry=>record(entry)&&num(entry.day)&&str(entry.time)&&str(entry.
 const validTrip=p=>!p||numbers(p,['count','ate','drank','seconds','bonus'])&&nums(p.used,2)&&
  typeof p.abort==='boolean'&&typeof p.full==='boolean';
 const amounts=(x,types)=>x===undefined||record(x)&&Object.entries(x).every(([k,v])=>has(types,k)&&num(v));
-const numericDay=d=>(d?.limit==null||[0,1,3,5].includes(d.limit))&&amounts(d?.flows,cashKeys)&&amounts(d?.bills,billNames)&&['items','tradeCost','spoilage','coldWaste','used','profit','margin'].every(k=>d?.[k]===undefined||num(d[k]))&&validTrip(d?.pasture)&&validTrip(d?.ramble)&&
+const numericDay=d=>validLine(d)&&(d?.limit==null||[0,1,3,5].includes(d.limit))&&amounts(d?.flows,cashKeys)&&amounts(d?.bills,billNames)&&['items','tradeCost','spoilage','coldWaste','used','profit','margin'].every(k=>d?.[k]===undefined||num(d[k]))&&validTrip(d?.pasture)&&validTrip(d?.ramble)&&
  (!d?.picture||record(d.picture)&&integer(d.picture.pay,12,22)&&str(d.picture.title,32)&&integer(d.picture.seat,0,3)&&integer(d.picture.tag,1,1e8))&&numbers(d,['start','fed','made','income','tips','good','lost','km','orders','house','waste','items'])&&
  list(d.scores,10)&&d.scores.every(x=>num(x,0,100))&&num(d.orders,0,10);
 const integer=(x,min,max)=>Number.isInteger(x)&&num(x,min,max);
@@ -48,7 +49,7 @@ const cup=c=>isDrink(c?.type)&&has(sizes,c.size)&&integer(c.ice,0,3)&&num(c.liqu
 const fried=f=>hotSides.includes(f?.type)&&numbers(f,['seconds','crust'])&&
  (f.down===undefined||typeof f.down==='boolean'&&has(cuts,f.cut)&&integer(f.salt,0,3)&&integer(f.turns,0,1e6)&&
  numbers(f,['shakes','shakeAt','drained','serial'])&&['oil','moisture','core','even'].every(a=>num(f[a],0,1)));
-const review=r=>(r?.letter==null||str(r.letter,12)&&typeof r.stamp==='boolean'&&integer(r.bonus,0,60))&&(r?.cost==null||numbers(r,['cost','margin']))&&(r?.sideNotes===undefined||strings(r.sideNotes,5))&&has(people,r?.person)&&strings(r.notes)&&numbers(r,['score','earned','stars','base','tip','day','seconds'])&&
+const review=r=>(r?.story===undefined||r.accepted&&r.score>=70&&['met','gift'].includes(r.story))&&(r?.letter==null||str(r.letter,12)&&typeof r.stamp==='boolean'&&integer(r.bonus,0,60))&&(r?.cost==null||numbers(r,['cost','margin']))&&(r?.sideNotes===undefined||strings(r.sideNotes,5))&&has(people,r?.person)&&strings(r.notes)&&numbers(r,['score','earned','stars','base','tip','day','seconds'])&&
  num(r.stars,1,5)&&num(r.score,0,100)&&(!r.trace||str(r.trace.name)&&str(r.trace.source)&&has(breeds,r.trace.breed)&&
  has(styles,r.trace.style)&&numbers(r.trace,['count','grams','fat','age','grind']));
 function order(q){
@@ -105,7 +106,11 @@ function validHistory(r){
  return r.sales==null||numbers(r.sales,['patties','grams','pay','visits','ratings'])&&integer(r.sales.visits,1,1e9);
 }
 function business(s){
- const g=s.today?.group,a=s.today?.letter;
+ const g=s.today?.group,a=s.today?.letter,line=s.today?.line;
+ if(line!==undefined){
+  const i=s.today.scores.length-Number(!!s.review);
+  if(s.state!=='open'||line[i]!== (s.review||s.ticket)?.person||s.ticket&&s.ticket.id!==i)return false;
+ }
  if(a!=null&&(!validCombo(a)||!str(a.lot,24)||g))return false;
  if(s.ticket?.letter!=null&&(!a||s.ticket.letter!==a.title||s.ticket.lot!==a.lot||s.ticket.person!==a.id||
     !integer(s.ticket.bonus,0,18)))return false;
@@ -131,7 +136,7 @@ export function validSave(s){
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
    validBook(s.meatBook)&&list(s.record,25)&&s.record.every(validHistory)&&strings(s.badges,32)&&strings(s.menu,15)&&
-   record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&(!r.house||r.last&&str(r.blend,24)&&has(breeds,r.breed)&&r.recipe)&&(!r.recipe||!validateRecipe(r.recipe))&&(!r.last||order(r.last)))&&
+   record(s.regulars)&&Object.entries(s.regulars).every(([person,r])=>has(people,person)&&record(r)&&validPromise(r.promise,s.day)&&(!r.house||r.last&&str(r.blend,24)&&has(breeds,r.breed)&&r.recipe)&&(!r.recipe||!validateRecipe(r.recipe))&&(!r.last||order(r.last)))&&
    record(s.owns)&&(s.siloOn===undefined||typeof s.siloOn==='boolean')&&numericDay(s.today)&&(s.totals?.outings==null||num(s.totals.outings,0))&&(s.totals?.herded===undefined||integer(s.totals.herded,0,1e9))&&numbers(s.totals,['guests','stars','own','earned'])&&validStock(s.stock)&&
    [s.totals,s.today].every(a=>['bales','picked','handFed','hayUsed','pictures','bonds','barns','catches','ridden'].every(k=>a[k]===undefined||integer(a[k],0,1e9)))&&
    new Set(s.herd.map(c=>c.id)).size===s.herd.length&&s.herd.length+s.herd.filter(c=>c.pregnant).length<=16&&

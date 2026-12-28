@@ -9,7 +9,7 @@ const dirty=(first,rack)=>first-Math.floor(rack*first/racks(first));
 const mask=n=>(1<<n)-1;
 export function validUtility(s){
  const {washing,service}=s.today;
- return (s.today.rinses===undefined||int(s.today.rinses,0,1024))&&
+ return (s.today.repaired===undefined||s.today.repaired===true)&&(s.today.rinses===undefined||int(s.today.rinses,0,1024))&&
   (washing===undefined||!!washing&&int(washing.first,0,1000)&&int(washing.pass,0,racks(washing.first)-1)&&
    int(washing.bits,0,mask(washing.first?3:4))&&s.dishes>=dirty(washing.first,washing.pass))&&
   (service===undefined||!!service&&int(service.burn,0,7)&&int(service.bolts,0,2)&&(!service.bolts||service.burn===7));
@@ -69,7 +69,7 @@ export function utilityWork(s,a){
  }
  if(v.bolts){
   if(s.money<cleanCost)return '保养套件需要 $'+cleanCost+'，可先去车库接单';
-  flow(s,'upkeep',-cleanCost);s.condition=100;delete s.today.service;
+  flow(s,'upkeep',-cleanCost);s.condition=100;s.today.repaired=true;delete s.today.service;
   return {minutes:8,text:'烤台保养完成 · 蓄热恢复，套件 −$'+cleanCost};
  }
  s.today.service={...v,bolts:1<<a.i};

@@ -1,3 +1,4 @@
+import {guestLine,rememberWork,conversation} from './neighbors.js';
 import {wear,keepClothes} from './wardrobe.js';
 import {clockRun,courseNames,gradeOf,topMedal,medal} from './barrels.js';
 import {collection,wildlife} from './wildlife.js';
@@ -42,8 +43,8 @@ export function createSave(seed=42){
 }
 export const wholeHour=s=>clock(s.minute);
 export function currentEvent(s){
- if(s.day===1)return {title:'重新开门',text:'第一位客人是夜班司机山姆。他还记得上次的焦脆边。',extra:0};
- if(s.day===2)return {title:'店主推荐',text:'班尼今晚来尝鲜。给他做一款有夹层和酱料的汉堡，满意的话，他会记住你的搭配。',extra:0};
+ if(s.day===1)return {title:'重新开门',text:'夜班司机山姆会来吃晚饭。他还记得上次的焦脆边。',extra:0};
+ if(s.day===2)return {title:'店主推荐',text:'班尼想来尝鲜。给他做一款有夹层和酱料的汉堡，满意的话，他会记住你的搭配。',extra:0};
  if(s.day%4===0&&s.day%5!==0&&s.day%7!==0&&s.regulars.ben?.house){
   const v=s.regulars.ben;
   return {title:'班尼又来了',text:'他想点之前那款「'+v.blend+'」。备好同品种、同配方的肉馅，老主顾愿意多付 $4。',extra:0};
@@ -384,7 +385,9 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     if(!Object.keys(s.stock).some(id=>section(id)==='bun'&&s.stock[id]>0))return '请先补充面包';
     if(s.hygiene<20||s.dishes>11)return '请先清洗台面和餐具';
     if(s.minute<1020)work(s,1020-s.minute,0);
+    rememberWork(s);
     s.state='open';s.today.orders=servicePlan(s).orders;
+    s.today.line=guestLine(s,s.today.orders);
     s.k=makeKitchen(s.owns.stove&&s.condition>=45);s.review=null;
     s.k.plates=s.k.plates.map(t=>t-(s.condition<45?45:0));
     nextGuest(s);log(s,'开门营业，预计接待 '+s.today.orders+' 桌。');break;
@@ -423,7 +426,6 @@ export function settle(s,r){
    traceService(s,t,r,meat);
  }
  s.review=r;s.ticket=null;
- s.reviews.unshift({...r});s.reviews.length=Math.min(s.reviews.length,24);
  s.today.scores.push(r.score);s.today.income+=r.earned;s.today.tips+=r.tip;
  s.dishes+=1;s.hygiene=clamp(s.hygiene-4);s.condition=clamp(s.condition-1.5);
  s.money+=r.earned;
@@ -447,12 +449,14 @@ export function settle(s,r){
      if(t.surprise)r.notes.push('这份搭配替我记着，下回来就点「'+r.trace.name+'」。');
     }
    }
+   conversation(s,prev,r);
    prev.day=s.day;
    s.regulars[t.person]=prev;
  }else{
    s.today.lost++;
    s.k.waste+=sum(s.k.stack.map(x=>x.g||0));
  }
+ s.reviews.unshift({...r});s.reviews.length=Math.min(s.reviews.length,24);
  clearServed(s.k);
 }
 export function abandonTicket(s){
@@ -481,6 +485,8 @@ export function finishService(s){
  endDay(s,false);
 }
 function endDay(s,auto) {
+ // Bank the player's work before automatic supper and nightly herd resets.
+ rememberWork(s);
  const logs=[];
  const special=letterHistory(s);if(special)logs.push(special);
  if(auto){

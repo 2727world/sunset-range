@@ -37,8 +37,10 @@ export function newTicket(s,number,batch=false) {
  const featured=available.find(l=>l.id===s.feature);
  let lot=(number===0||number%3===2?featured:null)||pick(available,n+1);
  if(!lot||!options('bun').length)return null;
- const houseVisit=!batch&&number===0&&(s.day===2||s.day%4===0&&s.regulars?.ben?.house);
- const person=!batch&&s.day%5===0&&number===0?'lyn':houseVisit?'ben':first?['sam','jo','tom','mae','ray','lyn'][number]||'ida':pick(keys(people),n+5);
+ const houseSlot=!batch&&number===0&&(s.day===2||s.day%4===0&&s.regulars?.ben?.house);
+ const booked=!batch&&s.today?.line?.[number+Number(!!s.today?.group||!!s.today?.letter)];
+ const person=booked||(!batch&&s.day%5===0&&number===0?'lyn':houseSlot?'ben':first?['sam','jo','tom','mae','ray','lyn'][number]||'ida':pick(keys(people),n+5));
+ const houseVisit=houseSlot&&person==='ben';
  const choice=first?[['house','sesame','american',['pickle'],['mustard'],[],1],
     ['smash','potato','cheddar',['lettuce','tomato'],['ketchup'],['fries'],1],
     ['house','brioche','american',['bacon','grilled'],['bbq'],['cola'],2],
