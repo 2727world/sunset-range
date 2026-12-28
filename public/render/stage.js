@@ -10,7 +10,7 @@ import {SideBench} from './sidebench.js';
 import {SampleBoard} from './slice.js';
 import {ServiceCounter} from './pass.js';
 import {Range,newRenderer,environment} from './world.js';
-import {loadWorld} from './assets.js';
+import {loadWorld,loadTrail} from './assets.js';
 import {Film} from './film.js';
 import {Kitchen} from './kitchen.js';
 
@@ -21,11 +21,19 @@ export class Stage{
   this.env=environment(this.renderer);this.film=new Film(this.renderer);
   this.aspect=1;this.factor=1;this.lastTarget=null;
  }
- async load(progress,onlyKitchen=false){
+ get trailReady(){return !!(this.world?.assets.horse&&this.world.assets.sheepdog)}
+ trailAssets(){return loadTrail(this.world.assets)}
+ async load(progress,onlyKitchen=false,needTrail=false){
   if(!this.world&&!onlyKitchen){
-   const assets=await loadWorld(f=>progress('正在搭建牧场',12+f*48));
+   const assets=await loadWorld((f,task)=>progress(task||'正在搭建牧场',12+f*48));
    this.world=new Range(this.renderer,this.env,assets);
    this.pass=new ServiceCounter(this.world.scene);
+  }
+  // A new solo game enters the ranch without waiting for the trail.
+  // Restores and shared sessions need both companions before the first tick.
+  if(!onlyKitchen&&!this.trailReady){
+   if(needTrail){progress('正在备好马鞍',64);await this.trailAssets()}
+   else this.trailAssets().catch(()=>{});
   }
   if(!this.bench){progress('正在预热铁板',73);this.bench=new Kitchen(this.env)}
   this.quality();

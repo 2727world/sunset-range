@@ -53,6 +53,19 @@ try{
  p.on('console',m=>{if(/WebGL.*(?:INVALID_|GL_INVALID)|THREE.WebGLProgram: Shader Error/.test(m.text()))errors.push(m.text().slice(0,200))});
  const ground=/\/materials\/(grass_ground|dirt|dirt_n|gravel_road)\.webp$/;
  const held=[];
+ // Lose two different essential files during the first start. Both should
+ // recover independently, with no second download of the diner.
+ const attempts={};
+ await p.route(/\/models\/(ranch|rancher|diner)\.glb$/,route=>{
+  const id=new URL(route.request().url()).pathname.split('/').pop();
+  attempts[id]=(attempts[id]||0)+1;
+  if(id==='rancher.glb'&&attempts[id]===1)return route.abort('connectionreset');
+  if(id==='ranch.glb'&&attempts[id]===1)return route.fulfill({status:200,body:'glTF'});
+  return route.continue();
+ });
+ const trail=/\/models\/(horse|sheepdog)\.glb$/;
+ const late=[];
+ await p.route(trail,r=>{late.push(r)});
  await p.route(ground,route=>{held.push(route)});
  p.on('response',r=>{if(r.status()>=400)errors.push(new URL(r.url()).pathname)});
  p.setDefaultTimeout(80000);
@@ -65,6 +78,9 @@ try{
   assert(await p.locator('#view').evaluate(c=>!!c.getContext('webgl2')&&c.width>0));
   if(!i){
    await checkPasture(p);
+   assert.deepEqual(attempts,{'ranch.glb':2,'rancher.glb':2,'diner.glb':1});
+   assert(!loaded.has('models/horse.glb')&&!loaded.has('models/sheepdog.glb'));
+   await p.unroute(trail);await Promise.all(late.map(r=>r.continue()));
    assert.equal(held.length,4);
    assert(!loaded.has('materials/grass_ground.webp'));
    await p.unroute(ground);
@@ -78,7 +94,7 @@ try{
  }
  for(const name of ['fonts/bevan.woff2','posters/sunset.webp','models/cattle.glb','models/diner.glb','models/rancher.glb','models/truck.glb','models/ranch.glb'])assert(loaded.has(name),name);
  assert.deepEqual(errors,[]);
- console.log('Static release with redirected JS URLs: menu, lazy 3D models, delayed terrain, WebGL and reload passed');
+ console.log('Static release with redirected JS URLs: menu, lazy 3D models, delayed terrain, isolated GLB retries, late trail models, WebGL and reload passed');
 }finally{
  await browser.close();server.close();server.closeAllConnections();
 }

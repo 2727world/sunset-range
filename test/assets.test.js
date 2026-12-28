@@ -6,6 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
 const rigs={
+ wildlife:'Fawn Fox Hare Drake FawnHead FawnEarL FawnKneeForeL FoxTail FoxKneeRearR HareRearL HareEarL DrakeWingL DrakeFootR DrakeHead',
  horse:'Mustang Switch Poll HoodL HoodR ListenL ListenR Crest BitL BitR LowerLip ShoulderL ShoulderR HaunchL HaunchR CarpalL CarpalR HockL HockR FrontFootL FrontFootR BackFootL BackFootR StockSaddle StirrupL StirrupR',
  sheepdog:'Collie Ruff Skull Jaw MaskL MaskR PrickL PrickR ShoulderL ShoulderR HipL HipR WristL WristR HeelL HeelR BrushTail',
  cattle:'Ox Head Neck ForeL ForeR RearL RearR EarL EarR HornL HornR Forelock Tail Udder Hump Mandible BlinkL BlinkR KneeL KneeR HockL HockR Shag',

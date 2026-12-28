@@ -159,8 +159,29 @@ function hairMap(){
  });
  t.wrapS=t.wrapT=T.RepeatWrapping;images.hair=t;return t;
 }
-export function loadModel(key) {
- return models[key]??=modelLoader().then(reader=>reader.loadAsync('./models/'+key+'.glb')).then(g=>{
+const modelNames={ranch:'牧场建筑',diner:'夜间餐厅',cattle:'牛群',rancher:'人物',truck:'皮卡',horse:'牧马',sheepdog:'牧犬',wildlife:'山谷动物'};
+// A cold edge can return an error page (even with 200), or close midway.
+// Retry only the interrupted GLB. Keep successful decodes and materials live.
+async function modelBytes(key,onRetry){
+ const file='./models/'+key+'.glb';
+ for(let i=0;i<3;i++){
+  const ctrl=new AbortController(),limit=setTimeout(()=>ctrl.abort(),[22000,33000,52000][i]);
+  try{
+   const response=await fetch(file,{cache:i?'reload':'default',signal:ctrl.signal});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const data=await response.arrayBuffer(),header=new DataView(data);
+   if(data.byteLength<20||header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||
+    header.getUint32(8,true)!==data.byteLength)throw Error('Incomplete glTF');
+   return data;
+  }catch(e){
+   if(i===2)throw new Error('无法下载'+(modelNames[key]||'场景')+'模型。请检查网络，返回后可重试，已加载的模型会保留。',{cause:e});
+  }finally{clearTimeout(limit)}
+  onRetry?.(modelNames[key],i+1);
+  await new Promise(ok=>setTimeout(ok,i?1600:470));
+ }
+}
+export function loadModel(key,onRetry){
+ return models[key]??=Promise.all([modelLoader(),modelBytes(key,onRetry)]).then(([reader,data])=>reader.parseAsync(data,'./models/')).then(g=>{
    g.scene.traverse(m=>{
     if(!m.isMesh)return;
     decorate(m.material);
@@ -168,13 +189,23 @@ export function loadModel(key) {
     m.receiveShadow=true;
    });
    return g.scene;
- }).catch(e=>{delete models[key];throw e});
+ }).catch(e=>{
+  delete models[key];
+  if(!e.message?.startsWith('无法下载'))e=Error('未能读取'+(modelNames[key]||'场景')+'模型，请稍后重试。',{cause:e});
+  e.model=key;throw e;
+ });
+}
+export async function loadTrail(assets){
+ await Promise.all(['horse','sheepdog'].map(async k=>{assets[k]??=await loadModel(k)}));
 }
 export async function loadWorld(progress) {
- const assets=['ranch','diner','cattle','truck','rancher','sheepdog','horse'];let count=0;
+ const assets=['ranch','diner','cattle','truck','rancher'];let count=0,active=true;
  // Stream the foreground alongside the models.
  for(const key of ['grass_ground','dirt','dirt_n','gravel_road'])tex(key);
- await Promise.all(assets.map(async k=>{await loadModel(k);progress?.(++count/assets.length)}));
+ const retry=(who,n)=>active&&progress?.(count/assets.length,'正在重试 · '+who+' '+n+'/2');
+ try{
+  await Promise.all(assets.map(async k=>{await loadModel(k,retry);if(active)progress?.(++count/assets.length)}));
+ }finally{active=false}
  loadModel('cattle-far').then(loadSilhouette).catch(()=>console.warn('Using full cattle models at all distances'));
  return Object.fromEntries(await Promise.all(assets.map(async k=>[k,await models[k]])));
 }
