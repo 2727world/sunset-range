@@ -98,7 +98,7 @@ export function decorate(material) {
      roughnessFactor+=(.58-pore)*nearMask*.25;
     `);
    };
- }else if(['hide','facepatch','hair','tipHair','winterCoat'].includes(k)){
+ }else if(['hide','facepatch','hair','tipHair','winterCoat','fawnFur','flankFur','foxFur','flameFur','blackFur','sableFur','hareFur','hareBib','hareMask','bellyFur','chestFur'].includes(k)){
    m.roughness=.94;m.map=hairMap();m.bumpMap=m.map;m.bumpScale=k==='hair'?.0026:.0019;
    m.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
