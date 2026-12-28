@@ -1,6 +1,7 @@
 // Meadow paths are cut into a rolling height field. The boundary of the
 // moving water is the very same contour used by the grazing simulation.
 import * as T from 'three';
+import {trailSight} from './sight.js';
 import {coverGLSL,wildflowers} from './wildflowers.js';
 import {commonGLSL,horizon} from './valley.js';
 import {tex,batchStatic,canvasMap} from './assets.js';
@@ -38,7 +39,10 @@ function soil(scene,U){
     float a=fb(p*.114), b=noise2(p*.783), c=noise2(p*3.);
     vec2 q=p+vec2(.42*sin(p.y*.45)+.52*a,.49*sin(p.x*.84)+.43*b);
     float path=1.-smoothstep(.42,2.36,pathDist(q)+.73*b+.42*c);
-    float pen=(1.-smoothstep(8.,11.,abs(p.x)))*smoothstep(16.,19.,p.y);
+    float pen=(1.-smoothstep(8.,11.,abs(p.x)))*smoothstep(16.,19.,p.y)*(1.-smoothstep(32.5,35.,p.y+b));
+    float rut=abs(abs(p.x+.17*sin(p.y*.51))-.93);
+    float track=(1.-smoothstep(.08,.45,rut+c*.21))*smoothstep(31.,35.,p.y)*(1.-smoothstep(43.,50.,p.y));
+    path=max(path,track*.84);
     float west=1.-smoothstep(7.38,9.98,length(q-vec2(-19.,-4.)));
     float east=1.-smoothstep(7.62,10.1,length(q-vec2(3.,-16.6)));
     vec3 g=texture2D(pastureTex,p*.129).rgb;
@@ -62,8 +66,14 @@ function soil(scene,U){
  };
  const geo=new T.PlaneGeometry(142,133,334,284).rotateX(-pi/2),pos=geo.getAttribute('position'),uv=geo.getAttribute('uv');
  for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i),z=pos.getZ(i);
-  pos.setY(i,heightAt(x,z));uv.setXY(i,x*.18,z*.18);
+  let x=pos.getX(i),z=pos.getZ(i);
+  // Stretch only the outer skirt. The same dense grid still supports every
+  // traversable point, but looking down the return lane cannot reveal sky
+  // between the last metre of pasture and the distant hills.
+  const u=Math.max(0,(Math.abs(x)-57)/14),v=Math.max(0,(Math.abs(z)-53)/13.5);
+  x+=Math.sign(x)*u*u*62;z+=Math.sign(z)*v*v*67;
+  pos.setXYZ(i,x,heightAt(x,z)+Math.max(u,v)**2*(3.9+1.37*Math.sin(x*.18+z*.14)),z);
+  uv.setXY(i,x*.18,z*.18);
  }
  geo.computeVertexNormals();
  const land=new T.Mesh(geo,floor);land.receiveShadow=true;scene.add(land);
@@ -142,9 +152,10 @@ function vegetation(scene,U){
  grass.setIndex(inds);grass.setAttribute('position',new T.Float32BufferAttribute(pos,3));
  grass.setAttribute('shade',new T.Float32BufferAttribute(shade,1));
  const points=[],props=[],colors=[],flowers=[];
- for(let i=1;i<59000;i++){
-  const x=roll(i*13)*74-39,z=roll(i*773)*69-34,d=creek(z)-x;
-  if(d<.2||Math.abs(x)<9.9&&z>17.3)continue;
+ for(let i=1;i<61500;i++){
+  const verge=i>=59000;
+  const x=verge?(roll(i*13)-.5)*25:roll(i*13)*74-39,z=verge?33+roll(i*773)*10:roll(i*773)*69-34,d=creek(z)-x;
+  if(d<.2||!verge&&Math.abs(x)<9.9&&z>17.3||verge&&Math.abs(x)<2.02)continue;
   const w=Number(Math.hypot(x+19,z+4)<9.24),e=Number(Math.hypot(x-3,z+16.6)<9.3);
   const reed=d<.88&&(Math.abs(z)>8||i%13===0);
   const path=z>11?Math.abs(x):Math.min(Math.abs(x+(11-z)*1.26),Math.abs(x-(11-z)*.111),Math.abs(x-(11-z)*1.8));
@@ -201,7 +212,8 @@ function vegetation(scene,U){
  const total=grass.instanceCount;
  return density=>{buds(density);grass.instanceCount=Math.ceil(total*density)};
 }
-function backdrop(scene,assets){
+function backdrop(scene,assets,U){
+ const sight=trailSight();
  const rim=node(scene);rim.scale.set(1.77,1.62,1.75);horizon(rim);
  const timber=new T.MeshStandardMaterial({map:tex('weathered_brown_planks'),color:0xb88553,roughness:.9});
  const pale=new T.MeshStandardMaterial({map:tex('worn_planks'),color:0xf0c483,roughness:.86});
@@ -232,9 +244,26 @@ function backdrop(scene,assets){
   rail([hinge*side,mouth],[9.96*side,mouth]);
   rail([9.96*side,mouth],[9.96*side,32.94]);
   rail([9.96*side,32.94],[2.16*side,32.94]);
+  rail([2.28*side,33.12],[3.09*side,41.2]);
   rail([9.96*side,mouth],[side<0?-37.5:24.75,mouth]);
  }
  rail([-37.5,mouth],[-37.5,-32.35]);rail([-37.5,-32.35],[22.5,-32.35]);
+ // The return lane ends at a real latched loading gate. The narrow dirt
+ // trail outside used to look walkable even though it is off the map.
+ const end=node(yard,0,0,32.94);
+ for(const side of [-1,1]){
+  for(const y of [.3,.7,1.1,1.5])box(end,side*1.066,y,0,2.06,.137,.092,pale);
+  for(const x of [.108,1.993])box(end,side*x,.91,.081,.122,1.44,.091,timber);
+  box(end,side*1.05,.91,.083,2.16,.123,.087,timber).rotation.z=side*.566;
+  for(const y of [.27,1.516]){
+   box(end,side*1.94,y,-.062,.518,.091,.036,dark);
+   disc(end,side*2.075,y,-.066,.049,.214,iron,9);
+   for(const x of [1.746,1.846,1.963])disc(end,side*x,y,-.086,.025,.018,iron,8).rotation.x=pi/2;
+  }
+ }
+ box(end,0,1.1,-.077,.58,.127,.067,dark,.014);
+ box(end,-.066,1.143,-.129,.261,.045,.063,0xe4bb69,.01);
+ for(const x of [-.235,.235])disc(end,x,1.097,-.119,.034,.029,iron,8).rotation.x=pi/2;
  // Sliding bar and braces. Each leaf has its own hinge.
  const gates=[];
  for(const side of [-1,1]){
@@ -253,7 +282,7 @@ function backdrop(scene,assets){
   }
   box(panel,-side*2.297,1.15,.146,.313,.186,.18,dark);
   box(panel,-side*2.294,1.142,.257,.171,.036,.079,0xe8bb66);
-  batchStatic(pivot,{all:true});gates.push({pivot,side});
+  batchStatic(pivot,{all:true});sight.include(pivot,true);gates.push({pivot,side});
  }
  const start=mouth+.142;
  for(const side of [-1,1]){
@@ -282,20 +311,23 @@ function backdrop(scene,assets){
  marker(-20,-33.31,'PINE RIDGE','04   /   LOOKOUT','#6e3324');
  marker(7.66,-33.64,'EAST FIELD','02   /   NATIVE GRASSES','#6e522b');
  const barn=assets.ranch.getObjectByName('Barn').clone();
- barn.position.set(16.2,0,-32.6);scene.add(barn);
+ barn.position.set(16.2,0,-32.6);scene.add(barn);sight.include(barn);
  const tower=node(scene,28,0,-28.8);
  for(const name of ['Mill','Rotor'])tower.add(assets.ranch.getObjectByName(name).clone());
+ sight.include(tower);
  for(const name of ['Silos','Hay']){
   const item=assets.ranch.getObjectByName(name).clone();
-  item.position.set(16,0,-32.6);scene.add(item);
+  item.position.set(16,0,-32.6);scene.add(item);sight.include(item);
  }
- batchStatic(yard,{all:true});
+ batchStatic(yard,{all:true});sight.include(yard,true);
  // Birch and pine silhouettes stop outside the stock fences.
  const trees=node(scene),material=new T.MeshLambertMaterial({map:tex('firs'),alphaTest:.44,side:T.DoubleSide});
  material.color.multiplyScalar(1.29);
  for(let i=1;i<=322;i++){
   let x=roll(i*633)*117-61,z=roll(i*473)*101-51;
   if(Math.abs(x)<39&&z>-36&&z<33)continue;
+  if(z>=33&&Math.abs(x)<13&&z<38)continue;
+  if(z>33&&z<44&&Math.abs(x)<5.6)continue;
   if(Math.abs(x-28)<8||Math.abs(x)<16&&z<0)continue;
   const h=4+9*roll(i*783);
   const g=new T.PlaneGeometry(h*.532,h),uv=g.attributes.uv;
@@ -304,7 +336,7 @@ function backdrop(scene,assets){
    const t=new T.Mesh(g,material);trees.add(t);t.rotation.y=j*pi/2+i*.726;t.position.set(x,h*.476+heightAt(x,z),z);
   }
  }
- batchStatic(trees,{all:true});
+ batchStatic(trees,{all:true});sight.include(trees);
  // Group leaf faces by detail level across every branch. Dropping a
  // level thins each tree equally, including the far bank's shrubs.
  const plumage=[],tones=[],faces=[[],[],[]];
@@ -341,7 +373,7 @@ function backdrop(scene,assets){
     spray(x+cx,trunk.position.y+cy,z+cz,scale,k+q*17,i%4!==0);
    }
   }
-  batchStatic(trunk,{all:true});
+  batchStatic(trunk,{all:true});sight.include(trunk);
  }
  for(let j=0;j<82;j++){
   const z=roll(j*773)*82-41,x=creek(z)+7.58+roll(j*2.48)*2.05;
@@ -350,10 +382,39 @@ function backdrop(scene,assets){
  const canopy=new T.BufferGeometry();
  canopy.setAttribute('position',new T.Float32BufferAttribute(plumage,3));
  canopy.setAttribute('color',new T.Float32BufferAttribute(tones,3));canopy.setIndex(faces[0].concat(faces[1],faces[2]));canopy.computeVertexNormals();
- const leaves=new T.Mesh(canopy,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
- leaves.castShadow=true;leaves.receiveShadow=true;scene.add(leaves);
+ const leafMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+ // All levels share the same indexed four-vertex sprays. Derive a local
+ // vein coordinate from the corner index instead of another large UV buffer.
+ leafMat.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,{uClock:U.uClock,uWeather:U.uWeather});
+  shader.vertexShader='uniform float uClock,uWeather;varying vec2 lobe;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   int corner=gl_VertexID&3;
+   float u=corner==1?-1.:corner==3?1.:0.;
+   float v=corner==0?-1.:corner==2?1.:0.;
+   lobe=vec2(u,v);
+   float rustle=sin(position.x*.47+position.z*.8+uClock*1.86)+.37*cos(position.z*1.21+uClock*3.41);
+   transformed.xz+=vec2(1.,.28)*rustle*(.044+.066*uWeather)*(.8+.2*v);
+  `);
+  shader.fragmentShader='varying vec2 lobe;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   float vein=abs(lobe.x),h=lobe.y;
+   float span=max(fwidth(lobe.y),fwidth(lobe.x));
+   float detail=1.-smoothstep(.038,.36,span);
+   if(detail>0.){
+    float w=1.-abs(h);
+    float ribs=fract(4.*h-2.38*vein);
+    if(vein>w*(1.-detail*(.18*w+.094*ribs)))discard;
+    float mid=1.-smoothstep(.004,.023+span,vein);
+    float rib=1.-smoothstep(.0,.17+span,abs(ribs-.5));
+    diffuseColor.rgb*=1.+detail*(.32*mid+.13*rib-.097*vein+.063*sign(lobe.x));
+   }
+  `);
+ };
+ const leaves=new T.Mesh(canopy,leafMat);
+ leaves.castShadow=true;leaves.receiveShadow=true;scene.add(leaves);sight.include(leaves);
  const limits=[faces[0].length,faces[0].length+faces[1].length,canopy.index.count];
- return {rotor:tower.getObjectByName('Rotor'),gates,foliage:level=>canopy.setDrawRange(0,limits[level])};
+ return {track:sight.track,rotor:tower.getObjectByName('Rotor'),gates,foliage:level=>canopy.setDrawRange(0,limits[level])};
 }
 function skyLife(scene){
  const birds=[];
@@ -383,5 +444,5 @@ export function makeMeadow(scene,assets,U){
   barrelsOn:{value:0},sightLine:{value:new T.Vector4(0,0,0,0)},wake:{value:new T.Vector4()},traces:{value:Array.from({length:3},()=>new T.Vector3(99,99,0))},
   mats:{value:Array.from({length:4},()=>new T.Vector3())},noses:{value:Array.from({length:8},()=>new T.Vector3())},crop:{value:Array.from({length:16},()=>new T.Vector3())}});
  soil(scene,U);const grass=vegetation(scene,U);
- return {...backdrop(scene,assets),grass,birds:skyLife(scene)};
+ return {...backdrop(scene,assets,U),grass,birds:skyLife(scene)};
 }

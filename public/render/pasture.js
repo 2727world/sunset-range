@@ -235,6 +235,7 @@ export class Pasture{
   this.wild.tick(p,my,dt,lens,this.track,!this.ready);
   meet(this,s,seat,t,dt);
   this.frame(p,my,aspect,seat,close,lens,dt,motion,aim);
+  this.land.track(this.camera,close,lens,my.x,heightAt(my.x,my.z),my.z,saddleHeight(p,my.horse));
   herdDetail(this.cows,this.camera,lens&&this.cows.get(lens.tag));
   this.atm.m.position.copy(this.camera.position);
   this.ready=true;
