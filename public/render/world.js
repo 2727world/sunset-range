@@ -1,3 +1,5 @@
+import {homestead} from './homestead.js';
+import {appearance} from '../core/wardrobe.js';
 import {swingDoor} from '../core/entrance.js';
 import {chase,floorAt as height} from '../core/sight.js';
 import {specialBoard} from './special.js';
@@ -127,6 +129,7 @@ export class Range {
    this.weather=precipitation(this.scene);
    this.scene.add(assets.diner,assets.ranch);
    this.doors=['DoorL','DoorR','Chime'].map(k=>assets.diner.getObjectByName(k));
+   this.home=homestead(this.scene);
    this.gallery=dinerGallery(this.scene);
    this.doorAngle=0;this.register=till(assets.diner);this.special=specialBoard(this.scene);
    this.rotor=assets.ranch.getObjectByName('Rotor');
@@ -134,6 +137,8 @@ export class Range {
    this.glowing=new Set();
    this.scene.traverse(obj=>{if(obj.isMesh&&obj.material.userData?.glow)this.glowing.add(obj.material)});
    this.lights=sunRig(this.scene);
+   this.lamp=new T.PointLight(0xffddae,4.5,5.9,1.86);
+   this.lamp.position.set(14.72,2.61,-7.04);this.scene.add(this.lamp);
    this.player=makeHuman(assets.rancher,0,true);this.scene.add(this.player.root);
    this.people=[this.player];this.partners=new Map();
    this.truck=assets.truck.clone();this.scene.add(this.truck);this.truck.position.set(6.77,.01,9.34);this.truck.rotation.y=-1.12;
@@ -322,6 +327,7 @@ export class Range {
    hemi.color.set(0xc2dfff).lerp(new T.Color(0xe2bebc),dusk).lerp(new T.Color(0x739be9),dark);
    hemi.intensity=(.46+(.44*storm))*(.31+.69*day);
    scene.environmentIntensity=.091+day*.16;
+   this.lamp.intensity=3.16+3.14*dusk;
    hidden.forEach((l,i)=>{l.intensity=([8,8,18,9][i])*(.57+.43*dusk)});
    bulbs.forEach(b=>b.material.opacity=b.userData.base*(.16+.84*dusk));
    for (const m of this.glowing)m.emissiveIntensity=m.userData.glow*(.12+.62*dusk);
@@ -334,7 +340,7 @@ export class Range {
    this.renderer.toneMappingExposure=interior?1.32:1.04+.135*dusk;
  }
  team(net,dt,field){
-   const local=net?.seat??0;
+   const local=this.seat=net?.seat??0;
    this.partners.clear();
    for(let i=0;i<4;i++){
     const p=net?.players[i],pose=field&&p?.spot!=='shed'&&p?.pose;
@@ -343,6 +349,7 @@ export class Range {
     }
     const h=this.people[i];if(!h)continue;
     if(i===local){this.player=h;continue}
+    if(net?.game)h.wear(appearance(net.game,i));
     const root=h.root;
     if(!pose){root.visible=false;continue}
     const [x,z,angle,speed]=pose;
@@ -416,6 +423,7 @@ export class Range {
    this.highway.update(pos.x,t,s.minute);
    this.haul.update(s.today.route,t);
    this.player.root.visible=!this.driving&&this.view===3;this.player.root.position.copy(pos);
+   this.player.wear(appearance(s,this.seat??0));
    this.player.dress(Math.abs(pos.x)>7.32||Math.abs(pos.z)>5.52);
    this.walk=walk;this.player.update(t,walk,move.act||0);
    this.rotor.rotation.z+=dt*(s.weather==='wind'?1.48:.42);
@@ -458,6 +466,7 @@ export class Range {
    });
    this.positionCamera(animate?walk:0,animate?dt:0);
    this.light(s.minute,s.weather,t);
+   this.home(s,animate?t:0,this.camera.position);
  }
  positionCamera(walk,dt=0){
    const pos=this.person,cam=this.camera;

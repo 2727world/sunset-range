@@ -30,6 +30,7 @@ function overhead(x,y,z){
   if(y>1.12&&y<1.884&&z>-1.615&&z<-.416&&
     (Math.abs(Math.abs(x)-2.24)<.41||Math.abs(Math.abs(x)-3.68)<.39||Math.abs(x-1.717)<.43))return true;
  }
+ if(x>17.94&&x<18.385&&Math.abs(z+7.558)<.49&&y>1.95&&y<2.81)return true;
  if(Math.abs(x-15)<3.93&&z< -2.3&&z> -11.5&&(y>2.793||
    y>2.61&&(z> -5.46||Math.abs(x-15)<.59&&Math.abs(z+8)<.6)))return true;
  if(Math.abs(x+22)<6.57&&z< -6.22&&z> -16.3&&y>3.79)return true;

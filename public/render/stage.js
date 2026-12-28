@@ -10,7 +10,7 @@ import {SideBench} from './sidebench.js';
 import {SampleBoard} from './slice.js';
 import {ServiceCounter} from './pass.js';
 import {Range,newRenderer,environment} from './world.js';
-import {loadWorld,loadTrail} from './assets.js';
+import {loadWorld,loadTrail,makeHuman} from './assets.js';
 import {Film} from './film.js';
 import {Kitchen} from './kitchen.js';
 
@@ -83,6 +83,29 @@ export class Stage{
   let focus=0;
   if(this.feeder)this.feeder.root.visible=false;
   const offered=offer&&w.cows.get(offer.tag);
+  if(panel==='wardrobe'&&preview){
+   w.player.root.visible=false;
+   const form=this.mannequin??=makeHuman(w.assets.rancher,0,true);
+   if(!form.root.parent)w.scene.add(form.root);
+   form.wear(preview);form.dress(!preview.apron);form.root.visible=true;
+   form.root.position.set(15.28,.385,-8.24);form.root.rotation.y=preview.angle;
+   form.update(this.prefs.motion?w.clock:0);
+   const area=document.getElementById('mirror')?.getBoundingClientRect();
+   const cw=innerWidth,ch=innerHeight,d=preview.near?1.42:2.86;
+   const target=preview.near?1.807:1.333;
+   cam.position.set(15.28,target+.078,-8.24+d);cam.lookAt(15.28,target,-8.24);
+   const height=preview.near?1.123:2.194;
+   cam.fov=Math.atan(height*ch/(2*d*(area?.height||ch)))*360/Math.PI;
+   cam.setViewOffset(cw,ch,cw/2-(area?.x||0)-(area?.width||cw)/2,ch/2-(area?.y||0)-(area?.height||ch)/2,cw,ch);
+   cam.updateMatrixWorld();
+   w.home(s,this.prefs.motion?w.clock:0,cam.position,true);
+   w.lamp.position.set(14.56,2.52,-6.33);w.lamp.intensity=6.91;
+   w.scene.environmentIntensity=.36;
+   w.renderer.toneMappingExposure=1.18;
+   try{this.film.render(w.scene,cam,{focus:d-.06,bloom:.082,off:this.prefs.quality!=='high'})}
+   finally{cam.clearViewOffset();form.root.visible=false;w.lamp.position.set(14.72,2.61,-7.04)}
+   return;
+  }
   if(offered){
    w.portrait(offered);this.feeder??=new FeedingStation(w.scene);
    this.feeder.root.visible=true;
@@ -103,6 +126,11 @@ export class Stage{
     if(motion.act)cow.rig.Head.rotation.x+=.4*motion.act;
     focus=dist*.86;
    }
+  }else if(panel==='house'&&s.state==='ranch'&&innerWidth>740){
+   cam.position.set(15.526,2.042,-5.382);
+   cam.rotation.set(-.153,-.128,0,'YXZ');cam.updateMatrixWorld();
+   w.home(s,this.prefs.motion?w.clock:0,cam.position,true);
+   w.player.root.visible=false;w.renderer.toneMappingExposure=1.23;
   }else if(panel==='start'&&s.state==='ranch'){
    if(s.bestRuns?.right||s.bestRuns?.left){
     const tight=this.aspect<1.32;

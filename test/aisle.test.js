@@ -53,3 +53,13 @@ test('both glass leaves open away from arriving shoulders, wait, and close witho
   assert.equal(a,0);
  }
 });
+
+test('the cabin leaves an aisle to the bed, chest, ledger and front steps, with solid furnishings',()=>{
+ const p={x:15,z:-1};
+ for(const [x,z] of [[15,-6.44],[12.49,-6.44],[15,-6.44],[15,-9.44],[15,-8.21],[16.4,-8.21],[15,-8.21],[15,-1]]){
+  walkStep(p,x-p.x,z-p.z,null,[]);
+  assert.ok(Math.hypot(p.x-x,p.z-z)<.012,JSON.stringify(p));
+ }
+ for(const [x,z] of [[13,-8.45],[15.1,-10.07],[16.25,-9.93],[17.13,-9.69],[16.94,-8.21],[17.9,-5.33]])
+  assert.ok(blocked(x,z,.025));
+});

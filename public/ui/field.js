@@ -11,7 +11,7 @@ const locations={
  farm:['农场','Tractor','割草与菜园'],garden:['菜园','Leaf','播种与采收'],
  barn:['牛舍','Warehouse','牛舍与料仓'],herd:['围场','Fence','照料与繁育'],water:['风车井','Droplets','蓄水与灌溉'],
  prep:['制饼台','Beef','分切与制饼'],cold:['冷库','Snowflake','冷库库存'],start:['餐厅','Store','开店准备'],
- cook:['铁板','Flame','进入厨房'],sink:['水槽','ShowerHead','清洗与维护'],house:['木屋','Home','回屋休息'],
+ cook:['铁板','Flame','进入厨房'],sink:['水槽','ShowerHead','清洗与维护'],house:['木屋','Home','休息与换装'],
  gas:['车库','Fuel','加油与送货'],road:['集市','Route','买牛与订货'],office:['账房','NotebookPen','账本与设备'],
  truck:['皮卡','Truck','驾驶皮卡']
 };

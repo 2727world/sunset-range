@@ -25,6 +25,7 @@ import {platform} from '#platform';
 import {Sound} from './audio.js';
 import {home,guide,loading,pause,settings,accountBox} from './ui/home.js';
 import {fieldScreen,updateField,mapPanel,updateGoal,brushScreen} from './ui/field.js';
+import {mirrorDrag,fittingNews} from './ui/wardrobe.js';
 import {panel,ranchState,ranchInput,ranchCommand,report,refreshGrind} from './ui/ranch.js';
 import {counter,review,cutScreen,counterFrame,kitchenState,firstStation,kitchenCommand} from './ui/counter.js';
 import {meet,lobby,waiting,teamBoard} from './ui/session.js';
@@ -117,6 +118,7 @@ class RangeApp{
   const next=target.querySelector('.sheet-body');
   if(next)next.scrollTop=scroll;
   if(which==='ranch'){
+   if(this.ranch.page==='wardrobe')mirrorDrag(this.ranch.fitting);
    if(this.ranch.page==='prep')refreshGrind(this.game,this.ranch);
    const tags=target.querySelector('.tags'),active=tags?.querySelector('.selected');
    if(active)tags.scrollLeft=active.offsetLeft-tags.clientWidth/2;
@@ -173,7 +175,7 @@ class RangeApp{
    await this.ensureStage(false,!fresh&&!!this.s?.outing);
    this.world.care.close();
    if(fresh||!this.s)this.s=createSave();
-   this.ranch=ranchState();this.station=kitchenState();this.net=null;
+   this.clothingNews=null;this.ranch=ranchState();this.station=kitchenState();this.net=null;
    this.lens=null;this.track=null;this.shed=null;this.yard=null;this.utility=null;this.mode='play';this.nextSave=performance.now()+9000;
    this.world.team(null,0,false);this.world.view=read('view',1)===3?3:1;
    this.world.travel(this.s.k?'cook':'herd');
@@ -260,6 +262,7 @@ class RangeApp{
   try{
    const s=this.game;
    if(!s||this.scene==='room'||this.scene==='report')return;
+   fittingNews(this,s,now);
    const dt=Math.min(.08,raw),world=this.world;
    // Rendered poses stay smooth, but tools and feeding advance by elapsed
    // contact time even on slow devices. Never finish a hold in one frame.
@@ -278,7 +281,7 @@ class RangeApp{
    // static ledger is open. Only the 3D preview can sleep. The cutting
    // board and cold room have interactive cameras and keep animating.
    const snapshot=this.scene==='field'&&this.overlay==='ranch'&&this.prefs.quality==='low'&&
-    !this.ranch.land&&!['prep','cold'].includes(this.ranch.page);
+    !this.ranch.land&&!['prep','cold','wardrobe'].includes(this.ranch.page);
    if(snapshot&&!this.redrawStage&&this.stage.lastTarget==='world'){
     if(this.net&&now>=this.nextUI){
      updateGoal(s);updateField(s,world,false);sendPose(this,{},now);this.nextUI=now+125;
@@ -316,7 +319,7 @@ class RangeApp{
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
     else if(this.overlay==='ranch'&&this.ranch.page==='cold')this.stage.chill(s,this.ranch,dt);
     else{
-       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.mail);
+       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.mail);
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');
      }
     if(s.today.route){
@@ -568,6 +571,7 @@ class RangeApp{
  async click(cmd){
   const [op,id]=cmd.split('/');
   if(op==='back'){
+   if(this.overlay==='ranch'&&this.ranch.page==='wardrobe')return this.go('house',true);
    if(this.scene==='report'&&!this.overlay)return;
    return this.back();
   }
@@ -731,7 +735,7 @@ class RangeApp{
   if(!create&&!validCode(code))return this.toast('请输入正确的六位房间码',true);
   this.crewName=idName($('playerName')?.value,12)||defaultName();write('nickname',this.crewName);
   this.disconnect();const key=this.matchKey;
-  try{await this.ensureStage(false,true);this.world.care.close();this.ranch=ranchState();this.station=kitchenState();this.world.travel('herd')}catch(e){this.problem(e);return}
+  try{await this.ensureStage(false,true);this.world.care.close();this.clothingNews=null;this.ranch=ranchState();this.station=kitchenState();this.world.travel('herd')}catch(e){this.problem(e);return}
   if(this.matchKey!==key)return;
   this.mode='net';this.draw();
   try{
