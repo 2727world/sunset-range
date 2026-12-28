@@ -32,12 +32,12 @@ export function plantFeet({root,rig},ground=null,spread=.11){
  }
 }
 
-function bendLeg(thigh,shin,boot,waist,frame,yaw,target,facing,sign){
+export function bendLeg(thigh,shin,boot,waist,frame,yaw,target,facing,sign,pole){
  const dir=waist.worldToLocal(target).sub(thigh.position);
  const a=shin.position.length(),b=boot.position.length();
  const d=clamp(dir.length(),.12,a+b-.00005),along=(d*d+a*a-b*b)/(2*d);
  dir.normalize();
- const bend=new T.Vector3(sign*.128,0,1).applyQuaternion(yaw).applyQuaternion(frame);
+ const bend=(pole??new T.Vector3(sign*.128,0,1)).applyQuaternion(yaw).applyQuaternion(frame);
  bend.addScaledVector(dir,-dir.dot(bend)).normalize();
  const top=dir.clone().multiplyScalar(along).addScaledVector(bend,Math.sqrt(Math.max(0,a*a-along*along)));
  const bottom=dir.multiplyScalar(d).sub(top);

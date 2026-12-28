@@ -179,6 +179,7 @@ export class Pasture{
    if(!r){if(this.horses[i])this.horses[i].root.visible=false;continue}
    actor.wear(appearance(s,i));
    pose(actor.root,r,false);
+   actor.root.rotation.x=actor.root.rotation.z=0;
    const call=Math.max(0,1-(p.time-r.call));
    if(!r.hello&&!r.picnic&&(!r.horse||r.horse.mode==='stay'||r.horse.mode==='call'))actor.travel(t,dt,heightAt,false,call);
    else{actor.cycle=null;actor.update(t,0,call,!!r.picnic)}

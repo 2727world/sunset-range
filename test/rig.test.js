@@ -338,3 +338,78 @@ test('walking and backing up: real soles clear the porch, door mat, hillside and
   }
  }
 });
+
+test('four packed horse shoes follow uneven ground while banking, including very small strides',async()=>{
+ const T=await import('three');
+ const {heightAt}=await import('../public/core/range.js');
+ const {hoofIK}=await import('../public/render/horse.js');
+ const {ox:body,rig:parts}=await rig('horse');
+ const q=new T.Vector3();
+ for(const front of [true,false])for(const side of ['L','R']){
+  const leg=hoofIK(parts,front,side);
+  const shoe=parts[(front?'FrontFoot':'BackFoot')+side];
+  const iron=shoe.children.find(m=>m.material?.name==='iron');
+  const pos=iron.geometry.attributes.position;assert(pos.count>50);
+  for(let i=0;i<140;i++){
+   const a=i*.37,x=-21+8*Math.cos(a),z=-17+9*Math.sin(a),c=.58*Math.cos(a),s=.58*Math.sin(a);
+   const trot=(i%7)/6;
+   body.position.set(x,heightAt(x,z),z);
+   body.rotation.set(Math.atan2(heightAt(x-s,z-c)-heightAt(x+s,z+c),1.16),a,
+    Math.atan2(heightAt(x+c,z-s)-heightAt(x-c,z+s),1.16)+.126*trot*Math.cos(i),'YXZ');
+   parts.Mustang.position.y=-.057*trot;
+   parts.Mustang.updateWorldMatrix(true,false);
+   const stride=i%5/5;
+   leg(stride,trot,.421*trot,trot,.46);
+   body.updateMatrixWorld();
+   let low=Infinity;
+   for(let j=0;j<pos.count;j++){
+    q.fromBufferAttribute(pos,j).applyMatrix4(iron.matrixWorld);
+    low=Math.min(low,q.y-heightAt(q.x,q.z));
+   }
+   assert(low>-.0004&&low<(stride<.46?.0035:.29),shoe.name+' at '+i+': '+low);
+  }
+ }
+});
+
+test('the stirrup follows the actual tread from both flanks and the free leg clears the roll behind the saddle',async()=>{
+ const T=await import('three');
+ const {heightAt}=await import('../public/core/range.js');
+ const {saddleTime}=await import('../public/core/horse.js');
+ const {ridePose}=await import('../public/render/saddle.js');
+ const [rider,horse]=await Promise.all([rig('rancher'),rig('horse')]);
+ rider.root=rider.ox;rider.shadow=new T.Group();
+ const q=new T.Vector3(),toLocal=new T.Matrix4(),map=new T.Matrix4();
+ for(const sign of [-1,1])for(const mode of ['up','down']){
+  const x=-18,z=-12,angle=1.23*sign;
+  const h={x,z,angle,mode,side:sign,at:0,footX:x+1.09*sign*Math.cos(angle),footZ:z-1.09*sign*Math.sin(angle)};
+  horse.ox.position.set(x,heightAt(x,z),z);horse.ox.rotation.set(.072,angle,.076,'YXZ');
+  horse.ox.updateMatrixWorld();
+  toLocal.copy(horse.rig.Mustang.matrixWorld).invert();
+  for(let j=1;j<100;j++){
+   const p={time:saddleTime*j/100},u=mode==='up'?j:100-j;
+   ridePose(horse.rig,h,rider,p,.19,0,0);
+   rider.root.updateMatrixWorld();horse.ox.updateMatrixWorld();
+   for(const key of ['L','R']){
+    const boot=rider.rig['Boot'+key],ring=horse.rig['Stirrup'+key],side=key==='L'?-1:1;
+    if(u>=(side===sign?36:99)){
+     const tread=ring.worldToLocal(boot.localToWorld(q.set(0,-.108,.106)));
+     assert.ok(tread.distanceTo(new T.Vector3(-side*.01,-.165,-.013))<.00021);
+    }
+    for(const joint of [boot,rider.rig['Shin'+key],rider.rig['Thigh'+key]]){
+     for(const o of joint.children)if(o.isMesh){
+      const pos=o.geometry.attributes.position;
+      map.multiplyMatrices(toLocal,o.matrixWorld);
+      for(let k=0;k<pos.count;k+=3){
+       q.fromBufferAttribute(pos,k).applyMatrix4(map);
+       const outside=Math.max(0,Math.abs(q.x)-.297);
+       const radius=Math.hypot(outside,q.y-1.572,q.z+.468);
+       if(radius<.09)assert.fail('caught bedroll '+[sign,key,u,radius]);
+       if(q.z>-.49&&q.z<.34&&q.y>1.05&&Math.hypot(q.x/.392,(q.y-1.105)/.391)<.992)
+        assert.fail('leg inside saddle '+[sign,key,u,q.toArray()]);
+      }
+     }
+    }
+   }
+  }
+ }
+});

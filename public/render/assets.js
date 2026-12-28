@@ -102,14 +102,20 @@ export function decorate(material) {
      roughnessFactor+=(.58-pore)*nearMask*.25;
     `);
    };
- }else if(['hide','facepatch','hair','tipHair','winterCoat','fawnFur','flankFur','foxFur','flameFur','blackFur','sableFur','hareFur','hareBib','hareMask','bellyFur','chestFur'].includes(k)){
-   m.roughness=.94;m.map=hairMap();m.bumpMap=m.map;m.bumpScale=k==='hair'?.0026:.0019;
+ }else if(['sorrel','points','forelock','lock','sock','hide','facepatch','hair','tipHair','winterCoat','fawnFur','flankFur','foxFur','flameFur','blackFur','sableFur','hareFur','hareBib','hareMask','bellyFur','chestFur'].includes(k)){
+   const shortCoat=['sorrel','points','sock'].includes(k);
+   m.roughness=shortCoat?.78:.94;m.map=hairMap();m.bumpMap=m.map;
+   m.bumpScale=shortCoat?.00083:k==='hair'?.0026:.0019;
    m.onBeforeCompile=shader=>{
+    if(shortCoat)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+     vec3 hairs=texture2D(map,vMapUv*1.786).rgb;
+     diffuseColor.rgb*=mix(vec3(1.04),hairs,vec3(.48,.43,.35));`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
      float fur=pow(1.0-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.6);
      outgoingLight+=fur*(0.08+diffuseColor.rgb)*vec3(0.5,0.31,0.17);
      #include <opaque_fragment>`);
    };
+   m.customProgramCacheKey=()=>shortCoat?'summer-coat':'long-fur';
  }else if(k==='skin'){
    m.bumpMap=hairMap();m.bumpScale=.00023;m.roughness=.634;
    m.onBeforeCompile=shader=>{
@@ -118,7 +124,7 @@ export function decorate(material) {
      outgoingLight+=rimWarm*diffuseColor.rgb*vec3(.28,.117,.081);
      #include <opaque_fragment>`);
    };
- }else if(['duck','welt','hat','shirtDark','gingham','wool','jeans'].includes(k)){
+ }else if(['baize','weft','kilim','duck','welt','hat','shirtDark','gingham','wool','jeans'].includes(k)){
    m.bumpMap=tex('fabric_leather_01_n');m.bumpScale=k==='wool'?.0031:.00115;
    m.roughness=k==='welt'?.75:.88;
    m.onBeforeCompile=shader=>{
@@ -401,7 +407,7 @@ export function makeHuman(asset,index,player=false){
  }
  wear({face:i,hat:0,coat:i%4});
  const shadow=blob(root,0,.018,0,1.13,1.13,.73);
- return {root,rig,dress,wear,dispose(){shadow.geometry.dispose();shadow.material.dispose()},
+ return {root,rig,dress,wear,shadow,dispose(){shadow.geometry.dispose();shadow.material.dispose()},
   travel(t,dt,ground,stepped=false,act=0,happy=true,lookDown=0){
    const g=stepCycle(this,dt);
    this.update(t,g.power,act,false,happy,lookDown,g.swing);
@@ -410,6 +416,8 @@ export function makeHuman(asset,index,player=false){
   update(t,speed=0,act=0,sitting=false,happy=true,lookDown=0,swing){
    if(sitting)this.cycle=null;
    shadow.visible=!sitting;
+   rig.Rancher.position.x=rig.Rancher.position.z=rig.Rancher.rotation.x=0;
+   rig.Rancher.rotation.order='XYZ';
    const blink=Math.min(1,1.77*Math.pow(Math.max(0,Math.cos(t*1.6+i*3.7)),219));
    rig.Smile.visible=happy;rig.Frown.visible=!happy;
    for(const side of ['L','R']){
@@ -423,7 +431,10 @@ export function makeHuman(asset,index,player=false){
     rig['Brow'+side].rotation.z=dir*(happy?.017:-.166);
     rig['Brow'+side].position.y=.138+(happy?.001:-.0015)+.0016*Math.cos(t*1.8+i);
     rig['Blink'+side].visible=blink>.17;rig['Blink'+side].scale.y=.28+.76*blink;
-    rig['Hand'+side].rotation.x=.056*Math.cos(t*2+i)+act*.31;
+    rig['Hand'+side].rotation.set(.056*Math.cos(t*2+i)+act*.31,0,0);
+    rig['Arm'+side].rotation.y=0;
+    rig['Elbow'+side].rotation.y=rig['Elbow'+side].rotation.z=0;
+    rig['Thigh'+side].position.x=.094*dir;
    }
    const stride=t*(speed>1.2?10.43:7.8)+i*.42;
    const walk=swing??Math.sin(stride)*Math.min(1.43,speed);

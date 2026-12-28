@@ -5,7 +5,7 @@ import {allowed,dist,constrain,trailAim,creek,mouth,hinge,gateLift} from './rang
 import {clamp} from './catalog.js';
 import {wrapAngle} from './steering.js';
 
-export const saddleTime=.83;
+export const saddleTime=1.18;
 export const mounts=['栗风','银星','墨石','赤霞'];
 export const hitch=i=>({x:[3.46,-3.46,7.52,-7.52][i],z:23.94,angle:Math.PI+(i%2?-1:1)*.27,
  speed:0,mode:'stay',at:0,side:1,metres:0});
