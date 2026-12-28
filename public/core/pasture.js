@@ -3,6 +3,7 @@
 import {bypass} from './bridle.js';
 import {runCommand,runStep,racing,rideIn,fenceBarrels,startMoving,validRace,validAwards} from './barrels.js';
 import {startWild,roamWild,recordWild,validWild} from './wildlife.js';
+import {nature,paired} from './friend.js';
 import {approach,greetCommand,validHello} from './greet.js';
 import {bodies,spaceHerd,handlers,measureStride} from './flock.js';
 import {picnic,restTick} from './picnic.js';
@@ -50,7 +51,7 @@ function start(s,seats,a){
    const side=i%2?1:-1;
    const z=[20.89,26.12,28.55,30.98][Math.floor(i/4)]+(i%2)*.18;
    const x=side*(1.51+Math.floor(i%4/2)*3.42)+(roll(c.id*72)-.5)*.66;
-   return {id:c.id,leader:seats[i%seats.length],x,z,angle:Math.PI+side*.27,speed:0,...tagState(c),prefer:(i+s.day+Math.floor(i/3))%2,
+   return {id:c.id,leader:seats[i%seats.length],x,z,angle:Math.PI+side*.27,speed:0,...tagState(c),prefer:nature(c).field,
     missed:false,waiting:false,parked:false,walk:0,drinking:false,munch:false};
   }),used:[0,0],called:0};
  return '';
@@ -310,7 +311,7 @@ function graze(s,p,v,c,dt){
  const amount=forage(c);
  if(s.grass[j]<amount||!amount)return;
  v.munch=true;
- v.graze=Math.min(1,v.graze+dt/((j?6.3:4.95)*(c.age<6?.84:1)*(c.water<30?1.42:1)));
+ v.graze=Math.min(1,v.graze+dt/((j?(nature(c).kind==='clover'?5.1:6.3):4.95)*(c.age<6?.84:1)*(c.water<30?1.42:1)));
  if(v.graze<1)return;
  s.grass[j]=one(Math.max(0,s.grass[j]-amount));p.used[j]=one(p.used[j]+amount);
  v.ate=true;v.field=j;v.forageX=v.x;v.forageZ=v.z;v.relaxUntil=p.time+2.6+roll(v.id)*2;
@@ -323,10 +324,10 @@ function destination(s,p,v,c){
  if(!v.visited)return 'exit';
  if(v.relaxUntil>p.time)return 'pause';
  const east=s.grass[0]>=forage(c),west=s.grass[1]>=forage(c);
- if(!v.drank&&(c.water<30||s.weather==='heat'||v.ate||p.walk||!east&&!west))return 'spring';
+ if(!v.drank&&(c.water<30||s.weather==='heat'||v.ate||p.walk||nature(c).kind==='brook'||!east&&!west))return 'spring';
  if(!p.walk&&!v.ate&&(east||west))return west&&(!east||v.prefer)?'west':'east';
  if(!v.drank)return 'spring';
- if(p.walk||s.weather==='heat'||p.time>78)return 'shade';
+ if(p.walk||s.weather==='heat'||p.time>78||nature(c).kind==='pine')return 'shade';
  return v.field===1?'west':'east';
 }
 function dogStep(p,dt){
@@ -375,7 +376,7 @@ function step(s,p,dt,animals){
   if(animals[i].driven){moveCut(s,p,r,v,c,dt,stride);continue}
   const to=dist(v,r),recall=p.time-r.call<12,dog=p.dog.tag===v.id&&p.dog.bark>=p.dog.at;
   const free=r.free&&!dog;
-  if(open&&!free&&!v.parked&&!recall&&!dog&&to>13+c.trust*.065&&c.age<9&&r.pace&&r.speed>4.5)v.missed=true;
+  if(open&&!free&&!v.parked&&!recall&&!dog&&to>13+c.trust*.065&&c.age<9&&paired(c)<3&&r.pace&&r.speed>4.5)v.missed=true;
   v.waiting=r.rest||v.missed||!!v.parked;
   if(!open||v.waiting){
    v.speed=0;continue;
@@ -458,7 +459,7 @@ function step(s,p,dt,animals){
    westEast.find(key=>near(r,grounds[key])&&near(v,grounds[key])&&s.grass[grounds[key].field]>=forage(c));
   const browsing=patch&&(!v.ate||v.field===grounds[patch].field&&p.time<v.relaxUntil+5);
   const slow=free&&v.visited&&dist(v,{x,z})<5.2;
-  const max=(2.27+roll(c.id*71)*.56+c.trust*.007+(recall?1.07:0)+(dog?1.94:0))*
+  const max=(2.27+roll(c.id*71)*.56+c.trust*.007+(recall?1.07+(nature(c).kind==='pal'?.67:0)+(paired(c)?.38:0):0)+(dog?1.94:0))*
    (c.age<6?.82:1)*weather*(slow?.57:1);
   const prior=v.angle,atBank=atWater&&Math.hypot(x-v.x,z-v.z)<2.57;
   if(browsing)v.speed=0;

@@ -1,3 +1,4 @@
+import {nature,petPlace,paired,remember,validFriend} from './friend.js';
 import {clamp} from './catalog.js';
 import {dist,mouth,creek} from './range.js';
 import {wrapAngle} from './steering.js';
@@ -60,7 +61,13 @@ export function greetCommand(s,seat,a){
  const {h,c}=q;
  if(p.time-h.last<gentle)return '慢一点，让它放松';
  if(h.n>=strokes)return '它已经放松下来了';
- h.n++;h.last=p.time;
+ const spot=a.value===undefined?1:a.value;
+ if(!petPlace(spot))return '轻轻摸一摸绒顶、额头或鼻梁';
+ h.n++;h.last=p.time;h.spot=spot;
+ if(spot===nature(c).spot)h.found=true;
+ // The usual care always works. Finding the favourite spot is optional.
+ // A second meeting can find it, but never farms trust or days together.
+ if(h.n===strokes&&h.found)remember(c,s.day);
  if(h.n===strokes&&!q.known){
   (s.today.petted??=[]).push(c.id);c.checked=true;
   c.calm=clamp(c.calm+7);c.trust=clamp(c.trust+6);
@@ -92,7 +99,7 @@ export function approach(p,r,v,c,dt,stride){
  v.munch=v.drinking=v.waiting=false;
  const gap=armLength(c),close=dist(v,r)<gap+1;
  // A timid cow watches the offered hand before stepping in.
- if(p.time-r.hello.since<.31+(100-c.trust)*.008){v.speed=0;return}
+ if(p.time-r.hello.since<(paired(c)?.09:.31)+(100-c.trust)*(nature(c).kind==='pal'?.003:.008)){v.speed=0;return}
  const {x,z}=aroundHorse(p,v,{x:r.x+gap*Math.sin(r.angle),z:r.z+gap*Math.cos(r.angle)});
  const prev=v.angle;
  if(dist(v,{x,z})<.072)v.speed=0;
@@ -103,13 +110,17 @@ export function approach(p,r,v,c,dt,stride){
  }
 }
 export function validHello(s){
+ if(!s.herd.every(c=>validFriend(c,s.day)))return false;
  const ids=s.today.petted;
  if(ids!==undefined&&(!Array.isArray(ids)||ids.length>160||new Set(ids).size!==ids.length||ids.some(id=>!Number.isSafeInteger(id)||id<1)))return false;
  const p=s.outing;
  return !p||p.riders.every((r,i)=>{
   if(!r||r.hello===undefined)return true;
   const h=r.hello;
-  return !!h&&walker(r)&&r.tx===r.x&&r.tz===r.z&&r.speed===0&&r.z<=mouth-2.3&&
+  const c=s.herd.find(v=>v.id===h?.tag);
+  return !!h&&!!c&&(h.spot===undefined&&h.found===undefined||
+    h.n>0&&petPlace(h.spot)&&(h.found===undefined? h.spot!==nature(c).spot:
+      h.found===true&&(h.n>1||h.spot===nature(c).spot)&&(h.n!==strokes||c.friend?.last===s.day)))&&walker(r)&&r.tx===r.x&&r.tz===r.z&&r.speed===0&&r.z<=mouth-2.3&&
    Number.isFinite(h.since)&&h.since>=0&&h.since<=p.time&&Number.isInteger(h.n)&&h.n>=0&&h.n<=strokes&&
    (h.n===strokes?!!ids?.includes(h.tag):true)&&Number.isFinite(h.last)&&(h.n===0?h.last===-1:h.last>=h.since&&h.last<=p.time)&&
    p.herd.some(v=>v.id===h.tag&&v.leader===i&&v.visited);
