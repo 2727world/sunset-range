@@ -9,7 +9,7 @@ const panKeys=['seconds','contact','brown','skin','marks','core','peak','oil','m
 const cowKeys=['food','water','calm','fed','feed','checked','trust'];
 const oxKeys=['x','z','speed','angle','graze','sip','walk','waiting','missed','munch','drinking','ate','drank','field','plot','visited','look','rested','bond','parked','relaxUntil','forageX','forageZ','next'];
 const faunaKeys=['x','z','tx','tz','speed','angle','flight','phase','next'];
-const riderKeys=['x','z','tx','tz','speed','angle','pace','rest','heading','free','horse','cut'];
+const riderKeys=['x','z','tx','tz','speed','angle','pace','rest','heading','free','horse','cut','race'];
 const access=(o,keys)=>o?keys.map(k=>o[k]??null):null;
 function merge(o,keys,values){
  if(!o||!values||!Array.isArray(values)||values.length!==keys.length)throw Error('incomplete snapshot');
@@ -17,7 +17,7 @@ function merge(o,keys,values){
  keys.forEach((k,i)=>{
   // Optional rider attachments disappear in a single tick. JSON uses null
   // for the empty slot, while the save validator expects absence.
-  if(keys===riderKeys&&(k==='horse'||k==='cut')&&values[i]===null)delete copy[k];
+  if(keys===riderKeys&&(k==='horse'||k==='cut'||k==='race')&&values[i]===null)delete copy[k];
   else copy[k]=values[i];
  });
  return copy;

@@ -1,3 +1,4 @@
+import {clockRun,courseNames,gradeOf,medal} from './barrels.js';
 import {collection,wildlife} from './wildlife.js';
 import {packLunch,eatLunch,lunches} from './picnic.js';
 import {cleaningOps,utilityWork} from './utility.js';
@@ -145,6 +146,7 @@ export const seasonGoal=s=>[
  ['独家菜单','保存三款自己设计的肉馅',s.recipes.length-4,3],
  ['默契牧手','把牛赶进花甸，退开让它停稳 6 次',s.totals.herded||0,6],
  ['马背巡牧','与伙伴们累计骑行 500 米',s.totals.ridden||0,500],
+ ['马背生风','在左手、右手绕桶两条线路都拿到金章',Object.values(s.bestRuns||{}).filter(r=>gradeOf(r)===3).length,2],
  ['装车能手','完成 3 次邻场装车交接',s.totals.packed||0,3],
  ['田野收获','亲自收割并处理四捆干草',s.totals.bales||0,4],
  ['后院菜农','收获 24 份自种蔬菜',s.totals.picked||0,24],
@@ -490,6 +492,10 @@ function endDay(s,auto) {
  const day=s.today.pasture;
  if(day)logs.push('放牧 · '+(day.fresh??day.ate)+' 头吃鲜草，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');
  if(s.today.herded)logs.push('骑马分牛 · 温和赶入花甸 '+s.today.herded.length+' 头。');
+ if(s.today.barrels){
+  const {id,n,best,clear}=s.today.barrels;
+  logs.push('绕桶赛 · '+n+' 圈，干净过桶 '+clear+' 圈。最快 '+courseNames[id]+' '+clockRun(best.time)+' · '+medal[gradeOf(best)]+'。');
+ }
  if(s.today.ridden)logs.push('马背巡牧 · 今天骑行 '+s.today.ridden+' 米。');
  if(s.today.ramble)logs.push('散步 · 平均走了 '+s.today.ramble.distance+' 米，没有扣除草量。');
  if(s.today.dogPlay){

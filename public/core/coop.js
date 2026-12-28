@@ -133,6 +133,10 @@ function guard(s,a){
    return [h?.tag,h?.since,h?.n].join('/');
   }
   if(op==='cutCow')return String(s.outing?.riders[a.seat]?.cut?.tag??0);
+  if(op==='barrel'){
+   const q=s.outing?.riders[a.seat]?.race;
+   return [q?.id,q?.at,q?.mode].join('/');
+  }
   if(op==='saddle')return s.outing?.riders[a.seat]?.horse?.mode??'stay';
   if(op==='observe')return JSON.stringify(s.sightings?.[a.id]??null);
   if(op==='throwDisc')return String(s.outing?.dog.stats?.throws||0);
@@ -256,7 +260,8 @@ export function advance(m,seconds){
  const herd=s.outing?.herd,done=v=>Number(v.ate)+Number(v.drank);
  const before=herd?.map(done);
  const resting=()=>s.outing?.riders.reduce((n,r)=>n+Number(!!r?.picnic?.kind),0);
- const hands=resting();
+ const hands=resting(),runs=s.today.barrels?.n;
+ const finishes=s.outing?.riders.map(r=>r?.race?.mode==='finish');
  m.seconds+=seconds;tick(s,seconds);
  if(herd)for(let j=0;j<herd.length;j++){
   const v=herd[j];
@@ -264,7 +269,10 @@ export function advance(m,seconds){
  }
  if(!s.k?.cup?.running)m.tap=null;
  // A finished sip/bite is a discrete event including the shared supplies.
- if(was!==scope(s)||hands!==resting())touch(m);else m.seq++;
+ if(herd&&s.today.barrels?.n!==runs)for(const [j,r] of s.outing.riders.entries()){
+  if(r?.race?.mode==='finish'&&!finishes[j])m.players[j].work.trail++;
+ }
+ if(was!==scope(s)||hands!==resting()||s.today.barrels?.n!==runs)touch(m);else m.seq++;
 }
 export function view(m,i){
  const {seq,revision,phase,players,game,result,call,tap}=m;
