@@ -114,7 +114,7 @@ def stool(x,y):
  cylinder((x,y,.87),.239,.118,'leather_red_02',28)
  ell((x,y,.916),(.237,.237,.045),'leather_red_02',n=24,k=6)
  for z in [.818,.91]:tire((x,y,z),.232,.009,'cream')
-for x in [-4.01,-3.09,-2.17,2.17,3.09,4.01]:stool(x,-.09)
+for x in [-3.09,-2.17,2.17,3.09]:stool(x,-.09)
 def bottle(x,y,z,col):
  rings([(0,.044,.044),(.02,.052,.052),(.21,.05,.05),(.255,.03,.03)],col,14,True,c=(x,y,z))
  cylinder((x,y,z+.264),.033,.026,'cream')
@@ -147,7 +147,7 @@ cylinder((.33,.81,1.392),.036,.013,'chrome')
 # Booth seating
 group('Booths')
 for sg in [-1,1]:
- for row,y in enumerate([-3.25,-.95]):
+ for y in [-3.25]:
   x=sg*5.63
   for side in [-1,1]:
    yy=y+side*.738
@@ -169,7 +169,7 @@ for sg in [-1,1]:
   for off in [-1,1]:box((x-sg*.3+off*.16,y-.18,.996),(.012,.181,.007),'brass')
 # Hanging enamel shades, detailed vents and deco menu
 group('Fixtures')
-for x,y in [(-5.63,-3.25),(5.63,-3.25),(-5.63,-.95),(5.63,-.95)]+[(x,.85) for x in [-3.7,-1.85,0,1.85,3.7]]:
+for x,y in [(-5.63,-3.25),(5.63,-3.25),(-5.83,.52),(5.83,.52)]+[(x,.85) for x in [-3.7,-1.85,0,1.85,3.7]]:
  pipe((x,y,2.7),(x,y,3.54),.013,'rubber')
  cylinder((x,y,2.712),.058,.13,'brass')
  rings([(2.478,.283,.283),(2.53,.263,.263),(2.58,.17,.17),(2.71,.08,.08)],'crimson',24,c=(x,y,0))
@@ -186,6 +186,29 @@ for x in [-2.05,2.05]:
  txt((x,1.481,3.153),'FROM THE RANCH' if x<0 else 'ON THE SIDE',2.37,'honey',font='bevan',height=.158)
  txt((x,1.481,2.923),'HOUSE   /   SMASH   /   CHAR' if x<0 else 'FRIES    /    ONION RINGS',2.52,'ivory',font='anton',height=.134)
  txt((x,1.481,2.712),'GROUND FRESH DAILY' if x<0 else 'COLD SODA   +   LEMONADE',2.12,'cream',font='anton',height=.104)
+# Two clear service aisles at the bar ends, marked with flush mosaic
+# runners. Keep the entire entrance and the turning space at floor level.
+group('ServiceAisles')
+for sg in [-1,1]:
+ x=sg*5.86
+ for edge in [-1,1]:
+  for offset,w,col in [(.608,.074,'petrol'),(.534,.021,'brass')]:
+   box((x+edge*offset,.62,.1496),(w,3.54,.002),col)
+  for j in range(9):
+   box((x+edge*.445,-.914+.382*j,.1497),(.074,.074,.002),'garnet',pi/4)
+ for y in [-1.15,2.39]:
+  box((x,y,.1497),(1.29,.062,.002),'petrol')
+ for z in [.192,.232]:
+  box((sg*4.793,1.117,z),(.037,.906,.024),'brass')
+ # Enamel side caps and an illuminated staff exit over the actual opening.
+ box((sg*4.791,1.117,.669),(.061,.885,.752),'garnet',b=.028)
+ for j in [-1,0,1]:
+  box((sg*4.826,1.117,.691+j*.059),(.01,.61-.16*abs(j),.022),'brass')
+box((6.811,2.372,2.863),(.097,1.04,.39),'chrome',b=.042)
+box((6.755,2.372,2.863),(.037,.983,.342),'petrol',b=.019)
+txt((6.723,2.372,2.862),'EXIT',.649,'bulb',.007,.002,(pi/2,0,-pi/2),font='anton',height=.216)
+box((6.88,2.38,.15),(1.14,1.324,.01),'rubber')
+for i in range(14):box((6.382+.077*i,2.38,.156),(.016,1.254,.003),'zinc')
 group('Kitchen')
 # Refrigerator, induction griddle and exhaust.
 for x in [-5.91,-4.47]:

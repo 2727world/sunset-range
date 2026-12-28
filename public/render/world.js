@@ -62,7 +62,7 @@ function sunRig(scene){
  const bulbs=[];
  for(const k of [-1,1]){
   point(k*4.55,2.19,2.07,7,5.3,0xffb674);
-  for(const z of [.95,3.25])bulbs.push(glow(scene,k*5.63,2.386,z,1.42,1.31,0xff9e42,.32));
+  for(const [x,z] of [[5.83,-.52],[5.63,3.25]])bulbs.push(glow(scene,k*x,2.386,z,1.42,1.31,0xff9e42,.32));
  }
  point(0,2.47,-2.41,8,10,0xfff1cd);
  point(0,2.76,5.52,9,5,0xff9f56);
@@ -79,8 +79,8 @@ function addContacts(scene){
  blob(scene,15,.008,-8,13,12,.77);
  blob(scene,0,.163,-1,14,3,.7);
  for(const s of [-1,1]){
-   for(const z of [.95,3.25])blob(scene,s*5.67,.168,z,4,3.84,.87);
-   for(const x of [4.01,3.09,2.17])blob(scene,x*s,.169,.09,1.014,1.04,.62);
+   blob(scene,s*5.67,.168,3.25,4,3.84,.87);
+   for(const x of [3.09,2.17])blob(scene,x*s,.169,.09,1.014,1.04,.62);
  }
  for(const x of [-15,-26])for(const z of [5.9,-3.8])blob(scene,x,.013,z,5.42,1.91,.74);
 }
@@ -282,8 +282,8 @@ export class Range {
     this.scene.add(human.root);human.time=this.clock;
     if(i){
      const side=i===1?-1:1;
-     human.root.position.set(side*5.73,.68,(i===3?.95:3.25)+.69);
-     human.root.rotation.y=PI;
+     human.root.position.set(side*5.73,.68,3.25+(i===3?-.69:.69));
+     human.root.rotation.y=i===3?0:PI;
     }else{human.root.position.set(.09,.16,1.98);human.root.rotation.y=PI}
     this.guests.push(human);
    });
