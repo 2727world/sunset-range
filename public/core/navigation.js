@@ -3,26 +3,28 @@ import {highwayStart,onExtension,streetLimit,roadPose,safeRoadX} from './highway
 // The junction and both delivery bays are part of the walkable space.
 export const bounds={west:-38,east:30,back:-18,front:13.5,road:23,outer:32,end:highwayStart};
 const walls=[
- [-7.17,7.17,-4.94,-4.55],[-7.11,-6.79,-4.88,4.75],[6.77,7.18,-4.88,-3.15],[6.77,7.18,-1.51,4.75],
- [-3.72,-1.5,3.82,4.58],[-7.06,-1.12,4.61,4.98],[1.12,7.06,4.61,4.98],[-4.98,4.98,-1.69,-.42],
- [-6.79,5.62,-4.61,-3.41],[-3.34,-1.92,-.43,.34],[1.92,3.34,-.43,.34],
- [-6.83,-4.56,2.08,4.41],[4.56,6.83,2.08,4.41],[-28.32,-24,-7.51,-6.85],[-20,-15.77,-7.51,-6.85],[-28.19,-27.8,-15.89,-7.38],[-16.19,-15.87,-15.89,-7.38],
+ [-7.17,7.17,-4.97,-4.55],[-7.17,-6.79,-4.88,4.75],[6.77,7.18,-4.88,-3.15],[6.77,7.18,-1.78,4.75],
+ [-3.72,-1.5,3.82,4.58],[-7.17,-1.07,4.566,4.98],[1.07,7.17,4.566,4.98],[-4.996,4.996,-1.733,-.42],
+ [-6.79,5.62,-4.61,-3.364],[-3.34,-1.92,-.43,.34],[1.92,3.34,-.43,.34],
+ [-6.83,-4.56,2.08,4.41],[4.56,6.83,2.08,4.41],[-28.32,-23.91,-7.51,-6.671],[-20.09,-15.7,-7.51,-6.671],[-28.31,-27.8,-15.89,-7.38],[-16.19,-15.7,-15.89,-7.38],
  [-28.23,-15.7,-16,-15.64],[-27.89,-24.35,-14.6,-7.42],[-19.63,-15.87,-14.6,-7.42],[-24.58,-19.41,-14.9,-13.49],
- [-34.04,-27.93,7.27,7.57],[-25.04,-17,7.27,7.57],[-14,-9.72,7.27,7.57],[-34.18,-33.84,-6,7.51],
- [-34.09,-24,-5.91,-5.68],[-20,-9.71,-5.91,-5.68],[-9.93,-9.68,1.91,7.49],[-9.93,-9.68,-5.93,-.27],
- [-22.15,-21.87,1.7,7.47],[-22.15,-21.87,-5.9,-1.11],[-33.9,-29,-5,-1.89],
- [-32.96,-29.18,-16.39,-7.52],[-13.38,-10.11,-10.61,-7.59],
+ [-34.1,-27.90,7.27,7.57],[-25.1,-16.89,7.27,7.57],[-14.1,-9.71,7.27,7.57],[-34.18,-33.84,-6,7.51],
+ [-34.1,-23.91,-5.91,-5.68],[-20.09,-9.71,-5.91,-5.68],[-9.93,-9.68,1.817,7.49],[-9.93,-9.68,-5.93,-.175],
+ [-22.15,-21.87,1.606,7.47],[-22.15,-21.87,-5.9,-1.016],[-33.9,-29,-5,-1.89],
+ [-33.07,-29.08,-16.39,-7.52],[-13.38,-10.067,-10.78,-7.47],
  [40.2,47.8,26.94,31.97],[-52.8,-45.2,26.94,31.97],
  [-38,30,-18.2,-17.81],[-38.2,-37.81,-18.24,13.7],[29.79,30.22,-18.23,13.7],
- [-38,-29.97,13.39,13.64],[-26,-16,13.39,13.64],[10,20,13.39,13.64],[23,30,13.39,13.64],
- [11.29,14.02,-5.16,-4.81],[15.98,18.68,-5.16,-4.81],[11.42,11.78,-11,-4.91],[18.24,18.56,-11,-4.91],
- [11.47,18.52,-11.2,-10.84],[12,14,-10,-7.37],[16.89,18.16,-8.87,-5.81],
- [10.51,12.75,6.01,7.06],[-9.42,-7.85,9.79,10.3]
+ [-38,-29.9,13.39,13.64],[-26.1,-15.9,13.39,13.64],[9.9,20.1,13.39,13.64],[22.9,30,13.39,13.64],
+ [11.29,14.18,-5.16,-4.68],[15.82,18.68,-5.16,-4.68],[11.42,11.78,-11,-4.91],[18.24,18.56,-11,-4.91],
+ [11.47,18.52,-11.2,-10.84],[12,14,-10.063,-7.37],[16.89,18.16,-8.93,-5.81],
+ [10.44,12.78,5.91,7.13],[-9.45,-7.744,9.666,10.34],
+ // Refrigerator pull handles and the foot rail project from the cabinets.
+ [-6.41,-3.8,-3.42,-3.286],[-4.61,4.61,-.43,-.32]
 ];
 for(const x of [-26,-15])for(const z of [-3.756,5.97])walls.push([x-1.61,x+1.61,z-.45,z+.45]);
 for(const x of [17.2,20.24,23.28])for(const z of [6.68,9.31])walls.push([x-1.31,x+1.31,z-.94,z+.94]);
 walls.push([25.14,26.83,7.73,8.82],[20.36,22.21,1.76,4.52]);
-walls.push([11.8,13.65,-3.25,-2.92],[16.35,18.3,-3.25,-2.92],[-15.31,-12.23,-5.66,-4.31]);
+walls.push([11.76,13.65,-3.25,-2.92],[16.35,18.3,-3.25,-2.92],[-15.31,-12.23,-5.66,-4.31]);
 for(const x of [44,-49])for(const side of [-3.36,3.36])walls.push([x+side-.13,x+side+.13,25.78,26.04]);
 for(let x=-65;x<63;x+=18)walls.push([x-.16,x+.16,27.84,28.16]);
 // No break between the pasture fence and the shoulder. Keep a visual rail
@@ -31,7 +33,7 @@ const {west,east,back,front,outer,end}=bounds;
 walls.push([-end,west,front-.11,front+.11],[east,end,front-.11,front+.11],
  [-end,end,outer-.1,outer+.1]);
 
-export const walkerRadius=.31;
+export const walkerRadius=.386;
 export function inside(x,z,r=0){
  if(Math.abs(x)>end)return onExtension(x,z,r);
  return z>=back+r&&z<=outer-r&&
@@ -48,16 +50,19 @@ export function blocked(x,z,r=walkerRadius){
 }
 
 // Oriented body of the pickup, with clearance for fenders and bumpers.
-const width=1.09,length=2.52;
+// Cab mirrors are 2.447 m across. The frontal width used by the swept
+// truck includes both mirrors. Feet may approach the narrower wheel arches.
+const width=1.226,length=2.52;
 export function pickup(x,z,angle){
  return {x,z,angle,sn:Math.sin(angle),cs:Math.cos(angle)};
 }
 export function hitsTruck(t,x,z,r){
  const dx=x-t.x,dz=z-t.z;
  if(Math.abs(dx)>2.8+r||Math.abs(dz)>2.8+r)return false;
- const u=Math.max(0,Math.abs(dx*t.cs-dz*t.sn)-width);
- const v=Math.max(0,Math.abs(dx*t.sn+dz*t.cs)-length);
- return u*u+v*v<=r*r;
+ const side=Math.abs(dx*t.cs-dz*t.sn),along=dx*t.sn+dz*t.cs;
+ const u=Math.max(0,side-1.136),v=Math.max(0,Math.abs(along)-length);
+ if(u*u+v*v<=r*r)return true;
+ return Math.max(0,side-width)**2+Math.max(0,Math.abs(along-.754)-.058)**2<=r*r;
 }
 export function cowBody(x,z,angle,scale){
  // Body and head are a pair of overlapping capsules, scaled as calves grow.
@@ -117,7 +122,7 @@ export function safePoint(x,z,t,cows=[]){
    const count=8+3*i,d=.158*i;
    for(let j=0;j<count;j++){
     const a=j*Math.PI*2/count,u=x+d*Math.cos(a),v=z+d*Math.sin(a);
-    if(free(u,v,t,cows,.34)&&(free(u+.49,v,t,cows)||free(u-.49,v,t,cows)||
+    if(free(u,v,t,cows,walkerRadius+.021)&&(free(u+.49,v,t,cows)||free(u-.49,v,t,cows)||
      free(u,v-.49,t,cows)||free(u,v+.49,t,cows)))return {x:u,z:v};
    }
   }

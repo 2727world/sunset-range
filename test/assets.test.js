@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Box3} from 'three';
+import {Box3,Vector3} from 'three';
+import {blocked,hitsTruck,pickup} from '../public/core/navigation.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -27,6 +28,27 @@ for(const [asset,names] of Object.entries(rigs)){
    assert.ok(part&&!part.isMesh&&part.children.length,'missing pivot '+key);
    const box=new Box3().setFromObject(part,true);
    assert(!box.isEmpty()&&[...box.min,...box.max].every(Number.isFinite),key);
+  }
+  if(['ranch','diner','truck'].includes(asset)){
+   // Audit the shipped meshes, not a second copy of the footprint table.
+   // The floor, porch stairs, hanging wires and animated door leaves have
+   // their own clearance tests. Coordinates are in metres after glTF decode.
+   const v=new Vector3(),t=pickup(0,0,0);
+   let checked=0;
+   scene.traverse(o=>{
+    if(!o.isMesh||o.parent.name.startsWith('Door'))return;
+    const pos=o.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){
+     v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+     if(asset==='truck')assert(hitsTruck(t,v.x,v.z,.012));
+     else{
+      if(v.y<(asset==='diner'?.169:o.parent.name==='Cabin'?.384:.146)||v.y>2.204)continue;
+      if(!blocked(v.x,v.z,.015))assert.fail(o.name+' outside collider '+v.toArray().join(','));
+     }
+     checked++;
+    }
+   });
+   assert(checked>5000);
   }
   if(asset==='wildlife'){
    for(const id of ['Hare','Drake','Fox','Fawn']){
