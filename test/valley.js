@@ -91,6 +91,63 @@ async function fieldwork(ui){
  await wardrobe(ui,8);
  await click('map','go/start');await t(509);await ss('counter');await click('open');await t(1158);await ss('guest');
 }
+async function befriend({p,t,click,ss,touch,slot}){
+ await click('map','go/herd','turnout');await p.locator('#openRange').waitFor();
+ await click('unlatch','way/west');await p.locator('#trNum0.ok').waitFor();
+ await t(730);
+ if(!touch)await p.keyboard.press('c');
+ else{
+  const pin=p.locator('.trail-cow:visible').first();
+  await pin.waitFor();
+  const {x,y}=await pin.evaluate(b=>{
+   const box=b.getBoundingClientRect();
+   return {x:box.x+box.width/2,y:box.y+box.height/2};
+  });
+  const session=await p.context().newCDPSession(p);
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x,y}]});
+  await t(734);await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ }
+ await p.locator('#petHold:enabled:visible').waitFor({timeout:17000});await t(650);await ss('offered');
+ const pinned=await p.locator('#petTitle').innerText();
+ const c=(await slot()).herd.find(c=>pinned.includes('#'+c.id));
+ const {nature}=await import('../public/core/friend.js');
+ const k=nature(c).spot;
+ if(touch){
+  // First stroke goes directly across the visible forehead, not the buttons.
+  const {x,y,width,height}=await p.locator('#petAim:visible').boundingBox();
+  const cd=await p.context().newCDPSession(p);
+  for(const dx of [0,11,2,-8,2]){
+   const pos=[{id:2,x:x+width/2+dx,y:y+height/2}];
+   await cd.send('Input.dispatchTouchEvent',{type:dx?'touchMove':'touchStart',touchPoints:pos});
+   await t(44);
+  }
+  await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await p.locator('#petHint').filter({hasText:'1 / 3'}).waitFor({timeout:3500});
+  await t(753);
+  await p.locator('[data-pet="'+k+'"]').tap();await t(805);
+  await p.locator('[data-pet="'+k+'"]').tap();
+ }else await p.keyboard.down('Digit'+(k+1));
+ try{await p.locator('#petHint').filter({hasText:'结绳'}).waitFor({timeout:7800})}
+ finally{if(!touch)await p.keyboard.up('Digit'+(k+1))}
+ await ss('gift');
+ const before=await slot();
+ assert.equal(before.herd.find(o=>o.id===c.id).friend.days,1);
+ assert.deepEqual(before.today.petted,[c.id]);
+ await p.reload();await click('start');await p.locator('#petHint').filter({hasText:'结绳'}).waitFor();
+ await click('greet');
+ await p.locator('#petInfo').waitFor({state:'hidden'});
+ await p.locator('#trailControl').waitFor();
+ await ss('resumed');
+ for(const icon of await p.locator('.trail-tools .btn:visible').all()){
+  const readable=await icon.evaluate(b=>parseFloat(getComputedStyle(b).fontSize)>0&&b.innerText.trim().length>0||
+   b.querySelector('svg')?.getBoundingClientRect().width>=15);
+  assert(readable,'empty control '+await icon.getAttribute('data-c'));
+ }
+ await click('way/spring');
+ await p.locator('#trNum1.ok').waitFor();
+ assert.equal((await slot()).herd.find(o=>o.id===c.id).friend.days,1);
+ console.log('remembered',c.id,'after reload');
+}
 async function barrels(ui){
  const {click,p,t,cmd,ss,touch,slot}=ui;
  const side=touch?'left':'right';
@@ -177,7 +234,8 @@ async function threshold({p,click,ss,cmd,slot,t,body=()=>p.locator('body').inner
 try{
  browser=await chromium.launch({channel:'chromium',args});
  const select=process.argv.find(v=>v.startsWith('--only='))?.slice(7);
- for(const [name,run,mode] of [['field',fieldwork,mobile],['barrels',barrels,mobile],['threshold',threshold,false],['barn',bedding,true]]){
-  if(!select||name===select)await play(name,run,mode);
- }
+ const trials=[['field',fieldwork,mobile],['barrels',barrels,mobile],['friend',befriend,mobile],['threshold',threshold,false],['barn',bedding,true]];
+ const cases=trials.filter(([id])=>select===undefined||select===id);
+ assert.ok(cases.length,'unknown --only case: '+select);
+ for(const [name,run,mode] of cases)await play(name,run,mode);
 }finally{await browser?.close();await server.close()}

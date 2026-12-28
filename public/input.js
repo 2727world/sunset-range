@@ -163,7 +163,8 @@ export function bindInput(app){
  // Do not let a fast spatula swipe turn into a browser fling. A fling can
  // swallow the next tap on the plating controls. Pointer events drive the game.
  canvas.addEventListener('touchstart',e=>{
-  if(e.cancelable&&active()&&app.scene==='counter')e.preventDefault();
+  if(e.cancelable&&active()&&(app.scene==='counter'||
+   app.scene==='pasture'&&app.game?.outing?.riders[app.net?.seat||0]?.hello))e.preventDefault();
  },{passive:false});
  canvas.addEventListener('pointerdown',e=>{
   if(!active()||drag||e.button!==0||app.ranch.land?.hands||app.scene==='yard'||app.scene==='utility')return;

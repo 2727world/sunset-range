@@ -34,6 +34,7 @@
 .range-finder.rare [data-c=shutter]{background:#ffda74;color:#361b06}
 @media (max-width:960px){
  .trail-tools [data-c=journal]{font-size:0;gap:0;min-width:35px;padding-inline:8px}
+ .trail-tools [data-c=journal] .ic{width:18px;height:18px}
  .wild-entry{gap:8px;grid-template-columns:35% 1fr}
  .wild-notes h3{font-size:1.09rem}
 }
@@ -54,6 +55,6 @@
 @media (max-height:500px) and (max-width:770px){
  .trail-tools .btn[data-c=journal]{width:33px;min-width:32px;padding:4px}
  .trail-tools .btn[data-c=abandonTrail]{font-size:0}
- .trail-tools .btn[data-c=abandonTrail] .ic{display:block}
+ .trail-tools .btn[data-c=abandonTrail] .ic{display:block;width:18px;height:18px}
  .trail-day{display:none}
 }

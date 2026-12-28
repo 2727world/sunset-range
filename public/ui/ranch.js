@@ -1,3 +1,4 @@
+import {nature,paired,keepsake,petPlaces} from '../core/friend.js';
 import {freightBoard} from './freight.js';
 import {nurseryLink,maternity,breedCommand} from './nursery.js';
 import {wardrobe,closetLink,fitInput} from './wardrobe.js';
@@ -55,7 +56,7 @@ export function ranchState(){
 function cattlePanel(s,u){
  const cow=s.herd.find(c=>c.id===u.cow)||s.herd[0];u.cow=cow.id;
  if(u.animal==='breed')return maternity(s,u,cow);
- const m=metrics(cow),v=breeds[cow.breed];
+ const m=metrics(cow),v=breeds[cow.breed],profile=nature(cow);
  const walk=availableCow(cow)&&s.minute<=1230;
  const ration=rations[u.ration];
  let main='';
@@ -75,11 +76,15 @@ function cattlePanel(s,u){
       b('turnout/one',walk?cow.walked?'再走一圈':'单独散步':'今天留栏','Footprints','',!walk),
       b('enterBarn/fillTrough',cow.water>89?'已饮足':'去水槽','Waves','',cow.water>89))+
     bar(b('tend/vet',cow.vet?'已就诊':'请兽医 $24','HeartPulse','',cow.vet),b('tend/gate','换到'+(cow.field?'东':'西')+'栏','Fence'))+
-    (walk?'<p class="caption">单独散步不吃草，不占当天放牧机会。走近陪伴或去松林休息能增进信任。</p>':'');
+    (walk?'<p class="caption">'+profile.name+' · '+profile.habit+'。单独散步不扣草，长按牛名可以'+(paired(cow)?'摸摸它喜欢的'+petPlaces[profile.spot]:'叫它过来摸摸')+'。</p>':'');
  }else if(u.animal==='detail'){
   const start=cow.history[0];
   main=nums(metric('预估品质',m.quality+'/100'),metric('体重变化',start?one(cow.kg-start[1])+' kg':'首日'),metric('体脂',one(cow.fat)+'%'))+
     title('育肥潜力',v.taste)+stats(...[['油花',m.marble],['风味',m.flavor],['嫩度',m.tender],['多汁',m.juice],['遗传潜力',cow.genes],['体况',m.condition]].map(([label,x])=>stat(label,x)))+
+    title('相处记录',profile.name)+kv('放牧习惯',profile.habit)+
+    (paired(cow)?kv('最爱轻抚',petPlaces[profile.spot]+' · '+keepsake(cow))+kv('默契 '+paired(cow)+' 天','初次在第 '+cow.friend.first+' 天 · '+(cow.friend.last===s.day?'今天已陪伴':'上次在第 '+cow.friend.last+' 天'))+
+     tip(paired(cow)<3?'再陪它 '+(3-paired(cow))+' 天就能系上小铜铃，不必连续。':paired(cow)<7?'已经认得回程的哨声，跑远也不易跟丢。默契满 7 天可得到四叶扣。':'听见哨声就会追上你，四叶扣一直留在它身上。','HandHeart'):
+     tip('出门后靠近，长按牛或名字。留意它把哪里送到手边，摸到喜欢的位置再完成三次轻抚。','HandHeart'))+
     title('个体档案')+kv('种源',esc(cow.parent||v.origin))+kv('草坡采食', (cow.rangeDays||0)+' 天 · 草饲风味 '+Math.round(cow.grass)+'/100')+kv('日粮',rations[cow.feed].name)+
     kv('累计养殖成本',cash(animalCost(cow)))+kv('出栏净肉估算',one(quoteCow(cow).grams/1000)+' kg')+
     kv('繁育状态',cow.pregnant?'预计 '+cow.pregnant+' 天后产犊':cow.sex==='M'?'公牛':'未孕')+
