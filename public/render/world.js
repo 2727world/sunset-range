@@ -7,7 +7,7 @@ import {appearance} from '../core/wardrobe.js';
 import {swingDoor} from '../core/entrance.js';
 import {chase,floorAt as height} from '../core/sight.js';
 import {specialBoard} from './special.js';
-import {safePoint,courtyard,dismount,pickup,driveable,driveStep,walkStep,restartTruck} from '../core/navigation.js';
+import {clearView,safePoint,courtyard,dismount,pickup,driveable,driveStep,walkStep,restartTruck} from '../core/navigation.js';
 import {penSlot,resetPen,penStep} from '../core/pens.js';
 export {grazingSpot} from '../core/pens.js';
 export {blocked} from '../core/navigation.js';
@@ -33,7 +33,7 @@ function laneError(t){
 }
 export const sites={
  farm:{label:'草田',at:[21.28,3.47],spot:[19.22,4.55],yaw:-1.13,target:1.35,reach:3.14},
- garden:{label:'菜园',at:[20.24,8.01],spot:[20.24,11.48],yaw:0,target:1.42,reach:5.76},
+ garden:{label:'菜园',at:[20.24,10.33],spot:[20.24,11.48],yaw:0,target:1.42,reach:5.76},
  barn:{label:'牛舍',at:[-22,-7],spot:[-21.18,-4.3],yaw:.28,target:1.54,reach:4.7},
  herd:{label:'围场',at:[-17.51,.38],spot:[-14.4,2.52],yaw:.76,target:1.57,reach:5.9},
  water:{label:'风车井',at:[-14.8,-3.76],spot:[-14.5,-1.96],yaw:.18,target:1.1,reach:3.2},
@@ -45,7 +45,7 @@ export const sites={
  house:{label:'木屋',at:[15,-5.8],spot:[15,-2.78],yaw:0,target:1.94,reach:4.37},
  gas:{label:'车库',at:[11.6,6.66],spot:[11.6,8.71],yaw:.02,target:2.13,reach:3.41},
  road:{label:'集市',at:[2.24,8.22],spot:[1.28,12.2],yaw:.24,target:2.33,reach:4.25},
- office:{label:'账房',at:[16.92,-8.11],spot:[15.73,-6.98],yaw:-.84,target:1.69,reach:2.07}
+ office:{label:'账房',at:[16.92,-8.11],spot:[16.109,-7.555],yaw:-.84,target:1.69,reach:2.07}
 };
 export function newRenderer(canvas,quality='high'){
  const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:quality!=='low',powerPreference:'high-performance',preserveDrawingBuffer:false});
@@ -231,7 +231,22 @@ export class Range {
    const vals=Object.entries(sites).map(([id,s])=>[id,Math.hypot(x-s.at[0],z-s.at[1]),s.reach]);
    vals.push(['truck',this.truck.position.distanceTo(this.person),3.6]);
    for(const [i,w] of this.cows)vals.push(['cow'+i,this.person.distanceTo(w.ox.position),2.28]);
-   return vals.filter(v=>v[1]<=v[2]).sort((a,b)=>(a[1]+(a[0]==='herd'?1.4:0))-(b[1]+(b[0]==='herd'?1.4:0)))[0]?.[0]??null;
+   const eye={x,y:this.person.y+1.676,z};
+   const visible=([id,d,r])=>{
+    if(d>r)return false;
+    if(id==='truck')return clearView(eye,{x:this.truck.position.x,y:1.854,z:this.truck.position.z});
+    const at=sites[id]?.at;
+    if(!at){
+     const c=this.cows.get(+id.slice(3))?.ox.position;
+     return c&&clearView(eye,{x:c.x,y:c.y+1.621,z:c.z});
+    }
+    const insideDiner=Math.abs(x)<7.149&&Math.abs(z)<4.826;
+    if(['start','cold','cook','prep','sink'].includes(id)&&!insideDiner)return false;
+    if(id==='office'&&(x<11.76||x>18.25||z> -5.03||z< -10.84))return false;
+    const distance=({water:.5,gas:.74,farm:1.27,garden:.29,office:.54,prep:.47,cold:.47,cook:.47,sink:.47})[id]||0;
+    return clearView(eye,{x:at[0],y:height(...at)+1.72,z:at[1]},distance);
+   };
+   return vals.filter(visible).sort((a,b)=>(a[1]+(a[0]==='herd'?1.4:0))-(b[1]+(b[0]==='herd'?1.4:0)))[0]?.[0]??null;
  }
  look(x,y){
    this.yaw=wrapAngle(this.yaw-x*.0037);this.pitch=clamp(this.pitch-y*.0033,-1.36,1.08);
@@ -518,6 +533,11 @@ export class Range {
    cam.updateMatrixWorld();
  }
  draw(){this.renderer.render(this.scene,this.camera)}
+ label(x,y,z){
+   const marker=this.project(x,y,z);
+   if(!marker||!clearView(this.camera.position,{x,y,z}))return null;
+   return marker;
+ }
  project(x,y,z){
    const p=this.screen.set(x,y,z).project(this.camera);
    return p.z<1&&p.z>-1?{x:p.x*.5+.5,y:.5-p.y*.5}:null;

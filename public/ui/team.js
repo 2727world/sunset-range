@@ -46,7 +46,7 @@ export function crewNames(world,net){
  const box=document.getElementById('partnerTags');if(!box)return;
  for(let i=0;i<4;i++){
   let label=document.getElementById('peer'+i);
-  const p=world.partners.get(i),person=net.players[i],at=p&&world.project(p.x,p.y+2.06,p.z);
+  const p=world.partners.get(i),person=net.players[i],at=p&&world.label(p.x,p.y+2.06,p.z);
   if(!person||!at||at.y<.15||at.y>.81||at.x<.05||at.x>.95){label?.remove();continue}
   if(!label){
    label=document.createElement('span');label.id='peer'+i;label.className='peer-tag';box.append(label);

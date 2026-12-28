@@ -206,3 +206,28 @@ export function restartTruck(route){
  if(route.v===2)return pickup(east?-12:4,10.8,0);
  return pickup(east?-12:4,step?bounds.road:10.8,step?(east?1:-1)*Math.PI/2:0);
 }
+
+// The field labels and nearby-action key should respect a closed building
+// even if the station behind it happens to be within the interaction radius.
+// A door leaf is transparent glass. Its jambs still occlude like any wall.
+export function clearView(from,to,reach=0){
+ const dx=to.x-from.x,dz=to.z-from.z,dy=to.y-from.y;
+ const d=Math.hypot(dx,dz);
+ if(d<=reach+.005)return true;
+ const end=1-reach/d;
+ for(const w of walls){
+  if(w[0]>Math.max(from.x,to.x)||w[1]<Math.min(from.x,to.x)||w[2]>Math.max(from.z,to.z)||w[3]<Math.min(from.z,to.z))continue;
+  let enter=0,exit=end;
+  if(Math.abs(dx)>1e-8){
+   const a=(w[0]-from.x)/dx,b=(w[1]-from.x)/dx;
+   enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));
+  }
+  if(Math.abs(dz)>1e-8){
+   const a=(w[2]-from.z)/dz,b=(w[3]-from.z)/dz;
+   enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));
+  }
+  if(enter>=exit||w.length===5&&from.y+dy*(dy>0?enter:exit)>w[4])continue;
+  return false;
+ }
+ return true;
+}

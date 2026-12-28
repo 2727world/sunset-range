@@ -96,7 +96,7 @@ export function updateField(s,world,markers=true){
  for(const [id,cow] of world.cows){
   const p=cow.ox.position,d=world.person.distanceTo(p);
   if(d>9.3)continue;
-  const v=world.project(p.x,p.y+1.67*cow.ox.scale.y,p.z);
+  const v=world.label(p.x,p.y+1.67*cow.ox.scale.y,p.z);
   if(!v||v.x<.055||v.x>.945||v.y<.12||v.y>.8)continue;
   const c=cow.c;
   items.push({x:v.x,y:v.y,d,id,text:esc(c.name),ok:c.fed&&c.water>=90,sub:breeds[c.breed].name});
