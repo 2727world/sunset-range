@@ -1,9 +1,10 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {bypass} from './bridle.js';
 import {runCommand,runStep,racing,rideIn,fenceBarrels,startMoving,validRace,validAwards} from './barrels.js';
 import {startWild,roamWild,recordWild,validWild} from './wildlife.js';
 import {approach,greetCommand,validHello} from './greet.js';
-import {bodies,spaceHerd} from './flock.js';
+import {bodies,spaceHerd,handlers,measureStride} from './flock.js';
 import {picnic,restTick} from './picnic.js';
 import {cutCommand,endCut,moveCut,validCut,validHerded} from './stockwork.js';
 import {hitch,mounted,boarding,horseTick,saddleCommand,validHorse} from './horse.js';
@@ -34,11 +35,16 @@ function start(s,seats,a){
  if(s.minute>1230)return '天快黑了，今天留在牛舍吧';
  const riders=Array(4).fill(null);
  seats.forEach((id,j)=>{
-  const x=(j-(seats.length-1)/2)*1.36;
+  const x=(j-(seats.length-1)/2)*3.55;
   riders[id]={x,z:24.3,tx:x,tz:24.3,angle:Math.PI,heading:null,speed:0,rest:false,free:false,call:-9,pace:0,horse:hitch(id)};
+  if(seats.length>1){
+   const horse=riders[id].horse;
+   horse.x=x+(x<0?-1:1)*1.563;horse.angle=Math.PI+Math.sign(x)*.173;
+  }
  });
  for(const c of s.herd)c.checked??=false;
  const dog=dogAt(riders[seats[0]],seats[0]);
+ if(seats.length>1){dog.x=riders[seats[0]].x;dog.z=22.72}
  dog.stats={...(s.today.dogPlay??discTallies())};
  s.outing={v:2,time:0,opened:null,walk,dog,riders,fauna:startWild(s),herd:cows.map((c,i)=>{
    const side=i%2?1:-1;
@@ -270,7 +276,9 @@ export function releaseHerd(s,seat,backup){
  }
 }
 function stride(p,v,x,z,max,dt,radius=.38,avoidX=0,avoidZ=0){
- const target=trailAim(p,v,x,z,radius);
+ let target=trailAim(p,v,x,z,radius);
+ if(radius===.38&&v.heading==null)target=bypass(p,v,target,.415,v);
+ else if(v.mode==='call')target=bypass(p,v,target,.838,p.riders.find(r=>r?.horse===v));
  const dx=target.x-v.x+avoidX,dz=target.z-v.z+avoidZ;
  const d=Math.hypot(dx,dz);
  if(d<.06){v.speed=0;return}
@@ -347,6 +355,7 @@ function dogStep(p,dt){
 }
 function step(s,p,dt,animals){
  p.time+=dt;
+ const hands=handlers(p);
  for(const r of p.riders)if(r){
   if(r.picnic){restTick(s,r);continue}
   if(r.race)rideIn(p,r);
@@ -408,6 +417,17 @@ function step(s,p,dt,animals){
     const spread=Math.min(k.r-1.7,rad*1.55);
     x=k.x+Math.sin(angle)*spread;z=k.z+Math.cos(angle)*spread;
    }
+  }else if(v.visited&&r.z>mouth+3.36&&near(r,grounds.gate)){
+   // After crossing, peel off into the deep bays. Keeping a tight escort
+   // formation around four handlers leaves the last calves in the doorway.
+   const side=v.z>mouth+.6?(v.x<0?-1:1):i%2?-1:1;
+   const lane=side*(1.46+2.79*(i%3));
+   if(v.z<=mouth+.68){
+    x=clamp(v.x*.23+side*2.13,-2.89,2.89);z=24.89;
+   }else{
+    const dogleg=v.z<22.75&&Math.abs(v.x)<4.62;
+    x=dogleg?side*5.52:lane;z=dogleg?23.49:28.06+Math.floor(i/3)%2*2.13;
+   }
   }else if(r.picnic){
    // Leave the view downhill clear. Settle around the back and sides
    // of the blanket in two loose rings instead of crowding the person.
@@ -434,7 +454,7 @@ function step(s,p,dt,animals){
   }
   // Cattle peel away from a halted handler as soon as there is
   // reachable grass. Do not make them fight the horse for a fixed slot.
-  const patch=r.speed<.44&&!r.picnic&&!free&&!dog&&!p.walk&&!atWater&&to<6.83&&v.visited&&
+  const patch=(r.speed<.44||Math.hypot(r.x-r.tx,r.z-r.tz)<1.29)&&!r.picnic&&!free&&!dog&&!p.walk&&!atWater&&to<6.83&&v.visited&&
    westEast.find(key=>near(r,grounds[key])&&near(v,grounds[key])&&s.grass[grounds[key].field]>=forage(c));
   const browsing=patch&&(!v.ate||v.field===grounds[patch].field&&p.time<v.relaxUntil+5);
   const slow=free&&v.visited&&dist(v,{x,z})<5.2;
@@ -467,9 +487,10 @@ function step(s,p,dt,animals){
  }
  const active=racing(p);
  if(active)fenceBarrels(p);
- spaceHerd(p,animals,dt);
+ spaceHerd(p,animals,hands,dt);
+ if(active)fenceBarrels(p);
+ measureStride(animals,hands,dt);
  if(active){
-  fenceBarrels(p);
   for(let i=0;i<4;i++)if(p.riders[i]?.race)runStep(s,p.riders[i],i);
  }
  roamWild(s,p,dt);

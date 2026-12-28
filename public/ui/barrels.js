@@ -105,7 +105,7 @@ export function barrelFrame(app){
  set('runView',app.closeTrail?'全景':'跟拍');
  const pos=raceGoal(q);
  if(q.index===3&&r.z>=finishZ&&!result){
-  pos.z=finishZ-2.24;pos.x=0;
+  pos.z=finishZ-2.24;pos.x=q.lane*.83;
  }
  const pt=stage.project(pos.x,.115,pos.z),button=el('runTarget');
  button.hidden=!!result||mode==='approach'||!pt;
@@ -131,7 +131,7 @@ export function barrelFrame(app){
   if(tag.className!==cls)tag.className=cls;
   set('split'+j,j===3?'冲线':j<index?'✓':j+1);
  }
- if(prev?.mode!==mode){
+ if(prev?.mode!==mode||el('runResult').hidden===!!result){
   el('runResult').hidden=!result;el('runHelp').hidden=!!result;
  }
  if(result){

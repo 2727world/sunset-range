@@ -1,12 +1,12 @@
 // A cloverleaf on the flat southern meadow. Coordinates are ground metres,
 // bearings are clockwise in map space (+x east, +z south). The room clock,
 // not the client, measures the turns and each split.
-import {dist} from './range.js';
+import {dist,coursePosts} from './range.js';
 import {mounted} from './horse.js';
 import {wrapAngle} from './steering.js';
 import {has} from './catalog.js';
 
-export const barrels=[{x:6.3,z:5.38},{x:-6.3,z:5.38},{x:0,z:-5.76}];
+export const barrels=coursePosts;
 export const courseNames={right:'右手三叶',left:'左手三叶'};
 export const courses=Object.keys(courseNames);
 export const finishZ=13.84,ringRadius=3.12,workRadius=5.18;
@@ -34,7 +34,7 @@ export function onRing(turn,progress,radius=ringRadius){
 export function raceGoal(q){
  if(q.mode==='approach'||q.mode==='finish')return {x:q.lane,z:finishZ};
  const turn=turnAt(q.id,q.index);
- if(!turn)return {x:0,z:q.lastZ>=finishZ?finishZ-2.24:finishZ+.96};
+ if(!turn)return {x:q.lane*.83,z:q.lastZ>=finishZ?finishZ-2.24:finishZ+1.38};
  const p=q.angle==null?0:Math.min(turn.arc+.18,Math.max(0,q.sweep+1.03));
  return onRing(turn,p);
 }
@@ -43,8 +43,20 @@ export function startRun(p,r,id){
  if(p.opened==null||!mounted(r))return '开门、骑上马后再来练习';
  if(r.cut||r.hello||r.picnic)return '先结束手头的活动';
  if(r.race&&r.race.mode!=='finish'&&r.race.mode!=='ready')return '正在绕桶，先结束这圈';
- const lines=[0,-1.72,1.72,3.44,-3.44];
- const lane=lines.find(x=>!p.riders.some(v=>v!==r&&v?.race&&Math.abs(v.race.lane-x)<1.35));
+ // A race cannot erect a barrel around another player's stationary
+ // interaction or a deliberately parked animal.
+ if(!racing(p)){
+  const onPost=(v,reach)=>v&&barrels.some(c=>dist(v,c)<reach);
+  if(p.herd.some(v=>v.parked&&onPost(v,2.41)))return '赛道旁有停留的牛，先吹哨带它离开木桶位置';
+  if(p.riders.some(v=>v&&v!==r&&(v.hello&&onPost(v,1.01)||!mounted(v)&&onPost(v.horse,2.17))))
+   return '伙伴正在木桶位置附近，先让出场地再开始';
+ }
+ // Reserve a separate chute for each active rider. On a solo run, the
+ // middle of the gate stays directly in line with barrel three.
+ const lines=p.riders.filter(Boolean).length>1?[-.855,.855,-2.565,2.565,-3.44,3.44]:[0];
+ const occupied=x=>p.riders.some(v=>v!==r&&v?.race&&Math.abs(v.race.lane-x)<1.35);
+ const lane=lines.find(x=>!occupied(x))??[0,1.71,-1.71,3.42,-3.42].find(x=>!occupied(x));
+ if(lane==null)return '起点有人，先让伙伴出发';
  r.race={id,mode:'approach',at:p.time,start:null,index:0,sweep:0,angle:null,splits:[],lane,
   touched:0,faults:0,hitAt:-10,hit:-1,missAt:-10};
  r.free=true;r.rest=false;r.pace=0;r.heading=null;r.tx=lane;r.tz=finishZ;
@@ -101,7 +113,10 @@ function settleRun(s,r,seat){
  day.n++;if(day.best.time>time){day.best=run;day.id=id}
  if(!run.faults)day.clear++;
  s.totals.runs=(s.totals.runs||0)+1;
- q.result={...run,record,previous:prior?.time||0};q.mode='finish';halt(r);
+ q.result={...run,record,previous:prior?.time||0};q.mode='finish';
+ // Do not freeze the first finisher on the timing line. Coast to the
+ // run-out behind it so the following horses can complete their laps.
+ r.tx=q.lane;r.tz=finishZ+2.7;r.heading=null;r.pace=0;
 }
 // Project off the band of a barrel. Horse / bovine noses reach farther
 // forward than a person's chest. Remaining in contact is one fault.
@@ -137,7 +152,7 @@ export function fenceBarrels(p){
    if(q)q.touched=(mask&7)|(q.touched&mask>>4);
    if(mounted(r)){r.x=h.x;r.z=h.z}
   }
-  if(!mounted(r))checkBody(r,r.picnic?1.32:.36,0);
+  if(!mounted(r)&&!r.hello&&!r.picnic)checkBody(r,.395,0);
  }
 }
 export function runStep(s,r,seat){

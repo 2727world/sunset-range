@@ -61,7 +61,10 @@ test('a shortcut, riding backwards, or waiting on a barrel cannot earn a split o
  move(onRing(turn,0));assert(q.sweep<forward);
  move({x:b.x-workRadius-1,z:b.z});assert.equal(q.angle,null);
  move(b);assert.equal(q.faults,1);
- trailTick(s,7);assert.equal(q.faults,1);assert(dist(r,b)>.9);assert.equal(q.index,0);
+ const before=r.horse.metres;
+ trailTick(s,7);assert.equal(q.faults,1);assert(dist(r,b)>.9);
+ assert(r.horse.metres-before<.02,'stationary contact is not travel');
+ assert.equal(q.index,0);
  move({x:0,z:0});move({x:0,z:finishZ+1});assert.equal(q.index,0);
  assert(!s.bestRuns);
  assert(action(s,{op:'saddle'}));assert(action(s,{op:'lead',id:'guide',x:0,z:25}));
