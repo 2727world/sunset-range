@@ -127,6 +127,7 @@ export function drive(s,dist) {
 export const seasonGoal=s=>[
  ['第一桌','送出一份顾客接受的汉堡',s.totals.guests,1],
  ['牧场领队','全群吃饱喝足，亲自清点归栏',s.totals.outings||0,1],
+ ['飞盘好搭档','麦粒在半空接住 10 次飞盘',s.totals.catches||0,10],
  ['干草清香','亲手铲运并铺完 3 次牛舍',s.totals.barns||0,3],
  ['老朋友','与牛群慢走同行 8 头次',s.totals.bonds||0,8],
  ['随行摄影师','为小镇报社拍 3 张牧场照片',s.totals.pictures||0,3],
@@ -458,6 +459,10 @@ function endDay(s,auto) {
  const day=s.today.pasture;
  if(day)logs.push('放牧 · '+(day.fresh??day.ate)+' 头吃鲜草，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');
  if(s.today.ramble)logs.push('散步 · 平均走了 '+s.today.ramble.distance+' 米，没有扣除草量。');
+ if(s.today.dogPlay){
+  const d=s.today.dogPlay;
+  logs.push('和麦粒玩飞盘 · 凌空接住 '+d.caught+' / '+d.throws+' 次'+(d.record?'，最远 '+d.record+' 米。':'。'));
+ }
  if(s.today.picture)logs.push('小镇报社 · 「'+s.today.picture.title+'」稿费 $'+s.today.picture.pay+'。');
  if(s.today.handFed)logs.push('亲手喂完 '+s.today.handFed+' 头牛，增进心情和信任。');
  const bills=charges(s,auto);

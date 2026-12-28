@@ -1,3 +1,4 @@
+import {discInput} from './ui/disc.js';
 import {bindShed,groundWalk} from './ui/barn.js';
 import {stationGestures} from './ui/deli.js';
 import {landKey,gardenHit} from './ui/farm.js';
@@ -12,7 +13,7 @@ const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
 export function bindInput(app){
  const dispatch=cmd=>app.click(cmd).catch(e=>{console.error(e);app.toast('这次操作没有完成，请重试',true)});
  stationGestures(app,dispatch);
- offerInput(app);bindShed(app);
+ offerInput(app);bindShed(app);discInput(app);
  const root=document.getElementById('game'),canvas=document.getElementById('view');
  let drag,stick,prevHit=0,prevSlot=-1;
  app.cancelStick=()=>{stick=null};

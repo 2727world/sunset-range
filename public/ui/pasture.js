@@ -1,3 +1,4 @@
+import {toyButton} from './disc.js';
 import {safeTarget,gateLift,near as inside} from '../core/range.js';
 import {assignment,grounds,herdReport,near,availableCow,forage} from '../core/pasture.js';
 import {steer} from '../core/steering.js';
@@ -103,8 +104,8 @@ export function trailScreen(s,net,close){
   <div class="trail-tools">${host?b('abandonTrail','收队','DoorOpen','glass') : ''}
   ${ib('trailView','Map','切换跟随与全景 · V','glass')+ib('guide','BookOpen','放牧说明 · H','glass')+
    (net?ib('team','Users','协作与分工','glass'):ib('pause','Menu','暂停','glass'))}</div>
-  <button id="pressJob" data-c="lens" class="glass">${ico('Camera',22)}<span><strong id="pressTitle"></strong><small id="pressHelp"></small></span></button>
-  ${compass(p)}
+  <button hidden id="pressJob" data-c="lens" class="glass">${ico('Camera',22)}<span><strong id="pressTitle"></strong><small id="pressHelp"></small></span></button>
+  ${toyButton()}${compass(p)}
   <div class="trail-pins">${loc.map(([id,point])=>`<button class="pin" id="trPin-${id}" data-c="way/${id}">${ico(stations[id],15)}${point.title}</button>`).join('')}
   ${p.herd.map(v=>`<button type="button" id="trOx${v.id}" data-c="stayCow/${v.id}" class="trail-cow" title="单独停留或跟上"><b></b><i></i></button>`).join('')}
   ${p.riders.map((r,i)=>r?`<span id="trLeader${i}" style="--tone:${colors[i]}">${i===seat?'我':esc(net?.players[i]?.name||'领队')}</span>`:'').join('')}</div>

@@ -193,3 +193,22 @@
  .lens-controls .btn{min-height:34px;padding-block:5px}
  .trail-screen #stick{width:76px;height:76px;bottom:calc(var(--bottom) + 54px)}
 }
+
+#toy{position:absolute;z-index:2;top:calc(var(--top) + 135px);right:var(--right);gap:9px;touch-action:none;padding:8px 13px;text-align:left;min-height:45px}
+#toy .ic{color:#ffc75e;flex-shrink:0}
+#toy b{color:#fff2d8;font-size:13px}
+#toy small{font-size:12px;color:#f7dfb6}
+#toy.charging{background:#ffedc8;color:var(--teal)}
+#toy.charging b,#toy.charging small,#toy.charging .ic{color:var(--teal)}
+#toy i{height:4px;background:#ad9566;display:none;border-radius:4px;overflow:hidden}
+#toy.charging i{display:block}
+#toy em{display:block;background:#26735e;height:100%;transform-origin:left}
+@media(max-width:710px) and (min-height:501px){
+ #toy{top:calc(var(--top) + 169px);max-width:48%;padding:5px 8px;gap:4px}
+ #toy b{font-size:12px}#toy small{font-size:10px;white-space:normal}
+}
+@media(max-height:500px){
+ #toy{top:calc(var(--top) + 92px);min-height:31px;padding:5px 8px;gap:5px}
+ #toy small{display:none}
+ #toy b{font-size:12px}
+}

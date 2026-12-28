@@ -79,6 +79,8 @@ export class Sound{
     play(566,366,.145,.19,'triangle');play(6130,886,.218,.245,'noise');
     play(330,186,.98,.065,'triangle',.125);play(195,126,.64,.039,'sawtooth',.35);
     play(312,47,.266,.157,'noise',1.24);break;
+   case 'throwDisc':
+    play(1490,4250,.126,.12,'noise');play(3940,721,.435,.087,'noise',.083);break;
    case 'fetch':
     play(1620,2460,.162,.073);play(2170,1780,.215,.075,'sine',.244);break;
    case 'bark':

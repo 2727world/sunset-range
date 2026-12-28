@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {throwingDisc} from './disc.js';
 import {sky,precipitation} from './valley.js';
 import {coat} from './care.js';
 import {growth,herdDetail} from './herd-detail.js';
@@ -19,7 +20,7 @@ function collie(scene,asset){
  root.add(model);model.traverse(o=>{if(!o.isMesh&&o.name)rig[o.name]=o});
  blob(root,0,.026,0,.84,1.42,.83);
  let phase=0;
- return {root,update(d,r,t,dt){
+ return {root,rig,update(d,r,t,dt){
   const pace=clamp(d.speed/3.85,0,1),run=clamp((d.speed-3.3)*.41,0,1);
   phase+=dt*(6.7+Math.min(6.9,d.speed)*1.77)*Math.min(1,d.speed*3);
   for(const side of ['L','R']){
@@ -72,7 +73,7 @@ export class Pasture{
   this.scene.add(this.sun,this.sun.target,new T.HemisphereLight(0xc6e3ff,0xe0ba83,1.31));
   this.ray=new T.Raycaster();this.t=0;this.shadow=-1;this.cows=new Map();this.riders=[];
   this.target=new T.Vector3();this.ready=false;
-  this.dog=collie(this.scene,assets.sheepdog);
+  this.dog=collie(this.scene,assets.sheepdog);this.toy=throwingDisc(this.scene);
   this.way=band(this.scene,.52,0xffe6a1,.092);
   for(let i=0;i<4;i++){
    const human=makeHuman(assets.rancher,i,true);
@@ -103,7 +104,7 @@ export class Pasture{
   const p=new T.Vector3(x,y+heightAt(x,z),z).project(this.camera);
   return p.z>1||p.z< -1?null:{x:(1+p.x)*.5,y:(1-p.y)*.5};
  }
- step(s,dt,aspect,seat,close,motion,lens){
+ step(s,dt,aspect,seat,close,motion,lens,aim){
   const U=this.atm.U,p=s.outing,my=p.riders[seat]||p.riders[0];
   const t=this.t+=dt,rain=s.weather==='rain',cold=s.weather==='frost';
   U.uClock.value=motion?t:0;U.uWeather.value=rain||s.weather==='wind'?1:0;
@@ -144,6 +145,7 @@ export class Pasture{
    }
   }
   pose(this.dog.root,p.dog);this.dog.update(p.dog,p.riders[p.dog.seat],p.time,dt);
+  this.toy(p,this.riders,this.dog,seat,aim,lens);
   this.way.visible=!lens&&Math.hypot(my.tx-my.x,my.tz-my.z)>1.72;
   this.way.position.set(my.tx,.16+heightAt(my.tx,my.tz),my.tz);this.way.scale.setScalar(1+.12*Math.cos(t*6.7));
   for(const [id,m] of this.cows)if(!p.herd.some(v=>v.id===id)){
@@ -180,12 +182,12 @@ export class Pasture{
    else if(v.munch)U.crop.value[i].set(v.x,v.z,v.graze);
    if(v.drinking&&ring<8)U.noses.value[ring++].set(creek(v.z)-.16,v.z,cow.low);
   }
-  this.frame(p,my,aspect,seat,close,lens,dt,motion);
+  this.frame(p,my,aspect,seat,close,lens,dt,motion,aim);
   herdDetail(this.cows,this.camera,lens&&this.cows.get(lens.tag));
   this.atm.m.position.copy(this.camera.position);
   this.ready=true;
  }
- frame(p,my,a,seat,close,lens,dt,motion){
+ frame(p,my,a,seat,close,lens,dt,motion,aim){
   const cam=this.camera,portrait=a<.94;
   const walking=my.speed>.12||my.heading!=null;
   this.scene.fog.density=close||lens?.0076:.0014;
@@ -214,18 +216,24 @@ export class Pasture{
    const yaw=close?my.angle-pi:0;
    const auto=!walking&&far>6&&p.opened!=null&&my.heading==null;
    if(walking)this.pan=0;
+   const flight=close&&(aim||(p.dog.seat===seat?p.dog.disc:null));
    const guided=close&&!my.free&&my.heading==null&&p.opened!=null;
    const sideView=guided?clamp((16-my.z)*.19,0,1):0;
    const bearing=auto?Math.atan2(my.x-centre.x,my.z-centre.z):yaw+sideView*1.09;
-   const want=(close?bearing:0)+(this.pan||0);
+   const want=flight?flight.angle-pi:(close?bearing:0)+(this.pan||0);
    this.orbit=snap?want:followAngle(this.orbit??0,want,dt,walking?8.2:3.1);
    const dir=new T.Vector3(Math.sin(this.orbit),0,Math.cos(this.orbit));
-   const distance=close?(portrait?10.84:8.41)+(pen?.82:0)+1.34*sideView:Math.max(98,Math.min(137,66/a));
-   const elev=close?(pen?.422:.281)+(this.tilt||0):1.13;
-   const ahead=close?(portrait?2.65:1.81)*(1-sideView)+sideView*.51:0;
+   const distance=flight?(portrait?9.31:8.1):close?(portrait?10.84:8.41)+(pen?.82:0)+1.34*sideView:Math.max(98,Math.min(137,66/a));
+   const elev=flight?.314:close?(pen?.422:.281)+(this.tilt||0):1.13;
+   const ahead=flight?2.8:close?(portrait?2.65:1.81)*(1-sideView)+sideView*.51:0;
    const look=close?new T.Vector3(my.x,heightAt(my.x,my.z)+.84,my.z).addScaledVector(dir,-ahead):
     new T.Vector3(portrait?my.x*.5:-5,1.2,3);
-   if(guided&&far<11){
+   if(flight){
+    const follow=p.dog.disc&&p.dog.seat===seat?clamp((p.time-flight.start)*1.11,0,1):0;
+    const trail=p.dog.disc?.phase==='return'?p.dog:flight;
+    look.x+=follow*(trail.x-my.x)*.52;look.z+=follow*(trail.z-my.z)*.52;
+    look.y+=follow*(heightAt(trail.x,trail.z)-heightAt(my.x,my.z))*.52;
+   }else if(guided&&far<11){
     look.x+=.5*sideView*(centre.x-my.x);look.z+=.5*sideView*(centre.z-my.z);
    }
    this.target.lerp(look,lerp);

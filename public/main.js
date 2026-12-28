@@ -1,3 +1,4 @@
+import {updateToy} from './ui/disc.js';
 import {barnOps} from './core/barn.js';
 import {enterBarn,barnStep,barnAction,barnScreen,barnFrame,releaseShed} from './ui/barn.js';
 import {album,lensCommand,lensFrame,finder,expose} from './ui/lens.js';
@@ -113,7 +114,7 @@ class RangeApp{
   }
  }
  resetKeys(){
-  releaseShed(this);
+  releaseShed(this);this.windup=null;
   if(this.offer){this.offer.finger=null;this.offer.pull=0}
   this.keys.clear();this.cancelStick?.();this.stick.x=this.stick.y=0;this.holding=false;
   const knob=document.querySelector('#stick i');if(knob)knob.style.transform='';
@@ -266,7 +267,7 @@ class RangeApp{
     this.stage.shed(s,this.shed,this.net,dt);barnFrame(this);
    }else if(this.scene==='pasture'){
      if(moving&&!this.lens)trailKeys(this,move,now,dt);
-    this.stage.pasture(s,dt,this.net?.seat||0,this.closeTrail,this.lens);
+    this.stage.pasture(s,dt,this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now));
     if(this.lens){if(now>=this.nextUI)lensFrame(this);expose(this)}
     else if(now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail);
    }else if(this.scene==='counter'){
@@ -412,6 +413,8 @@ class RangeApp{
   if(!this.s||this.mode!=='play')return;
   const s=this.s,begin=s.state,fromKitchen=!!s.k;
   const sample=begin==='tasting'&&a.op==='deliver'?s.k.stack.filter(x=>x.type==='meat'):null;
+  const previousTrip=s.outing&&(s.outing.walk?s.today.ramble:s.today.pasture);
+  const wasWalk=!!s.outing?.walk;
   const former=fieldOps.has(a.op)?structuredClone(s.farm):null;
   const err=action(s,a);
   if(err){this.toast(err,true);return}
@@ -429,7 +432,7 @@ class RangeApp{
    return;
   }
   if(a.op==='lead')return;
-  if(['unlatch','roam','fetch','picture'].includes(a.op)){
+  if(['unlatch','roam','fetch','throwDisc','picture'].includes(a.op)){
    if(a.op!=='picture')this.audio.fx(a.op);this.store(true);return;
   }
   if(a.op==='stayCow'){
@@ -441,7 +444,8 @@ class RangeApp{
    this.audio.fx(a.op);this.draw();this.store(true);
    if(!s.outing){
     this.go('herd');
-    if(s.today.pasture||s.today.ramble)this.toast(s.log[0]?.text||'牛群已归栏');
+    const logged=wasWalk?s.today.ramble:s.today.pasture;
+    if(logged&&logged!==previousTrip)this.toast(s.log[0]?.text||'牛群已归栏');
    }
    return;
   }
