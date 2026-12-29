@@ -53,7 +53,7 @@ export function meetAtDiner(s,id){
 }
 export function callOn(s,a){
  const id=a.id;
- if(!has(locals,id))return '邻居今天不在这里';
+ if(!has(locals,id)||s.minute>=1340)return '邻居已经收摊了，明天再来吧';
  if(a.task==='invite'){
   if(s.today.invited)return '今天已经约过一位邻居了';
   s.today.invited=id;return '';

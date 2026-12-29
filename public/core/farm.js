@@ -1,4 +1,5 @@
 import {clamp,costOf,has} from './catalog.js';
+import {communityWork} from './community.js';
 import {flow} from './accounts.js';
 
 export const plantOps=new Set(['plant','waterBed','compost','pickCrop']);
@@ -102,11 +103,11 @@ export function farmWork(s,a){
   const keep=a.task==='keep',n=row.yield;
   if(keep&&f.hay+n>60)return '干草棚最多存 60 份，可出售或先喂牛';
   const price=haySale(row);
-  if(keep)f.hay+=n;else flow(s,'trade',price);
+  if(keep)f.hay+=n;else{flow(s,'trade',price);communityWork(s,'tom','stand')}
   s.today.bales=(s.today.bales||0)+1;
   s.totals.bales=(s.totals.bales||0)+1;
   f.rows[a.i]={growth:0,mask:0,yield:0,end:-1};
-  return {minutes:5,text:keep?'干草入棚 '+n+' 份 · 喂干草或混饲时优先使用':'草捆交给收购站 · 收入 $'+price};
+  return {minutes:5,text:keep?'干草入棚 '+n+' 份 · 喂干草或混饲时优先使用':'草捆交给汤姆的合作社 · 收入 $'+price};
  }
  const b=f.beds[a.i];
  if(!b)return '没有这块菜畦';
@@ -139,13 +140,13 @@ export function farmWork(s,a){
    const price=Math.floor(cost*100/n),extra=cost*100-price*n;
    for(let i=0;i<n;i++)f.produce[b.crop].push(price+Number(i<extra));
   }else if(a.task==='sell'){
-   flow(s,'trade',cropSale(b));
+   flow(s,'trade',cropSale(b));communityWork(s,'sam','stand');
    s.today.tradeCost=Math.round(((s.today.tradeCost||0)+cost)*100)/100;
   }else return '请选择收成去向';
   s.today.picked=(s.today.picked||0)+n;
   s.totals.picked=(s.totals.picked||0)+n;
   f.beds[a.i]=bed();
-  return {minutes:9,text:a.task==='store'?c.to+'入厨 '+n+' 份 · 总种子成本 $'+cost:c.name+'出售 · 收入 $'+cropSale(b)};
+  return {minutes:9,text:a.task==='store'?c.to+'入厨 '+n+' 份 · 总种子成本 $'+cost:c.name+'交给七号驿馆 · 收入 $'+cropSale(b)};
  }
  if(a.op==='waterBed'){
   s.waterTank--;b.wet=true;return {minutes:3,text:c.name+'已浇透 · 余水 '+s.waterTank+' 份'};

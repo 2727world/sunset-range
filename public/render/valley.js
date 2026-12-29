@@ -1,4 +1,5 @@
 import {roadZ as highwayZ} from '../core/highway.js';
+import {railBreaks} from '../core/street.js';
 import * as T from 'three';
 import {tex,canvasMap,blob} from './assets.js';
 import {bounds} from '../core/navigation.js';
@@ -215,7 +216,7 @@ function forest(scene) {
  for(let i=1;i<1490;i++){
   const phi=roll(i*67)*6.283,d=31+roll(i*19)*66;
   let x=d*Math.sin(phi)-5,z=d*Math.cos(phi);
-  if(Math.abs(z-23)<11.8||(x<32&&x>-40&&z<16&&z>-20)||(x>10&&x<40&&z<16&&z>-27))continue;
+  if(z>=32&&z<66&&Math.abs(x)<45||Math.abs(z-23)<11.8||(x<32&&x>-40&&z<16&&z>-20)||(x>10&&x<40&&z<16&&z>-27))continue;
   if(i%9===0&&z>18)continue;
   const h=3.65+8.21*roll(i*179),w=h*(.185+.089*roll(i*49));
   const c=new T.Color().setHSL(.099+.19*roll(i*2),.24,.48+roll(i*127)*.38);
@@ -252,7 +253,7 @@ function roadside(scene){
   obj.position.set(x,y,z);obj.rotation.set(slant,0,0);obj.scale.set(w,h,d);obj.updateMatrix();
   pieces.push([obj.matrix.clone(),color.setHex(tint).multiplyScalar(.78+.3*roll(pieces.length+217)).clone()]);
  }
- for(const [a,b,z] of [[-end,west,front],[east,end,front],[-end,end,outer]]){
+ for(const [a,b,z] of [[-end,west,front],[east,end,front],...railBreaks(end).map(([a,b])=>[a,b,outer])]){
   const n=Math.ceil((b-a)/2.57),dx=(b-a)/n;
   for(let j=0;j<=n;j++){
    const x=a+dx*j;

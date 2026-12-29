@@ -1,3 +1,4 @@
+import {streetBounds,railBreaks,onStreet} from './street.js';
 import {aisleDrift,doorContact} from './entrance.js';
 import {highwayStart,onExtension,streetLimit,roadPose,safeRoadX} from './highway.js';
 // Coordinates are the Blender footprints in metres (+Z faces the highway).
@@ -47,12 +48,12 @@ for(let x=-65;x<63;x+=18)walls.push([x-.16,x+.16,27.84,28.16]);
 // on each side of the old highway as it joins the two winding routes.
 const {west,east,back,front,outer,end}=bounds;
 walls.push([-end,west,front-.11,front+.11,1.23],[east,end,front-.11,front+.11,1.23],
- [-end,end,outer-.1,outer+.1,1.23]);
+ ...railBreaks(end).map(([a,b])=>[a,b,outer-.1,outer+.1,1.23]),...streetBounds);
 
 export const walkerRadius=.386;
 export function inside(x,z,r=0){
  if(Math.abs(x)>end)return onExtension(x,z,r);
- return z>=back+r&&z<=outer-r&&
+ return onStreet(x,z,r)||z>=back+r&&z<=outer-r&&
    (z>=front+r||x>=west+r&&x<=east-r);
 }
 export function blocked(x,z,r=walkerRadius,y=0){

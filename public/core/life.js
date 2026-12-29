@@ -49,7 +49,7 @@ export const wholeHour=s=>clock(s.minute);
 export function currentEvent(s){
  if(s.day===1)return {title:'重新开门',text:'夜班司机山姆会来吃晚饭。他还记得上次的焦脆边。',extra:0};
  if(s.day===2)return {title:'店主推荐',text:'班尼想来尝鲜。给他做一款有夹层和酱料的汉堡，满意的话，他会记住你的搭配。',extra:0};
- if(s.day%4===0&&s.day%5!==0&&s.day%7!==0&&s.regulars.ben?.house){
+ if(!streetFair(s)&&s.day%4===0&&s.day%5!==0&&s.day%7!==0&&s.regulars.ben?.house){
   const v=s.regulars.ben;
   return {title:'班尼又来了',text:'他想点之前那款「'+v.blend+'」。备好同品种、同配方的肉馅，老主顾愿意多付 $4。',extra:0};
  }
@@ -516,6 +516,9 @@ function endDay(s,auto) {
  if(!auto)feedSupper(s,logs);
  if(!auto&&s.herd.some(c=>!c.fed||c.water<40))logs.push('有牛没有吃饱或喝足水，明天记得巡栏。');
  const day=s.today.pasture;
+ const guestsToday=friends(s).filter(id=>s.regulars[id].day===s.day||s.village[id].last===s.day);
+ if(guestsToday.length)logs.push('七号街 · '+guestsToday.map(id=>people[id].name).join('、')+'和你有过往来。明早串门可选一家领回礼。');
+ if(s.today.invited&&s.regulars[s.today.invited]?.day!==s.day)logs.push('今天没能招待'+people[s.today.invited].name+'，改天还能再约。');
  if(s.today.waterworks)logs.push(s.today.waterworks.map(id=>highland(id).title).join('、')+' · 风车灌溉启动。');
  if(s.today.reunited)logs.push('走失的'+lostNotice(s).name+'与母牛团聚 · 收到 $'+rescuePay+'。');
  if(s.today.grazing?.done)logs.push(grazingLine(s.today.grazing));

@@ -89,7 +89,7 @@ function gardenUI(s,u,w){
   const n=cropCount(bed),full=s.stock[bed.crop]+n>36;
   text=crop.name+'成熟 · 可收 '+n+' 份';
   hint=full?'冷藏格空间不足，可卖给收购站':'进畦后向上拔起植株 · '+crop.to+'库存 '+s.stock[bed.crop]+'/36';
-  tools=b('crop/store','采收入厨','ShoppingBasket','prime',full||dark)+b('crop/sell','出售 $'+cropSale(bed),'Coins','',dark);
+  tools=b('crop/store','采收入厨','ShoppingBasket','prime',full||dark)+b('crop/sell','卖给驿馆 $'+cropSale(bed),'Coins','',dark);
  }else{
   text=crop.name+' · 还要 '+(crop.days-bed.age)+' 个生长日';
   hint=(rain?'阵雨会浇水':bed.wet?'土壤已湿润':'每畦用 1 份水')+' · 预计收 '+cropCount(bed)+' 份'+(bed.rich?'，已含堆肥增产':'，施肥多收 2 份');
@@ -122,7 +122,7 @@ function tractorUI(s,u,w){
  if(!stop&&!bundle&&!f.rows.some(pastureReady))text=f.rows.some(v=>v.mask===finished)?'点选已打捆的草垄收草':'今天没有可割的草垄，去菜园看看';
  const tools=stop?b('exitLand','离开田地','ArrowRight','prime'):bundle?
   b('bale/keep','入棚 '+bundle.yield+' 份','Warehouse','prime',f.hay+bundle.yield>60)+
-  b('bale/sell','出售 $'+haySale(bundle),'Coins')+b('bale/later','稍后','Clock'):
+  b('bale/sell','卖给合作社 $'+haySale(bundle),'Coins')+b('bale/later','稍后','Clock'):
   low?b('go/gas','去加油','Fuel','hot'):b('blade',u.low?'抬起割台':'放下割台','ArrowDownToLine',u.low?'':'hot')+
   b('align/'+u.row,'回垄头','RotateCcw')+b('go/garden','菜园','Leaf');
  const hint=bundle?'留作日粮或卖给镇上':'W / S 前后　A / D 转向　空格升降割台';

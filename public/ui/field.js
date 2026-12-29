@@ -1,3 +1,7 @@
+import {neighborAt,street} from '../core/street.js';
+import {addresses,locals,goodNeighbor} from '../core/community.js';
+import {grazingNote} from '../core/lease.js';
+import {bestGrazing,highland} from '../core/country.js';
 import {neighborsList,readyToVisit} from '../core/neighbors.js';
 import {fieldSummary} from './farm.js';
 import {teamStrip,teamButton} from './session.js';
@@ -14,7 +18,7 @@ const locations={
  prep:['制饼台','Beef','分切与制饼'],cold:['冷库','Snowflake','冷库库存'],start:['餐厅','Store','开店准备'],
  cook:['铁板','Flame','进入厨房'],sink:['水槽','ShowerHead','清洗与维护'],house:['木屋','Home','休息与换装'],
  gas:['车库','Fuel','加油与送货'],road:['集市','Route','买牛与订货'],office:['账房','NotebookPen','账本与设备'],
- truck:['皮卡','Truck','驾驶皮卡']
+ town:['七号街','Store','拜访邻居'],truck:['皮卡','Truck','驾驶皮卡']
 };
 const go=(id,cls='',description='',name='')=>b('go/'+id,'<span>'+(name||locations[id][0])+(description?'<small>'+description+'</small>':'')+'</span>',locations[id][1],cls);
 export function agenda(s){
@@ -28,10 +32,15 @@ export function agenda(s){
  const infant=s.herd.find(c=>c.age<3&&!c.fed);
  if(infant)return ['herd','给牛犊喂奶','#'+infant.id+' '+infant.name+' 在栏里等你喂代乳料'];
  const hungry=s.herd.filter(c=>availableCow(c)&&!c.fed);
- if(!s.today.pasture&&s.minute<=1230&&hungry.some(c=>forage(c)<=Math.max(...s.grass)))return ['herd','开门放牧','让 '+hungry.length+' 头牛自己找草和水 · 近身慢走可巡检'];
+ if(!s.today.pasture&&s.minute<=1230&&hungry.length){
+  const g=grazingNote(s),f=highland(g?.id);
+  if(f&&s.range[f.field-2].left>=g.min*6.2&&hungry.length>=g.min)return ['herd','去'+f.title+'放牧',people[g.who].name+'请你带牛控草 · 归栏赚 $'+g.pay];
+  if(bestGrazing(s,{x:0,z:0},6.2)||hungry.some(c=>forage(c)<=Math.max(...s.grass)))return ['herd','开门放牧','让 '+hungry.length+' 头牛自己找草和水 · 选一片草场'];
+ }
  if(fed<n)return ['herd','给牛群喂食',fed+' / '+n+'　今天已喂食'];
  if(watered<n&&!s.waterTank)return ['water','去风车井打水','水罐已空'];
  if(watered<n)return ['water','给牛群补水','进牛舍拧开水槽 · 还有 '+(n-watered)+' 头缺水'];
+ if(s.minute<1020&&s.today.pasture&&!s.today.invited&&!s.today.shared&&s.today.contacts?.length)return ['town','去七号街串门','隔街的'+people[s.today.contacts[0].id].name+'想道谢 · 可约邻居来吃饭'];
  const care=s.herd.find(needsCare);
  if(care)return ['herd','归栏护理',care.name+(care.health<60&&!care.vet?' 健康偏低，预约兽医':' 被毛较脏，去刷毛')];
  if(s.barn<78)return ['barn','进牛舍换垫草','铲运、堆肥、铺草 · 清洁度 '+Math.round(s.barn)+'%'];
@@ -70,7 +79,7 @@ export function fieldScreen(s,world,prefs,net){
   <div class="field-bottom">
     <button class="needs glass" data-c="go/house"><span>${ico('Utensils',17)} <b title="饱腹" id="hunger"></b></span><span>${ico('HeartPulse',17)} <b title="体力" id="energy"></b></span><span>${ico('Droplets',17)} <b title="卫生" id="clean"></b></span></button>
     <div class="shortcuts glass">
-     ${b('map','地图 <kbd>M</kbd>','Map','clear')}${go('herd','clear')}${go('farm','clear farm-entry')}${b('stockBook','牛肉账','Scale','clear stock-short')}${go('prep','clear')}${go('start','dinner')}
+     ${b('map','地图 <kbd>M</kbd>','Map','clear')}${go('herd','clear')}${go('farm','clear farm-entry')}${go('town','clear street-entry')}${b('stockBook','牛肉账','Scale','clear stock-short')}${go('prep','clear')}${go('start','dinner')}
     </div>
     ${b('view','<span id="pov">'+(world.view===1?'第一人称':'第三人称')+'</span> <kbd>V</kbd>','Camera','glass switch-view')}
   </div>
@@ -87,8 +96,9 @@ export function updateField(s,world,markers=true){
  const dash=document.getElementById('driving');dash.hidden=!driving;
  if(driving){set('fuel',s.fuel.toFixed(1));set('speed',Math.round(Math.abs(world.speed)*3.6))}
  const near=world.near(),c=s.herd.find(c=>'cow'+c.id===near);
+ const id=near==='town'&&neighborAt(world.person.x,world.person.z);
  const mission=s.today.route;
- const task=mission?updateDash(mission,world,s.fuel):driving?'停车下车':near==='workroom'?'拿起牛舍工具':near==='cabinet'?'看熟客纪念柜':c?'照料 '+c.name:locations[near]?.[2]||'';
+ const task=mission?updateDash(mission,world,s.fuel):driving?'停车下车':near==='workroom'?'拿起牛舍工具':near==='cabinet'?'看熟客纪念柜':c?'照料 '+c.name:id?'找'+people[id].name+'聊聊':locations[near]?.[2]||'';
  if(box.dataset.text!==task){
   box.dataset.text=task;
   box.innerHTML=task?b('interact','<kbd>E</kbd><span>'+esc(task)+'</span>',null,'glass action'):'';
@@ -104,15 +114,24 @@ export function updateField(s,world,markers=true){
   const c=cow.c;
   items.push({x:v.x,y:v.y,d,id,text:esc(c.name),ok:c.fed&&c.water>=90,sub:breeds[c.breed].name});
  }
+ if(world.person.z>16){
+  for(const id of addresses){
+   const v=locals[id],x=v.x,z=street.keeper,d=Math.hypot(world.person.x-x,world.person.z-z);
+   if(d>21)continue;
+   const p=world.label(x,2.805,z-1.66);
+   if(!p||p.x<.076||p.x>.924||p.y<.1||p.y>.8)continue;
+   items.push({id,x:p.x,y:p.y,d,person:true,text:people[id].name,ok:goodNeighbor(s,id)});
+  }
+ }
  const seen=new Set(),placed=[];
  for(const it of items.sort((a,b)=>a.d-b.d)){
   const {id,x,y}=it;
   if(placed.some(p=>Math.abs(x-p.x)*innerWidth<110&&Math.abs(y-p.y)*innerHeight<50))continue;
   if(innerWidth<650&&x<.48&&y<.32)continue;
   let el=document.getElementById('tag'+id);
-  if(!el){el=document.createElement('button');el.id='tag'+id;el.className='animal-tag';el.dataset.c='cowSelect/'+id;layer.append(el)}
+  if(!el){el=document.createElement('button');el.id='tag'+id;el.className='animal-tag';el.dataset.c=(it.person?'doorstep/':'cowSelect/')+id;layer.append(el)}
   if(el.dataset.name!==it.text+it.ok){
-   el.dataset.name=it.text+it.ok;el.innerHTML='<b>#'+id+'</b> '+it.text+(it.ok?' '+ico('Check',13):'');
+   el.dataset.name=it.text+it.ok;el.innerHTML=(it.person?'<b>'+locals[id].shop+'</b> ':'<b>#'+id+'</b> ')+it.text+(it.ok?' '+ico('Check',13):'');
   }
   el.style.left=x*100+'%';el.style.top=y*100+'%';seen.add(el);placed.push(it);
  }
@@ -122,11 +141,11 @@ const beyond=x=>Math.abs(x)>highwayStart;
 const onRoad=(label,x)=>beyond(x)?label+' · '+trip(x>0).name:label;
 function chart(world){
  const et=(world.person.x+34)/63*100;
- const nt=beyond(world.person.x)?82:(world.person.z+23)/55*100;
+ const nt=beyond(world.person.x)?72:(world.person.z+23)/64*100;
  const mark=(id,x,y)=>`<button class="pin" style="left:${x}%;top:${y}%" data-c="go/${id}">${ico(locations[id][1],16)}${locations[id][0]}</button>`;
- const tx=(world.truck.position.x+34)/63*100,tz=(world.truck.position.z+23)/55*100;
+ const tx=(world.truck.position.x+34)/63*100,tz=(world.truck.position.z+23)/64*100;
  return `<div class="mapchart">
- <svg viewBox="0 0 630 550" preserveAspectRatio="none" style="width:100%;height:100%" aria-label="牧场平面地图">
+ <svg viewBox="0 0 630 640" preserveAspectRatio="none" style="width:100%;height:100%" aria-label="牧场平面地图">
   <defs><pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" stroke="#8c8551" opacity=".16" stroke-width="2" fill="none"/></pattern>
   <pattern id="trees" width="37" height="37" patternUnits="userSpaceOnUse"><path d="M19 4L8 27H30Z" fill="#547348" stroke="#324d2d" stroke-width="2"/><path d="M19 27V34" stroke="#916739" stroke-width="3"/></pattern></defs>
   <rect width="630" height="550" fill="#d5d5a2"/><path d="M0 283L248 310L290 250L630 255V460H0Z" fill="#cbad75" opacity=".6"/>
@@ -137,9 +156,12 @@ function chart(world){
   <rect x="69" y="71" width="118" height="86" rx="3" fill="#aa5535"/><path d="M69 115H185"/>
   <rect x="266" y="167" width="148" height="115" rx="5" fill="#428477"/><rect x="450" y="110" width="82" height="87" fill="#9c703f"/>
   <circle cx="451" cy="292" r="14" fill="#bd4425"/><circle cx="194" cy="184" r="17" fill="#7ba6ba"/></g>
-  <rect width="630" height="550" fill="url(#grid)"/>
+  <rect y="550" width="630" height="90" fill="#bb9e72"/>
+  <path d="M311 526h58v34h-58z" fill="#ebe1bf"/>
+  ${addresses.map(id=>'<rect x="'+(340+10*locals[id].x-34)+'" y="574" width="68" height="59" rx="4" fill="#'+locals[id].color.toString(16).padStart(6,'0')+'" stroke="#563e32" stroke-width="3"/>').join('')}
+  <rect width="630" height="640" fill="url(#grid)"/>
  </svg>
- ${mark('barn',19,19)}${mark('herd',16,46)}${mark('start',54,42)}${mark('house',76,24)}${mark('gas',78,54)}${mark('road',48,82)}${mark('farm',85,39)}
+ ${mark('barn',19,16)}${mark('herd',16,40)}${mark('start',54,35)}${mark('house',76,24)}${mark('gas',78,48)}${mark('road',48,72)}${mark('town',58,92)}${mark('farm',85,39)}
  ${tx>0&&tx<100&&tz>0&&tz<100?'<span class="truck-pin" style="left:'+tx+'%;top:'+tz+'%">'+ico('Truck',22)+'</span>':''}
  <i class="you" style="left:${Math.min(98,Math.max(2,et))}%;top:${Math.min(98,Math.max(2,nt))}%"></i>
  <span class="north">↑ N</span></div>`;

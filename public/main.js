@@ -33,6 +33,7 @@ import {mirrorDrag,fittingNews} from './ui/wardrobe.js';
 import {panel,ranchState,ranchInput,ranchCommand,report,refreshGrind} from './ui/ranch.js';
 import {counter,review,cutScreen,counterFrame,kitchenState,firstStation,kitchenCommand} from './ui/counter.js';
 import {meet,lobby,waiting,teamBoard} from './ui/session.js';
+import {neighborAt} from './core/street.js';
 import {esc,set,tip,dialog,button as b} from './ui/kit.js';
 import {bindInput} from './input.js';
 
@@ -289,7 +290,7 @@ class RangeApp{
    // static ledger is open. Only the 3D preview can sleep. The cutting
    // board and cold room have interactive cameras and keep animating.
    const snapshot=this.scene==='field'&&this.overlay==='ranch'&&this.prefs.quality==='low'&&
-    !this.ranch.land&&!['prep','cold','wardrobe','regulars'].includes(this.ranch.page);
+    !this.ranch.land&&!['prep','cold','wardrobe','regulars','town'].includes(this.ranch.page);
    if(snapshot&&!this.redrawStage&&this.stage.lastTarget==='world'){
     if(this.net&&now>=this.nextUI){
      updateGoal(s);updateField(s,world,false);sendPose(this,{},now);this.nextUI=now+125;
@@ -330,7 +331,7 @@ class RangeApp{
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
     else if(this.overlay==='ranch'&&this.ranch.page==='cold')this.stage.chill(s,this.ranch,dt);
     else{
-       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.page==='regulars'?this.ranch.mantel:this.ranch.mail);
+       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.page==='regulars'?this.ranch.mantel:this.ranch.page==='town'?this.ranch.local:this.ranch.mail);
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');
      }
     if(s.today.route){
@@ -419,6 +420,7 @@ class RangeApp{
    this.world.besideTruck();this.toast('按 E 或点「驾驶皮卡」上车');return;
   }
   if(!stay)this.world.travel(id);
+  if(id==='town')this.ranch.local=stay?neighborAt(this.world.person.x,this.world.person.z):null;
   this.ranch.page=id;this.open('ranch');
  }
  interact(){
@@ -692,7 +694,7 @@ class RangeApp{
   if(op==='closePanel'){this.clearModal();return}
   if(this.mode==='play'&&this.s.today.route){
    if(op==='quitTrip')return this.confirm('取消送货吗？','退回剩余货物，本次不结算运费。已经消耗的油和时间不会退回。',()=>this.do({op:'abortHaul'},'已返回车库'),'结束委托');
-   if(['go','map','cowSelect','stockBook'].includes(op))return this.toast('送货中，点导航右上角的 × 可以退单');
+   if(['go','map','cowSelect','stockBook','doorstep','supper','favor'].includes(op))return this.toast('送货中，点导航右上角的 × 可以退单');
   }
   if(op==='rescue'&&this.scene==='field'&&!this.ranch.land){
    this.clearModal();this.resetKeys();

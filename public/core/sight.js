@@ -1,3 +1,4 @@
+import {street} from './street.js';
 import {blocked,hitsCow,hitsTruck} from './navigation.js';
 import {roadY,highwayStart} from './highway.js';
 import {doorContact} from './entrance.js';
@@ -5,6 +6,7 @@ import {doorContact} from './entrance.js';
 // Keep both feet and the bottom edge of the camera above the actual
 // concrete, striped mat, and the three treads below the porch landing.
 export function floorAt(x,z){
+ if(z>=street.start&&Math.abs(x)<=street.end)return z>=street.rail?street.deck:street.walk;
  if(Math.abs(x)>highwayStart)return roadY(x)+.03;
  if(Math.abs(x)<7.704&&Math.abs(z)<5.48){
   if(Math.abs(x)<1.12&&z>=3.99&&z<=4.93||x>6.3&&x<7.5&&Math.abs(z+2.38)<.68)return .166;

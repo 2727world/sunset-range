@@ -99,3 +99,26 @@ test('a search is a shared dog job. Another rider cannot cancel it or replay the
  bad.outing.seek.trail[3].x=-385;assert(!validSave(bad));
  go(1,'searchCalf');assert(!m.game.outing.seek);
 });
+
+test('one street invitation and return gift per farm survive concurrent neighbours and reconnection',()=>{
+ const m=newRoom(472);
+ for(let i=0;i<4;i++)assert.equal(enter(m,i,'同伴'+i),'');
+ const msg=(seat,op,data)=>intent(view(m,seat),{op,...data});
+ for(let i=0;i<4;i++)assert.equal(command(m,i,msg(i,'ready',{value:true})),'');
+ advance(m,3.1);
+ const s=m.game;
+ const visits=['jo','mae','ray','ben'].map((id,i)=>msg(i,'visit',{id,task:'invite'}));
+ assert.equal(command(m,3,visits[3]),'');
+ for(let i=0;i<3;i++)assert(command(m,i,visits[i]));
+ assert.equal(s.today.invited,'ben');
+ assert.equal(command(m,1,msg(1,'spot',{id:'town'})),'');
+ assert.equal(command(m,1,{op:'pose',value:[-24.1,35.8,3.14,1]}),'');
+ assert.equal(view(m,0).players[1].pose[1],35.8);
+ for(const id of ['ben','tom']){communityWork(s,id,'delivery');s.regulars[id]={visits:1}}
+ const first=msg(2,'visit',{id:'ben',task:'share'}),other=msg(1,'visit',{id:'tom',task:'share'});
+ const fuel=s.fuel,hay=s.feedStock;
+ assert.equal(command(m,2,first),'');assert(command(m,1,other));assert(command(m,2,first));
+ assert.equal(s.fuel,Math.min(fuel+8,60));assert.equal(s.feedStock,hay);
+ assert.equal(readSave(JSON.stringify(s)).today.shared,'ben');
+ run(s,'open');assert.equal(s.today.line[1],'ben');
+});

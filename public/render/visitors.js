@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {people,clamp} from '../core/catalog.js';
-import {approach,lineUp,diningRoom,toBooth} from '../core/diner.js';
+import {approach,lineUp,diningRoom,toBooth,crossingTime,walkOver} from '../core/diner.js';
 import {floorAt} from '../core/sight.js';
 import {makeHuman,batchStatic} from './assets.js';
 import {bendLeg,footprint} from './feet.js';
@@ -89,7 +89,7 @@ function assign(w,s,t){
   const h=old.get(info.id)||makeHuman(w.assets.rancher,roster.indexOf(info.id));
   const moving=info.kind!==h.kind;
   if(!h.root.parent)w.scene.add(h.root);
-  if(moving){h.time=t;h.served=null;h.cycle=null;h.rig.HandR.rotation.z=0}
+  if(moving){h.opener=undefined;h.time=t;h.served=null;h.cycle=null;h.rig.HandR.rotation.z=0}
   Object.assign(h,info);
   old.delete(info.id);return h;
  });
@@ -100,8 +100,20 @@ export function visitors(w,s,dt,animate){
  const t=w.clock;
  assign(w,s,t);
  const walking=[];
+ w.crossing=null;
+ if(animate&&s.awaitGuest&&w.guests[0]?.first&&!s.review){
+  const first=w.guests[0],truck=w.truck?.position;
+  if(first.opener===undefined)first.opener=!truck||Math.abs(truck.x)>5.94||truck.z<18;
+  if(first.opener&&t-first.time<crossingTime)w.crossing=walkOver(false,t-first.time);
+ }
  for(const h of w.guests){
-  const freeze=!animate||s.review,age=freeze?10:t-h.time,stamp=animate?t:0;
+  const freeze=!animate||s.review,stamp=animate?t:0;
+  if(w.crossing){
+   place(h,walkOver(h.kind==='queue',t-h.time));h.travel(stamp,dt,floorAt,true);
+   h.walkingOver=true;continue;
+  }
+  const age=freeze?10:t-h.time-(w.guests[0].opener&&h.first?crossingTime:0);
+  if(h.walkingOver){h.cycle=null;h.walkingOver=false}
   const snap=!!freeze&&!h.settled;
   h.settled=!!freeze;
   if(h.kind==='till'){

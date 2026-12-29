@@ -9,6 +9,7 @@ import {notebook} from './farm.js';
 import {feedSource} from './offering.js';
 import {rack,storage,finances,closing,risk,facing,refreshSupply,forecastFees,cash} from './ledger.js';
 import {initPrep,grinder,surface,deliInput,deliCommand,convoy,prepFoot} from './deli.js';
+import {streetPanel,streetAction,addressLink} from './street.js';
 export {refreshGrind,balance} from './deli.js';
 import {usable,packCount,targetGrip} from '../core/prep.js';
 import {animalCost,kgCost,bulkValue} from '../core/accounts.js';
@@ -168,7 +169,7 @@ function dinner(s,net,u){
  const all=s.lots.filter(usable);
  const closed=s.minute>=1380;
  return nums(metric('可售牛肉',volume(s)+' g'),metric('预计接单',plan.orders+' 桌'),metric('卫生',Math.round(s.hygiene)))+
-  mailButton(s)+shelfLink(s)+stockLink(s)+tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
+  mailButton(s)+shelfLink(s)+addressLink(s)+stockLink(s)+tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
   (s.day===1&&!s.totals.formed?row('冰柜中有两批自养肉','可直接开门，也可以从分切开始亲手做一盘。',jump('prep','去制饼','Beef')):'')+
   (s.prep?row('半成品还在制饼台','可继续操作，保鲜 '+s.prep.lot.fresh+' 天。',jump('prep','继续','Scale')):'')+
   (s.today.letter?'':convoy(s,u,net))+
@@ -193,6 +194,7 @@ function dinner(s,net,u){
   bar(jump('prep','鲜肉制饼','Beef'),net?b('team','查看分工','Users'):b('practice','试煎','Flame','',!volume(s)));
 }
 export function panel(s,u,net){
+ if(u.page==='town')return streetPanel(s,u);
  if(u.page==='regulars')return mantel(s,u);
  if(u.page==='wardrobe')return wardrobe(s,u,net);
  const k=u.page,[name,sub]=header[k];
@@ -271,6 +273,7 @@ export function ranchInput(s,u,input,event){
 }
 export function ranchCommand(app,op,id){
  const {game:s,ranch:u}=app;
+ if(['doorstep','supper','favor'].includes(op))return streetAction(app,op,id);
  if(op==='mantel')return mantelInput(app,id);
  if(['fit','fitCoat','fitFace','fitHat'].includes(op))return fitInput(app,op,id);
  const yes=(a,txt)=>app.do(a,txt);

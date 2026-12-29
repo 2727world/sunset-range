@@ -1,3 +1,4 @@
+import {locals} from '../core/community.js';
 import {Utility} from './utility.js';
 import {Yard} from './yard.js';
 import {Barn} from './barn.js';
@@ -137,6 +138,19 @@ export class Stage{
     if(motion.act)cow.rig.Head.rotation.x+=.4*motion.act;
     focus=dist*.86;
    }
+  }else if(panel==='town'&&s.state==='ranch'){
+   const v=locals[preview],portrait=innerWidth<720&&innerHeight>innerWidth,ratio=Math.min(innerWidth*.465,421)/innerWidth;
+   const frame=portrait?0:Math.atan(.62*ratio*this.aspect);
+   if(v){
+    cam.position.set(v.x+.184,1.887,portrait?36.83:37.38);
+    cam.rotation.set(portrait?-.401:-.107,Math.PI-frame-.093,0,'YXZ');
+    focus=2.15;
+   }else{
+    cam.position.set(4.49,3.31,26.328);
+    cam.rotation.set(portrait?-.346:-.06,Math.PI-.241-frame,0,'YXZ');
+   }
+   cam.updateMatrixWorld();w.player.root.visible=false;
+   w.renderer.toneMappingExposure=1.17;
   }else if(panel==='house'&&s.state==='ranch'&&innerWidth>740){
    cam.position.set(15.526,2.042,-5.382);
    cam.rotation.set(-.153,-.128,0,'YXZ');cam.updateMatrixWorld();
@@ -175,6 +189,14 @@ export class Stage{
      g.rig.Face.rotation.x+=.077;
      g.rig.Face.rotation.y+=.021;
     }
+  }else if(greeting&&w.crossing){
+    const v=w.crossing,portrait=this.aspect<=1;
+    const angle=portrait?-.042:Math.atan(.151*this.aspect);
+    const d=portrait?4.13:3.93;
+    cam.position.set(v.x+.296,1.313,v.z-d);
+    cam.rotation.set(portrait?-.201:-.047,Math.PI-angle-.071,0,'YXZ');
+    cam.updateMatrixWorld();w.player.root.visible=false;
+    focus=d;w.renderer.toneMappingExposure=1.21;
   }else if(greeting){
     // Stay on the till side of the counter. Frame the face beside the
     // ticket on desktop and above it when the receipt docks at the bottom.
