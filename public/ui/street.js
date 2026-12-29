@@ -11,7 +11,7 @@ import {button as b,ico,dialog,row,tip,title,esc} from './kit.js';
 const icons={tom:'Wheat',jo:'HeartPulse',ben:'Hammer',lyn:'NotebookPen',sam:'BedDouble',ida:'Camera',mae:'Leaf',ray:'Truck'};
 const color=id=>'#'+locals[id].color.toString(16).padStart(6,'0');
 const helped=(s,id)=>crowd(s).find(v=>v.id===id);
-const taskHint={muster:'赶牛归栏',calf:'找回小牛',lease:'带牛控草',wind:'修好风泵',delivery:'送到货物',crossing:'护送牛群过路',stand:'交付食材'};
+const taskHint={takeaway:'送到热餐',muster:'赶牛归栏',calf:'找回小牛',lease:'带牛控草',wind:'修好风泵',delivery:'送到货物',crossing:'护送牛群过路',stand:'交付食材'};
 const lead=(id,text)=>b('go/'+id,text,'ArrowRight','slim');
 function heads(s){
  const p=servicePlan(s);

@@ -2,6 +2,7 @@ import {fieldLine,signature,feeding} from '../core/grassfed.js';
 import {mantel,mantelInput,shelfLink,closingStory,expected} from './neighbors.js';
 import {nature,paired,keepsake,petPlaces} from '../core/friend.js';
 import {dispatchChange} from './runs.js';
+import {mealLink} from './takeaway.js';
 import {freightBoard} from './freight.js';
 import {nurseryLink,maternity,breedCommand} from './nursery.js';
 import {wardrobe,closetLink,fitInput} from './wardrobe.js';
@@ -172,7 +173,7 @@ function dinner(s,net,u){
  const all=s.lots.filter(usable);
  const closed=s.minute>=1380;
  return nums(metric('可售牛肉',volume(s)+' g'),metric('预计接单',plan.orders+' 桌'),metric('卫生',Math.round(s.hygiene)))+
-  mailButton(s)+shelfLink(s)+addressLink(s)+stockLink(s)+tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
+  (net?'':mealLink(s))+mailButton(s)+shelfLink(s)+addressLink(s)+stockLink(s)+tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
   (s.day===1&&!s.totals.formed?row('冰柜中有两批自养肉','可直接开门，也可以从分切开始亲手做一盘。',jump('prep','去制饼','Beef')):'')+
   (s.prep?row('半成品还在制饼台','可继续操作，保鲜 '+s.prep.lot.fresh+' 天。',jump('prep','继续','Scale')):'')+
   (s.today.letter?'':convoy(s,u,net))+
@@ -215,13 +216,13 @@ export function panel(s,u,net){
   case 'barn':content=nums(metric('料仓',s.feedStock+' 份'),metric('牛舍清洁',Math.round(s.barn)),metric('栏位',s.herd.length+' / '+capacity(s)))+
     b('enterBarn',s.today.bedding&&!s.today.mucked?'回牛舍继续整理':'进入牛舍 · 亲手打扫','Shovel','prime full')+
     tip('铲走旧垫料 → 运到堆肥口 → 抱草、铺回原位。进度随时保存。','Warehouse')+feederSwitch(s,net)+job('hay',s)+row('自收干草 '+s.farm.hay+' 份','清扫牛舍可获得 2 袋堆肥，现有 '+s.farm.compost+' 袋。',jump('farm','去农场','Tractor'))+title('围场草量')+stats(stat('东坡牧草',s.grass[0]),stat('西坡苜蓿',s.grass[1]))+
-    tip('手喂用自收干草和料仓存粮。只有亲自放牧才消耗草坡上的鲜草，已吃饱的牛只散步、饮水。两坡每晚长草。','Leaf')+
+    tip('手喂用自收干草和料仓存粮。只有亲自放牧才消耗草坡上的鲜草，已吃饱的牛只散步、饮水。山谷里还有七片远牧地，草少可以直接转场。','Leaf')+
     bar(jump('herd','管理牛群','Fence'),b('market/buy','购买小牛','Plus'));break;
   case 'house':content=nums(metric('体力',Math.round(100-s.fatigue)),metric('饱腹',Math.round(s.hunger)),metric('现金',money(s.money)))+
     closetLink(s,net)+job('food',s)+job('nap',s)+basket(s)+title('休息到稍晚')+bar(...[30,60,120,240].map(n=>b('advance/'+n,n>=60?n/60+' 小时':'半小时','','slim')))+
     (net?'':job('long',s))+title('结束这一天')+tip('过夜会结算牧草、繁育、冷链和成本。若还没营业，今天将暂停接客。','BedDouble')+
     b('sleep',net?.seat?'请房主结束今天':'睡到明天','BedDouble','prime full',!!net?.seat);break;
-  case 'gas':content=net?tip('大家可以一起码放货物和固定绑带。自驾长途送货可在单人牧场体验。','Truck')+job('job',s)+job('gas',s):nums(metric('余油',one(s.fuel)+' L'),metric('今日里程',s.today.km.toFixed(2)+' km'))+job('gas',s)+(s.today.load?tip('装车委托进行中。清空货斗可改接自驾单。','Truck'):freightBoard(s,u))+job('job',s)+
+  case 'gas':content=net?tip('大家可以一起码放货物和固定绑带。自驾长途送货可在单人牧场体验。','Truck')+job('job',s)+job('gas',s):nums(metric('余油',one(s.fuel)+' L'),metric('今日里程',s.today.km.toFixed(2)+' km'))+mealLink(s)+job('gas',s)+(s.today.load?tip('装车委托进行中。清空货斗可改接自驾单。','Truck'):freightBoard(s,u))+job('job',s)+
     tip('可步行到皮卡旁按 E 上车。W / S 加减速，A / D 转向，空格制动，V 切换视角。','Truck')+b('go/truck','前往皮卡','Truck','prime full');break;
   case 'office':content=book(s,u,net);break;
   case 'road':content=market(s,u);break;
@@ -245,7 +246,7 @@ export function report(s,net){
  const avg=r.scores.length?Math.round(sum(r.scores)/r.scores.length):0;
  return dialog((net?'协作牧场 · ':'')+'第 '+r.day+' 天 · '+(s.failed?'停业清算':r.auto?'托管结束':'打烊结账'),'DAILY REPORT · SUNSET RANGE',
   risk(s)+statsReport(r,s,avg)+closingStory(s)+(net?contributions(net):'')+title('餐厅')+
-  kv('成交 / 接单',r.good+' / '+r.scores.length+' 桌')+kv('自养肉汉堡',r.house+' 份')+
+  kv('堂食成交 / 接单',r.good+' / '+r.scores.length+' 桌')+(r.outside?kv('外送餐费 / 配送费',money(r.outside.earned)+' / '+money(r.outside.fee)):'')+kv('自养肉汉堡',r.house+' 份')+
   kv('餐费与小费',money(r.income)+'　含小费 '+money(r.tips))+closing(s)+
   (r.pasture?kv(r.pasture.full?'全群归栏':'牧场小结','鲜草 '+(r.pasture.fresh??r.pasture.ate)+' 头 · 饮足 '+r.pasture.drank+'/'+r.pasture.count):'')+
   (r.ramble?kv('慢走散步','平均 '+r.ramble.distance+' 米 · 同行 '+r.ramble.bonds+' 头'):'')+

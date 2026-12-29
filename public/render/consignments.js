@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {foodCarrier} from './takeaway.js';
 import {palletHoist,receiver} from './handling.js';
 import {roadY,direction} from '../core/highway.js';
 import {node} from './food.js';
@@ -99,12 +100,13 @@ export function consignments(scene,truck,asset){
   return to.set(p.x+sign*((p.road?-1.96:.112)+slot*.722),roadY(p.x)+height+.213,p.z+sign*(p.road?9.931:9.587));
  }
  const cargo=node(truck),bays=[false,true].map(east=>paintedBay(scene,east));
- let last=null;
+ let last=null,bag;
  return function update(r,t,dt){
   hoist.close();
-  handler(r,t,dt);
+  if(r?.hot||bag)(bag??=foodCarrier(truck))(r);
+  handler(r?.hot?null:r,t,dt);
   stand.visible=false;
-  const enabled=custom(r),inbound=enabled&&(collecting(r)||returning(r));
+  const enabled=custom(r)&&!r.hot,inbound=enabled&&(collecting(r)||returning(r));
   cargo.visible=enabled;
   for(let i=0;i<2;i++)bays[i].visible=inbound&&i===+r.east;
   if(!enabled)return;

@@ -29,7 +29,7 @@ function lines(east){
  const forks=sideRoads.filter(f=>f.east===east).map(f=>path(f.from,f.to,x=>laneZ(f,x))).join('');
  plans.set(east,{main,forks,path});return plans.get(east);
 }
-function mapOf(east,stops,inbound=false,live=false,done=[]){
+export function mapOf(east,stops,inbound=false,live=false,done=[],readonly=false){
  const {X,Y,d}=projection(east);
  const {main,forks,path}=lines(east);
  const roads=branchList(inbound?stops.slice(-1):stops),last=depot(stops.at(-1));
@@ -40,7 +40,7 @@ function mapOf(east,stops,inbound=false,live=false,done=[]){
   const badge=live?`<circle r="${selected?6:2.65}" fill="${selected?'#fbcb68':'#95b295'}" stroke="#24493f" stroke-width="2"/>`:
    `<rect x="-15" y="-11" width="30" height="22" rx="5" fill="${fill}" stroke="#153932" stroke-width="2"/>
    <text y="5" fill="#153932" font-size="15" text-anchor="middle" font-weight="bold">${served?'✓':p.code}</text>`;
-  return `<g transform="translate(${X(p.x)} ${Y(p.z)})" ${!live&&!served?'data-c="dropPoint/'+p.id+'"':''}>${badge}</g>`;
+  return `<g transform="translate(${X(p.x)} ${Y(p.z)})" ${!live&&!served&&!readonly?'data-c="dropPoint/'+p.id+'"':''}>${badge}</g>`;
  }).join('');
  return `<svg class="county-chart" viewBox="0 0 406 112" aria-hidden="true">
   <g stroke-linejoin="round" stroke-linecap="round" fill="none">
@@ -172,14 +172,14 @@ function offerBack(r,fuel){
  </div>`;
 }
 export function runHUD(r){
- return `<div class="haul glass run-gps">
+ return `<div class="haul glass run-gps${r.hot?' courier':''}">
   <div class="directions"><span id="turn">${ico('ArrowRight',25)}</span><div class="flex"><b id="waypoint"></b><small id="metres"></small></div>
    ${ib('quitTrip','X','取消送货','tiny clear')}</div>
   <div id="runMap"></div>
   <div class="haul-foot"><span id="cargo"></span><span id="tripTime"></span></div>
   <div class="cargo-care">
    ${b('pilot','<kbd>G</kbd><span id="pilot"></span>','Route','tiny')}
-   ${b('compressor','<kbd>C</kbd><span id="coldAir"></span>','Snowflake','tiny')}
+   ${b('compressor','<kbd>C</kbd><span id="coldAir"></span>',r.hot?'Wind':'Snowflake','tiny')}
    <span id="padding"></span>
   </div>
   <span class="drive-help"><span class="key-help">按 W 沿线开车，A / D 接管方向，空格制动</span><span class="pad-help">推摇杆向前循迹 · 左右转向 · 点制动停车</span></span>
@@ -192,6 +192,15 @@ function airAndSteering(r,panel){
  shift.classList.toggle('on',steering);
  shift.setAttribute('aria-pressed',steering);
  set('pilot',steering?'辅助转向':'手动转向');
+ if(r.hot){
+  cold.hidden=false;const active=r.vent;
+  cold.setAttribute('aria-pressed',active);
+  cold.classList.toggle('on',active);
+  cold.classList.toggle('alarm',active?r.steam<20||r.temperature<62:r.steam>=60);
+  set('coldAir',active?'关口保温':'开口排湿');
+  padding.hidden=false;set('padding','酥脆 '+Math.round(r.condition)+'%');
+  return;
+ }
  const milk=carries(r,'chill');
  cold.hidden=!milk;
  if(milk){
@@ -210,7 +219,7 @@ export function updateRun(r,world,fuel){
  let gauge=gauges.get(r);
  if(!gauge){gauge={...projection(r.east),...plan(r.stops)};gauges.set(r,gauge)}
  const nav=navigation(r,world.speed);
- const back=returning(r),inbound=back||collecting(r),offer=atEnd(r),loading=loadingCrates(r),bay=canUnload(r);
+ const back=returning(r),inbound=back||collecting(r),offer=!r.hot&&atEnd(r),loading=loadingCrates(r),bay=canUnload(r);
  const tag=needsTag(r);
  const reason=offer?'offer':tag?'tag'+r.step:'';
  const area=document.getElementById('unloading');
@@ -238,10 +247,23 @@ export function updateRun(r,world,fuel){
  const stock=openCrossing(r);
  panel.classList.toggle('stock-cross',stock);
  set('metres',!r.step||bay||arrived||r.busy||stock?nav.hint:info);
+ if(r.hot){
+  set('cargo',r.busy?'提餐下车…':'餐盒 '+r.temperature.toFixed(1)+'°C　湿度 '+Math.round(r.steam)+'%');
+  set('tripTime',people[nextDrop(r).who].name);
+  panel.classList.toggle('damp',r.steam>=60);
+  panel.classList.toggle('cool',r.temperature<61);
+ }else{
  set('cargo',r.busy?(loading?'装车 ':'卸货 ')+Math.floor((1-r.busy/transferTime)*100)+'%':
   !r.step?loadCount(r.stops)+' 箱 · '+gauge.metres+' m':r.cargo+' 箱　平稳奖 $'+(18-r.bumps*6));
  set('tripTime',inbound?'往返 '+Math.floor(r.elapsed)+' 秒':Math.floor(r.elapsed)+' / '+gauge.limit+' 秒');
- panel.querySelector('.drive-help').hidden=r.step>1||r.manual;
+ }
+ const help=panel.querySelector('.drive-help');
+ help.hidden=r.step>1||r.manual;
+ if(r.hot&&r.step>1&&(!r.vent&&r.steam>=60||r.vent)){
+  help.hidden=false;
+  const line=!r.vent?'水汽积起来了，打开透气口':r.steam<20||r.temperature<62?'及时关口保温':'透气中 · 湿度降到 20% 就关口';
+  if(help.textContent!==line)help.textContent=line;
+ }
  panel.querySelector('.cargo-care').hidden=offer||!!r.busy;
  panel.querySelector('[data-c="quitTrip"]').hidden=offer;
  airAndSteering(r,panel);
@@ -249,6 +271,6 @@ export function updateRun(r,world,fuel){
  if(!r.step)return '装车 · '+loadCount(r.stops)+' 箱';
  if(!fuel&&!bay)return '退单回车库';
  if(stock&&!waitingAtGrid(r))return '礼让牛群 · 制动';
- if(bay)return r.parked?(back?'交回程货':'卸货 · '+dropCount(r)+' 箱'):'制动停车';
+ if(bay)return r.parked?r.hot?'下车交餐':(back?'交回程货':'卸货 · '+dropCount(r)+' 箱'):'制动停车';
  return '';
 }

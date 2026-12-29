@@ -1,0 +1,67 @@
+.lunch-link{width:100%;display:flex;align-items:center;text-align:left;gap:12px;border-radius:10px;margin:9px 0;padding:12px 15px;background:#963f23;color:#fff0ca;border:1px solid #86371d;box-shadow:inset 0 1px 0 #fdbc8144}
+.lunch-link:hover{background:#ae451c}
+.lunch-link span{flex:1;display:grid;gap:4px}
+.lunch-link small{font-size:.85rem;color:#ffdfa7;line-height:1.4}
+.phone-book .sheet{width:min(100%,523px)}
+.phone-book .sheet-body{padding-block:13px}
+.phone-book .sheet>header{padding-block:12px}
+.phone-book .sheet>footer>.btn:last-child{flex:2}
+.callers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.caller{border:1px solid #d4bb92;border-radius:8px;text-align:center;padding:10px 5px;background:#fff6de;color:#69412e}
+.caller b,.caller small{display:flex;align-items:center;justify-content:center;gap:4px}
+.caller small{font-size:.83rem;padding-top:4px}
+.caller.active{background:#245448;border-color:#234638;color:#fff4ce;box-shadow:0 2px #133d33}
+.phone-note,.lunch-tray{padding:12px 14px;border-radius:9px;margin:11px 0;font-size:.96rem}
+.phone-note{background:#f3e3c2;border-left:5px solid var(--station)}
+.phone-note>div,.lunch-tray>div:first-child,.lunch-count{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.phone-note p,.hot-comment p{margin:6px 0 0;line-height:1.63}
+.phone-note span{font-size:.89rem;color:var(--station);font-weight:600}
+.lunch-tray{background:#fff8e7;border:1px dashed #b18a57}
+.lunch-tray strong{color:var(--red)}
+.lunch-tray small{display:block;margin-top:4px;line-height:1.57;font-size:.9rem;color:#734f34}
+.lunch-tray .meat-select{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 7px}
+.lunch-tray .meat-select .btn{padding:6px 9px;min-height:34px}
+.lunch-map .county-chart{max-height:93px;pointer-events:none}
+.lunch-count{flex-wrap:wrap;font-size:.87rem;color:#704a2e}
+.lunch-count span{font-size:.83rem}
+.postage-book{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin-top:9px}
+.postage-book span{text-align:center;font:12px/2.05 var(--mono);border:1px dashed #b99460;border-radius:4px;color:#91704c}
+.postage-book span.inked{background:#245448;color:#ffedc7;border-color:#345343;transform:rotate(-6deg)}
+.hot-comment{padding:10px 13px 12px;background:#f6e4c5;border-radius:7px;font-size:.94rem}
+.run-gps.courier .haul-foot{color:#ffeabb}
+.run-gps.courier:is(.damp,.cool) #cargo{color:#ffb268}
+.run-gps.courier .drive-help{color:#ffeec3}
+.doorstep{position:absolute;inset:0;display:block;color:#fff5d7}
+.doorstep header,.doorstep>.btn,.handover{position:absolute;pointer-events:auto}
+.doorstep>.btn{top:var(--top);right:var(--right)}
+.doorstep header{display:block;top:var(--top);left:var(--left);padding:15px 21px;max-width:min(31vw,350px);line-height:1.5;background:#162e26e6}
+.doorstep header small,.handover small{color:#ffe3b3;display:block;font-size:.91rem}
+.doorstep header b,.handover b{font-size:1.21rem}
+.doorstep header b span{font-size:.87rem;font-weight:400}
+.doorstep header p{font-size:.95rem;padding-top:6px}
+.handover{bottom:var(--bottom);left:50%;transform:translateX(-50%);padding:12px 16px;display:flex;align-items:center;gap:25px;white-space:nowrap;background:#162e26e8}
+.handover small{line-height:1.64}
+.handover .btn{min-height:49px}
+@media(max-width:740px){
+ .doorstep header{max-width:calc(100% - 77px);padding:10px 14px}
+ .doorstep header p{display:none}
+ .handover{padding:10px 13px;gap:8px;justify-content:space-between;width:calc(100% - var(--left) - var(--right));white-space:normal}
+ .handover .btn{flex:none;padding:8px 12px}
+ .handover .btn kbd{display:none}
+ .handover b{font-size:1.07rem}
+ .handover small{font-size:.8rem}
+ .phone-note,.lunch-tray{padding:9px 11px}
+ .postage-book{grid-template-columns:repeat(6,1fr)}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .doorstep header{max-width:27vw;padding:9px 12px}
+ .doorstep header p{display:none}
+ .handover{right:var(--right);left:auto;transform:none;max-width:29vw;flex-direction:column;padding:11px;gap:7px;white-space:normal;text-align:center}
+ .handover .btn{width:100%;min-height:39px}
+ .handover b{font-size:1rem}
+ .handover small{font-size:.81rem}
+ .phone-book .sheet{width:min(100%,680px)}
+ .phone-book .sheet-body{display:grid;grid-template-columns:1fr 1fr;gap:8px 11px;align-content:start}
+ .phone-book .callers{grid-column:1/-1}
+ .phone-book :is(.phone-note,.lunch-tray,.lunch-map,.tip){margin:0}
+}

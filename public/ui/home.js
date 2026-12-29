@@ -19,7 +19,7 @@ export function home(save,prefs,account) {
    </div>
    <div class="subnav">${b('guide','经营手册','BookOpen','clear')}<em></em>${b('settings','游戏设置','Settings2','clear')}</div>
   </div>
-  <div class="signature">${save?'<span>第 '+save.day+' 天　'+clock(save.minute)+'　'+({open:'夜间营业',ranch:'日间牧场',tasting:'厨房试煎',report:'打烊结算'}[save.state])+'</span>':''}</div>
+  <div class="signature">${save?'<span>第 '+save.day+' 天　'+clock(save.minute)+'　'+({open:'夜间营业',ranch:'日间牧场',tasting:'厨房试煎',takeaway:'外送备餐',report:'打烊结算'}[save.state])+'</span>':''}</div>
  </section>`;
 }
 export function loading(msg='正在驶入牧场',progress=0){

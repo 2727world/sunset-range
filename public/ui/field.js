@@ -23,7 +23,7 @@ const locations={
 };
 const go=(id,cls='',description='',name='')=>b('go/'+id,'<span>'+(name||locations[id][0])+(description?'<small>'+description+'</small>':'')+'</span>',locations[id][1],cls);
 export function agenda(s){
- if(custom(s.today.route))return ['truck','自驾送货',returning(s.today.route)?'返程 · 七号街':nextDrop(s.today.route).name];
+ if(custom(s.today.route))return ['truck',s.today.route.hot?'趁热送达':'自驾送货',returning(s.today.route)?'返程 · 七号街':nextDrop(s.today.route).name];
  if(s.today.route)return ['truck','运送干草','前往乡道货站'];
  const n=s.herd.length,fed=s.herd.filter(c=>c.fed).length,watered=s.herd.filter(c=>c.water>=90).length;
  if(s.arrears)return ['office','今晚还清欠费','破产预警 · 查看账单和补救办法'];
@@ -168,11 +168,12 @@ function chart(world){
  <i class="you" style="left:${Math.min(98,Math.max(2,et))}%;top:${Math.min(98,Math.max(2,nt))}%"></i>
  <span class="north">↑ N</span></div>`;
 }
-export function mapPanel(s,world){
+export function mapPanel(s,world,net){
  const event=currentEvent(s);
  return dialog('暮野牧场地图','SUNSET RANGE · ROUTE 07',`
  <div class="map-flex"><div>${chart(world)}<div class="legend"><i></i> ${onRoad('你的位置',world.person.x)}　　${ico('Truck',16)} ${onRoad('皮卡',world.truck.position.x)}</div></div><div class="map-links">
  ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}${b('rescue','脱困 <kbd>U</kbd>','Map','')}</div></div>
+ ${!net&&!s.today.outside&&s.minute<930?b('calls','外送来电 · 3 位街坊在镇外等午餐','PhoneCall','hot full'):''}
  ${tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunrise')}`,{cls:'atlas'});
 }
 

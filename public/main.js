@@ -1,3 +1,5 @@
+import {doorstep} from './core/takeaway.js';
+import {callsBoard,mealSlip,callCommand,doorstepScreen,passMeal,handoverFrame} from './ui/takeaway.js';
 import {cleaningOps} from './core/utility.js';
 import {openUtility,utilityClick,utilityScreen,clearUtility,utilityStep,utilityFrame} from './ui/utility.js';
 import {yardOps} from './core/yard.js';
@@ -115,7 +117,9 @@ class RangeApp{
   if(which==='team'&&this.net)html=teamBoard(this.net);
   if(which==='ranch'){this.redrawStage=true;html=panel(this.game,this.ranch,this.net)}
   if(which==='receipt')html=receipt(this.game.today.freight);
-  if(which==='map')html=mapPanel(this.game,this.world);
+  if(which==='map')html=mapPanel(this.game,this.world,this.net);
+  if(which==='calls')html=callsBoard(this);
+  if(which==='mealSlip')html=mealSlip(this.game);
   if(which==='pause')html=pause(this.s);
   if(which==='guide')html=guide(this.chapter);
   if(which==='settings')html=settings(this.prefs);
@@ -230,7 +234,10 @@ class RangeApp{
    this.scene='report';this.showStage(false);this.audio.muteAmbience();
    hud.innerHTML=report(s,this.net);return;
   }
-  if(this.utility&&s.state==='ranch'&&!s.outing){
+  if(doorstep(s)){
+    this.scene='door';this.showStage(true);
+    this.handing={slide:0,sent:false,time:0};hud.innerHTML=doorstepScreen(this);
+  }else if(this.utility&&s.state==='ranch'&&!s.outing){
     this.scene='utility';this.showStage(true);hud.innerHTML=utilityScreen(this);
   }else if(this.yard&&s.state==='ranch'&&!s.outing){
     this.scene='yard';this.showStage(true);hud.innerHTML=yardScreen(this);
@@ -283,8 +290,11 @@ class RangeApp{
    // contact time even on slow devices. Never finish a hold in one frame.
    const hands=Math.min(.25,raw);
    const rate=this.scene==='pasture'?travelRate(this):1;
-   if(this.mode==='play'&&!this.paused&&this.scene!=='brush'&&this.scene!=='feed'){
+   if(this.mode==='play'&&!this.paused&&this.scene!=='brush'&&this.scene!=='feed'&&this.scene!=='door'){
     const prior=!!s.review;tick(s,Math.min(raw*rate,rate>1?.57:.35));
+    if(this.scene==='counter'&&!s.k){
+     this.stage.bench.reset();this.world.travel('cook');this.draw();this.store(true);this.toast(s.log[0].text,true);return;
+    }
     if(!prior&&s.review){this.store(true);this.draw();return}
     if(now>this.nextSave){this.nextSave=now+12000;this.store(true)}
    }
@@ -314,7 +324,9 @@ class RangeApp{
    if(this.scene==='slice'){
     this.stage.cut(dt);return;
    }
-   if(this.scene==='utility'){
+   if(this.scene==='door'){
+    handoverFrame(this,dt);
+   }else if(this.scene==='utility'){
     utilityStep(this,hands);this.stage.backroom(s,this.utility,dt);utilityFrame(this);
    }else if(this.scene==='yard'){
     yardStep(this,hands);this.stage.garage(s,this.yard,dt);yardFrame(this);
@@ -356,6 +368,9 @@ class RangeApp{
      if(event==='cattle'){this.audio.fx('bell');this.toast('前方有牛过路 · 提前制动，等牛群通过')}
      if(event==='thanks'||event==='clearRoad'){
       this.audio.fx('chime');this.toast(event==='thanks'?'汤姆向你挥手道谢，交货时名气 +1':'牛群已通过，可以走了');this.store(true);
+     }
+     if(event==='doorstep'){
+      this.audio.fx('bell');this.store(true);this.draw();return;
      }
      if(event==='offerBack'||event==='homebound'){
       this.audio.fx('bell');this.resetKeys();this.store(true);
@@ -581,9 +596,15 @@ class RangeApp{
   if(a.op==='transferHay'||a.op==='backload'){
    this.resetKeys();this.audio.fx('bale');this.store(true);return;
   }
-  if(a.op==='startHaul'){
+  if(a.op==='unbox'){this.audio.fx('bale');this.store(true);$('hud').innerHTML=doorstepScreen(this);return}
+  if(a.op==='handMeal'){
+   this.handing=null;this.audio.fx('bell');this.clearModal();this.world.park();
+   this.world.view=this.previousView||1;this.world.travel('gas');this.draw();this.store(true);this.open('mealSlip');return;
+  }
+  if(a.op==='startHaul'||begin==='takeaway'&&s.today.route){
    this.previousView=this.world.view;this.world.resumeHaul(s.today.route);
    this.hintUntil=0;this.clearModal();
+   if(s.today.route.hot)success='午餐已装车 · 沿黄线送达，湿度高时开口排湿';
   }
   if(a.op==='finishHaul'||a.op==='abortHaul'){
    if(a.op==='finishHaul'){this.audio.fx('bell');success=s.today.freight?null:s.log[0].text}
@@ -600,7 +621,7 @@ class RangeApp{
     this.station=kitchenState();
     if(fromKitchen||s.k)this.stage.bench.reset();
     if(a.op==='restart')this.ranch=ranchState();
-    if(s.state==='ranch')this.world.travel(begin==='tasting'?'cook':'herd');
+    if(s.state==='ranch'&&!s.today.route)this.world.travel(['tasting','takeaway'].includes(begin)?'cook':'herd');
     this.draw();this.store(true);
     if(sample)this.showSample(sample,0,true);
   }else if(s.k){
@@ -729,6 +750,12 @@ class RangeApp{
   if(op==='handFeed'&&this.overlay==='ranch')return startFeed(this);
   if(this.scene==='feed')return op==='endFeed'?endFeed(this):undefined;
   if(op==='closePanel'){this.clearModal();return}
+  if(this.scene==='door'){
+   if(op==='unbox')return this.do({op});
+   if(op==='pushMeal')return passMeal(this);
+   return;
+  }
+  if(['calls','callView','callLot','lunchOrder','mealSlip','lunchShop'].includes(op))return callCommand(this,op,id);
   if(this.mode==='play'&&this.s.today.route){
    const r=this.s.today.route;
    if(custom(r)){
@@ -742,6 +769,7 @@ class RangeApp{
      return;
     }
    }
+   if(op==='quitTrip'&&r.hot)return this.confirm('取消这份热餐？','用掉的食材和油不会退还，未收到餐费。截单前可以重新做一单。',()=>this.do({op:'abortHaul'},'餐盒已报损，返回车库'),'取消外送');
    if(op==='quitTrip')return this.confirm('取消送货吗？','退回剩余货物，本次不结算运费。已经消耗的油和时间不会退回。',()=>this.do({op:'abortHaul'},'已返回车库'),'结束委托');
    if(['go','map','cowSelect','stockBook','doorstep','supper','favor'].includes(op))return this.toast('送货中，点导航右上角的 × 可以退单');
   }

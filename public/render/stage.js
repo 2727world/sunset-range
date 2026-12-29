@@ -1,3 +1,4 @@
+import {LunchTable} from './takeaway.js';
 import {atEnd,custom,returning,nextDrop} from '../core/freight.js';
 import {locals} from '../core/community.js';
 import {Utility} from './utility.js';
@@ -72,10 +73,23 @@ export class Stage{
    this.world.camera.aspect=this.aspect;this.world.camera.updateProjectionMatrix();
   }
  }
-  ranch(s,dt,motion,panel,cowId,land,net,offer,preview){
+ handover(s,dt,hand){
+  this.lastTarget='world';
+  const w=this.world;
+  w.step(s,dt,{},this.prefs.motion);
+  this.pass.set(null);
+  const table=this.lunch??=new LunchTable(w);
+  table.update(s,dt,this.prefs.motion,hand,this.aspect);
+  w.truck.visible=false;
+  try{this.film.render(w.scene,w.camera,{bloom:.058,off:this.prefs.quality!=='high'})}
+  finally{w.truck.visible=true}
+ }
+ ranch(s,dt,motion,panel,cowId,land,net,offer,preview){
   this.lastTarget='world';
   const w=this.world,cam=w.camera;
    w.step(s,dt,motion,this.prefs.motion);
+   if(s.today.route?.hot)(this.lunch??=new LunchTable(w)).update(s,dt,this.prefs.motion,null,this.aspect);
+   else if(this.lunch?.key)this.lunch.clear();
    const board=w.special(s,panel==='start'?preview:null);
    w.shelf.step(s,panel==='regulars'?preview:null);
   const served=s.review&&s.served;

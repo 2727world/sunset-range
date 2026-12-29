@@ -16,7 +16,8 @@ function liner(){
 // Rebuild the submitted dish directly from its immutable serving snapshot.
 // A fresh scene or reload at the review shows the same layers and char marks.
 export class ServiceCounter{
- constructor(scene){
+ constructor(scene,packed=false){
+  this.packed=packed;
   const tray=this.tray=node(scene);
   this.items=node(tray);
   this.meat=[];
@@ -57,7 +58,7 @@ export class ServiceCounter{
   this.tray.scale.setScalar(.389);
   dish.sides.forEach((s,i)=>{
     const o=plateSide(s);o.rotation.y=Math.PI+(i%2?.126:-.078);
-    const place=[[.786,.091],[-.786,.091],[.58,.726],[-.58,.726],[0,.855]][i];
+    const place=this.packed?[1.086,.04]:[[.786,.091],[-.786,.091],[.58,.726],[-.58,.726],[0,.855]][i];
     o.position.set(place[0],.04/size,place[1]);
     o.scale.set(.936,.936/size,.936);this.items.add(o);
     const base=disc(this.items,o.position.x,.018,o.position.z,.313,.029,mat(0xf6eed9,.32));

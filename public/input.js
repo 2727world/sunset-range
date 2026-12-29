@@ -1,3 +1,4 @@
+import {pushPlate} from './ui/takeaway.js';
 import {penPoint} from './ui/muster.js';
 import {ridePoint} from './ui/barrels.js';
 import {canSit} from './core/picnic.js';
@@ -160,6 +161,7 @@ export function bindInput(app){
    cmd=app.ranch.land?landKey(app,e.code):fieldKeys[e.code];
    if(app.game.today.route?.v===3)cmd=dispatchKeys[e.code]||cmd;
   }
+  if(app.scene==='door'&&['KeyE','Space','Enter'].includes(e.code))cmd=app.game.takeaway.opened?'pushMeal':'unbox';
   if(app.scene==='muster')cmd=({KeyE:'pen/flank',Space:'pen/bark',KeyQ:'pen/down'})[e.code];
   if(app.scene==='shed')cmd=({KeyE:'shedGo/next',KeyV:'shedWide',Digit1:'shedGo/pumpWell',Digit2:'shedGo/fillTrough',KeyH:'guide'})[e.code];
   if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
@@ -202,6 +204,7 @@ export function bindInput(app){
   if(!active()||drag||e.button!==0||app.ranch.land?.hands||app.scene==='yard'||app.scene==='utility')return;
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,move:0};
+  if(app.scene==='door'){drag.tray=true;return}
   if(app.scene==='muster'){drag.pen=true;return}
   if(app.scene==='pasture'&&!app.lens){
    const r=app.game.outing.riders[app.net?.seat||0];
@@ -251,6 +254,7 @@ export function bindInput(app){
   if(!active()||!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.x=e.clientX;drag.y=e.clientY;drag.move+=Math.abs(dx)+Math.abs(dy);
+  if(drag.tray){pushPlate(app,(drag.y0-drag.y)/Math.min(140,innerHeight*.215));return}
   if(drag.pen){if(drag.move>=9)penPoint(app,...at(e),true);return}
   if(drag.race){if(app.scene==='pasture')ridePoint(app,...at(e),true);return}
   if(drag.bay){
@@ -279,6 +283,13 @@ export function bindInput(app){
  canvas.addEventListener('pointerup',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const grip=drag,click=grip.move<9;clearGrip();
+  if(grip.tray){
+   if(!active()||app.scene!=='door')return;
+   if(!app.game.takeaway.opened&&click)dispatch('unbox');
+   else if(app.handing.slide>.67)dispatch('pushMeal');
+   else pushPlate(app,0);
+   return;
+  }
   if(grip.pen){if(active())penPoint(app,...at(e),!click,true);return}
   if(app.scene==='field'&&app.ranch.land){
    if(active()&&grip.bed>=0&&app.ranch.land.kind==='garden'){
