@@ -1,3 +1,4 @@
+import {scheduleCrossing,validCrossing,moveTraffic,courteous,waitingAtGrid} from './crossing.js';
 import {clamp} from './catalog.js';
 import {flow} from './accounts.js';
 import {communityWork} from './community.js';
@@ -18,6 +19,7 @@ export function dispatch(s,key){
  s.today.route={v:3,east,stops,step:0,x:joinAt(east),z:10.8,angle:0,elapsed:0,start:s.minute,
   parked:true,busy:0,cargo:0,bumps:0,metres:0,litres:0,coolant:0,temperature:3.2,chiller:false,
   condition:100,grade:[],manual:false};
+ scheduleCrossing(s,s.today.route);
  return '';
 }
 function atDock(r){
@@ -77,8 +79,9 @@ function grade(r){
 export function packageStep(s,r,dt,speed,travel,hardHit,turn){
  if(backHome(r))return 'park';
  if(atEnd(r))return '';
+ const crossing=moveTraffic(r,dt);
  if(r.step&&!r.busy){
-  r.elapsed+=dt;
+  if(!waitingAtGrid(r))r.elapsed+=dt;
   if(!returning(r))condition(s,r,dt,speed,turn,hardHit);
  }
  r.metres+=Math.abs(travel);r.litres+=Math.abs(travel)*fuelRate;
@@ -106,6 +109,7 @@ export function packageStep(s,r,dt,speed,travel,hardHit,turn){
   }
   return 'receipt';
  }
+ if(crossing)return crossing;
  if(hardHit){r.bumps=Math.min(3,r.bumps+1);return 'bump'}
  if(r.step===1&&Math.hypot(r.x-joinAt(r.east),r.z-23)<6.1){r.step=2;return 'turn'}
  return '';
@@ -125,6 +129,11 @@ export function settleDispatch(s,r){
  s.stock[item]+=qty;
  const f=s.today.freight={...fare,stops:r.stops.slice(),grade:r.grade.slice(),item,qty,v:3,
   east:r.east,metres:Math.round(r.metres),seconds:Math.ceil(r.elapsed),outbound:Math.ceil(r.outbound),litres:Math.round(10*r.litres)/10};
+ if(courteous(r)){
+  f.yielded=true;
+  s.rep=clamp(s.rep+1);
+  communityWork(s,'tom','crossing');
+ }
  (s.today.dispatches??=[]).push(f);
  for(const id of r.stops)communityWork(s,depot(id).who,'delivery');
  if(backHome(r))communityWork(s,'ray','delivery');
@@ -137,7 +146,7 @@ const nonnegative=v=>Number.isFinite(v)&&v>=0;
 const grades=a=>Array.isArray(a)&&a.every(k=>Number.isInteger(k)&&k>=0&&k<=100);
 const isOrder=r=>possible(r.stops)&&arrange(r.stops).every((id,i)=>r.stops[i]===id)&&r.east===depot(r.stops[0]).east;
 export function validDispatch(r){
- if(!isOrder(r)||typeof r.manual!=='boolean'||typeof r.chiller!=='boolean'||r.chiller&&!carries(r,'chill')||
+ if(!isOrder(r)||!validCrossing(r)||typeof r.manual!=='boolean'||typeof r.chiller!=='boolean'||r.chiller&&!carries(r,'chill')||
     r.step>doneStep(r)+3||r.z<countyNorth||r.z>countySouth||r.cargo!==cargoNow(r)||!grades(r.grade)||
     r.grade.length!==Math.min(r.stops.length,Math.max(0,r.step-2))||r.temperature<1.47||r.temperature>32||r.condition>100||
     ![r.temperature,r.condition,r.coolant,r.start].every(nonnegative)||r.start>1260||
@@ -159,7 +168,7 @@ export function validDispatchBook(s){
  const list=completed(s);
  if(list.length>3||new Set(list).size!==list.length)return false;
  if(r&&(orders.length>1||!custom(r)||list.length+r.stops.length>3||r.stops.some(id=>list.includes(id))))return false;
- const valid=q=>custom(q)&&isOrder(q)&&grades(q.grade)&&q.grade.length===q.stops.length&&
+ const valid=q=>custom(q)&&isOrder(q)&&(q.yielded===undefined||q.yielded===true)&&grades(q.grade)&&q.grade.length===q.stops.length&&
   ['pay','metres','seconds','outbound','litres','base','prompt','smooth','back','priority','care','qty','limit'].every(k=>nonnegative(q[k]))&&
   q.item===finalDepot(q).back&&Number.isInteger(q.qty)&&q.qty<=4&&(q.back>0||q.qty===0)&&q.seconds>=q.outbound&&
   q.base===plan(q.stops).base&&q.limit===plan(q.stops).limit&&q.priority===premium(s,q.stops)&&

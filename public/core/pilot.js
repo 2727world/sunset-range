@@ -1,3 +1,4 @@
+import {clearance,openCrossing,gridGap,waitingAtGrid} from './crossing.js';
 import {clamp} from './catalog.js';
 import {wrapAngle} from './steering.js';
 import {direction,joinAt,highwayStart,laneZ,laneSlope,nearestLane,sideRoads} from './highway.js';
@@ -47,7 +48,10 @@ export function wayfinding(r,speed=0){
  else if(r.step===1){name='七号公路路口';hint=r.east?'直行后向左转':'直行后向右转'}
  else if(atEnd(r)||backHome(r))hint='全部签收';
  else if(r.busy)hint=loadingCrates(r)?'固定返程货':'交接货物';
- else if(canUnload(r))hint=r.parked?'核对货签':'制动停车';
+ else if(openCrossing(r)){
+  const gap=gridGap(r);
+  hint=waitingAtGrid(r)?'礼让牛群 · 计时已停':Math.ceil(gap)+' m 牧道 · 提前制动';
+ }else if(canUnload(r))hint=r.parked?(returning(r)||r.step>=r.stops.length+1?'停稳 · 可以卸货':'核对货签'):'制动停车';
  else if(isOff(roads,r.x,r.z)&&Math.abs(r.x)>highwayStart){
   hint='偏离线路 · 脱困可回岔口';
   point=[r.x,laneAt(roads,r.x)];
@@ -126,5 +130,5 @@ export function vehicleStep({t,speed,move,dt,animals=[],route,fuel,locked}){
   if(Math.abs(deviation)<(outer?.24:.32))q=-deviation*Math.min(1,dt*(outer?1.65:6.4));
  }
  const result=driveStep(t,speed*dt,q,animals);
- return {...result,speed,steer:maxTurn?-q/maxTurn*Math.sign(speed):0};
+ return clearance(route,t,{...result,speed,steer:maxTurn?-q/maxTurn*Math.sign(speed):0});
 }

@@ -6,11 +6,14 @@ import {node,box,disc,oval,rim} from './food.js';
 import {batchStatic,canvasMap,tex} from './assets.js';
 import {commonGLSL} from './valley.js';
 import {carpentry} from './carpentry.js';
+import {cattleGrid} from '../core/crossing.js';
+import {stockGate} from './crossing.js';
 import {branchDepot} from './depot.js';
 
 const pi=Math.PI;
 const onBridge=x=>x>=480&&x<=552;
 const dock=(x,r=16)=>depots.some(d=>Math.abs(x-d.x)<r);
+const farmGap=x=>Math.abs(x-cattleGrid(x>0));
 const gravel=()=>new T.MeshStandardMaterial({map:tex('asphalt_01'),roughness:.91});
 function pavement(){
  const m=gravel();
@@ -54,7 +57,7 @@ function terrainY(x,side){
  const z=roadZ(x)+side;
  const d=Math.abs(z-laneZ(nearestLane(x,z),x)),a=Math.abs(x),m=roadY(x);
  if(onBridge(x)&&d>=shoulder)return -2.4;
- if(d<=11||d<=23&&dock(x,16))return m;
+ if(d<=26&&farmGap(x)<9||d<=11||d<=23&&dock(x,16))return m;
  const n=Math.sin(x*.037+side*.041)*.57+Math.sin(x*.11-side*.04)*.21+Math.cos(side*.41)*.11;
  const valley=Math.min(1,(d-10)/18);
  const rise=Math.max(0,d-19);
@@ -119,6 +122,7 @@ class Scatter{
 }
 function rail(sc,x,X,side,offset,far){
  const a=roadY(x),b=roadY(X),z=roadZ(x)+side*shoulder+offset,Z=roadZ(X)+side*shoulder+far;
+ if(farmGap((x+X)/2)<5.98)return;
  if(depots.some(p=>Math.abs(p.x-x)<7.59&&Math.abs(p.bay-z)<8))return;
  const bridge=onBridge(x)&&onBridge(X);
  const metal=bridge||Math.abs(x)>170&&Math.abs(x)<245;
@@ -150,6 +154,7 @@ function rails(sc,x,X){
  }
 }
 function outOfWay(x,z,r){
+ if(farmGap(x)<10+r&&Math.abs(z-roadZ(x))<24+r)return false;
  for(const u of [x-r,x-r*.5,x,x+r*.5,x+r]){
   if(Math.abs(laneZ(nearestLane(u,z),u)-z)<10.17+r)return false;
  }
@@ -176,7 +181,7 @@ function wilds(sc,east,i){
      east?0xa9a391:[0xba7055,0x9a614d,0xc98c53,0xa95940][i%4],v,rand(31)*.35);
    }
   }
-  if(!onBridge(x)&&!dock(x,15)){
+  if(!onBridge(x)&&!dock(x,15)&&farmGap(x)>10){
    const n=10+rand(113)*2.56;
    if(Math.abs(laneZ(nearestLane(x,roadZ(x)+n*side),x)-roadZ(x))>1)continue;
    sc.add(1,x,terrainY(x,n*side),roadZ(x)+n*side,.24+rand(32),.21+rand(23)*.61,.35+rand(31),
@@ -393,6 +398,7 @@ export class Highway{
   sc.finish(root,this.materials);
   const owns=x=>x>=from&&x<to;
   for(const m of (east?[87,554]:[83,351]))if(owns(m))segment.lights.push(gantry(root,d*m));
+  if(owns(Math.abs(cattleGrid(east))))segment.lights.push(stockGate(root,east));
   for(const p of branchSites)if(p.east===east&&owns(Math.abs(p.x)))segment.lights.push(branchDepot(root,p));
   if(!east&&owns(287))segment.rotor=windmill(root,-287,1);
   if(east&&owns(480)){

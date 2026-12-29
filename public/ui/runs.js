@@ -3,6 +3,7 @@ import {customOrders,noMore,completed,arrange,conflict,issue,depot,depots,foodNa
  loadCount,products,branchList,activeLane,todayPick,returning,returnBay,atEnd,backHome,collecting,
  nextDrop,carries,dropCount,finalDepot} from '../core/freight.js';
 import {transferTime,canUnload,loadingCrates,assistOn} from '../core/dispatch.js';
+import {openCrossing,waitingAtGrid} from '../core/crossing.js';
 import {navigation} from '../core/route.js';
 import {people} from '../core/catalog.js';
 import {button as b,ico,iconBtn as ib,dialog,kv,money,set,tip,title} from './kit.js';
@@ -138,6 +139,7 @@ export function dispatchSlip(f){
    const v=depot(id);
    return kv(v.code+'　'+v.name,v.freight+' ×'+v.amount+' · '+f.grade[i]+' 分');
   }).join('')+
+  (f.yielded?tip('礼让牛群过街，名气 +1。汤姆记住了这件事。','HandHeart'):'')+
   (f.back?tip('已把'+foodName[f.item]+'送回七号街。'+(f.qty?'餐厅分到 '+f.qty+' 份，已入库。':'餐厅库存已满。'),'ShoppingBasket'):'')+
   title('行车记录')+kv('总里程 / 用油',f.metres+' m　/　'+f.litres.toFixed(1)+' L')+
   kv('去程 / 准时目标',f.outbound+' 秒　/　'+limit+' 秒')+(f.back?kv('往返用时',f.seconds+' 秒'):'')+
@@ -233,7 +235,9 @@ export function updateRun(r,world,fuel){
  set('waypoint',offer?finalDepot(r).name+' · 已签收':nav.name);
  const arrived=offer||backHome(r);
  const info=!fuel?'油已耗尽 · 退出委托去加油':nav.hint+' · '+Math.ceil(nav.left)+' m';
- set('metres',!r.step||bay||arrived||r.busy?nav.hint:info);
+ const stock=openCrossing(r);
+ panel.classList.toggle('stock-cross',stock);
+ set('metres',!r.step||bay||arrived||r.busy||stock?nav.hint:info);
  set('cargo',r.busy?(loading?'装车 ':'卸货 ')+Math.floor((1-r.busy/transferTime)*100)+'%':
   !r.step?loadCount(r.stops)+' 箱 · '+gauge.metres+' m':r.cargo+' 箱　平稳奖 $'+(18-r.bumps*6));
  set('tripTime',inbound?'往返 '+Math.floor(r.elapsed)+' 秒':Math.floor(r.elapsed)+' / '+gauge.limit+' 秒');
@@ -244,6 +248,7 @@ export function updateRun(r,world,fuel){
  if(r.busy||arrived||tag)return '';
  if(!r.step)return '装车 · '+loadCount(r.stops)+' 箱';
  if(!fuel&&!bay)return '退单回车库';
+ if(stock&&!waitingAtGrid(r))return '礼让牛群 · 制动';
  if(bay)return r.parked?(back?'交回程货':'卸货 · '+dropCount(r)+' 箱'):'制动停车';
  return '';
 }

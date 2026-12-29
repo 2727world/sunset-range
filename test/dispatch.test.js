@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {action,createSave,tick} from '../public/core/life.js';
 import {validSave,readSave} from '../public/core/save.js';
+import {openCrossing,buffer,gridGap} from '../public/core/crossing.js';
 import {vehicleStep} from '../public/core/pilot.js';
 import {pickup,driveable,restartTruck,dismount} from '../public/core/navigation.js';
 import {loading,navigation,haulStep,distance,fuelRate,atBay} from '../public/core/route.js';
@@ -36,7 +37,7 @@ test('twelve loading docks are on flat shoulders, each link has continuous shoul
   assert.equal(openings,2);
  }
 });
-function drive(s,stops,back=true,hz=24){
+function drive(s,stops,back=true,hz=24,yieldTraffic=false){
  const dt=1/hz;
  act(s,'startHaul',stops.join('.'));
  const cash=s.money,start=s.fuel,r=s.today.route;
@@ -47,7 +48,14 @@ function drive(s,stops,back=true,hz=24){
   tick(s,dt);
   if(carries(r,'chill')&&r.temperature>6&&!r.chiller)act(s,'compressor');
   const near=atBay(r)&&distance(r)<2.47;
-  const move=near?brake:keys;
+  if(openCrossing(r)){
+   assert(gridGap(r)>=buffer-.001);
+   if(j%23===0){
+    confirm(s);const prev=readSave(JSON.stringify(s));
+    assert.deepEqual(prev.today.route.cross,r.cross);
+   }
+  }
+  const move=near||yieldTraffic&&openCrossing(r)&&gridGap(r)<24?brake:keys;
   const v=vehicleStep({t,speed,move,dt,route:r,fuel:s.fuel,locked:loading(r)});
   assert(!v.stopped,stops.join(',')+' at '+t.x+' '+t.z);
   t=v.t;speed=v.speed;s.fuel-=Math.abs(v.travel)*fuelRate;
@@ -130,4 +138,17 @@ test('brake early on fragile runs, power refrigeration, reject forged stages, an
  const t=restartTruck(r);
  assert(t.x<=139&&t.x<r.x);
  const cash=s.money;act(s,'abortHaul');assert.equal(s.money,cash);
+});
+
+test('a moving herd stops traffic safely in both directions. Voluntary yielding earns one local contact on signing',()=>{
+ for(const east of [true,false])for(const polite of [true,false])for(const hz of [12,60]){
+  const s=createSave();s.day=2;s.fuel=60;
+  const rep=s.rep;
+  const stops=east?(hz===12?['pine','scope']:['lodge']):(hz===12?['wind','chapel']:['rodeo']);
+  drive(s,stops,true,hz,polite);
+  assert.equal(s.rep,rep+Number(polite));
+  assert.equal(!!s.today.freight.yielded,polite);
+  assert.equal(s.today.contacts.some(v=>v.reason==='crossing'),polite);
+  assert(validSave(s));
+ }
 });

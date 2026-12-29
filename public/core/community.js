@@ -46,7 +46,8 @@ export function meetAtDiner(s,id){
  if(job)return ({calf:'小家伙已经跟妈妈睡在一起了。今天多亏你和麦粒，这顿我来捧场！',
   wind:'水管又能出水了。等青草长起来，带你家的牛再来。',
   lease:'看见你带牛把草地啃得正好。我来尝尝你家的手艺。',
-  delivery:'今天那车货我已经收好了，特地过来跟你说声谢谢。',
+  crossing:'小牛过公路时慢了半拍，多亏你提早停了车。今晚给我来个招牌！',
+  delivery:'我托你运的货已经送到了，特地过来跟你说声谢谢。',
   stand:'早上的东西刚好卖完。今晚换我来尝尝你做的汉堡。'})[job.reason];
  if(s.today.invited===id)return '白天说好了来捧场。我把手头的活干完就过来了。';
  return locals[id]?.reason;
@@ -90,5 +91,5 @@ export function validCommunity(s){
  const a=s.today.contacts;
  return (s.today.shared===undefined||goodNeighbor(s,s.today.shared)&&valid(s.today.shared))&&(s.today.invited===undefined||valid(s.today.invited))&&
   (a===undefined||Array.isArray(a)&&a.length<=8&&new Set(a.map(v=>v.id)).size===a.length&&a.every(v=>valid(v.id)&&
-   s.village?.[v.id]?.last===s.day&&['calf','wind','lease','delivery','stand'].includes(v.reason)));
+   s.village?.[v.id]?.last===s.day&&['calf','wind','lease','delivery','stand','crossing'].includes(v.reason)));
 }

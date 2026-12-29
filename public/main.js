@@ -12,6 +12,7 @@ import {album,lensCommand,lensFrame,finder,expose} from './ui/lens.js';
 import {receipt} from './ui/freight.js';
 import {needsTag,cargoTags} from './ui/runs.js';
 import {custom,atEnd,nextDrop} from './core/freight.js';
+import {openCrossing} from './core/crossing.js';
 import {atBay,legacy,distance} from './core/route.js';
 import {ledgerMap} from './ui/atlas.js';
 import {waterPanel} from './ui/pump.js';
@@ -344,6 +345,10 @@ class RangeApp{
        custom(route)?'已签收 · 余 '+route.cargo+' 箱，下一站 '+nextDrop(route).name:'第一站已签收 · 还剩 4 捆');
       this.audio.fx('bell');this.store(true);
      }
+     if(event==='cattle'){this.audio.fx('bell');this.toast('前方有牛过路 · 提前制动，等牛群通过')}
+     if(event==='thanks'||event==='clearRoad'){
+      this.audio.fx('chime');this.toast(event==='thanks'?'汤姆向你挥手道谢，交货时名气 +1':'牛群已通过，可以走了');this.store(true);
+     }
      if(event==='offerBack'||event==='homebound'){
       this.audio.fx('bell');this.resetKeys();this.store(true);
       if(event==='homebound')this.toast('已调头 · 沿蓝线回七号街，靠右停进蓝框');
@@ -438,6 +443,7 @@ class RangeApp{
     if(r.step&&distance(r)<5.1){this.world.speed=0;return}
    }else{
     if(custom(r)&&atEnd(r))return this.toast('选 1 结算，或选 2 接回程货');
+    if(openCrossing(r)){this.world.handbrake();return}
     if(atBay(r)&&!r.parked){this.world.handbrake();return}
     if(custom(r)&&needsTag(r))return this.toast('对照收货牌，按数字键或点货签');
     if(!r.step||atBay(r))return this.do({op:'transferHay'});

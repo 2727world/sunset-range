@@ -152,3 +152,5 @@
 @media(max-width:840px),(max-height:500px){
  .on-route:has(#unloading:not([hidden])) .run-gps{visibility:hidden}
 }
+.on-route .run-gps.stock-cross{border-color:#ffbb54;box-shadow:0 0 0 2px #ad671b99}
+.stock-cross .directions small{color:#ffcf69;font-weight:700}

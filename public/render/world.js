@@ -1,3 +1,4 @@
+import {traffic} from './crossing.js';
 import {mainStreet} from './mainstreet.js';
 import {square,neighborAt,doorstep} from '../core/street.js';
 import {packedRolls} from './hay.js';
@@ -151,7 +152,7 @@ export class Range {
    this.people=[this.player];this.partners=new Map();
    this.truck=assets.truck.clone();this.scene.add(this.truck);this.truck.position.set(6.77,.01,9.34);this.truck.rotation.y=-1.12;
    blob(this.truck,0,.016,0,3.98,7.42,.88);
-   this.highway=new Highway(this.scene);
+   this.highway=new Highway(this.scene);this.traffic=traffic(this.scene,assets);
    this.town=mainStreet(this.scene,assets.rancher);
    this.haul=buildHaul(this.scene,this.truck,assets.rancher);this.haul.update(null,0);
    this.wheels=['FL','FR','BL','BR'].map(n=>this.truck.getObjectByName('Wheel'+n));
@@ -431,6 +432,7 @@ export class Range {
    if(this.routeEvent==='homebound'&&s.today.route){this.resumeHaul(s.today.route);this.routeEvent='homebound'}
    this.town(s,animate?t:0,dt,pos,this.quality==='low',this.partners);
    this.highway.update(pos.x,t,s.minute);
+   this.traffic(s.today.route,animate?t:0);
    this.haul.update(s.today.route,animate?t:0,dt);
    this.player.root.visible=!this.driving&&this.view===3;this.player.root.position.copy(pos);
    this.player.wear(appearance(s,this.seat??0));
