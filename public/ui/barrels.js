@@ -95,6 +95,11 @@ export function barrelFrame(app){
   if(q.faults>prev.faults)app.audio.fx('bumpBarrel');
   if(q.index>prev.index)app.audio.fx('passBarrel');
   if(result&&prev.mode!=='finish'){
+   // In portrait the last moving footprint can be under the new buttons.
+   // Let the second tap of a double tap land without exiting or restarting.
+   const controls=el('runResult').querySelectorAll('button');
+   controls.forEach(b=>{b.disabled=true});
+   setTimeout(()=>controls.forEach(b=>{b.disabled=false}),500);
    app.audio.fx('bell');app.resetKeys();if(!app.net)app.store(true);
   }
  }

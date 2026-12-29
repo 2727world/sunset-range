@@ -97,6 +97,7 @@ async function ride({p,cmd,press,tap,slot,shot,resume}){
  const s=await slot();assert.equal(s.today.drive.helped,2);assert.equal(s.money,557);
  assert.equal(s.trailBook.willow.stars,true);
  await cmd('campAt/willow').waitFor();
+ assert((await slot()).outing.herd.every(v=>v.ate&&v.drank),'all cattle saved when the camp becomes available');
  await tap('atlas','parcel/willow','porch/willow','hurry');
  await cmd('postNote/willow').waitFor();await p.waitForTimeout(1809);
  await shot('porch');await press('e');

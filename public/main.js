@@ -296,7 +296,13 @@ class RangeApp{
      this.stage.bench.reset();this.world.travel('cook');this.draw();this.store(true);this.toast(s.log[0].text,true);return;
     }
     if(!prior&&s.review){this.store(true);this.draw();return}
-    if(now>this.nextSave){this.nextSave=now+12000;this.store(true)}
+    // The gate and the camp become available on a simulation tick, between
+    // player inputs. Persist that moment once, even on a long automatic ride.
+    const trip=s.outing;
+    const rested=trip&&!trip.walk&&trip.opened!=null&&trip!==this.restedTrip&&
+     trip.herd.every(c=>c.ate&&c.drank);
+    if(rested||!trip)this.restedTrip=trip;
+    if(rested||now>this.nextSave){this.nextSave=now+12000;this.store(true)}
    }
    const still=this.overlay&&!['ranch'].includes(this.overlay);
    if(still&&this.mode==='play'){
@@ -859,7 +865,14 @@ class RangeApp{
   if(!create&&!validCode(code))return this.toast('请输入正确的六位房间码',true);
   this.crewName=idName($('playerName')?.value,12)||defaultName();write('nickname',this.crewName);
   this.disconnect();const key=this.matchKey;
-  try{await this.ensureStage(false,true);this.world.care.close();this.clothingNews=null;this.ranch=ranchState();this.station=kitchenState();this.world.travel('herd')}catch(e){this.problem(e);return}
+  try{
+   await this.ensureStage(false,true);
+   this.world.care.close();this.clothingNews=null;this.ranch=ranchState();this.station=kitchenState();this.world.travel('herd');
+   if(this.stage.warmQuality!==this.prefs.quality){
+    $('hud').innerHTML=loading('正在准备联机牧场的光照和材质',96);await gesture();
+    await this.stage.primeRanch(createSave(42));
+   }
+  }catch(e){this.problem(e);return}
   if(this.matchKey!==key)return;
   this.mode='net';this.draw();
   try{

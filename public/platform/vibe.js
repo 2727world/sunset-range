@@ -93,6 +93,10 @@ export async function joinTable(vibe,{create,code,name},events){
  const house=host?null:account(room.hostId,0,roomId()+roomId()+roomId());
  let stopped=false,latest,ticker,timeout,helloTimer,heartbeat,readyIntent,order=0,receipt='';
  let lastWarning=-Infinity,part=0,assembling=null,currentAnnouncement='';
+ // First visits can compile entirely new programs on a slower teammate's
+ // GPU. A still-open data channel earns one bounded window per scene.
+ const openedScenes=new Set();
+ let firstRenderUntil=0;
  const warn=message=>{
   if(stopped||performance.now()-lastWarning<8000)return;
   lastWarning=performance.now();events.error(message);
@@ -120,7 +124,7 @@ export async function joinTable(vibe,{create,code,name},events){
   warn('正在恢复协作连接，短暂保留席位…');
   try{room.reconnect?.(peer.id)}catch{}
  }
- const heard=p=>{p.heard=Date.now();p.recovering=false};
+ const heard=p=>{p.heard=Date.now();p.recovering=false;p.stalledUntil=0};
  function send(peer,msg){
   if(!peer||stopped)return;
   try{
@@ -140,6 +144,13 @@ export async function joinTable(vibe,{create,code,name},events){
   if(stopped||!v||latest&&v.seq<=latest.seq)return;
   clearTimeout(timeout);clearInterval(helloTimer);
   if(readyIntent&&(v.phase!=='lobby'||v.players[v.seat]?.ready===readyIntent.action.value))readyIntent=null;
+  const s=v.game;
+  if(s&&v.phase==='playing'){
+   const scene=s.outing?.muster?'yard':s.outing?'pasture':s.k?'grill':s.state==='ranch'?'ranch':'';
+   if(scene&&!openedScenes.has(scene)){
+    openedScenes.add(scene);firstRenderUntil=Date.now()+30000;
+   }
+  }
   latest=v;events.frame(v,code);
  }
  function hello(){
@@ -186,18 +197,29 @@ export async function joinTable(vibe,{create,code,name},events){
   }
   if(!continuous(a))publish();
  }
+ let lastPulse=Date.now();
  function pulse(){
   if(stopped)return;
+  const now=Date.now(),blocked=now-lastPulse>3500;
+  lastPulse=now;
   for(const p of host?[...peers.values()]:[house]){
    if(!host&&!latest)continue;
-   const gap=Date.now()-p.heard;
-   if(gap>=12000){
+   const gap=now-p.heard;
+   // The browser may have queued real packets behind a first WebGL
+   // frame. Give them three beats to arrive before declaring a loss.
+   // Only a received packet can renew this grace. Never forge a ping.
+   if(blocked&&gap>3500&&!p.stalledUntil)p.stalledUntil=Math.min(now+4500,p.heard+36000);
+   const loading=gap>3700&&now<firstRenderUntil&&gap<30000&&
+    room.peers?.().some(link=>link.id===p.id&&link.open&&!link.reconnecting);
+   const grace=now<p.stalledUntil||loading;
+   if(gap>=12000&&!grace){
     if(host)remove(p);else lost('房主连接超时，已退出协作牧场');
     continue;
    }
-   if(gap>3700)recover(p);
+   if(gap>3700&&!grace)recover(p);
+   if(host&&blocked&&grace)full(p);
    if(!host)try{
-    room.sendToHost({t:'ping',seatKey:p.key,seq:latest.seq,revision:latest.revision,sync:p.recovering});
+    room.sendToHost({t:'ping',seatKey:p.key,seq:latest.seq,revision:latest.revision,sync:grace||p.recovering});
     if(readyIntent)room.sendToHost(readyIntent);
    }catch{recover(p)}
   }

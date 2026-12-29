@@ -43,6 +43,26 @@ export class Stage{
   this.quality();
   progress('正在整理工作台',93);
  }
+ // Material compilation and texture upload can block both tabs when two
+ // fresh players see the ranch for the first time. Finish a real frame on
+ // the loading screen before we open either multiplayer connection.
+ async primeRanch(initial){
+  const key=this.prefs.quality;
+  if(this.warmQuality===key)return;
+  this.world.team(null,0,false);
+  this.ranch(initial,.001,{},'');
+  const gl=this.renderer.getContext(),fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(!fence)return;
+  const deadline=performance.now()+25000;
+  try{
+   gl.flush();
+   while(!gl.isContextLost()&&performance.now()<deadline){
+    const state=gl.clientWaitSync(fence,0,0);
+    if(state!==gl.TIMEOUT_EXPIRED)break;
+    await new Promise(resolve=>setTimeout(resolve,20));
+   }
+  }finally{gl.deleteSync(fence)}
+ }
  quality(){
   this.renderer.shadowMap.enabled=this.prefs.quality!=='low';
   this.renderer.shadowMap.needsUpdate=true;
@@ -248,6 +268,7 @@ export class Stage{
   }
   herdDetail(w.cows,cam,offered||w.care.cow||(panel==='herd'&&w.cows.get(cowId)),this.detail===0?.69:1);
   this.film.render(w.scene,cam,{focus,bloom:.164,off:this.prefs.quality!=='high'});
+  if(!panel&&!s.k&&!greeting&&!s.today.route)this.warmQuality=this.prefs.quality;
  }
  chill(s,u,dt){
   this.chiller??=new Chiller(this.env);
