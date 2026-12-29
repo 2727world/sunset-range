@@ -5,6 +5,7 @@ import {bestGrazing,highland} from '../core/country.js';
 import {neighborsList,readyToVisit} from '../core/neighbors.js';
 import {fieldSummary} from './farm.js';
 import {teamStrip,teamButton} from './session.js';
+import {homeHerd} from '../core/nightpen.js';
 import {needsCare} from './pasture.js';
 import {availableCow,forage} from '../core/pasture.js';
 import {custom,returning,nextDrop} from '../core/freight.js';
@@ -36,14 +37,14 @@ export function agenda(s){
  const hungry=s.herd.filter(c=>availableCow(c)&&!c.fed);
  if(!s.today.pasture&&s.minute<=1230&&hungry.length){
   const g=grazingNote(s),f=highland(g?.id);
-  if(f&&s.range[f.field-2].left>=g.min*6.2&&hungry.length>=g.min)return ['herd','去'+f.title+'放牧',people[g.who].name+'请你带牛控草 · 归栏赚 $'+g.pay];
+  if(f&&s.range[f.field-2].left>=g.min*6.2&&hungry.length>=g.min)return ['herd','去'+f.title+'放牧',people[g.who].name+'请你带牛控草 · 赚 $'+g.pay];
   if(bestGrazing(s,{x:0,z:0},6.2)||hungry.some(c=>forage(c)<=Math.max(...s.grass)))return ['herd','开门放牧','让 '+hungry.length+' 头牛自己找草和水 · 选一片草场'];
  }
  if(fed<n)return ['herd','给牛群喂食',fed+' / '+n+'　今天已喂食'];
  if(watered<n&&!s.waterTank)return ['water','去风车井打水','水罐已空'];
  if(watered<n)return ['water','给牛群补水','进牛舍拧开水槽 · 还有 '+(n-watered)+' 头缺水'];
  if(s.minute<1020&&s.today.pasture&&!s.today.invited&&!s.today.shared&&s.today.contacts?.length)return ['town','去七号街串门','隔街的'+people[s.today.contacts[0].id].name+'想道谢 · 可约邻居来吃饭'];
- const care=s.herd.find(needsCare);
+ const care=homeHerd(s).find(needsCare);
  if(care)return ['herd','归栏护理',care.name+(care.health<60&&!care.vet?' 健康偏低，预约兽医':' 被毛较脏，去刷毛')];
  if(s.barn<78)return ['barn','进牛舍换垫草','铲运、堆肥、铺草 · 清洁度 '+Math.round(s.barn)+'%'];
  if(s.hygiene<32||s.dishes>9||s.condition<12)return ['sink','整理厨房','用海绵刷洗、开水冲净，刮掉铁板焦垢'];

@@ -144,7 +144,10 @@ export function receiveTeam(app,v,code){
  }
  if(change&&s.outing){
   const a=prev.game.outing?.muster,b=s.outing.muster;
-  if(!!a?.hands[v.seat]!==!!b?.hands[v.seat]||b?.hands[v.seat]&&a?.lead!==b.lead){
+  const q=s.outing.fold,old=prev.game.outing?.fold;
+  if(!!q!==!!old){app.clearModal();app.lens=null;app.holding=false;app.windup=null}
+  if(q&&old&&q.marks.some((v,i)=>v!==old.marks[i]))app.audio.fx(q.marks.some((v,i)=>v===2&&!old.marks[i])?'firmPeg':'peg');
+  if(!!q!==!!old||!!a?.hands[v.seat]!==!!b?.hands[v.seat]||b?.hands[v.seat]&&a?.lead!==b.lead){
    app.resetKeys();app.track=null;app.hurry=false;app.pasturePrimary=null;
    app.draw();
   }

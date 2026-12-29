@@ -1,7 +1,9 @@
+import {foldFrame,foldScreen,foldClick} from './nightpen.js';
+import {atCamp} from '../core/nightpen.js';
 import {miniCountry} from './atlas.js';
 import {countryKit,countryFrame,stayOnPrints,expeditionOp,expeditionClick,gateOptions} from './expedition.js';
 import {grazingNote,grazingLine} from '../core/lease.js';
-import {farFromHome} from '../core/country.js';
+import {highland,farFromHome} from '../core/country.js';
 import {runButton,raceHud,runKeys,runClick} from './barrels.js';
 import {trailHint} from './journal.js';
 import {centerTrail} from './lens.js';
@@ -37,12 +39,13 @@ export function herdPlan(s){
  const hungry=ready.filter(c=>!c.fed),infant=left.find(c=>c.age<3&&!c.fed);
  const need=Math.round(10*hungry.reduce((a,c)=>a+forage(c),0))/10;
  const first=Math.min(...hungry.map(forage)),dry=hungry.length>0&&Math.max(...s.grass)<first;
- const care=infant||s.herd.find(needsCare)||left.find(c=>!c.fed)||s.herd.find(c=>!c.fed);
+ const camp=s.today.camp;
+ const care=infant||s.herd.find(c=>!atCamp(s,c.id)&&needsCare(c))||left.find(c=>!c.fed)||s.herd.find(c=>!c.fed);
  const weather=weatherTable[s.weather],out=ready.length>0&&s.minute<=1230;
  const resume=!!day&&!day.full&&ready.some(c=>!c.fed||c.water<90);
  const walk=!resume&&(!!day||!hungry.length),offer=grazingNote(s);
  const outer=Math.floor(s.range.reduce((sum,p)=>sum+p.left,0));
- const summary=resume?'还有牛没吃饱或没喝足。接着走，今天已经吃过的牛不会重复扣草。':
+ const summary=camp?'有 '+camp.tags.length+' 头在'+highland(camp.id).title+'过夜。可以回店，打烊后决定从哪里出发。':resume?'还有牛没吃饱或没喝足。接着走，今天已经吃过的牛不会重复扣草。':
   day?'今天有 '+(day.fresh??day.ate)+' 头吃鲜草 · 近坡用草 '+(day.used[0]+day.used[1]).toFixed(1)+' · 外牧地 '+(day.cropped||[]).reduce((a,b)=>a+b,0).toFixed(1):
   walk?'今天出门不扣草量，慢走陪伴能增加信任。':
   dry?'两坡缺草，远牧地图上还剩 '+outer+' 份。也可以带着干草就地补饲。':
@@ -50,9 +53,9 @@ export function herdPlan(s){
  const feed=care?b('cowSelect/'+care.id,infant?'去喂奶':'去照料','HandHeart','slim prime'):
   wet<n?b('enterBarn/fillTrough','去水槽','Waves','slim prime'):b('feedDesk','看牛只','HandHeart','slim');
  const step=out&&!walk?0:fed<n||wet<n||care?1:s.barn<78?2:3;
- const trip=out?b(resume?'turnout/resume':walk?'turnout/walk':'turnout',resume?'继续放牧':walk?'带群散步':'开门放牧','Footprints',walk?'slim':'prime'):b('feedDesk','去手喂','Milk','slim');
+ const trip=camp?b('recallCamp','请带回 · 15 分','Fence','slim'):out?b(resume?'turnout/resume':walk?'turnout/walk':'turnout',resume?'继续放牧':walk?'带群散步':'开门放牧','Footprints',walk?'slim':'prime'):b('feedDesk','去手喂','Milk','slim');
  const desk=[
-  [walk?'陪牛走走':'山谷放养',out?'可出门 '+ready.length+' 头 · 近坡 '+Math.floor(s.grass[0]+s.grass[1])+' / 外牧地 '+outer+' 份':ready.length?'天色已晚，留栏护理':'今天牛只需要留栏照料',!!day?.full||!!ramble?.full,trip],
+  [camp?'驻牧中':walk?'陪牛走走':'山谷放养',camp?'扎牢 '+camp.firm+'/6 根桩 · 牧手加固 $'+camp.fee:out?'可出门 '+ready.length+' 头 · 近坡 '+Math.floor(s.grass[0]+s.grass[1])+' / 外牧地 '+outer+' 份':ready.length?'天色已晚，留栏护理':'今天牛只需要留栏照料',!!day?.full||!!ramble?.full,trip],
   ['围场护理','饲喂 '+pair(fed,n)+'　饮足 '+pair(wet,n)+'　巡检 '+pair(checked,n),fed===n&&wet===n&&!care,feed],
   ['牛舍换草','清洁度 '+Math.round(s.barn)+'% · 堆肥 '+s.farm.compost+' 袋',s.barn===100,
     b('enterBarn',s.barn===100?'去牛舍':s.today.bedding?'继续整理':'亲手打扫','Shovel','slim'+(step===2?' prime':''))],
@@ -107,6 +110,7 @@ function compass(p){
 }
 export function trailScreen(s,net,close){
  const seat=net?.seat||0,host=!seat,p=s.outing,trip=p.walk?'林间散步':'山谷放牧';
+ if(p.fold)return foldScreen(p,net);
  const loc=Object.entries(grounds);
  const actions=b('whistle','短哨','Volume2','glass')+b('roam','<span id="freeLabel">自由放养</span>','Leaf','glass')+
   b('fetch','<span id="dogLabel">派麦粒</span>','Dog','glass')+
@@ -199,6 +203,7 @@ function suggest(s,seat){
 }
 export function trailFrame(s,stage,net,close,app){
  const p=s.outing,me=net?.seat||0,all=herdReport(s),r=p.riders[me];
+ if(p.fold)return foldFrame(app,stage,me);
  if(!r||!el('trTime'))return;
  set('trTime',clock(s.minute));
  if(ridgeFrame(s,r,el)||petFrame(s,r,me,stage,el))return;
@@ -315,6 +320,7 @@ export function trailFrame(s,stage,net,close,app){
  }
 }
 export function trailKeys(app,move,now,dt){
+ if(app.game.outing?.fold)return;
  const seat=app.net?.seat||0,r=app.game.outing?.riders[seat];if(!r||r.picnic)return;
  stayOnPrints(app,move,now);
  if(r.race)return runKeys(app,r,move,now);
@@ -348,6 +354,7 @@ export function trailKeys(app,move,now,dt){
 }
 export function trailClick(app,op,id){
  const s=app.game;
+ if(s.outing.fold)return foldClick(app,op,id);
  if(s.outing.riders[app.net?.seat||0]?.race||op==='barrel'||op==='course')return runClick(app,op,id);
  if(expeditionOp(op))return expeditionClick(app,op,id);
  if(['greet','picnic','cutCow','way','whistle','roundUp','splitHerd','waitHerd','fetch','roam'].includes(op))app.track=null;

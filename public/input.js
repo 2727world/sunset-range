@@ -169,7 +169,8 @@ export function bindInput(app){
    if(app.lens)cmd=({KeyN:'journal',KeyP:'lens',Space:'shutter',Enter:'shutter',KeyA:'lensStep/-1',KeyD:'lensStep/1',KeyW:'zoom/-1',KeyS:'zoom/1'})[e.code];
    else {
     const rider=app.game.outing.riders[app.net?.seat||0];
-    if(rider?.race)cmd=({KeyV:'trailView',KeyL:'barrel/stop',KeyH:'guide',KeyE:rider.race.mode==='finish'?'reRun':''})[e.code];
+    if(app.game.outing.fold)cmd=e.code==='KeyE'?app.pasturePrimary:null;
+    else if(rider?.race)cmd=({KeyV:'trailView',KeyL:'barrel/stop',KeyH:'guide',KeyE:rider.race.mode==='finish'?'reRun':''})[e.code];
     else if(rider?.hello)cmd=({KeyC:'greet',KeyE:'greet',KeyH:'guide'})[e.code];
     else if(rider?.picnic)cmd=({Space:'enjoy/sip',KeyF:'enjoy/bite',KeyE:'picnic',KeyH:'guide'})[e.code];
     else cmd=e.code==='KeyE'?(app.game.outing.opened==null?'unlatch':app.pasturePrimary?? (canSit(rider)?'picnic':'stable')):trailCodes[e.code];
@@ -202,6 +203,7 @@ export function bindInput(app){
  },{passive:false});
  canvas.addEventListener('pointerdown',e=>{
   if(!active()||drag||e.button!==0||app.ranch.land?.hands||app.scene==='yard'||app.scene==='utility')return;
+  if(app.scene==='pasture'&&app.game?.outing?.fold)return;
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,move:0};
   if(app.scene==='door'){drag.tray=true;return}

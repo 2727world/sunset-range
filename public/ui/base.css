@@ -65,6 +65,7 @@ svg{vertical-align:middle}
 }
 #toast.up{transform:translate(-50%,0);opacity:1}
 #toast.warn{background:#732a1af2}
+#hud:has(.day-report,.crew-report)~#toast{top:var(--top);bottom:auto}
 .scrim{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:var(--top) var(--right) var(--bottom) var(--left);background:#14100d94;backdrop-filter:blur(5px);z-index:3}
 .sheet{
  position:relative;display:flex;flex-direction:column;overflow:hidden;

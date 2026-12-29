@@ -1,4 +1,5 @@
 import {near,grounds,dist} from '../core/range.js';
+import {canFold,penField} from '../core/nightpen.js';
 import {yardAt,wages} from '../core/muster.js';
 import {grazingNote,progressAt} from '../core/lease.js';
 import {grassAt,highland,highlands,farFromHome,nextGrazing} from '../core/country.js';
@@ -27,7 +28,7 @@ export function countryKit(){
 export function canHurry(app){
  const p=app.game?.outing,r=p?.riders[0];
  return !app.net&&!app.lens&&!!r?.drove&&routeLeft(r)>4&&!r.rest&&!r.picnic&&!r.hello&&!r.race&&!r.cut&&
-  !['call','up','down'].includes(r.horse?.mode)&&!p.dog.disc&&!app.windup&&(!p.seek||p.seek.mode==='home');
+  !p.fold&&!['call','up','down'].includes(r.horse?.mode)&&!p.dog.disc&&!app.windup&&(!p.seek||p.seek.mode==='home');
 }
 export function travelRate(app){
  if(!app.hurry||!canHurry(app)){app.hurry=false;return 1}
@@ -148,9 +149,15 @@ function outsideActions(app,r,m,out,fast,at,drive,net){
  if(!text&&here){
   const ready=m.ate===m.total&&m.drank===m.total;
   const paid=g?.id===here.id&&!p.walk&&!g.done&&progressAt(s)>=g.min;
-  text=here.title+' · '+(ready?paid?'控草达标，带全群归栏收 $'+g.pay:'已吃饱喝足，留一片地轮休':p.walk?'在水边陪它们慢走':'牛群在这里采食，吃饱后会去水塘');
+  text=here.title+' · '+(ready?paid?'控草达标，归栏或驻牧收 $'+g.pay:'已吃饱喝足，留一片地轮休':p.walk?'在水边陪它们慢走':'牛群在这里采食，吃饱后会去水塘');
  }
  if(!text)text=out?'点牧区图选一片地，也能自己骑马穿过山谷':'就近放养，或带队去大草场';
+ const site=penField(r);
+ if(!seat&&!p.walk&&site&&m.ate===m.total&&m.drank===m.total){
+  const reason=canFold(s,site);
+  if(!reason)push('campAt/'+site.id,'搭夜栏','Hammer');
+  else if(reason.includes('临产')||reason.includes('队员'))text=reason;
+ }
  if(!mill)push('atlas','牧区图','MapPinned');
  push('returnGate','回木门','Fence',!primary&&m.ate===m.total&&m.drank===m.total?'hot':'clear');
  return {text,buttons,primary};
@@ -171,7 +178,7 @@ export function countryFrame(app,s,stage,seat,net,closed,me){
  const g=job(s),f=highland(g?.id);
  let label='';
  if(closed&&g&&!p.walk&&!g.done){
-  label=people[g.who].name+' · '+f.title+'控草，至少 '+g.min+' 头吃草，全群饮足归栏 +$'+g.pay;
+  label=people[g.who].name+' · '+f.title+'控草，至少 '+g.min+' 头吃草，饮足归栏或驻牧 +$'+g.pay;
  }else if(far&&!seeking&&active&&!p.walk){
   label=active.title+' · '+Math.floor(s.range[active.field-2].left)+' 份草';
   if(g?.id===active.id&&!g?.done)label+='　控草 '+Math.min(g.min,progressAt(s))+'/'+g.min;
@@ -187,7 +194,7 @@ export function countryFrame(app,s,stage,seat,net,closed,me){
   return '两坡缺草，点牧区图带队去'+other.title+'。自由放养的牛也会自己去找草。';
  }
 }
-const ops=new Set(['penStart','atlas','parcel','routeTo','returnGate','rideMill','ridePool','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
+const ops=new Set(['campAt','penStart','atlas','parcel','routeTo','returnGate','rideMill','ridePool','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
 export const expeditionOp=op=>ops.has(op);
 export function expeditionClick(app,op,id){
  const s=app.game,p=s.outing,r=p.riders[app.net?.seat||0];
@@ -203,6 +210,10 @@ export function expeditionClick(app,op,id){
   app.do({op:'windmill',task:op==='pipe'?'turn':'open',id:f.id,i:Number(id||0),value});return;
  }
  if(app.overlay==='atlas')app.back();
+ if(op==='campAt'){
+  app.hurry=false;app.windup=null;app.holding=false;app.track=null;
+  return app.do({op:'nightPen',task:'start',id});
+ }
  if(op==='penStart'){
   app.hurry=false;app.windup=null;app.holding=false;
   return app.do({op:'muster',task:'start',id});

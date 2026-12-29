@@ -82,7 +82,7 @@ export const rations=names([
   ['grain','谷物育肥',1.2,3,.2,'油花潜力高，突然换料会增加压力']
 ].map(([id,name,growth,units,grass,info])=>({id,name,growth,units,grass,info})));
 export const upgrades=names([
-  ['pump','浮球饮水槽',130,'每天早上自动补满饮水'],
+  ['pump','浮球饮水槽',130,'每天早上自动给在家牛只补满饮水'],
   ['awning','牧场遮阳棚',165,'减少热浪产生的压力'],
   ['silo','自动饲喂机',240,'收工时为未进食的断奶牛补干草，优先使用自收干草。可在牛舍关闭'],
   ['cold','低温熟成柜',330,'鲜肉额外保存 6 天，可延长熟成'],

@@ -49,7 +49,7 @@ function todayWork(s,id){
  const q=helped(s,id),n=lostNotice(s),g=grazingNote(s);
  if(q)return tip('你今天已经帮我'+taskHint[q.reason]+'。忙完以后，我来店里看看有没有空桌。','Check');
  if(g?.who===id&&!g.done&&s.minute<1230&&!s.today.pasture){
-  return row('帮忙控草 · $'+g.pay,'带牛去'+highland(g.id).title+'，至少让 '+g.min+' 头吃草，全群喝足水再归栏。',lead('herd','去围场'),'Wheat');
+  return row('帮忙控草 · $'+g.pay,'带牛去'+highland(g.id).title+'，至少让 '+g.min+' 头吃草，全群喝足水后归栏或驻牧。',lead('herd','去围场'),'Wheat');
  }
  if(n.who===id&&!s.today.reunited&&s.minute<1230){
   return row('你见过'+n.name+'吗？','在'+highland(n.field).title+'走散了，带麦粒去找找吧。',lead('herd','去围场'),'Dog');

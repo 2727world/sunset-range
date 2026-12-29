@@ -341,7 +341,7 @@ class RangeApp{
     if(moving&&!this.lens)trailKeys(this,move,now,dt);
     this.stage.pasture(s,Math.min(.14,dt*rate),this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track);
     if(this.lens){if(now>=this.nextUI)lensFrame(this);expose(this)}
-    else if(!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail,this);
+    else if(s.outing.fold||!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail,this);
    }else if(this.scene==='counter'){
     this.stage.cook(s,dt,this.station);
     if(now>=this.nextUI)counterFrame(s,this.stage.bench,this.net);
@@ -508,7 +508,7 @@ class RangeApp{
   }
   if(!this.s||this.mode!=='play')return;
   const s=this.s,begin=s.state,fromKitchen=!!s.k;
-  if(a.op==='turnout'&&!this.stage.trailReady){
+  if((a.op==='turnout'||a.op==='morning'&&a.id==='camp')&&!this.stage.trailReady){
    if(this.valleyWait)return;
    const source=this.ranch,path=this.overlay,page=source.page;
    this.toast('正在备好马鞍和牧犬…');
@@ -549,6 +549,12 @@ class RangeApp{
    this.storeWork(a.op!=='mow'||s.farm.rows[a.i]?.end>=0);
    return;
   }
+  if(a.op==='nightPen'&&a.task!=='finish'){
+   if(['start','cancel'].includes(a.task)){
+    this.resetKeys();this.hurry=false;this.pasturePrimary=null;this.draw();
+   }else if(a.task==='hit')this.audio.fx(s.outing.fold.marks[a.i]===2?'firmPeg':'peg');
+   this.store(true);return;
+  }
   if(a.op==='muster'){
    if(['close','leave','start'].includes(a.task)){
     this.resetKeys();this.track=null;this.hurry=false;this.pasturePrimary=null;
@@ -576,9 +582,9 @@ class RangeApp{
    this.audio.fx('click');this.store(true);return;
   }
   if(['whistle','waitHerd','roundUp'].includes(a.op)){this.audio.fx(a.op);return}
-  if(['turnout','stable','abandonTrail'].includes(a.op)){
+  if(['turnout','stable','abandonTrail'].includes(a.op)||a.op==='nightPen'&&a.task==='finish'){
    this.clearModal();this.hintUntil=0;this.closeTrail=true;this.lens=null;this.track=null;this.hurry=false;this.pasturePrimary=null;
-   this.audio.fx(a.op);this.draw();this.store(true);
+   this.audio.fx(a.op==='nightPen'?'stable':a.op);this.draw();this.store(true);
    if(!s.outing){
     this.go('herd');
     const logged=wasWalk?s.today.ramble:s.today.pasture;
@@ -621,7 +627,8 @@ class RangeApp{
     this.station=kitchenState();
     if(fromKitchen||s.k)this.stage.bench.reset();
     if(a.op==='restart')this.ranch=ranchState();
-    if(s.state==='ranch'&&!s.today.route)this.world.travel(['tasting','takeaway'].includes(begin)?'cook':'herd');
+    if(s.outing){this.resetKeys();this.closeTrail=true;this.pasturePrimary=null;this.audio.fx('turnout')}
+    if(s.state==='ranch'&&!s.today.route&&!s.outing)this.world.travel(['tasting','takeaway'].includes(begin)?'cook':'herd');
     this.draw();this.store(true);
     if(sample)this.showSample(sample,0,true);
   }else if(s.k){

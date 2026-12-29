@@ -1,3 +1,4 @@
+import {canFold} from '../core/nightpen.js';
 import {emblemCount,yardAt,wages} from '../core/muster.js';
 import {creek,dist,heightAt,grounds} from '../core/range.js';
 import {highlands,highland,countryTitle,growthTonight,grassAt} from '../core/country.js';
@@ -117,7 +118,7 @@ export function ledgerMap(app){
    ${p.walk?'<p>散步不扣草量，也能寻牛、灌溉。</p>':`<p>${herd.need?'你带的牛还要 '+herd.need+' 份。'+(herd.need<=g.left?'这里够吃，吃完到水塘喝水。':'草量偏少，可分群、转场或铺草网。'):'你带的牛都已吃饱，可以在这儿歇脚。'}</p>`}
    <div class="ranch-post">
     <div class="post-name">${ico(herdTask?'Star':'Wind',17)}${herdTask?owner+'的控草委托':owner+'的风车'}<strong>${herdTask?(today.done?'已收 ':'')+'$'+today.pay:active?'供水中':'可检修'}</strong></div>
-    <p>${herdTask?'至少 '+today.min+' 头在这里吃鲜草，全群吃饱喝足后清点归栏。已吃 '+progressAt(s)+' 头。':'转通分水管，接下来三晚各多长 12 份草，长满为止。'}</p>
+    <p>${herdTask?'至少 '+today.min+' 头在这里吃鲜草，全群吃饱喝足后归栏或驻牧。已吃 '+progressAt(s)+' 头。':'转通分水管，接下来三晚各多长 12 份草，长满为止。'}</p>
     ${task?`<div class="post-name">${ico('Dog',17)}${notice.owner}在找「${notice.name}」<strong>${s.today.reunited?'已团聚':'$'+rescuePay}</strong></div><p>${s.today.reunited?'小牛已经跟妈妈回去了。':notice.hint+'。到了草地，让麦粒带你去找。'}</p>`:''}
     <div class="post-name">${ico('PawPrint',17)}收牛栏 · ${u.n} 头 <strong>${help?'伙伴在等你':s.today.penned?'可练习':'最高 $'+wages(u.n,u.n)}</strong></div>
     <p>${mark?'安稳 '+mark.quiet+'/'+u.n+' 头 · '+mark.time.toFixed(1)+' 秒':'带麦粒从牛群侧后方合围'}　牧犬足迹 ${emblemCount(s)}/7</p>
@@ -128,6 +129,7 @@ export function ledgerMap(app){
     ${!working&&home&&atMill&&!active?b('pumpBox/'+f.id,'检查分水箱','Wind'):!working&&!active?b('rideMill/'+f.id,'去风车','Wind'):''}
    </div>
    <div class="atlas-foot">
+    ${!seat&&home&&local&&!canFold(s,f)?b('campAt/'+f.id,'搭夜栏','Hammer','clear'):''}
     ${home&&!working?b('returnGate','原路归栏','Fence','clear'):''}
     ${home&&!working&&!p.walk&&herd.ate<herd.total?b('hayNet','就地补草 · '+stockCount(s),'Wheat','clear',!stockCount(s)||r.z>15.1):''}
     ${!home?b('back','回木门 · 就近放养','ArrowLeft','clear'):''}

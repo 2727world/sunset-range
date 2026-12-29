@@ -30,7 +30,7 @@ async function game(s,run,phone=false){
  const shot=async id=>{await p.waitForTimeout(180);await p.screenshot({path:directory+'/'+id+'.jpg',quality:92})};
  const resume=async()=>{
   await p.goto(server.url,{waitUntil:'networkidle'});await tap('start');
-  await p.locator('.field-screen,.trail-screen,.counter,.doorstep').first().waitFor();
+  await p.locator('.field-screen,.trail-screen,.fly-camp,.counter,.doorstep').first().waitFor();
  };
  try{
   await p.goto(server.url+'/licenses.txt');
@@ -76,6 +76,37 @@ async function trail({p,cmd,tap,slot,shot}){
  await tap('closePanel','map','go/town','doorstep/jo');await shot('visit');
  await tap('supper/jo');assert.equal((await slot()).today.invited,'jo');
  console.log('Touch: choose a meadow, find and reunite a calf, irrigate, return, accept payment and invite the neighbour');
+}
+async function night({p,cmd,press,tap,slot,shot,resume}){
+ await tap('map','go/herd','turnout','saddle');
+ await p.waitForTimeout(2800);
+ await tap('routeTo/willow','hurry');
+ await tap('campAt/willow');
+ for(let j=0;j<6;j++){
+  await p.locator('#foldCmd [data-c^="stake/"]').waitFor();
+  if(!j){await shot('stakes');await p.locator('.peg-pin.suggested').click()}
+  else await press('e');
+  await p.locator('#foldCmd [data-c^="strike/"]').waitFor();
+  if(j===2){
+   await p.waitForTimeout(900);await shot('hammer');await resume();
+   await p.locator('#foldCmd [data-c^="strike/"]').waitFor();
+  }
+  await p.waitForFunction(()=>document.querySelector('#tensionRail.firm:not([hidden])'));
+  await press('e');
+  await p.waitForFunction(n=>document.querySelectorAll('#pegRow .tight,#pegRow .loose').length===n,j+1);
+ }
+ await cmd('fold/finish').waitFor();await shot('ready');await tap('fold/finish');
+ await cmd('recallCamp').waitFor();const s=await slot();
+ assert.equal(s.today.camp.tags.length,4);assert.equal(s.money,562-s.today.camp.fee);
+ await tap('closePanel','map','go/house','sleep','confirmed');
+ await cmd('morning/camp').waitFor();await shot('camp');await tap('shiftRange/oats');
+ await p.locator('.trail-screen').waitFor();
+ const next=await slot();
+ assert.equal(next.day,2);assert.equal(next.outing.riders[0].drove,'oats');
+ assert.equal(next.outing.herd.length,4);
+ assert(next.outing.herd.every(v=>v.visited&&v.x< -60&&v.z< -50));
+ await shot('dawn');
+ console.log('Night range: close six posts, recover the mallet after reload and ride out from Willow to the next job');
 }
 async function county({p,cmd,press,tap,slot,shot,resume}){
  await tap('map','go/gas','haulSide/west');
@@ -155,9 +186,10 @@ async function lunch({p,cmd,press,tap,slot,shot,resume}){
 }
 try{
  browser=await chromium.launch({channel:'chromium',args});
- if(process.argv.includes('--lunch'))await game(createSave(),lunch);
+ if(process.argv.includes('--camp'))await game(createSave(),night);
+ else if(process.argv.includes('--lunch'))await game(createSave(),lunch);
  else if(!process.env.ROAD_ONLY)await game(createSave(),trail,true);
- if(!process.argv.includes('--lunch')&&!process.env.TRAIL_ONLY){
+ if(!process.argv.includes('--camp')&&!process.argv.includes('--lunch')&&!process.env.TRAIL_ONLY){
   const s=createSave();
   assert.equal(action(s,{op:'sleep'}),'');assert.equal(action(s,{op:'morning'}),'');
   await game(s,county);

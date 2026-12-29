@@ -87,6 +87,11 @@ export class Sound{
     play(980,3020,.38,.11,'noise');play(3120,661,.35,.082,'noise',.26);break;
    case 'scrapeGrid':
     play(1630,761,.121,.094,'noise');play(311,207,.123,.058,'triangle',.024);break;
+   case 'firmPeg':play(962,1164,.23,.038,'sine',.22);
+   // The mallet reaches the iron head a short beat after the arm moves.
+   case 'peg':
+    play(1328,307,.144,.19,'noise',.139);play(196,81,.184,.24,'triangle',.136);
+    play(511,257,.082,.08,'sine',.144);break;
    case 'ratchet':case 'torque':
     for(let i=0;i<4;i++){
      play(1326,479,.051,.075,'triangle',i*.068);

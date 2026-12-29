@@ -1,3 +1,4 @@
+import {nightKit,foldView} from './nightpen.js';
 import {tracking} from './tracker.js';
 import {bounds,mouth} from '../core/range.js';
 import {besidePool,farFromHome,highlands,poolEdge} from '../core/country.js';
@@ -192,7 +193,7 @@ export class Pasture{
   pose(this.dog.root,p.dog);this.dog.update(p.dog,p.riders[p.dog.seat],p.time,dt,emblemCount(s));
   this.tracking(s,dt,pose,t,!this.ready);
   this.toy(p,this.riders,this.dog,seat,aim,lens);
-  this.way.visible=!lens&&!my.race&&Math.hypot(my.tx-my.x,my.tz-my.z)>1.72;
+  this.way.visible=!p.fold&&!lens&&!my.race&&Math.hypot(my.tx-my.x,my.tz-my.z)>1.72;
   this.way.position.set(my.tx,.16+heightAt(my.tx,my.tz),my.tz);this.way.scale.setScalar(1+.12*Math.cos(t*6.7));
   for(const [id,m] of this.cows)if(!p.herd.some(v=>v.id===id)){
    m.dispose();m.ox.removeFromParent();this.cows.delete(id);
@@ -238,6 +239,8 @@ export class Pasture{
   this.arena(s,my,motion,!this.ready);
   this.wild.tick(p,my,dt,lens,this.track,!this.ready);
   meet(this,s,seat,t,dt);
+  if(p.fold)this.nightKit??=nightKit(this);
+  this.nightKit?.(p,t,dt);
   this.frame(p,my,aspect,seat,close,lens,dt,motion,aim);
   if(lens?.focus){
    const subject=new T.Vector3(0,0,-lens.focus).applyMatrix4(this.camera.matrixWorld);
@@ -261,12 +264,14 @@ export class Pasture{
   const mine=group.length?group:p.herd;
   const centre=mine.reduce((u,v)=>({x:u.x+v.x/mine.length,z:u.z+v.z/mine.length}),{x:0,z:0});
   const far=dist(my,centre),pen=my.z>17;
-  const snap=!!my.race!==this.inArena||!this.ready||!motion||!!lens!==this.lens||!!my.picnic!==(this.resting!=null)||!!my.hello!==(this.browTime!=null);
+  const snap=!!p.fold!==!!this.inFold||!!my.race!==this.inArena||!this.ready||!motion||!!lens!==this.lens||!!my.picnic!==(this.resting!=null)||!!my.hello!==(this.browTime!=null);
   if(!my.hello)this.browTime=null;
   if(!my.picnic)this.resting=null;
-  this.lens=!!lens;this.inArena=!!my.race;
+  this.lens=!!lens;this.inArena=!!my.race;this.inFold=!!p.fold;
   const lerp=snap?1:1-Math.exp(-dt*6.42);
-  if(my.race){
+  if(p.fold){
+   foldView(this,p,seat,a,dt,motion,snap);
+  }else if(my.race){
    arenaView(this,p,my,a,dt,close,snap);
   }else if(lens?.wild){
    wildView(this,p,seat,lens,a,swing);
