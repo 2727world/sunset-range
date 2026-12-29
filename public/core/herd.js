@@ -178,7 +178,7 @@ export function feedSupper(s,logs){
 }
 export function nightHerd(s,logs) {
   const w=weatherTable[s.weather],born=[];
-  const away=new Set(s.today.camp?.tags);
+  const away=new Set(s.today?.camp?.tags);
   for (const c of s.herd) {
     const b=breeds[c.breed],r=rations[c.feed],kid=c.age<6;
     const weatherStress=s.weather==='heat'?Math.max(0,100-b.heat)*.4*(s.owns.awning||c.shade?.18:1):s.weather==='frost'?(c.breed==='highland'?0:8):0;

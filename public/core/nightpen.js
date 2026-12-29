@@ -17,7 +17,7 @@ export const pegPlace=(q,i,r=11.48)=>relative(penCenter(highland(q.id)),q.angle+
 export const penCow=(q,i)=>relative(penCenter(highland(q.id)),i*2.39996+.37,1.18+1.185*Math.sqrt(i));
 export const penField=r=>highlands.find(f=>dist(f,r)<f.r+15);
 export const atCamp=(s,tag)=>!!s.today?.camp?.tags.includes(tag);
-export const homeHerd=s=>s.today.camp?s.herd.filter(c=>!atCamp(s,c.id)):s.herd;
+export const homeHerd=s=>s.today?.camp?s.herd.filter(c=>!atCamp(s,c.id)):s.herd;
 export const counted=p=>p.herd.filter(v=>dist(v,penCenter(highland(p.fold.id)))<8.43).length;
 export const postsSet=q=>q.marks.filter(Boolean).length;
 export const postsFirm=q=>q.marks.filter(n=>n===2).length;
