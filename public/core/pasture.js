@@ -67,9 +67,10 @@ function start(s,seats,a){
 export function herdReport(s,seat=null){
  const h=s.outing.herd.filter(v=>seat===null||seat===v.leader);
  const count=fn=>h.filter(fn).length;
- const stock=h.filter(v=>!v.ate).reduce((n,v)=>n+forage(s.herd.find(c=>c.id===v.id)),0);
+ const portions=h.filter(v=>!v.ate).map(v=>forage(s.herd.find(c=>c.id===v.id)));
+ const stock=one(portions.reduce((n,v)=>n+v,0));
  return {total:h.length,ate:count(v=>v.ate),fresh:count(v=>v.ate&&!v.fedBefore&&v.field>=0),drank:count(v=>v.drank),
-  inside:count(v=>v.z>mouth+.54),lost:count(v=>v.missed),need:Math.ceil(stock),walking:count(v=>v.speed>.1),
+  inside:count(v=>v.z>mouth+.54),lost:count(v=>v.missed),need:stock,smallest:portions.length?Math.min(...portions):0,walking:count(v=>v.speed>.1),
   close:count(v=>v.bond>=bondGoal),ridge:count(v=>v.rested>=ridgeTime),out:count(v=>v.visited)};
 }
 function finish(s,abort){

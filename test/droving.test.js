@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,tick,action} from '../public/core/life.js';
 import {makeAnimal} from '../public/core/herd.js';
-import {highlands} from '../public/core/country.js';
+import {highlands,nextGrazing} from '../public/core/country.js';
 import {readSave,validSave} from '../public/core/save.js';
 import {herdReport} from '../public/core/pasture.js';
 import {enter,advance,newRoom,command,intent,view} from '../public/core/coop.js';
@@ -52,4 +52,31 @@ test('two riders split in different directions. A late sample includes both acco
  const peer=applySample(baseline,JSON.parse(JSON.stringify(sample(m))));
  assert(peer);assert.deepEqual(peer.game.range,m.game.range);assert.deepEqual(peer.game.outing.cropped,[12.4,9.5,0,0,0,0,0]);
  assert.equal(herdReport(peer.game).drank,4);assert.equal(herdReport(peer.game).fresh,4);
+});
+test('remaining forage is measured to one decimal per group. A 5-unit remainder cannot feed a lone adult',()=>{
+ const s=createSave();
+ s.grass=[4,3.6];s.range.forEach(f=>f.left=0);
+ s.range[0].left=5;s.range[1].left=6.2;s.range[2].left=21.9;
+ run(s,'turnout');
+ const p=s.outing,r=p.riders[0];
+ const h=herdReport(s,0);
+ assert.equal(h.need,21.9);assert.equal(h.smallest,3.3);
+ // A whole group should take the slightly longer one-stop trip.
+ assert.equal(nextGrazing(s,r,h).id,'mesa');
+ p.herd.forEach(v=>v.leader=1);p.herd[0].leader=0;
+ const adult=herdReport(s,0);
+ assert.equal(adult.smallest,6.2);
+ assert.equal(nextGrazing(s,r,adult,highlands[0]).id,'oats');
+ s.range[1].left=s.range[2].left=0;
+ assert.equal(nextGrazing(s,r,adult,highlands[0]),null);
+});
+test('on a bare day a rancher can feed in the valley and steer right to a water source without visiting the barn',()=>{
+ const s=createSave();s.grass=[0,0];s.range.forEach(f=>f.left=0);
+ run(s,'turnout');run(s,'unlatch','willow');wait(s,74);
+ run(s,'hayNet');wait(s,26);
+ assert.equal(action(s,{op:'droving',id:'willow',task:'pool'}),'');wait(s,52);
+ const h=herdReport(s);
+ assert.equal(h.need,0);assert.equal(h.drank,4);assert.equal(h.ate,4);
+ assert.equal(s.waterTank,10);assert.equal(s.feedStock,34);gate(s);
+ assert(s.today.pasture.full);assert.equal(s.today.pasture.hayFed,4);
 });

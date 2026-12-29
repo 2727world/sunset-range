@@ -107,7 +107,7 @@ export function ledgerMap(app){
    <div class="atlas-heading"><div><small>#0${f.field-1}　${f.english}</small><strong>${f.title}</strong></div><span>${Math.round(dest)} m<small>${local?'已在附近':'约 '+Math.max(1,projected)+' 分钟路程'}</small></span></div>
    <p><b>${f.grass}</b>　${f.rest} · ${countryTitle(f)}</p>
    <div class="atlas-crop">
-    <div><strong>${Math.floor(g.left)}<small> / ${f.cap} 份鲜草</small></strong><span>够约 ${n} 头成年牛</span></div>
+    <div><strong>${g.left}<small> / ${f.cap} 份鲜草</small></strong><span>够约 ${n} 头成年牛</span></div>
     <i><s style="width:${100*g.left/f.cap}%"></s></i>
     <div><span>${tips}</span><b>今夜 +${growthTonight(s,f)} 份</b></div>
    </div>

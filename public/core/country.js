@@ -96,3 +96,20 @@ export function validRange(s){
  return [s.outing,s.today.pasture,s.summary?.pasture].every(v=>v?.cropped===undefined||
     Array.isArray(v.cropped)&&v.cropped.length===highlands.length&&v.cropped.every((n,i)=>Number.isFinite(n)&&n>=0&&n<=highlands[i].cap));
 }
+
+// Plan for this rider's remaining animals. Prefer a single move that
+// feeds everyone. Only fall back to a partial ration if nowhere can fit.
+export function nextGrazing(s,r,report,current=null){
+ if(!report.need||!report.smallest)return null;
+ const full=bestGrazing(s,r,report.need);
+ if(full)return full===current?null:full;
+ let best=null,rank=Infinity;
+ for(const f of highlands){
+  if(f===current)continue;
+  const amount=pastureUnits(s,f.field);
+  if(amount<report.smallest)continue;
+  const cost=Math.hypot(f.x-r.x,f.z-r.z)-Math.min(amount,report.need)*4;
+  if(cost<rank){best=f;rank=cost}
+ }
+ return best;
+}

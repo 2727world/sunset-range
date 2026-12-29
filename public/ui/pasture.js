@@ -35,7 +35,7 @@ export function herdPlan(s){
  const checked=s.herd.filter(c=>c.checked).length,fed=s.herd.filter(c=>c.fed).length,wet=s.herd.filter(c=>c.water>=90).length;
  const ready=s.herd.filter(availableCow),left=s.herd.filter(c=>!availableCow(c)&&(!c.fed||c.water<90));
  const hungry=ready.filter(c=>!c.fed),infant=left.find(c=>c.age<3&&!c.fed);
- const need=Math.ceil(hungry.reduce((a,c)=>a+forage(c),0));
+ const need=Math.round(10*hungry.reduce((a,c)=>a+forage(c),0))/10;
  const first=Math.min(...hungry.map(forage)),dry=hungry.length>0&&Math.max(...s.grass)<first;
  const care=infant||s.herd.find(needsCare)||left.find(c=>!c.fed)||s.herd.find(c=>!c.fed);
  const weather=weatherTable[s.weather],out=ready.length>0&&s.minute<=1230;

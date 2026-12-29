@@ -1,6 +1,6 @@
 import {near,grounds,dist} from '../core/range.js';
 import {grazingNote,progressAt} from '../core/lease.js';
-import {grassAt,highland,highlands,farFromHome,bestGrazing} from '../core/country.js';
+import {grassAt,highland,highlands,farFromHome,nextGrazing} from '../core/country.js';
 import {stockCount} from '../core/droving.js';
 import {lostNotice,searchGuide,calmState,rescuePay} from '../core/stray.js';
 import {running,pumpReach,manifold} from '../core/irrigation.js';
@@ -94,7 +94,8 @@ function outsideActions(app,r,m,out,fast,at,drive,net){
   return {text:way.line,buttons,way,primary};
  }
  if(away){
-  const dest=home?'木门':drive.title+(dist(r.horse?.route||{x:r.tx,z:r.tz},drive.wind)<6?' · 风车':'');
+  const at=r.horse?.route||{x:r.tx,z:r.tz};
+  const dest=home?'木门':drive.title+(dist(at,drive.wind)<6?' · 风车':dist(at,drive.pool)<6?' · 水塘':'');
   text='正在前往'+dest+' · 还有 '+distance(routeLeft(r));
   if(fast)push('hurry',app.hurry?'恢复常速':'快行 ×6',app.hurry?'Pause':'Play','hot');
   if(!fast&&r.horse?.mode==='call')text='牧马正在过来，坐上马就出发';
@@ -116,12 +117,25 @@ function outsideActions(app,r,m,out,fast,at,drive,net){
  }
  if(!text&&q?.mode==='home'&&p.time-q.at<8)text=memo.name+'和妈妈团聚了 · '+memo.owner+'送来 $'+rescuePay;
  if(here&&!mill&&!running(s,here))push('rideMill/'+here.id,'去风车','Wind');
- const dry=!p.walk&&m.ate<m.total&&here&&s.range[here.field-2].left<3.3;
- if(dry)text='这片地不够吃，换片草地，或在这里展开草网';
+ const grass=here?s.range[here.field-2].left:0;
+ const dry=!p.walk&&m.need>0&&here&&grass<m.need;
+ const netOut=!!r.hay&&stockCount(s)>0;
+ if(dry&&!netOut){
+  const alt=nextGrazing(s,r,m,here);
+  text='鲜草剩 '+grass+' 份，牛群还要 '+m.need+' 份。'+(alt?'可直接转场':'可在牧区图查看补给');
+  if(alt)push('routeTo/'+alt.id,'转场去'+alt.title,'Route',!primary&&grass<m.smallest?'hot':'clear');
+ }
+ if(m.ate===m.total&&m.drank<m.total&&out&&!r.drove&&!r.free){
+  const site=here||highlands.reduce((a,b)=>dist(a.pool,r)<dist(b.pool,r)?a:b);
+  if(dist(r,site.pool)>6){
+   push('ridePool/'+site.id,'去水塘 · '+distance(dist(r,site.pool)),'Droplets',!primary?'hot':'clear');
+   if(!text)text='牛都吃饱了，还有 '+(m.total-m.drank)+' 头没喝足，带去最近的水塘';
+  }
+ }
  if(!p.walk&&m.ate<m.total&&stockCount(s)&&r.z<15&&(dry||!here||r.hay)){
   push('hayNet',r.hay?'正在补草':'铺草网 · '+stockCount(s),'Wheat',dry?'hot':'clear',!!r.hay);
  }
- if(!text&&r.hay)text='牛会围着草网吃，每头只消耗 1 份干草';
+ if(!text&&netOut&&m.need)text='牛会围着草网吃，每头只消耗 1 份干草';
  if(!text&&here){
   const ready=m.ate===m.total&&m.drank===m.total;
   const paid=g?.id===here.id&&!p.walk&&!g.done&&progressAt(s)>=g.min;
@@ -158,13 +172,13 @@ export function countryFrame(app,s,stage,seat,net,closed,me){
  app.pasturePrimary=kit?(kit.primary??''):null;
  if(closed)return '想走远一点，选今日牧地。也能在门口就近放养。';
  if(seeking||far&&!me.rest&&!m.lost&&!p.herd.some(v=>v.leader===seat&&v.parked))return kit.text;
- if(!far&&!p.walk&&m.ate<m.total&&Math.max(...s.grass)<3.3){
-  const other=bestGrazing(s,me,6.2);
+ if(!far&&!p.walk&&m.ate<m.total&&Math.max(...s.grass)<m.smallest){
+  const other=nextGrazing(s,me,m);
   if(!other)return '选牧区图，随身带的干草可以就地展开';
   return '两坡缺草，点牧区图带队去'+other.title+'。自由放养的牛也会自己去找草。';
  }
 }
-const ops=new Set(['atlas','parcel','routeTo','returnGate','rideMill','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
+const ops=new Set(['atlas','parcel','routeTo','returnGate','rideMill','ridePool','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
 export const expeditionOp=op=>ops.has(op);
 export function expeditionClick(app,op,id){
  const s=app.game,p=s.outing,r=p.riders[app.net?.seat||0];
@@ -188,10 +202,10 @@ export function expeditionClick(app,op,id){
   app.pointJoint=false;app.pumping=id;return app.open('pump');
  }
  app.holding=false;app.windup=null;app.track=null;app.trailAim=null;app.hurry=false;centerTrail(app);
- if(op==='routeTo'||op==='rideMill'||op==='returnGate'){
+ if(op==='routeTo'||op==='rideMill'||op==='ridePool'||op==='returnGate'){
   if(op==='returnGate')id='home';
   if(p.opened==null&&id==='home')return;
-  return app.do({op:p.opened==null?'unlatch':'droving',id,task:op==='rideMill'?'pump':'grass'});
+  return app.do({op:p.opened==null?'unlatch':'droving',id,task:op==='rideMill'?'pump':op==='ridePool'?'pool':'grass'});
  }
  if(op==='trailTarget'){
   if(!p.seek||p.seek.mode==='home')return;
