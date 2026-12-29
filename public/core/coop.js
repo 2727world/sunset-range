@@ -104,6 +104,7 @@ function guard(s,a){
    const q=s.outing?.fold,h=q?.hands[a.seat];
    return [q?.id,q?.at,h?.i,h?.at,a.task==='peg'?q?.marks[a.i]:''].join('/');
   }
+  if(op==='postNote')return s.today.porch||'';
   if(op==='windmill')return String(s.today.pipes?.[a.id]?.turns||0);
   if(op==='visit')return [s.today.invited,s.today.shared].join('/');
   if(op==='wear')return clothingGuard(s,a.seat);

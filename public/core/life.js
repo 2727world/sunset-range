@@ -228,6 +228,10 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
     const t=s.today.drive;
     log(s,highland(t.id).title+' · 护送 '+t.heads+' 头牛，照应 '+t.helped+'/'+t.n+' 次 · 收到 $'+t.amount);
    }
+   if(a.op==='postNote'){
+    const f=highland(a.id);
+    log(s,f.title+' · 带回'+people[f.neighbor].name+'的便签。今晚可在食客来信里预订，盖章多收 $6。');
+   }
    if(a.op==='windmill'&&a.task==='open'){
     work(s,8,.62);log(s,highland(a.id).title+' · 接通分水箱，连续 3 夜增草，每夜多长 12 份，长满为止。');
    }

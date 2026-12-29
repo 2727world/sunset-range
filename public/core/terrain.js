@@ -1,4 +1,5 @@
 import {extent,highlands,farFromHome,poolEdge} from './country.js';
+import {outposts} from './outposts.js';
 import {roll,clamp} from './catalog.js';
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 const hill=(x,z,r)=>Math.exp(-(x*x+z*z)/(r*r));
@@ -12,17 +13,26 @@ function relief(x,z){
   8*hill(x+353,z+226,34)-4*hill(x+196,z+53,52))*w;
 }
 for(const f of highlands)f.pool.level=relief(f.pool.x,f.pool.z);
+for(const t of outposts)t.level=relief(t.x,t.z);
 export function uplandHeight(x,z,home){
  const beyond=Math.max(-x-36,-z-31);
  if(beyond<=0)return home;
  const t=smooth(beyond/26);
- const h=home*(1-t)+t*relief(x,z);
+ let h=home*(1-t)+t*relief(x,z);
  for(const {pool} of highlands){
   const dx=x-pool.x,dz=z-pool.z;
   if(Math.abs(dx)>28||Math.abs(dz)>28)continue;
   const d=Math.hypot(dx,dz),u=smooth((d-11)/17);
   // A shallow, hoof-deep watering hole. Its grassy margin stays walkable.
-  return h*u+(pool.level-.24+.24*smooth((d-(d<9?poolEdge(pool,x,z):pool.r)+1.29)/2))*(1-u);
+  h=h*u+(pool.level-.24+.24*smooth((d-(d<9?poolEdge(pool,x,z):pool.r)+1.29)/2))*(1-u);break;
+ }
+ for(const post of outposts){
+  const dx=x-post.x,dz=z-post.z;
+  // Ease from a level foundation back to the hill before reaching any bank.
+  if(dx*dx+dz*dz<169){
+   const u=smooth((Math.hypot(dx,dz)-4.7)/8.3);
+   return h*u+post.level*(1-u);
+  }
  }
  return h;
 }
@@ -41,6 +51,7 @@ function plant(x,z,r,type,seed){
 }
 export const nearFeatures=(x,z)=>cells.get(cell(x,z))||empty;
 for(const [i,f] of highlands.entries())plant(f.wind.x,f.wind.z,1.58,'mill',i);
+for(const [i,t] of outposts.entries())plant(t.x,t.z,t.r,'post',i);
 // Keep all the country roads between the gate and grazing clear. Out of
 // the livestock corridors every trunk and boulder is solid, including for
 // the dog, and the map, navigation and scene use these same positions.
@@ -55,7 +66,7 @@ function besideTrail(x,z){
 }
 for(let i=1;i<=760;i++){
  const x=extent.left+8+roll(83*i)*391,z=extent.top+8+roll(417*i)*358;
- if(x> -49&&z> -49||besideTrail(x,z))continue;
+ if(x> -49&&z> -49||besideTrail(x,z)||outposts.some(t=>(t.x-x)**2+(t.z-z)**2<15**2))continue;
  const upland=z< -136,red=x< -273&&z> -206;
  const type=red||roll(i*511)<.19?'stone':upland||roll(i*847)<.36?'pine':'poplar';
  if(type==='pine'&&!upland&&roll(i*139)<.38)continue;

@@ -1,5 +1,6 @@
 import {near,grounds,dist,waypoint,mouth,creek} from './range.js';
 import {highlands,highland,byField,grassAt,bestGrazing,pastureUnits,besidePool,poolEdge} from './country.js';
+import {station,porchPoint} from './outposts.js';
 import {tend} from './herd.js';
 const boarding=r=>['up','down'].includes(r.horse?.mode);
 import {roll,clamp} from './catalog.js';
@@ -9,14 +10,15 @@ export function travelTo(p,r,seat,a){
  if(p.opened==null)return '拉开门闩，再选放牧路线';
  const f=highland(a.id);
  const approach=f&&a.task==='pump'?{x:f.wind.x+Math.sign(f.pool.x-f.wind.x)*3.96,z:f.wind.z}:null;
- const goal=a.id==='home'?waypoint(p,seat,'gate'):f&&(approach|| (a.task==='pool'?f.pool:f));
+ const porch=f&&a.task==='porch'?porchPoint(station(f),seat):null;
+ const goal=porch|| (a.id==='home'?waypoint(p,seat,'gate'):f&&(approach|| (a.task==='pool'?f.pool:f)));
  if(!goal)return '没有找到这条牧道';
  const waiting=boarding(r)||r.horse?.mode==='call';
  // Do not park several mounts across the line from pasture to water.
  // Leave a fan of clear approaches, with the horses on the dry side.
  const team=f&&goal===f&&p.riders.filter(Boolean).length>1;
  const ang=team?Math.atan2(f.z-f.pool.z,f.x-f.pool.x)+(seat-1.5)*.416:seat*Math.PI*.5+.29;
- const offset=team?17.46:approach?1.18:f?1.53:0;
+ const offset=porch?0:team?17.46:approach?1.18:f?1.53:0;
  const x=goal.x+offset*Math.cos(ang),z=goal.z+offset*Math.sin(ang);
  delete r.cut;delete r.hay;delete r.camp;
  Object.assign(r,{drove:a.id,free:false,rest:false,heading:null,pace:0,call:p.time});
@@ -57,7 +59,7 @@ export function countryTarget(s,p,r,v,c,site,a,i){
  if(!v.visited)return;
  const free=!!site;
  const f=free?highland(site):highland(r.drove);
- if(!f||!free&&dist(r,f)>f.r-.5&&dist(r,f.wind)>12.5&&dist(r,f.pool)>10)return;
+ if(!f||!free&&dist(r,f)>f.r-.5&&dist(r,f.wind)>12.5&&dist(r,f.pool)>10&&dist(r,station(f))>24)return;
  const {pool}=f;
  const toWater=!free&&dist(r,pool)<6&&(v.ate||p.walk||!v.drank)||
    !v.drank&&(v.ate||p.walk||c.water<30||s.weather==='heat'||pastureUnits(s,f.field)<grazeNeed(c));

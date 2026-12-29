@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {collectNote} from './outposts.js';
 import {escort,onDrive,trackEscort,escortDog,escortOx,validEscort} from './escort.js';
 import {penAction,penCenter,penCow,moveToPeg,validNightPen,dawnPasture} from './nightpen.js';
 import {recordField} from './grassfed.js';
@@ -26,7 +27,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=grazeNeed;
-export const trailWords=new Set(['turnout','escort','nightPen','muster','windmill',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
+export const trailWords=new Set(['turnout','postNote','escort','nightPen','muster','windmill',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -206,9 +207,10 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  if(rescueOps.includes(a.op))return helpCalf(s,seat,a);
  const looking=p.seek?.seat===seat&&p.seek.mode!=='home';
  if(p.seek&&p.seek.mode!=='home'&&['fetch','throwDisc'].includes(a.op))return '麦粒在帮忙找小牛，先完成或结束搜寻';
- if(looking&&['cutCow','droving','hayNet','whistle','roundUp','roam','waitHerd'].includes(a.op))return '先交还小牛，或结束搜寻';
+ if(looking&&['postNote','cutCow','droving','hayNet','whistle','roundUp','roam','waitHerd'].includes(a.op))return '先交还小牛，或结束搜寻';
  const mine=p.herd.filter(v=>v.leader===seat);
  switch(a.op){
+  case 'postNote':return collectNote(s,rider,a.id);
   case 'windmill':return fixWater(s,p,rider,a);
   case 'droving':return travelTo(p,rider,seat,a);
   case 'hayNet':return hayNet(s,p,rider,seat);
