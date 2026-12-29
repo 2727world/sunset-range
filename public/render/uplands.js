@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {surveyLevels} from './ground-detail.js';
 import {highlands,extent,poolEdge} from '../core/country.js';
 import {heightAt,creek} from '../core/range.js';
 import {clamp,roll} from '../core/catalog.js';
@@ -70,7 +71,7 @@ export function rollingGround(scene,material){
  const X=grid('x',extent.left-92,143),Z=grid('z',extent.top-92,128),n=X.length;
  const Y=new Float32Array(n*Z.length);
  for(let j=0;j<Z.length;j++)for(let i=0;i<n;i++)Y[j*n+i]=landSurface(X[i],Z[j]);
- const patch=78;
+ const levels=[],patch=78;
  for(let j=0;j<Z.length-1;j+=patch)for(let i=0;i<n-1;i+=patch){
   const sx=Math.min(patch,n-1-i),sz=Math.min(patch,Z.length-1-j);
   const geo=new T.PlaneGeometry(1,1,sx,sz),{position,normal,uv}=geo.attributes;
@@ -82,8 +83,10 @@ export function rollingGround(scene,material){
    position.setXYZ(k,x,Y[iz*n+ix],z);normal.setXYZ(k,dx*m,m,dz*m);uv.setXY(k,x*.18,z*.18);
   }
   geo.computeBoundingSphere();
+  const level=surveyLevels(geo,sx,sz);if(level)levels.push(level);
   const land=new T.Mesh(geo,material);land.receiveShadow=true;scene.add(land);
  }
+ return (x,z,overview)=>{for(const change of levels)change(x,z,overview)};
 }
 export function lakes(scene,U,mat){
  // Share the river shader with seven separate, level headwaters. Changing
@@ -132,18 +135,21 @@ export function divide(scene){
 // All loose gravel is ankle high. The shale towers and tree line stay
 // beyond the boundary rail, so no invisible wall is needed on a path.
 export function banks(scene){
- const gravel=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),new T.MeshLambertMaterial(),highlands.length*154);
+ const stone=new T.DodecahedronGeometry(1,0),mineral=new T.MeshLambertMaterial(),pebbles=[];
  const stem=new T.Object3D();
- for(const [n,{pool}] of highlands.entries())for(let i=0;i<154;i++){
-  const a=roll(860*i+n*19)*6.283,b=roll(761*i+33)*2.14-.8;
-  const u=Math.sin(a),v=Math.cos(a),r=poolEdge(pool,pool.x+u,pool.z+v)+b;
-  const x=pool.x+u*r,z=pool.z+v*r;
-  const d=.028+.197*Math.pow(roll(959*i+11),2.9);
-  stem.position.set(x,heightAt(x,z)+d*.086,z);
-  stem.scale.set(1.19*d,.59*d,d);stem.rotation.set(i*.24,a,i*.14);stem.updateMatrix();
-  gravel.setMatrixAt(n*154+i,stem.matrix);gravel.setColorAt(n*154+i,new T.Color(0xae9a79).multiplyScalar(.44+roll(i*7)));
+ for(const [n,{pool}] of highlands.entries()){
+  const gravel=new T.InstancedMesh(stone,mineral,154);
+  gravel.receiveShadow=true;scene.add(gravel);pebbles.push({gravel,pool});
+  for(let i=0;i<154;i++){
+   const a=roll(860*i+n*19)*6.283,b=roll(761*i+33)*2.14-.8;
+   const u=Math.sin(a),v=Math.cos(a),r=poolEdge(pool,pool.x+u,pool.z+v)+b;
+   const x=pool.x+u*r,z=pool.z+v*r;
+   const d=.028+.197*Math.pow(roll(959*i+11),2.9);
+   stem.position.set(x,heightAt(x,z)+d*.086,z);
+   stem.scale.set(1.19*d,.59*d,d);stem.rotation.set(i*.24,a,i*.14);stem.updateMatrix();
+   gravel.setMatrixAt(i,stem.matrix);gravel.setColorAt(i,new T.Color(0xae9a79).multiplyScalar(.44+roll(i*7)));
+  }
  }
- gravel.receiveShadow=true;scene.add(gravel);
  const verts=[],tints=[],faces=[];
  function ridge(x,z,h,w,seed,red){
   const count=13,base=landSurface(x,z)-h*.24;
@@ -179,4 +185,7 @@ export function banks(scene){
  g.computeVertexNormals();
  const buttes=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide}));
  scene.add(buttes);
+ return (x,z)=>{
+  for(const {gravel,pool} of pebbles)gravel.visible=(pool.x-x)**2+(pool.z-z)**2<91**2;
+ };
 }

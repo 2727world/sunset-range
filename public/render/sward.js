@@ -105,9 +105,11 @@ export function sward(scene,U){
    uniform float uClock,uWeather,frost,uDusk,uNight;
    attribute vec4 root,dye;attribute vec2 shade;varying vec3 col;
    void main(){
+    float distSq=dot(root.xz-pastureEye,root.xz-pastureEye);
+    if(distSq>1024.){col=vec3(0.);gl_Position=vec4(0.,0.,2.,1.);return;}
     float g=coverAt(root.xz);
     if(dye.w>=0.)g*=.19+.81*fields[int(dye.w)].w;
-    g*=1.-smoothstep(21.,32.,distance(pastureEye,root.xz));
+    g*=1.-smoothstep(21.,32.,sqrt(distSq));
     vec3 v=position;
     float a=dot(root.xz,vec2(43.42,18.394));
     vec2 arm=vec2(sin(a),cos(a));v.xz=mat2(arm,vec2(-arm.y,arm.x))*v.xz;
@@ -136,10 +138,19 @@ export function sward(scene,U){
   for(let i=ix-2;i<=ix+2;i++)for(let j=iz-2;j<=iz+2;j++){
    const c=cells[((i+50)%power)*power+(j+50)%power];
    if(close&&(i!==c.i||j!==c.j))scatter(c,i,j);
-   for(const m of [c.buds,c.blades]){
-    m.visible=!!(close&&m.geometry.full);
-    if(m.visible)m.geometry.instanceCount=Math.ceil(m.geometry.full*density);
+   // On a distant tile a smaller fan still covers the same ground.
+   // Use the closest edge so no nearby tuft loses even a single blade.
+   const dx=Math.max(0,i*span-x,x-(i+1)*span),dz=Math.max(0,j*span-z,z-(j+1)*span);
+   const d2=dx*dx+dz*dz;
+   const blades=d2>24**2?1:d2>17**2?2:d2>11**2?3:5;
+   const leaves=c.blades.geometry,flowers=c.buds.geometry;
+   c.blades.visible=!!(close&&leaves.full&&d2<32**2);
+   c.buds.visible=!!(close&&flowers.full&&d2<27**2);
+   if(c.blades.visible){
+    leaves.setDrawRange(0,blades*9);
+    leaves.instanceCount=Math.ceil(leaves.full*density);
    }
+   if(c.buds.visible)flowers.instanceCount=Math.ceil(flowers.full*density);
   }
  };
 }

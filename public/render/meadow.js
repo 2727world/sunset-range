@@ -71,7 +71,7 @@ function soil(scene,U){
    }
    `+shader.fragmentShader.replace('#include <map_fragment>','diffuseColor.rgb*=getGround(worldXZ);');
  };
- rollingGround(scene,floor);
+ const survey=rollingGround(scene,floor);
  const water=new T.ShaderMaterial({uniforms:U,
   vertexShader:`varying vec2 v;void main(){v=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:commonGLSL+trailGLSL+`
@@ -139,7 +139,7 @@ function soil(scene,U){
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`});
- lakes(scene,U,water);
+ lakes(scene,U,water);return survey;
 }
 function vegetation(scene,U){
  // Each clump shares a blade mesh. Wind changes the tips, and the same patch
@@ -219,7 +219,7 @@ function vegetation(scene,U){
 }
 function backdrop(scene,assets,U){
  const sight=trailSight();
- divide(scene);banks(scene);
+ divide(scene);const shores=banks(scene);
  const timber=new T.MeshStandardMaterial({map:tex('weathered_brown_planks'),color:0xb88553,roughness:.9});
  const pale=new T.MeshStandardMaterial({map:tex('worn_planks'),color:0xf0c483,roughness:.86});
  const iron=mat(0x565f60,.37,.53),dark=mat(0x41474b,.47,.39);
@@ -419,7 +419,7 @@ function backdrop(scene,assets,U){
  const leaves=new T.Mesh(canopy,leafMat);
  leaves.castShadow=true;leaves.receiveShadow=true;scene.add(leaves);sight.include(leaves);
  const limits=[faces[0].length,faces[0].length+faces[1].length,canopy.index.count];
- return {include:sight.include,track:sight.track,rotor:tower.getObjectByName('Rotor'),gates,foliage:level=>canopy.setDrawRange(0,limits[level])};
+ return {shores,include:sight.include,track:sight.track,rotor:tower.getObjectByName('Rotor'),gates,foliage:level=>canopy.setDrawRange(0,limits[level])};
 }
 function skyLife(scene){
  const birds=[];
@@ -448,13 +448,14 @@ export function makeMeadow(scene,assets,U){
  Object.assign(U,{feed:{value:new T.Vector2(1,1)},frost:{value:0},nRings:{value:0},nCrop:{value:0},nMats:{value:0},
   barrelsOn:{value:0},sightLine:{value:new T.Vector4(0,0,0,0)},wake:{value:new T.Vector4()},traces:{value:Array.from({length:3},()=>new T.Vector3(99,99,0))},
   mats:{value:Array.from({length:4},()=>new T.Vector3())},noses:{value:Array.from({length:8},()=>new T.Vector3())},crop:{value:Array.from({length:16},()=>new T.Vector3())}});
- fieldUniforms(U);soil(scene,U);const grass=vegetation(scene,U);
+ fieldUniforms(U);const relief=soil(scene,U),grass=vegetation(scene,U);
  const back=backdrop(scene,assets,U);
  const stations=farmsteads(scene,assets.rancher,U,back.include);
  const outer=sward(scene,U),mills=windpumps(scene,assets,U,back.include),woods=woodland(scene,U,back.include);
  let density=.7;
  return {...back,grass:d=>{density=d;grass(d)},birds:skyLife(scene),
   update(s,dt,my,motion,close){
+   relief(my.x,my.z,!close);back.shores(my.x,my.z);
    stations(s,dt,my,motion);
    outer(my.x,my.z,density,close);mills(s,dt,my,motion);woods(my.x,my.z,!close);
   }
