@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {coverGLSL} from './wildflowers.js';
 import {highlands,extent,poolEdge} from '../core/country.js';
+import {outposts} from '../core/outposts.js';
 import {heightAt,mouth,creek} from '../core/range.js';
 import {roll} from '../core/catalog.js';
 
@@ -52,6 +53,7 @@ function scatter(cell,i,j){
  let blades=0,petals=0;
  const base=cell.blades.geometry,buds=cell.buds.geometry;
  if(l<-39||z0<-34){
+  const posts=outposts.filter(q=>Math.abs(q.x-l-span*.5)<15&&Math.abs(q.z-z0-span*.5)<15);
   const entries=highlands.filter(f=>Math.abs(f.x-l-span*.5)<f.r+30&&Math.abs(f.z-z0-span*.5)<f.r+30);
   const seed=(i+48)*74863+(j+41)*313;
   const color=new T.Color();
@@ -59,7 +61,7 @@ function scatter(cell,i,j){
    const id=seed+k*37,x=l+span*roll(id),z=z0+span*roll(id+13);
    if(x>=-39&&z>=-34||x<extent.left-2||z<extent.top-2||z>mouth)continue;
    const shore=creek(z)-x;
-   if(shore<.25)continue;
+   if(shore<.25||posts.some(q=>(x-q.x)**2+(z-q.z)**2<26))continue;
    let near=shore<1.62,field;
    for(const f of entries){
     if((f.x-x)**2+(f.z-z)**2<f.r*f.r)field=f;

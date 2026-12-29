@@ -4,6 +4,7 @@ import {nightKit,foldView} from './nightpen.js';
 import {tracking} from './tracker.js';
 import {bounds,mouth} from '../core/range.js';
 import {besidePool,farFromHome,highlands,poolEdge} from '../core/country.js';
+import {whichPorch} from '../core/outposts.js';
 import {nearFeatures} from '../core/terrain.js';
 import {appearance} from '../core/wardrobe.js';
 import * as T from 'three';
@@ -312,16 +313,17 @@ export class Pasture{
    const flight=close&&(aim||(p.dog.seat===seat?p.dog.disc:null));
    const guided=close&&!my.free&&my.heading==null&&p.opened!=null;
    const sideView=guided?clamp((16-my.z)*.19,0,1)*(outside&&walking?.38:1):0;
+   const porch=close&&outside&&!walking&&!seek&&!this.track&&whichPorch(my);
    const wind=outside&&!walking&&!seek&&highlands.find(f=>dist(my,f.wind)<8);
    const watch=seek?.mode==='trail'?p.dog:seek?.mode==='follow'?seek.dam:seek?.calf;
    const groupShot=close&&watch&&seek.mode!=='trail'&&dist(my,watch)<13&&!walking;
    const watching=close&&!walking&&(watch||animal(p,this.track));
-   const bearing=wind?Math.atan2(my.x-wind.wind.x,my.z-wind.wind.z)+.69:watching?Math.atan2(my.x-watching.x,my.z-watching.z)+(groupShot?1.28:seek?.mode==='trail'?.45:0):auto?Math.atan2(my.x-centre.x,my.z-centre.z):yaw+sideView*1.09;
+   const bearing=porch?porch.yaw+(portrait?.29:.51):wind?Math.atan2(my.x-wind.wind.x,my.z-wind.wind.z)+.69:watching?Math.atan2(my.x-watching.x,my.z-watching.z)+(groupShot?1.28:seek?.mode==='trail'?.45:0):auto?Math.atan2(my.x-centre.x,my.z-centre.z):yaw+sideView*1.09;
    const want=cut?my.cut.angle:flight?flight.angle-pi:(close?bearing:0)+(this.pan||0);
    this.orbit=snap?want:followAngle(this.orbit??0,want,dt,walking?8.2:3.1);
    const dir=new T.Vector3(Math.sin(this.orbit),0,Math.cos(this.orbit));
    let distance=cut?clamp(10.4+cut.d*.81,12,portrait?30:25):flight?(portrait?9.31:8.1):close?(portrait?10.84:8.41)+(pen?.82:0)+1.34*sideView+.89*ride:Math.max(98,Math.min(137,66/a));
-   const elev=cut?.697:flight?.314:groupShot?.315:close?(pen?.422:wind?.18:.281)+(this.tilt||0):1.13;
+   const elev=cut?.697:flight?.314:groupShot?.315:close?(porch?.166:pen?.422:wind?.18:.281)+(this.tilt||0):1.13;
    const ahead=flight?2.8:close?(portrait?2.65:1.81)*(1-sideView)+sideView*.51:0;
    const mapMix=clamp((Math.max(-my.x,-my.z)-19)/19,0,1);
    const look=close?new T.Vector3(my.x,heightAt(my.x,my.z)+.84+ride*.456,my.z).addScaledVector(dir,-ahead):
@@ -346,6 +348,10 @@ export class Pasture{
     const trail=p.dog.disc?.phase==='return'?p.dog:flight;
     look.x+=follow*(trail.x-my.x)*.52;look.z+=follow*(trail.z-my.z)*.52;
     look.y+=follow*(heightAt(trail.x,trail.z)-heightAt(my.x,my.z))*.52;
+   }else if(porch){
+    const tall=porch.id==='cedar';
+    look.set((my.x+porch.x)*.5,porch.level+(tall?3.21:1.967),(my.z+porch.z)*.5);
+    distance=(portrait?14.7:10.4)+(tall?3.28:0);
    }else if(close&&wind){
     look.x+=(wind.wind.x-look.x)*.36;look.z+=(wind.wind.z-look.z)*.36;
     look.y+=1.21;distance+=2.28;

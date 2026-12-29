@@ -1,5 +1,6 @@
 import {homeHerd} from '../core/nightpen.js';
 import {traffic} from './crossing.js';
+import {houseColours} from './pennant.js';
 import {mainStreet} from './mainstreet.js';
 import {square,neighborAt,doorstep} from '../core/street.js';
 import {packedRolls} from './hay.js';
@@ -154,6 +155,7 @@ export class Range {
    this.truck=assets.truck.clone();this.scene.add(this.truck);this.truck.position.set(6.77,.01,9.34);this.truck.rotation.y=-1.12;
    blob(this.truck,0,.016,0,3.98,7.42,.88);
    this.highway=new Highway(this.scene);this.traffic=traffic(this.scene,assets);
+   this.colours=houseColours(this.scene);
    this.town=mainStreet(this.scene,assets.rancher);
    this.haul=buildHaul(this.scene,this.truck,assets.rancher);this.haul.update(null,0);
    this.wheels=['FL','FR','BL','BR'].map(n=>this.truck.getObjectByName('Wheel'+n));
@@ -432,6 +434,7 @@ export class Range {
    }
    if(s.today.route&&this.driving)this.routeEvent=haulStep(s,truck.position.x,truck.position.z,truck.rotation.y,this.speed,dt,travel,impact);
    if(this.routeEvent==='homebound'&&s.today.route){this.resumeHaul(s.today.route);this.routeEvent='homebound'}
+   this.colours(s,animate?t:0);
    this.town(s,animate?t:0,dt,pos,this.quality==='low',this.partners);
    this.highway.update(pos.x,t,s.minute);
    this.traffic(s.today.route,animate?t:0);

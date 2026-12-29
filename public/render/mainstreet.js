@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {pennant} from './pennant.js';
 import {carpentry} from './carpentry.js';
 import {blob,glow,makeHuman,radialMap} from './assets.js';
 import {addresses,locals,goodNeighbor,streetFair} from '../core/community.js';
@@ -542,11 +543,13 @@ export function mainStreet(scene,asset){
  houses(b);pavements(b);
  const paint=b.finish();
  for(const x of trees)blob(root,x,street.walk+.006,32.96,4.86,3.49,.69);
+ const flags=addresses.map(id=>pennant(root,id,locals[id].x-3.33,2.86,37.574,1.134));
  const lamps=lights(root),smoke=wisps(root),residents=shopkeepers(root,asset),walk=footTraffic(root,asset);
  return (s,t,dt,person,low,partners)=>{
   root.visible=Math.abs(person.x)<147;
   if(!root.visible)return;
   const dusk=clamp((s.minute-934)/177,0,1);
+  for(const flag of flags)flag(s,t);
   paint.light(dusk);lamps(dusk,streetFair(s));
   smoke(t,dusk,s.weather==='wind');residents(s,t,dt,person,low);
   walk(s,t,dt,person,low,partners);

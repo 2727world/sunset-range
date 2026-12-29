@@ -2,6 +2,7 @@
 // moving water is the very same contour used by the grazing simulation.
 import * as T from 'three';
 import {sward} from './sward.js';
+import {farmsteads} from './outposts.js';
 import {windpumps} from './windpumps.js';
 import {woodland} from './woodland.js';
 import {trailSight} from './sight.js';
@@ -449,10 +450,12 @@ export function makeMeadow(scene,assets,U){
   mats:{value:Array.from({length:4},()=>new T.Vector3())},noses:{value:Array.from({length:8},()=>new T.Vector3())},crop:{value:Array.from({length:16},()=>new T.Vector3())}});
  fieldUniforms(U);soil(scene,U);const grass=vegetation(scene,U);
  const back=backdrop(scene,assets,U);
+ const stations=farmsteads(scene,assets.rancher,U,back.include);
  const outer=sward(scene,U),mills=windpumps(scene,assets,U,back.include),woods=woodland(scene,U,back.include);
  let density=.7;
  return {...back,grass:d=>{density=d;grass(d)},birds:skyLife(scene),
   update(s,dt,my,motion,close){
+   stations(s,dt,my,motion);
    outer(my.x,my.z,density,close);mills(s,dt,my,motion);woods(my.x,my.z,!close);
   }
  };

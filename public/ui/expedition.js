@@ -1,4 +1,5 @@
 import {near,grounds,dist} from '../core/range.js';
+import {station,whichPorch,inviteReady} from '../core/outposts.js';
 import {canEscort,incident} from '../core/escort.js';
 import {canFold,penField} from '../core/nightpen.js';
 import {yardAt,wages} from '../core/muster.js';
@@ -106,13 +107,27 @@ function outsideActions(app,r,m,out,fast,at,drive,net){
  }
  if(away){
   const at=r.horse?.route||{x:r.tx,z:r.tz};
-  const dest=home?'木门':drive.title+(dist(at,drive.wind)<6?' · 风车':dist(at,drive.pool)<6?' · 水塘':'');
+  const dest=home?'木门':drive.title+(dist(at,station(drive))<12?' · '+station(drive).name:dist(at,drive.wind)<6?' · 风车':dist(at,drive.pool)<6?' · 水塘':'');
   text='正在前往'+dest+' · 还有 '+distance(routeLeft(r));
   if(fast)push('hurry',app.hurry?'恢复常速':'快行 ×6',app.hurry?'Pause':'Play','hot');
   if(!fast&&r.horse?.mode==='call')text='牧马正在过来，坐上马就出发';
   if(!seat&&drive&&!canEscort(s,drive))push('guardTo/'+drive.id,'亲自赶场','Footprints');
   push('atlas','换牧地','MapPinned');
   if(!home)push('returnGate','回木门','Fence');
+  return {text,buttons,primary};
+ }
+ const post=whichPorch(r);
+ if(post){
+  const owner=people[post.owner].name,ok=inviteReady(s,highland(post.id)),got=s.today.porch===post.id;
+  if(got)text=owner+' · 今晚到餐厅打开「食客来信」，愿意的话给我留个座。';
+  else if(s.today.porch)text=owner+' · 你今晚已经有约了，明天再来吧。';
+  else if(ok){
+   text=owner+' · '+post.line;
+   push('postNote/'+post.id,'收下便签','Send','hot');
+  }else text=owner+' · 带牛来这儿吃草，或帮我收牛、修风车。我有道菜想请你做。';
+  push('routeTo/'+post.id,'回到牛群','Footprints',primary?'clear':'hot');
+  push('atlas','牧区图','MapPinned');
+  push('returnGate','回木门','Fence');
   return {text,buttons,primary};
  }
  const mill=highlands.find(u=>dist(u.wind,r)<=pumpReach);
@@ -168,6 +183,8 @@ function outsideActions(app,r,m,out,fast,at,drive,net){
   if(!reason)push('campAt/'+site.id,'搭夜栏','Hammer');
   else if(reason.includes('临产')||reason.includes('队员'))text=reason;
  }
+ if(at&&!mill&&!s.today.porch&&inviteReady(s,at)&&buttons.length<(innerWidth<650?3:4))
+  push('porch/'+at.id,'找'+people[at.neighbor].name,'MapPin');
  if(!mill)push('atlas','牧区图','MapPinned');
  push('returnGate','回木门','Fence',!primary&&m.ate===m.total&&m.drank===m.total?'hot':'clear');
  return {text,buttons,primary};
@@ -187,7 +204,9 @@ export function countryFrame(app,s,stage,seat,net,closed,me){
  const info=el('leadLabel');
  const g=job(s),f=highland(g?.id);
  let label='';
- if(closed&&g&&!p.walk&&!g.done){
+ const cottage=far&&!seeking&&whichPorch(me);
+ if(cottage)label=cottage.name+' · '+people[cottage.owner].job+' '+people[cottage.owner].name;
+ else if(closed&&g&&!p.walk&&!g.done){
   label=people[g.who].name+' · '+f.title+'控草，至少 '+g.min+' 头吃草，饮足归栏或驻牧 +$'+g.pay;
  }else if(far&&!seeking&&active&&!p.walk){
   label=active.title+' · '+Math.floor(s.range[active.field-2].left)+' 份草';
@@ -204,7 +223,7 @@ export function countryFrame(app,s,stage,seat,net,closed,me){
   return '两坡缺草，点牧区图带队去'+other.title+'。自由放养的牛也会自己去找草。';
  }
 }
-const ops=new Set(['guardTo','campAt','penStart','atlas','parcel','routeTo','returnGate','rideMill','ridePool','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
+const ops=new Set(['postNote','porch','guardTo','campAt','penStart','atlas','parcel','routeTo','returnGate','rideMill','ridePool','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
 export const expeditionOp=op=>ops.has(op);
 export function expeditionClick(app,op,id){
  const s=app.game,p=s.outing,r=p.riders[app.net?.seat||0];
@@ -220,6 +239,7 @@ export function expeditionClick(app,op,id){
   app.do({op:'windmill',task:op==='pipe'?'turn':'open',id:f.id,i:Number(id||0),value});return;
  }
  if(app.overlay==='atlas')app.back();
+ if(op==='postNote')return app.do({op,id});
  if(op==='guardTo'){
   app.hurry=false;app.windup=null;app.holding=false;app.track=null;
   return app.do({op:'escort',task:'start',id});
@@ -240,10 +260,10 @@ export function expeditionClick(app,op,id){
   app.pointJoint=false;app.pumping=id;return app.open('pump');
  }
  app.holding=false;app.windup=null;app.track=null;app.trailAim=null;app.hurry=false;centerTrail(app);
- if(op==='routeTo'||op==='rideMill'||op==='ridePool'||op==='returnGate'){
+ if(op==='porch'||op==='routeTo'||op==='rideMill'||op==='ridePool'||op==='returnGate'){
   if(op==='returnGate')id='home';
   if(p.opened==null&&id==='home')return;
-  return app.do({op:p.opened==null?'unlatch':'droving',id,task:op==='rideMill'?'pump':op==='ridePool'?'pool':'grass'});
+  return app.do({op:p.opened==null?'unlatch':'droving',id,task:op==='porch'?'porch':op==='rideMill'?'pump':op==='ridePool'?'pool':'grass'});
  }
  if(op==='trailTarget'){
   if(!p.seek||p.seek.mode==='home')return;

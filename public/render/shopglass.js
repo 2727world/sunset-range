@@ -8,17 +8,21 @@ export function shopGlass(){
  const dusk=mat.userData.twilight={value:0};
  mat.onBeforeCompile=s=>{
   s.uniforms.uTwilight=dusk;
-  s.vertexShader='varying vec3 vPane;varying vec3 vFront;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+  s.vertexShader='varying vec3 vPane;varying vec3 vFront;varying vec3 vGlassEye;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    vPane=position;
    vFront=vec3(0.);
+   vGlassEye=vec3(0.,0.,-1.);
    #ifdef USE_INSTANCING
     vFront=instanceMatrix[3].xyz;
+    mat4 frame=modelMatrix*instanceMatrix;
+    vec3 ray=cameraPosition-(frame*vec4(position,1.)).xyz;
+    vGlassEye=vec3(dot(ray,normalize(frame[0].xyz)),dot(ray,normalize(frame[1].xyz)),dot(ray,normalize(frame[2].xyz)));
    #endif
   `);
   s.fragmentShader=`
    uniform float uTwilight;
-   varying vec3 vPane;varying vec3 vFront;
+   varying vec3 vPane;varying vec3 vFront;varying vec3 vGlassEye;
    float shopRand(float a){return fract(sin(a*8.3581+1.5)*4387.62);}
    float shopBox(vec2 v, vec2 r){
     vec2 edge=abs(v)-r;
@@ -26,7 +30,7 @@ export function shopGlass(){
    }
   `+s.fragmentShader.replace('#include <opaque_fragment>',`
    if(vPane.z<-.49){
-    vec3 eye=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
+    vec3 eye=normalize(vGlassEye);
     vec2 delta=clamp(eye.xy/max(.48,-eye.z),vec2(-1.63),vec2(1.63));
     float k=shopRand(floor(vFront.x*11.)+floor(vFront.y)*14.);
     vec2 p=vPane.xy;

@@ -574,6 +574,9 @@ class RangeApp{
    }else if(a.task==='flank')this.storeWork(false);
    return;
   }
+  if(a.op==='postNote'){
+   this.store(true);this.audio.fx('chime');this.toast(s.log[0].text);return;
+  }
   if(a.op==='windmill'){
    if(a.task==='stop'){this.store();return}
    this.audio.fx(a.task==='open'?'spray':'torque');this.storeWork(a.task==='open');

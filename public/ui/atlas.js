@@ -1,3 +1,5 @@
+import {outposts,station,inviteReady,nearPorch} from '../core/outposts.js';
+import {patrons} from '../core/letters.js';
 import {canEscort} from '../core/escort.js';
 import {canFold} from '../core/nightpen.js';
 import {emblemCount,yardAt,wages} from '../core/muster.js';
@@ -44,7 +46,7 @@ function contours(){
 function mapBase(big){
  const trees=[],stones=[];
  for(const o of features){
-  if(o.type==='mill')continue;
+  if(o.type==='mill'||o.type==='post')continue;
   if(o.type==='stone')stones.push('M'+Math.round(o.x)+' '+Math.round(o.z)+'l2-2 2 2z');
   else trees.push('M'+Math.round(o.x)+' '+Math.round(o.z)+'l1.6 -3.4 1.7 3.4z');
  }
@@ -59,6 +61,7 @@ function mapBase(big){
   <polyline points="${river}" fill="none" stroke="#71c8cc" stroke-width="5.7"/>
   <path fill="#cfa86c" stroke="#634e32" stroke-width="1.2" d="M-10 18H10V33H-10Z"/>
   <path fill="none" stroke="#503d24" stroke-width="1" d="M-386 18H-5M5 18H26M-386 18V-358H24"/>
+  ${outposts.map(t=>`<path transform="translate(${t.x} ${t.z})" d="M-5.2 -.4L0 -5.4L5.2 -.4V4.4H-5.2Z" fill="#994431" stroke="#fff2c8" stroke-width="1.33"/>`).join('')}
   <circle cx="-19" cy="-4" r="9.1" fill="#6b9853"/><circle cx="3" cy="-16.6" r="9.3" fill="#d2ba59"/>
   <path d="M-27-20l4-9 4 9h-8M-20-17l5-11 5 11" fill="#3c5e3c"/>
   ${highlands.map(f=>`<circle cx="${f.x}" cy="${f.z}" r="${f.r}" fill="${ink(f.tint)}" opacity=".72" stroke="#fce3a9" stroke-width="1.3" stroke-dasharray="3 3"/>
@@ -91,6 +94,7 @@ export function ledgerMap(app){
  const tips=active?'灌溉还剩 '+(g.watered-s.day+1)+' 晚':g.last===s.day?'今天已放牧':g.last?'已休牧 '+(s.day-g.last-1)+' 天':'草地未动';
  const projected=Math.round(dest/(r.horse?.mode==='ride'?3.1:2.85)*.67);
  const label=local?'让牛在这里吃草':home?'带队去'+f.title:'开门去'+f.title;
+ const post=station(f),enabled=inviteReady(s,f),visit=nearPorch(post,r),card=s.postcards?.[f.neighbor];
  const drive=!seat&&!canEscort(s,f),story=s.trailBook?.[f.id];
  const launch=(working?b('back','继续带小牛','PawPrint','prime'):b('routeTo/'+f.id,label,'Route','prime'));
  return dialog('远牧地图','OPEN RANGE   /   第 '+s.day+' 天 · '+clock(s.minute),`
@@ -132,6 +136,10 @@ export function ledgerMap(app){
     ${!working&&home&&atMill&&!active?b('pumpBox/'+f.id,'检查分水箱','Wind'):!working&&!active?b('rideMill/'+f.id,'去风车','Wind'):''}
    </div>
    ${drive||story?`<p class="escort-brief">${story?'赶场 '+story.trips+' 次 · '+(story.stars?'全程照应过':'最好照应 '+story.best+' 次')+'。 ':''}${drive?'从后面护住牛群，惊鸟时缓行，左右换位拢牛。每次照应 +$5。':''}</p>`:''}
+   <div class="post-trip">
+    <div><b>${owner} · ${post.name}</b><small>${card?'已挂旗 · 最高 '+card.best+' 分':'招牌「'+patrons[f.neighbor].title+'」'} · ${s.today.porch===f.id?'已收便签':s.today.porch?'明天再来':enabled?'取便签，今晚盖章多 $6':'来放牧或帮忙能取便签'}</small></div>
+    ${working?'':b(visit?'back':'porch/'+f.id,visit?'在门前':'去牧站','MapPin','tiny')}
+   </div>
    <div class="atlas-foot">
     ${!seat&&home&&local&&!canFold(s,f)?b('campAt/'+f.id,'搭夜栏','Hammer','clear'):''}
     ${home&&!working?b('returnGate','原路归栏','Fence','clear'):''}

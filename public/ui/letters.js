@@ -1,3 +1,5 @@
+import {mealExtra,tableGuest} from '../core/outposts.js';
+import {highland} from '../core/country.js';
 import {patrons,todaysLetters,draft,letterLots,quoteLetter} from '../core/letters.js';
 import {people,pantry,styles,breeds,labels,idName} from '../core/catalog.js';
 import {button as b,esc,ico,field,opt,tip,title,money} from './kit.js';
@@ -19,7 +21,7 @@ export function mailButton(s){
  }
  const ids=todaysLetters(s);
  return '<button class="postbox" data-c="inbox"><span class="mail-label">'+ico('Send',23)+'</span><span><strong>食客来信 <small>可选 · '+score(s)+' / 8 枚印章</small></strong>'+
-  '<small>'+ids.map(id=>people[id].name+'的'+styles[patrons[id].style].name).join('　或　')+'</small></span>'+ico('ChevronRight',19)+'</button>';
+  '<small>' +(tableGuest(s)?highland(s.today.porch).title+' · '+people[tableGuest(s)].name+'的便签，盖章多 $6':ids.map(id=>people[id].name+'的'+styles[patrons[id].style].name).join('　或　'))+'</small></span>'+ico('ChevronRight',19)+'</button>';
 }
 const description=q=>[q.bun,q.cheese,q.veg,q.sauce].map(k=>labels[k]).join(' · ');
 const choose=(s,a,key,label,group,blocked='')=>field(label,'<select id="mail-'+key+'">'+
@@ -28,7 +30,7 @@ function album(s,u){
  const list=Object.values(s.postcards||{}).sort((a,b)=>b.day-a.day);
  return title('我的招牌',score(s)+' / 8 枚印章')+
   '<div class="stamp-row">'+Object.values(patrons).map(p=>'<span>'+badge(p.id,!!s.postcards?.[p.id])+'<small>'+people[p.id].name+'</small></span>').join('')+'</div>'+
-  '<p class="caption">集齐 4 / 8 种印章可分别获得 $12 / $28。招牌可以再上黑板，原价外加 $4。还原原来的品种与孔径，可以多得 $3 小费。</p>'+
+  '<p class="caption">每枚印章都会在七号街挂起一面彩旗。集齐 4 / 8 种印章可分别获得 $12 / $28。招牌可以再上黑板，原价外加 $4。还原原来的品种与孔径，可以多得 $3 小费。</p>'+
   list.map(v=>'<div class="saved-special"><div><strong>'+esc(v.title)+'</strong>　'+people[v.id].name+' · 最高 '+v.best+' 分 · '+v.visits+' 次'+
    '<small>'+breeds[v.breed].name+' · '+v.grind+' mm · '+styles[patrons[v.id].style].name+'<br>'+description(v)+'</small></div>'+
    b('rerun/'+v.id,'挂回黑板','RotateCw','tiny '+(u.mail.id===v.id&&u.mail.rerun?'selected':''))+'</div>').join('');
@@ -49,9 +51,9 @@ export function letters(s,u,net){
   '<div class="letter-pair">'+todaysLetters(s).map(id=>{
     const p=patrons[id],selected=id===a.id&&!rerun;
     return '<button class="envelope'+(selected?' selected':'')+'" data-c="readLetter/'+id+'" aria-pressed="'+selected+'">'+
-    badge(id,selected)+'<span><b>'+people[id].name+'　<small>+$'+p.tip+'</small></b><small>'+styles[p.style].name+(p.patties?' × 2':'')+' · '+p.grade+' 分</small></span></button>';
+    badge(id,selected)+'<span><b>'+people[id].name+(mealExtra(s,id)?' · 牧站':'')+'　<small>+$'+(p.tip+mealExtra(s,id))+'</small></b><small>'+styles[p.style].name+(p.patties?' × 2':'')+' · '+p.grade+' 分</small></span></button>';
   }).join('')+'</div>'+
-  '<article class="wish-paper"><b>'+guest.name+' / '+guest.job+(rerun?' · 重温招牌':'')+'</b><p>“'+p.line+'”</p>'+
+  '<article class="wish-paper"><b>'+guest.name+' / '+guest.job+(mealExtra(s,a.id)?' · '+highland(s.today.porch).title+'便签，多 $6':'')+(rerun?' · 重温招牌':'')+'</b><p>“'+p.line+'”</p>'+
    '<strong>'+ico('Star',15)+' '+p.wish+' · '+p.grade+' 分</strong></article>'+
   (s.today.group?tip('想邀请食客，请先在菜单取消团餐。两种预订都占用首桌。','Info'):'')+
   (v?'<div class="bar">'+b('cancelMail','取消预订「'+esc(v.title)+'」','X','slim full',!!net?.seat)+'</div>':'')+
