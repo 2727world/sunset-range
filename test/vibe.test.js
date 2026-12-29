@@ -214,3 +214,51 @@ test('the reliable channel reassembles larger day histories and a leaving guest 
   assert(t.views[0].at(-1).game.outing);
  }finally{b.leave();a.leave()}
 });
+
+test('a blocked first frame lets queued heartbeats through without releasing seats or masking a real disconnect',async ctx=>{
+ ctx.mock.timers.enable({apis:['setInterval','setTimeout','Date'],now:100000});
+ const t=transport(),a=await t.join(0),b=await t.join(1);
+ try{
+  const host=t.links[0],guest=t.links[1],send=host.send.bind(host),back=guest.send.bind(guest);
+  a.send({op:'ready',value:true});b.send({op:'ready',value:true});t.beat(3010);
+  const delayed=[];
+  host.send=(...msg)=>delayed.push(()=>send(...msg));
+  guest.send=(...msg)=>delayed.push(()=>back(...msg));
+  ctx.mock.timers.setTime(119000);ctx.mock.timers.tick(1500);
+  assert.equal(t.closed.length,0);assert(t.views[0].at(-1).players[1]);
+  assert(delayed.length>=2);
+  host.send=send;guest.send=back;
+  for(const release of delayed)release();
+  ctx.mock.timers.tick(1500);b.send({op:'cow',task:'check',tag:101});
+  assert(t.views[0].at(-1).game.herd[0].checked);
+  host.send=guest.send=()=>{};
+  ctx.mock.timers.setTime(Date.now()+17000);ctx.mock.timers.tick(1500);
+  assert.equal(t.closed.length,0);
+  for(let j=0;j<4;j++)ctx.mock.timers.tick(1500);
+  assert.equal(t.closed.length,1);assert.equal(t.views[0].at(-1).players[1],null);
+  assert.equal(t.log.length,0);
+ }finally{b.leave();a.leave()}
+});
+
+test('one slow device can render a new scene on an open link, but cannot renew its seat forever',async ctx=>{
+ ctx.mock.timers.enable({apis:['setInterval','setTimeout','Date'],now:100000});
+ const t=transport(),a=await t.join(0),b=await t.join(1);
+ try{
+  const host=t.links[0],guest=t.links[1],back=guest.send.bind(guest);
+  let reconnects=0;
+  host.peers=()=>[{id:'1',open:true,reconnecting:false}];
+  guest.peers=()=>[{id:'0',open:true,reconnecting:false}];
+  host.reconnect=()=>reconnects++;
+  a.send({op:'ready',value:true});b.send({op:'ready',value:true});t.beat(3010);
+  a.send({op:'turnout'});assert(t.views[1].at(-1).game.outing);
+  guest.send=()=>{};
+  for(let i=0;i<13;i++){ctx.mock.timers.tick(1500);t.beat(100)}
+  assert(t.views[0].at(-1).players[1]);assert.equal(reconnects,0);assert.deepEqual(t.closed,[]);
+  guest.send=back;ctx.mock.timers.tick(1500);
+  b.send({op:'unlatch'});assert.notEqual(t.views[0].at(-1).game.outing.opened,null);
+  guest.send=()=>{};
+  for(let i=0;i<9;i++){ctx.mock.timers.tick(1500);t.beat(100)}
+  assert.equal(t.views[0].at(-1).players[1],null);
+  assert.equal(t.log.length,0);
+ }finally{b.leave();a.leave()}
+});
