@@ -23,6 +23,7 @@
     "predev": "npm run build:local",
     "test:daylight": "node test/daylight.js",
     "test:valley": "node test/valley.js",
+    "test:country": "node test/open-country.js",
     "test:valley:team": "node test/valley-team.js",
     "test:regulars": "node test/regulars.js"
   },

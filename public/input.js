@@ -72,18 +72,32 @@ export function bindInput(app){
  }
 
  document.addEventListener('pointerdown',wake,{passive:true});
+ // The trail button becomes "call softly" under a held finger. Capture
+ // on a stable parent so releasing a long press cannot also call the calf.
+ let tracker=null;
  document.addEventListener('pointerdown',e=>{
-  if(e.button||!active()||app.scene!=='pasture'||!e.target.closest('[data-c="trailTarget"]'))return;
+  if(e.button||!active()||app.scene!=='pasture')return;
   app.ignoreTrailTap=0;
+  if(tracker||!e.target.closest('[data-c="trailTarget"]'))return;
   startFollow(app,e.pointerId);
+  if(app.followPrint?.key!==e.pointerId)return;
+  tracker={id:e.pointerId,x:e.clientX,y:e.clientY};
+  root.setPointerCapture(e.pointerId);
  });
- for(const event of ['pointerup','pointercancel'])document.addEventListener(event,e=>endFollow(app,e.pointerId));
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,e=>{
+  if(tracker?.id!==e.pointerId)return;
+  const short=event==='pointerup'&&app.followPrint?.key===e.pointerId&&!app.followPrint.moved&&
+   Math.hypot(e.clientX-tracker.x,e.clientY-tracker.y)<24;
+  tracker=null;endFollow(app,e.pointerId);
+  app.ignoreTrailTap=performance.now()+290;
+  if(short&&active()&&app.scene==='pasture')dispatch('trailTarget');
+ });
  document.addEventListener('click',e=>{
   const target=e.target.closest('[data-c]');
   if(!target||target.disabled||!root.contains(target))return;
   if(app.overlay&&!target.closest('#overlay'))return;
   const cmd=target.dataset.c;
-  if(cmd==='trailTarget'&&performance.now()<app.ignoreTrailTap)return;
+  if((cmd==='trailTarget'||cmd==='soothe')&&e.detail&&performance.now()<app.ignoreTrailTap)return;
   if(cmd!=='sound')app.audio.fx('click');
   dispatch(cmd);
  });
@@ -343,7 +357,7 @@ export function bindInput(app){
   }
  });
  window.addEventListener('resize',()=>{app.setPrefs();app.stage?.resize();app.redrawStage=true});
- window.addEventListener('blur',()=>{app.releasePour();app.resetKeys();clearGrip();stick=null;});
+ window.addEventListener('blur',()=>{tracker=null;app.releasePour();app.resetKeys();clearGrip();stick=null;});
  document.addEventListener('visibilitychange',()=>{
   app.releasePour();app.time=performance.now();app.audio.muteAmbience();app.resetKeys();clearGrip();
   if(document.hidden&&app.mode==='play'){
