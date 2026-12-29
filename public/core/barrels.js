@@ -1,7 +1,7 @@
 // A cloverleaf on the flat southern meadow. Coordinates are ground metres,
 // bearings are clockwise in map space (+x east, +z south). The room clock,
 // not the client, measures the turns and each split.
-import {dist,coursePosts} from './range.js';
+import {dist,coursePosts,bounds} from './range.js';
 import {mounted} from './horse.js';
 import {wrapAngle} from './steering.js';
 import {has} from './catalog.js';
@@ -66,6 +66,7 @@ export function startRun(p,r,id){
  const occupied=x=>p.riders.some(v=>v!==r&&v?.race&&Math.abs(v.race.lane-x)<1.35);
  const lane=lines.find(x=>!occupied(x))??[0,1.71,-1.71,3.42,-3.42].find(x=>!occupied(x));
  if(lane==null)return '起点有人，先让伙伴出发';
+ delete r.drove;delete r.hay;
  r.race={id,mode:'approach',at:p.time,start:null,index:0,sweep:0,angle:null,splits:[],lane,
   touched:0,faults:0,hitAt:-10,hit:-1,missAt:-10};
  r.free=true;r.rest=false;r.pace=0;r.heading=null;r.tx=lane;r.tz=finishZ;
@@ -219,7 +220,7 @@ export function validRace(s,p,r,i){
   q.at<0||q.at>p.time||Math.abs(q.lane)>3.5||q.hitAt>p.time||q.missAt>p.time||
   q.sweep< -1.36||q.sweep>=(turnAt(q.id,q.index)?.arc||1)||
   !(q.angle===null?q.sweep===0:q.index<3&&Number.isFinite(q.angle)&&Math.abs(q.angle)<=Math.PI)||
-  q.index===3&&(!Number.isFinite(q.lastZ)||Math.abs(q.lastZ)>32.01))return false;
+  q.index===3&&(!Number.isFinite(q.lastZ)||q.lastZ>bounds.bottom+.01||q.lastZ<bounds.top-.01))return false;
  if(q.mode==='ready'||q.mode==='approach')return !q.index&&!q.splits?.length&&Array.isArray(q.splits)&&q.angle===null&&q.start===null&&!q.faults&&q.result===undefined;
  if(!Number.isFinite(q.start)||q.start<q.at||q.start>p.time||!splits(q,q.index,timeAt(p,q)))return false;
  if(q.mode==='run')return q.result===undefined;

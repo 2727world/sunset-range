@@ -1,6 +1,7 @@
 import {nature,petPlace,paired,remember,validFriend} from './friend.js';
 import {clamp} from './catalog.js';
-import {dist,mouth,creek} from './range.js';
+import {clearOfTimber} from './terrain.js';
+import {dist,mouth,creek,bounds} from './range.js';
 import {wrapAngle} from './steering.js';
 export const strokes=3,gentle=.56;
 export const stature=c=>clamp((c.kg/520)**.335,.5,1.16);
@@ -32,7 +33,7 @@ function facing(p,r,c,v){
  for(let i=0;i<20;i++){
   const a=base+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/10;
   const x=r.x+reach*Math.sin(a),z=r.z+reach*Math.cos(a);
-  if(x<-35.2||x>creek(z)-1.14||z<-30||z>mouth-1.36)continue;
+  if(x<bounds.left+.8||!clearOfTimber(x,z,1.36)||x>creek(z)-1.14||z<bounds.top+1||z>mouth-1.36)continue;
   let cost=Math.abs(a-base);
   for(const u of p.riders)if(u){
    if(u!==r)cost+=8*Math.max(0,2.32-dist(u,{x,z}));
@@ -91,7 +92,7 @@ function aroundHorse(p,v,point){
   closest=along;
   for(const sign of side>=0?[1,-1]:[-1,1]){
    const bend={x:horse.x+sign*z*2.99,z:horse.z-sign*x*2.99};
-   if(bend.x<-35.32||bend.x>creek(bend.z)-.75||bend.z<-30.74||bend.z>mouth-.95)continue;
+   if(bend.x<bounds.left+.68||!clearOfTimber(bend.x,bend.z,.82)||bend.x>creek(bend.z)-.75||bend.z<bounds.top+.4||bend.z>mouth-.95)continue;
    aim=bend;break;
   }
  }

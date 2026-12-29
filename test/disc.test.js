@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {createSave,action,tick} from '../public/core/life.js';
 import {validSave,readSave} from '../public/core/save.js';
 import {planThrow,discAt} from '../public/core/disc.js';
-import {heightAt,creek,mouth} from '../public/core/range.js';
+import {clearOfTimber} from '../public/core/terrain.js';
+import {heightAt,creek,mouth,bounds} from '../public/core/range.js';
 import {releaseHerd} from '../public/core/pasture.js';
 
 function wait(s,n){
@@ -37,14 +38,15 @@ test('the collie leaps for short throws, picks up long throws and keeps the best
 });
 test('projected trajectories stay on grass and cannot go through the fence, even with strong wind',()=>{
  const s=start();s.weather='wind';
- for(const x of [-33,-15,12,20]){
-  for(const z of [-28,-9,14]){
+ for(const x of [bounds.left+3,-80,-33,-15,12,20]){
+  for(const z of [bounds.top+3,-166,-28,-9,14]){
    for(const side of [-1,-.2,0,.4,1]){
     Object.assign(s.outing.riders[0],{x,z,angle:side*Math.PI});
     const f=planThrow(s,0,.7,side);assert(!f.error);
     for(let i=2;i<31;i++){
      const v=discAt(f,i/30);
-     assert(v.x<creek(v.z)&&v.z<mouth&&v.x>=-36&&v.z>=-31);
+     assert(v.x<creek(v.z)&&v.z<mouth&&v.x>=bounds.left&&v.z>=bounds.top);
+     assert(clearOfTimber(v.x,v.z,.27));
      assert(v.y>heightAt(v.x,v.z));
     }
    }
