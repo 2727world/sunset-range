@@ -12,7 +12,11 @@ export function travelTo(p,r,seat,a){
  const goal=a.id==='home'?waypoint(p,seat,'gate'):f&&(approach|| (a.task==='pool'?f.pool:f));
  if(!goal)return '没有找到这条牧道';
  const waiting=boarding(r)||r.horse?.mode==='call';
- const ang=seat*Math.PI*.5+.29,offset=approach?1.18:f?1.53:0;
+ // Do not park several mounts across the line from pasture to water.
+ // Leave a fan of clear approaches, with the horses on the dry side.
+ const team=f&&goal===f&&p.riders.filter(Boolean).length>1;
+ const ang=team?Math.atan2(f.z-f.pool.z,f.x-f.pool.x)+(seat-1.5)*.574:seat*Math.PI*.5+.29;
+ const offset=team?8.37:approach?1.18:f?1.53:0;
  const x=goal.x+offset*Math.cos(ang),z=goal.z+offset*Math.sin(ang);
  delete r.cut;delete r.hay;delete r.camp;
  Object.assign(r,{drove:a.id,free:false,rest:false,heading:null,pace:0,call:p.time});

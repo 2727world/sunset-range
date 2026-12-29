@@ -42,7 +42,7 @@ export function settleLease(s,p,summary){
 }
 export function grazingLine(g){
  const f=highlands.find(f=>f.id===g?.id);
- return !f?'':people[g.who].name+' · '+f.title+' 控草 '+(g.done?'已结算 +$'+g.pay:'至少 '+g.min+' 头吃草，全群饮足归栏 +$'+g.pay);
+ return !f?'':people[g.who].name+' · '+f.title+' 控草 '+(g.done?'已结算 +$'+g.pay:'至少 '+g.min+' 头吃草，饮足后归栏或驻牧 +$'+g.pay);
 }
 export function validLease(s){
  const g=s.today.grazing,c=s.today.pasture?.cleared;

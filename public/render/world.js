@@ -1,3 +1,4 @@
+import {homeHerd} from '../core/nightpen.js';
 import {traffic} from './crossing.js';
 import {mainStreet} from './mainstreet.js';
 import {square,neighborAt,doorstep} from '../core/street.js';
@@ -267,17 +268,18 @@ export class Range {
    this.cameraYaw=this.yaw;this.lookTime=.84;
  }
  syncHerd(s){
+   const herd=homeHerd(s);
    const count=[0,0],sizes=[0,0],stock=[];
-   const layout=s.seed+':'+s.herd.map(c=>c.id+'/'+c.field+'/'+c.breed).join(',');
+   const layout=s.seed+':'+herd.map(c=>c.id+'/'+c.field+'/'+c.breed).join(',');
    const change=this.layout!==layout;this.layout=layout;
-   for(const c of s.herd)sizes[c.field]++;
+   for(const c of herd)sizes[c.field]++;
    for(const [id,h] of this.cows){
-     const c=s.herd.find(c=>c.id===id);
+     const c=herd.find(c=>c.id===id);
      if(!c||c.breed!==h.breed){
        h.ox.removeFromParent();h.dispose();this.cows.delete(id);
      }
    }
-   for(const c of s.herd){
+   for(const c of herd){
      const j=count[c.field]++;
      const crowded=sizes[c.field]>8;
      let cow=this.cows.get(c.id);

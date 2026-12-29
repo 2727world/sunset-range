@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {penAction,penCenter,penCow,moveToPeg,validNightPen,dawnPasture} from './nightpen.js';
 import {recordField} from './grassfed.js';
 import {musterCommand,musterTick,validMuster,leaveRound,handAt} from './muster.js';
 import {fixWater,validPipes} from './irrigation.js';
@@ -24,7 +25,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=grazeNeed;
-export const trailWords=new Set(['turnout','muster','windmill',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
+export const trailWords=new Set(['turnout','nightPen','muster','windmill',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -35,9 +36,10 @@ const tagState=c=>({
 });
 export const bondGoal=11;
 export const ridgeTime=4.8;
-function start(s,seats,a){
+function start(s,seats,a,camp=null){
+ if(s.today.camp)return '先请邻居把今晚驻牧的牛群带回家';
  const oneCow=a.tag!=null;
- const cows=s.herd.filter(c=>availableCow(c)&&(!oneCow||c.id===a.tag));
+ const cows=s.herd.filter(c=>availableCow(c)&&(!camp||camp.tags.includes(c.id))&&(!oneCow||c.id===a.tag));
  if(!cows.length)return '幼犊、当日就诊或虚弱的牛需要在栏内照料';
  const resume=a.id==='resume'&&!!s.today.pasture&&!s.today.pasture.full&&cows.some(c=>!c.fed||c.water<90);
  const walk=oneCow||!resume&&(!!s.today.pasture||cows.every(c=>c.fed));
@@ -64,7 +66,11 @@ function start(s,seats,a){
    return {id:c.id,leader:seats[i%seats.length],x,z,angle:Math.PI+side*.27,speed:0,...tagState(c),prefer:nature(c).field,
     missed:false,waiting:false,parked:false,walk:0,drinking:false,munch:false};
   }),used:[0,0],called:0};
+ if(camp)dawnPasture(s,s.outing,camp,a.value);
  return '';
+}
+export function resumePasture(s,seats,camp,destination){
+ if(camp&&s.herd.some(c=>camp.tags.includes(c.id)&&availableCow(c)))start(s,seats,{value:destination},camp);
 }
 export function herdReport(s,seat=null){
  const h=s.outing.herd.filter(v=>seat===null||seat===v.leader);
@@ -75,11 +81,11 @@ export function herdReport(s,seat=null){
   inside:count(v=>v.z>mouth+.54),lost:count(v=>v.missed),need:stock,smallest:portions.length?Math.min(...portions):0,walking:count(v=>v.speed>.1),
   close:count(v=>v.bond>=bondGoal),ridge:count(v=>v.rested>=ridgeTime),out:count(v=>v.visited)};
 }
-function finish(s,abort){
+function finish(s,abort,camp=false){
  const p=s.outing,h=p.herd,r=herdReport(s);
- if(!abort&&r.inside<r.total)return '还有 '+(r.total-r.inside)+' 头在外面，把牛群带回木门';
+ if(!abort&&!camp&&r.inside<r.total)return '还有 '+(r.total-r.inside)+' 头在外面，把牛群带回木门';
  if(!abort&&r.out!==r.total)return '先打开门，让牛群走进草场';
- if(!abort&&!near(p.riders[0],grounds.gate))return '领队也要回到木门内';
+ if(!abort&&!camp&&!near(p.riders[0],grounds.gate))return '领队也要回到木门内';
  const full=!abort&&r.drank===r.total&&(p.walk||r.ate===r.total);
  let extra=0,newWalks=0,newBonds=0;
  for(const v of h){
@@ -179,6 +185,11 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  if(!p)return a.op==='turnout'?start(s,seats,a):'还没有开始放牧';
  const rider=p.riders[seat];
  if(!rider)return '领队尚未到达';
+ if(a.op==='nightPen'){
+  const err=penAction(s,a,seat);
+  return err||a.task!=='finish'?err:finish(s,false,true);
+ }
+ if(p.fold&&!['abandonTrail','lead'].includes(a.op))return '请先收好或完成夜栏';
  if(a.op==='muster'||a.op==='lead'&&a.id==='pressure')return musterCommand(s,a,seat);
  if(handAt(p,seat)&&a.op!=='abandonTrail')return '先离开收牛栏';
  if(p.muster&&['searchCalf','roundUp','splitHerd','throwDisc','fetch','stable'].includes(a.op))return '等伙伴和麦粒收完牛';
@@ -222,6 +233,10 @@ export function trailCommand(s,a,seat=0,seats=[0]){
    if(a.value!=null&&(!Number.isFinite(a.value)||Math.abs(a.value)>Math.PI))return '请重新调整朝向';
    if(a.z<mouth&&p.opened==null)return '按 E 或点「打开木门」先放牛';
    const goal=safeTarget(p,a.x,a.z);
+   if(p.fold){
+    if(dist(goal,penCenter(highland(p.fold.id)))>55)return '先把夜栏收好再离开';
+    p.fold.hands[seat]=null;
+   }
    if(rider.race){
     if(a.id==='guide'||a.id==='track')return '先结束绕桶';
     const error=startMoving(p,rider,goal);if(error)return error;
@@ -312,6 +327,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
 export function releaseHerd(s,seat,backup){
  const p=s?.outing;if(!p||!p.riders[backup])return;
  leaveRound(p,seat);
+ if(p.fold)p.fold.hands[seat]=null;
  p.riders[seat]=null;
  if(p.seek?.seat===seat){
   if(p.seek.mode==='home')p.seek.seat=backup;
@@ -440,6 +456,7 @@ function step(s,p,dt,animals){
   if(horseTick(p,r,dt,stride))continue;
   stride(p,r,r.tx,r.tz,drivePace(p,r)??(r.pace?6.78:r.free?3.36:2.62),dt);
   if(r.heading!=null)r.angle=r.heading+Math.PI;
+  if(p.fold)moveToPeg(p,r,p.riders.indexOf(r));
  }
  musterTick(p,dt);dogStep(p,dt);searchStep(p,dt,stride);
  const weather=s.weather==='rain'?.9:1,open=gateLift(p)>.9;
@@ -460,7 +477,7 @@ function step(s,p,dt,animals){
   }
   const a=i*2.39996+.67,rad=1.56+2.74*Math.sqrt(i/p.herd.length);
   const site=free?destination(s,p,v,c):'';
-  const local=countryTarget(s,p,r,v,c,site,a,i);
+  const local=p.fold?penCow(p.fold,i):countryTarget(s,p,r,v,c,site,a,i);
   const hay=r.hay&&!v.ate&&stockCount(s);
   const watching=dist(r,grounds.spring);
   const atWater=free?site==='spring':watching<4.55||
@@ -471,7 +488,7 @@ function step(s,p,dt,animals){
   }else if(local){
    // Crossing a field behind the saddle is common on the way to water.
    // Take a clear tangent round either shoulder before aiming for the pool.
-   const target=local.pool&&p.riders.some(u=>u&&dist(u,v)<6.1)?bypass(p,v,local,.95,null):local;
+   const target=(local.pool||p.fold)&&p.riders.some(u=>u&&dist(u,v)<6.1)?bypass(p,v,local,.95,null):local;
    x=target.x;z=target.z;
   }
   else if(atWater){
@@ -551,7 +568,7 @@ function step(s,p,dt,animals){
   // A curved bank may recede between a lane and a hoof. Stop on the
   // actual drinking margin, never just within one stride of the lane.
   const resting=local&&(local.pool?besidePool(v)&&(!v.drank||dist(v,local)<1.23):
-   dist(v,local)<2.1||v.munch&&fieldAt(v)>=2&&!v.ate);
+   dist(v,local)<(p.fold?.9:2.1)||v.munch&&fieldAt(v)>=2&&!v.ate);
   const browsing=resting||patch&&(!v.ate||v.field===grounds[patch].field&&p.time<v.relaxUntil+5);
   const slow=free&&v.visited&&dist(v,{x,z})<5.2;
   const max=(2.27+roll(c.id*71)*.56+c.trust*.007+(recall?1.07+(nature(c).kind==='pal'?.67:0)+(paired(c)?.38:0):0)+(dog?1.94:0))*
@@ -629,7 +646,7 @@ export function migrateOuting(s){
  });
 }
 export function validOuting(s){
- if(!validMuster(s)||!validPipes(s)||!validSearch(s)||!validAwards(s)||!validWild(s)||!validHerded(s)||!validHello(s))return false;
+ if(!validNightPen(s)||!validMuster(s)||!validPipes(s)||!validSearch(s)||!validAwards(s)||!validWild(s)||!validHerded(s)||!validHello(s))return false;
  const p=s.outing;if(p==null)return true;
  const old=p.v===undefined;
  const finite=(v,keys)=>keys.every(k=>Number.isFinite(v?.[k]));

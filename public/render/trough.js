@@ -1,3 +1,4 @@
+import {homeHerd} from '../core/nightpen.js';
 import * as T from 'three';
 import {box,node,mesh,disc,oval} from './food.js';
 import {blob,batchStatic} from './assets.js';
@@ -85,7 +86,7 @@ export function troughs(scene){
    arm.rotation.z=Math.asin((.681-level-.025)/.567)+.006*Math.sin(t*2.1);
    // Only allocated feed belongs in a manger. Stock in a silo is not an
    // extra meal, and grass from the valley is never shown as loose hay.
-   const animals=s.herd.filter(c=>c.field===1-i&&c.age>=3);
+   const animals=homeHerd(s).filter(c=>c.field===1-i&&c.age>=3);
    const fed=animals.filter(c=>c.fed&&c.feed!=='pasture').length;
    heap.visible=!!fed;
    heap.position.y=.351+.218*fed/Math.max(1,animals.length);

@@ -20,7 +20,8 @@ import {prepOps,prepAction,usable} from './prep.js';
 import {reserveGroup,quoteGroup,groupTicket,gradeGroup} from './catering.js';
 import {flow,sold,bulkValue,charges,billTotal,valueOf,cents,closeBooks} from './accounts.js';
 import {emblemCount} from './muster.js';
-import {trailCommand,trailTick,trailWords} from './pasture.js';
+import {atCamp} from './nightpen.js';
+import {resumePasture,trailCommand,trailTick,trailWords} from './pasture.js';
 import {custom,backHome} from './freight.js';
 import {takeReturn,compressor} from './dispatch.js';
 import {startHaul,endHaul,transferHay,fuelRate} from './route.js';
@@ -193,6 +194,7 @@ function cowAction(s,a){
 export function ranchAction(s,a,seat=0,seats=[0]) {
  if(!a||typeof a.op!=='string')return '请选择动作';
  if(s.state!=='ranch')return '营业期间无法离开厨房';
+ if((a.op==='cow'||a.op==='contract')&&atCamp(s,a.tag))return '这头牛正在驻牧，先从围场请邻居带回';
  if(s.today.route){
    const r=s.today.route;
    if(a.op==='abortHaul'){
@@ -242,7 +244,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    if(day&&!s.outing&&previous!==day){
      if(!walk&&day.full)s.totals.outings=(s.totals.outings||0)+1;
      work(s,day.abort?24:8,1.12);
-     log(s,(!walk&&s.today.grazing?.done?grazingLine(s.today.grazing)+' · ':'')+(day.abort?'提前收队':walk?'散步归来':'清点归栏')+' · 平均 '+day.distance+' 米 · '+(walk?'':day.fresh+' 头吃草 · ')+day.bonds+' 头结伴同行。');
+     log(s,(!walk&&s.today.grazing?.done?grazingLine(s.today.grazing)+' · ':'')+(day.abort?'提前收队':walk?'散步归来':s.today.camp?'交给夜班牧手':'清点归栏')+' · 平均 '+day.distance+' 米 · '+(walk?'':day.fresh+' 头吃草 · ')+day.bonds+' 头结伴同行。');
    }
    return '';
  }
@@ -277,6 +279,11 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
  }
  const id=a.id;
  switch(a.op){
+  case 'recallCamp':{
+    if(!s.today.camp)return '牛群都在家';
+    delete s.today.camp;
+    work(s,15,.34);log(s,'请牧手把牛带回了家，明天从自家木门出发。');return '';
+  }
   case 'visit':{
     const err=callOn(s,a);if(err)return err;
     work(s,6,.45);
@@ -559,6 +566,10 @@ function endDay(s,auto) {
   logs.push(highland(t.field).title+' · 合围收牛 '+t.count+' 头，安稳进栏 '+t.quiet+' 头 · $'+t.pay+'。牧犬足迹 '+emblemCount(s)+'/7。');
  }
  if(s.today.grazing?.done)logs.push(grazingLine(s.today.grazing));
+ if(s.today.camp){
+  const t=s.today.camp;
+  logs.push(highland(t.id).title+' · '+t.tags.length+' 头驻牧，'+t.firm+'/6 根桩牢固。'+(t.fee?'牧手加固花费 $'+t.fee+'。':'没有额外开销。'));
+ }
  if(day?.cropped)logs.push('外牧地 · 采食鲜草 '+one(sum(day.cropped))+' 份。');
  if(day?.hayFed)logs.push('就地铺草网 · 补饲 '+day.hayFed+' 头。');
  if(day)logs.push('放牧 · '+(day.fresh??day.ate)+' 头吃鲜草，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');
@@ -612,7 +623,10 @@ export function action(s,a,seat=0,seats=[0]) {
    Object.assign(s,next);return '';
   }
   if(a.op!=='morning')return '先读完日报';
-  s.summary=null;s.state='ranch';return '';
+  const camp=a.id==='camp'?s.summary.camp:null;
+  s.summary=null;s.state='ranch';
+  if(camp)resumePasture(s,seats,camp,a.value);
+  return '';
  }
  if(s.state==='ranch')return ranchAction(s,a,seat,seats);
  if(s.state==='takeaway'){

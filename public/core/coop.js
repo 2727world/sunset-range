@@ -22,8 +22,8 @@ const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>roomAlphabet[n%roomAlphabet.length]).join('');
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
-const hostOnly=new Set(['invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set(['visit','wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+const hostOnly=new Set(['recallCamp','invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
+const ranchOps=new Set(['recallCamp','visit','wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
  'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
@@ -95,6 +95,10 @@ function guard(s,a){
   if(op==='muster'||op==='lead'&&a.id==='pressure'){
    const m=s.outing?.muster;
    return [m?.field,m?.at,m?.lead,!!m?.hands[a.seat],op==='muster'&&a.task==='bark'?m?.calls:''].join('/');
+  }
+  if(op==='nightPen'){
+   const q=s.outing?.fold,h=q?.hands[a.seat];
+   return [q?.id,q?.at,h?.i,h?.at,a.task==='peg'?q?.marks[a.i]:''].join('/');
   }
   if(op==='windmill')return String(s.today.pipes?.[a.id]?.turns||0);
   if(op==='visit')return [s.today.invited,s.today.shared].join('/');
@@ -179,7 +183,7 @@ const coords=(z,spot)=>Array.isArray(z)&&z.every(Number.isFinite)&&
  (z.length===4||spot==='shed'&&validGesture(z))&&Math.abs(z[0])<=streetLimit(z[0])&&z[1]>=countyNorth&&z[1]<=countySouth&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
 function addWork(p,a){
  if(a.op==='cow'||a.op==='chore'||cleaningOps.has(a.op)||yardOps.has(a.op)||barnOps.has(a.op)||fieldOps.has(a.op)||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
- if(['observe','reunite'].includes(a.op)||a.op==='windmill'&&a.task==='open')p.work.trail++;
+ if(a.op==='nightPen'&&a.task==='hit'||['observe','reunite'].includes(a.op)||a.op==='windmill'&&a.task==='open')p.work.trail++;
  if(a.op==='lift')p.work.grill++;
  if(a.op==='cap'||a.op==='takeSide'||a.op==='side'&&!hotSides.includes(a.id)&&!isDrink(a.id))p.work.sides++;
  if(a.op==='close')p.work.plated++;
@@ -246,7 +250,7 @@ export function command(m,i,raw){
  if(op==='lead'){m.seq++;return ''}
  if(op==='pour')m.tap=a.value?i:null;
  if(op==='turnout')for(const q of m.players)if(q){q.spot='trail';q.pose=null}
- if(['stable','abandonTrail'].includes(op)){
+ if(['stable','abandonTrail'].includes(op)||op==='nightPen'&&a.task==='finish'){
   for(const q of m.players)if(q){q.spot='herd';q.pose=null}
  }
  if(['open','next'].includes(op)&&s.ticket){
@@ -256,7 +260,7 @@ export function command(m,i,raw){
  if(s.review||!s.k||s.k.time<startTime)m.tap=null;
  if(op==='morning'||op==='restart'){
   m.result=null;m.call=null;m.seconds=0;
-  for(const q of m.players)if(q){q.work=tally();q.spot='field';q.pose=null}
+  for(const q of m.players)if(q){q.work=tally();q.spot=s.outing?'trail':'field';q.pose=null}
  }
  addWork(p,a);
  if(s.state==='report'&&prior!=='report')dayEnd(m);

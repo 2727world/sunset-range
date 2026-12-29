@@ -37,6 +37,7 @@ export function sample(m){
   msg.trip={trail:m.players.map(p=>p?.work.trail??null),time:p.time,dog:p.dog,used:p.used,fed:s.today.fed,grass:s.grass,herd:p.herd.map(v=>access(v,oxKeys)),
    farm:s.herd.map(c=>access(c,cowKeys)),riders:p.riders.map(v=>access(v,riderKeys))};
   if(p.muster)msg.trip.muster=p.muster;
+  if(p.fold)msg.trip.fold=p.fold;
   if(p.seek)msg.trip.seek=p.seek;
   msg.trip.range=s.range;
   if(p.cropped)msg.trip.cropped=p.cropped;
@@ -67,6 +68,7 @@ export function applySample(prev,msg){
     s.herd=zip(s.herd,cowKeys,d.farm);
     s.outing={...p,time:d.time,dog:d.dog,used:d.used,herd:zip(p.herd,oxKeys,d.herd),riders:zip(p.riders,riderKeys,d.riders)};
     if(p.muster)s.outing.muster=d.muster;
+    if(p.fold)s.outing.fold=d.fold;
     if(p.seek)s.outing.seek=d.seek;
     if(d.cropped)s.outing.cropped=d.cropped;
     if(d.hay){
