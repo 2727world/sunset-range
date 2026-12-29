@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {musterCommand,musterTick,validMuster,leaveRound,handAt} from './muster.js';
 import {fixWater,validPipes} from './irrigation.js';
 import {rescueOps,helpCalf,searchStep,dogSearch,validSearch} from './stray.js';
 import {startNote,settleLease} from './lease.js';
@@ -22,7 +23,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=grazeNeed;
-export const trailWords=new Set(['turnout','windmill',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
+export const trailWords=new Set(['turnout','muster','windmill',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -177,6 +178,9 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  if(!p)return a.op==='turnout'?start(s,seats,a):'还没有开始放牧';
  const rider=p.riders[seat];
  if(!rider)return '领队尚未到达';
+ if(a.op==='muster'||a.op==='lead'&&a.id==='pressure')return musterCommand(s,a,seat);
+ if(handAt(p,seat)&&a.op!=='abandonTrail')return '先离开收牛栏';
+ if(p.muster&&['searchCalf','roundUp','splitHerd','throwDisc','fetch','stable'].includes(a.op))return '等伙伴和麦粒收完牛';
  if(p.seek?.seat===seat&&p.seek.mode!=='home'&&['greet','picnic'].includes(a.op))return '先把小牛交还或结束搜寻';
  if(a.op==='greet'||a.op==='stroke')return greetCommand(s,seat,a);
  if(rider.hello&&!['abandonTrail','stable','roundUp','splitHerd'].includes(a.op))return '先和它挥手告别';
@@ -306,6 +310,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
 }
 export function releaseHerd(s,seat,backup){
  const p=s?.outing;if(!p||!p.riders[backup])return;
+ leaveRound(p,seat);
  p.riders[seat]=null;
  if(p.seek?.seat===seat){
   if(p.seek.mode==='home')p.seek.seat=backup;
@@ -435,7 +440,7 @@ function step(s,p,dt,animals){
   stride(p,r,r.tx,r.tz,drivePace(p,r)??(r.pace?6.78:r.free?3.36:2.62),dt);
   if(r.heading!=null)r.angle=r.heading+Math.PI;
  }
- dogStep(p,dt);searchStep(p,dt,stride);
+ musterTick(p,dt);dogStep(p,dt);searchStep(p,dt,stride);
  const weather=s.weather==='rain'?.9:1,open=gateLift(p)>.9;
  // Respect the order of approach rather than ear-tag order. Crossing
  // lanes is particularly hard when a mounted rider is watching the bank.
@@ -623,7 +628,7 @@ export function migrateOuting(s){
  });
 }
 export function validOuting(s){
- if(!validPipes(s)||!validSearch(s)||!validAwards(s)||!validWild(s)||!validHerded(s)||!validHello(s))return false;
+ if(!validMuster(s)||!validPipes(s)||!validSearch(s)||!validAwards(s)||!validWild(s)||!validHerded(s)||!validHello(s))return false;
  const p=s.outing;if(p==null)return true;
  const old=p.v===undefined;
  const finite=(v,keys)=>keys.every(k=>Number.isFinite(v?.[k]));

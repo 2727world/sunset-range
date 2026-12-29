@@ -11,7 +11,7 @@ import {button as b,ico,dialog,row,tip,title,esc} from './kit.js';
 const icons={tom:'Wheat',jo:'HeartPulse',ben:'Hammer',lyn:'NotebookPen',sam:'BedDouble',ida:'Camera',mae:'Leaf',ray:'Truck'};
 const color=id=>'#'+locals[id].color.toString(16).padStart(6,'0');
 const helped=(s,id)=>crowd(s).find(v=>v.id===id);
-const taskHint={calf:'找回小牛',lease:'带牛控草',wind:'修好风泵',delivery:'送到货物',crossing:'护送牛群过路',stand:'交付食材'};
+const taskHint={muster:'赶牛归栏',calf:'找回小牛',lease:'带牛控草',wind:'修好风泵',delivery:'送到货物',crossing:'护送牛群过路',stand:'交付食材'};
 const lead=(id,text)=>b('go/'+id,text,'ArrowRight','slim');
 function heads(s){
  const p=servicePlan(s);
@@ -67,7 +67,7 @@ function reply(s,id){
  const tally=known(s,id)?.work||0;
  const invite=s.today.invited;
  const hello=invite===id?'一言为定。希望你晚上还留着我的位子。':q?
-  ({calf:'那小家伙又跟着妈妈跑了，这回我可得把木门拴好。',wind:'我听见水管噗噗地响，顺着风都能闻到青草味了。',lease:'草地啃得刚刚好，替我摸摸领头那头牛吧。',delivery:'车上的东西都点过了，路上辛苦了！',stand:'这批食材来得正及时。'})[q.reason]:
+  ({muster:'小家伙们都在栏里嚼干草了，麦粒真是个好帮手。',crossing:'那些牛都安全过了马路，谢谢你踩下刹车。',calf:'那小家伙又跟着妈妈跑了，这回我可得把木门拴好。',wind:'我听见水管噗噗地响，顺着风都能闻到青草味了。',lease:'草地啃得刚刚好，替我摸摸领头那头牛吧。',delivery:'车上的东西都点过了，路上辛苦了！',stand:'这批食材来得正及时。'})[q.reason]:
   g&&s.day%2===0?'一早就看见你在围场忙了。今天有空来家里，给你留了点东西。':v.hello;
  const why=s.today.shared?'今天已收下'+people[s.today.shared].name+'的回礼':g?'来，给你留的':!tally?'先帮一次忙，再招待我吃饭':'还差一顿晚饭，等我来店里';
  return `<div class="at-home" style="--paint:${color(id)}"><strong>${people[id].name}</strong><span>${people[id].job} · 住在${v.home}</span></div>

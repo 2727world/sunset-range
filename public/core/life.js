@@ -18,6 +18,7 @@ import {serveBite} from './offering.js';
 import {prepOps,prepAction,usable} from './prep.js';
 import {reserveGroup,quoteGroup,groupTicket,gradeGroup} from './catering.js';
 import {flow,sold,bulkValue,charges,billTotal,valueOf,cents,closeBooks} from './accounts.js';
+import {emblemCount} from './muster.js';
 import {trailCommand,trailTick,trailWords} from './pasture.js';
 import {custom,backHome} from './freight.js';
 import {takeReturn,compressor} from './dispatch.js';
@@ -143,6 +144,7 @@ export const seasonGoal=s=>[
  ['牧场领队','全群吃饱喝足，亲自清点归栏',s.totals.outings||0,1],
  ['风车匠','接通三台双路风力水泵，灌溉牧草',s.totals.waterworks||0,3],
  ['寻牛好搭档','把三头迷路的小牛带回母牛身边',s.totals.reunited||0,3],
+ ['七地牧犬','和麦粒在七片牧地都收过一次牛',emblemCount(s),7],
  ['转场牧人','完成 3 次邻场控草，带全群归栏',s.totals.leases||0,3],
  ['老街坊','帮过忙又来店吃过饭的邻居达到 3 家',friends(s).length,3],
  ['飞盘好搭档','麦粒在半空接住 10 次飞盘',s.totals.catches||0,10],
@@ -202,10 +204,15 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
  }
  if(s.outing||trailWords.has(a.op)){
    const walk=s.outing?.walk,previous=walk?s.today.ramble:s.today.pasture;
+   const muster=a.op==='muster'&&a.task==='close'&&!s.today.penned;
    const error=trailCommand(s,a,seat,seats);
    if(error)return error;
    if(a.op==='windmill'&&a.task==='open'){
     work(s,8,.62);log(s,highland(a.id).title+' · 接通分水箱，连续 3 夜增草，每夜多长 12 份，长满为止。');
+   }
+   if(muster){
+    const t=s.today.penned;
+    log(s,highland(t.field).title+' · 和麦粒收回 '+t.count+' 头牛，'+t.quiet+' 头没有受惊 · 收到 $'+t.pay);
    }
    if(a.op==='reunite')log(s,'送回'+lostNotice(s).name+' · '+lostNotice(s).owner+' 致谢 +$'+rescuePay);
    if(a.op==='observe'){
@@ -527,6 +534,10 @@ function endDay(s,auto) {
  if(s.today.invited&&s.regulars[s.today.invited]?.day!==s.day)logs.push('今天没能招待'+people[s.today.invited].name+'，改天还能再约。');
  if(s.today.waterworks)logs.push(s.today.waterworks.map(id=>highland(id).title).join('、')+' · 风车灌溉启动。');
  if(s.today.reunited)logs.push('走失的'+lostNotice(s).name+'与母牛团聚 · 收到 $'+rescuePay+'。');
+ if(s.today.penned){
+  const t=s.today.penned;
+  logs.push(highland(t.field).title+' · 合围收牛 '+t.count+' 头，安稳进栏 '+t.quiet+' 头 · $'+t.pay+'。牧犬足迹 '+emblemCount(s)+'/7。');
+ }
  if(s.today.grazing?.done)logs.push(grazingLine(s.today.grazing));
  if(day?.cropped)logs.push('外牧地 · 采食鲜草 '+one(sum(day.cropped))+' 份。');
  if(day?.hayFed)logs.push('就地铺草网 · 补饲 '+day.hayFed+' 头。');

@@ -92,6 +92,10 @@ function guard(s,a){
  const k=s?.k,op=a.op;
  if(!k){
   if(!s)return '';
+  if(op==='muster'||op==='lead'&&a.id==='pressure'){
+   const m=s.outing?.muster;
+   return [m?.field,m?.at,m?.lead,!!m?.hands[a.seat],op==='muster'&&a.task==='bark'?m?.calls:''].join('/');
+  }
   if(op==='windmill')return String(s.today.pipes?.[a.id]?.turns||0);
   if(op==='visit')return [s.today.invited,s.today.shared].join('/');
   if(op==='wear')return clothingGuard(s,a.seat);
@@ -236,7 +240,9 @@ export function command(m,i,raw){
  if(op==='pour'&&s.k?.cup?.running&&m.tap!==i)return '队友正在接这杯饮料';
  if(op==='binCup'&&s.k?.cup?.running)return '先松开手柄';
  const startTime=s.k?.time,prior=s.state;
+ const helpers=op==='muster'&&a.task==='close'&&!s.today.penned&&s.outing?.muster?.hands;
  const err=action(s,a,i,crew(m));if(err)return err;
+ if(helpers)helpers.forEach((h,j)=>{if(h)m.players[j].work.trail++});
  if(op==='lead'){m.seq++;return ''}
  if(op==='pour')m.tap=a.value?i:null;
  if(op==='turnout')for(const q of m.players)if(q){q.spot='trail';q.pose=null}

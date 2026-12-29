@@ -44,6 +44,7 @@ export function communityWork(s,id,reason){
 export function meetAtDiner(s,id){
  const job=crowd(s).find(v=>v.id===id);
  if(job)return ({calf:'小家伙已经跟妈妈睡在一起了。今天多亏你和麦粒，这顿我来捧场！',
+  muster:'我给麦粒留了块肉干。它绕到牛群背后的那一下，比我老练多了！',
   wind:'水管又能出水了。等青草长起来，带你家的牛再来。',
   lease:'看见你带牛把草地啃得正好。我来尝尝你家的手艺。',
   crossing:'小牛过公路时慢了半拍，多亏你提早停了车。今晚给我来个招牌！',
@@ -91,5 +92,5 @@ export function validCommunity(s){
  const a=s.today.contacts;
  return (s.today.shared===undefined||goodNeighbor(s,s.today.shared)&&valid(s.today.shared))&&(s.today.invited===undefined||valid(s.today.invited))&&
   (a===undefined||Array.isArray(a)&&a.length<=8&&new Set(a.map(v=>v.id)).size===a.length&&a.every(v=>valid(v.id)&&
-   s.village?.[v.id]?.last===s.day&&['calf','wind','lease','delivery','stand','crossing'].includes(v.reason)));
+   s.village?.[v.id]?.last===s.day&&['calf','wind','muster','lease','delivery','stand','crossing'].includes(v.reason)));
 }
