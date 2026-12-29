@@ -10,6 +10,7 @@ export function openSource(s,b,day=s.day,tag=null){
  if(match)return match;
  const item={id,source:String(b.source||id),own:!!b.own,breed:b.breed,day:day??0,arrival:b.arrival??b.arrived??0,
   grams:b.grams,total:b.total??b.grams,tag:tag??b.tag??null};
+ if(b.finish&&b.own)item.finish={...b.finish};
  book.unshift(item);
  // Retain every live source, even a box kept frozen for an entire season.
  if(book.length>64){

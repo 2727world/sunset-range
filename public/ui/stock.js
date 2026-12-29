@@ -1,3 +1,4 @@
+import {fieldLine} from '../core/grassfed.js';
 import {inventory,portions} from '../core/stock.js';
 import {styles,breeds,sum} from '../core/catalog.js';
 import {button as b,esc,field,ico,kv,opt,title,tip} from './kit.js';
@@ -28,6 +29,7 @@ function details(s,v,style){
  if(v.ready)actions.push(nav('go/start','看菜单','Store'));
  return '<div class="balance-detail">'+
   '<p>'+esc(breeds[v.breed]?.name)+' · '+meta+'</p>'+
+  (v.finish?kv('主牧地',fieldLine(v.finish)):'')+
   (v.total>v.grams?kv('合同分销',mass(v.total-v.grams)):'')+
   kv(v.partial?'可追溯起点':place,mass(v.grams)+' · '+kilo(v.grams))+
   (v.inbound?kv('在途 · 第 '+v.arrival+' 天到货',mass(v.inbound)):'')+

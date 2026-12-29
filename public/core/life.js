@@ -12,6 +12,7 @@ import {yardOps,yardWork} from './yard.js';
 import {barnOps,barnWork} from './barn.js';
 import {invite,quoteLetter,letterTicket,gradeLetter,letterHistory} from './letters.js';
 import {moveMeat} from './stock.js';
+import {tasteOfHome} from './grassfed.js';
 import {traceService} from './trace.js';
 import {fieldOps,farmStart,farmWork,nextHarvest,takeIngredient} from './farm.js';
 import {serveBite} from './offering.js';
@@ -152,6 +153,7 @@ export const seasonGoal=s=>[
  ['老朋友','与牛群慢走同行 8 头次',s.totals.bonds||0,8],
  ['随行摄影师','为小镇报社拍 3 张牧场照片',s.totals.pictures||0,3],
  ['山谷博物志','拍下四种野生动物各自的招牌瞬间',collection(s).gold,4],
+ ['山谷风味','让三个不同牧地的自养牛肉各获得 70 分以上好评',Object.keys(s.localDishes||{}).length,3],
  ['自家招牌','卖出 8 份自养牛肉汉堡',s.totals.own,8],
  ['牧场主','培养出一头综合品质 88 以上的牛',Math.max(0,...s.herd.map(c=>metrics(c).quality),...s.record.map(c=>c.quality)),88],
  ['值得绕路','收获 15 次五星评价',s.totals.stars,15],
@@ -445,7 +447,7 @@ export function settle(s,r){
  const t=s.ticket;
  gradeGroup(s,r);gradeLetter(s,r);
  const cost=cents(s.k.spent-(s.k.atOrder??0)+(t.group?s.today.group.fee:0));
- r.cost=cost;r.margin=cents(r.earned-cost);
+ r.cost=cost;
  // Keep the actual food on the service counter for this one review.
  // clearServed swaps out the arrays, so the dish cannot be edited or sold twice.
  s.served=r.lot?{stack:s.k.stack,sides:s.k.sides}:null;
@@ -454,8 +456,9 @@ export function settle(s,r){
    const source=s.lots.find(l=>l.id===r.lot);
    r.trace={name:meat[0].name,breed:meat[0].breed,source:source?.source||r.lot,style:r.style,
     count:meat.length,grams:sum(meat.map(p=>p.g)),fat:meat[0].fat,age:source?.age??0,grind:meat[0].grind,formed:!!source?.form,mm:source?.form?.mm??0,rate:source?.rate??0,batch:source?.batch||''};
-   traceService(s,t,r,meat);
+   tasteOfHome(s,r,meat);traceService(s,t,r,meat);
  }
+ r.margin=cents(r.earned-cost);
  s.review=r;s.ticket=null;
  s.today.scores.push(r.score);s.today.income+=r.earned;s.today.tips+=r.tip;
  s.dishes+=1;s.hygiene=clamp(s.hygiene-4);s.condition=clamp(s.condition-1.5);

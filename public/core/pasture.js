@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {recordField} from './grassfed.js';
 import {musterCommand,musterTick,validMuster,leaveRound,handAt} from './muster.js';
 import {fixWater,validPipes} from './irrigation.js';
 import {rescueOps,helpCalf,searchStep,dogSearch,validSearch} from './stray.js';
@@ -87,7 +88,7 @@ function finish(s,abort){
    const bonus=flavourBonus(v.field);grassBenefits(c,byField(v.field));
    c.grass=one(clamp(c.grass+bonus));c.trust=clamp(c.trust+(full?8:3));
    c.calm=clamp(c.calm+(full?9:4));extra+=bonus;c.grazed=true;
-   c.rangeDays=(c.rangeDays||0)+1;
+   c.rangeDays=(c.rangeDays||0)+1;recordField(c,byField(v.field));
   }
   if(v.visited&&v.walk>=12&&!c.walked){
    c.walked=true;newWalks++;

@@ -1,3 +1,4 @@
+import {signature} from './grassfed.js';
 import {openSource,moveMeat} from './stock.js';
 import {breeds,cuts,formulas,weatherTable,rations,clamp,one,roll,idName,has,sum,dateOf,pick} from './catalog.js';
 
@@ -232,6 +233,7 @@ export function processCow(s,c,plan) {
   if(s.shipments.length+s.cuts.length>=18||s.freezer.length+s.shipments.filter(x=>x.own).length>=24)return '预留仓位不足，请先清理库存';
   const shipment={arrival:s.day+2,id:'F'+s.serial++,breed:c.breed,source:'自养 · '+c.name+' #'+c.id,own:true,
     plan,...quoteCow(c,plan)};
+  if(c.fields)shipment.finish=signature(c.fields);
   flow(s,'care',-62);s.shipments.push(shipment);openSource(s,shipment,s.day,c.id);
   s.herd.splice(s.herd.indexOf(c),1);
   s.record.unshift({day:s.day,tag:c.id,kg:c.kg,months:one(c.age),feed:c.feed,basis:animalCost(c),

@@ -1,3 +1,4 @@
+import {fieldLine} from '../core/grassfed.js';
 import {reviewStory} from './neighbors.js';
 import {slip} from './slip.js';
 import {brief,signatureLine} from './letters.js';
@@ -217,7 +218,7 @@ export function review(s,net){
   '<div class="grade">'+starRow(r.stars)+'<span>'+r.score+' <small>/ 100</small></span></div>'+
   signatureLine(r)+reviewStory(s,r)+'<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
   (r.sideNotes?.length?'<div class="side-feedback">'+r.sideNotes.map(esc).join('<br>')+'</div>':'')+
-  (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm'+(v.formed?'<br>手工制饼 · '+v.mm+' mm · '+esc(v.batch):'')+(v.order?'<br>'+esc(v.order)+'　出栏 '+v.animalKg+' kg · 牧场品质 '+v.grade:'')+'</small></div>':'')+
+  (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm'+(v.formed?'<br>手工制饼 · '+v.mm+' mm · '+esc(v.batch):'')+(v.finish?'<br>主牧地 '+fieldLine(v.finish):'')+(v.order?'<br>'+esc(v.order)+'　出栏 '+v.animalKg+' kg · 牧场品质 '+v.grade:'')+'</small></div>':'')+
   kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv(net?'团队实收':'实收',money(r.earned),'positive')+
   (r.cost==null?'':kv('本桌领料'+(r.group?'与人工':'')+' / 毛利',cash(r.cost)+' / '+cash(r.margin),r.margin<0?'negative':'positive'))+
   kv('等餐用时',duration(r.seconds))+(r.unsafe?tip('中心温度未达到门店的食品安全要求。下次可以插入探针，用读数复核。','Thermometer'):''),

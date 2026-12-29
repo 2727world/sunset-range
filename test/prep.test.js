@@ -219,3 +219,31 @@ test('the group-only shift can lose money despite accepting the order, and norma
  act(s,'open');cook(s);act(s,'deliver');const tip=s.review.tip;
  act(s,'next');assert.equal(cents(s.summary.profit-tip),alone.net);
 });
+
+test('the main pasture is credited from actual fresh grazing through thaw, hand grinding, plating and payment',()=>{
+ let s=createSave(832);
+ act(s,'turnout');act(s,'unlatch',{id:'willow'});tick(s,90);
+ act(s,'droving',{id:'home'});tick(s,95);act(s,'stable');
+ assert.deepEqual(s.herd[1].fields,{willow:1});
+ act(s,'turnout',{id:'walk'});act(s,'unlatch',{id:'cedar'});tick(s,113);
+ act(s,'droving',{id:'home'});tick(s,110);act(s,'stable');
+ assert.deepEqual(s.herd[1].fields,{willow:1});
+ act(s,'contract',{tag:102,id:'whole'});
+ const order=s.record[0],origin={id:'willow',days:1};
+ assert.deepEqual(order.finish,origin);
+ for(let i=0;i<2;i++){act(s,'sleep');act(s,'morning')}
+ s=readSave(JSON.stringify(s));
+ act(s,'thaw',{id:order.id,grams:1120});act(s,'combine',{id:order.id});
+ const b=s.cuts.at(-1);assert.deepEqual(b.finish,origin);
+ act(s,'trim',{...cut(s,1120),id:b.id,recipe:byStock(b)});
+ act(s,'mill',{i:1,value:6});act(s,'weigh',{style:'house',grams:140,i:8});
+ act(s,'form',{value:44});act(s,'pack');
+ act(s,'convoy',{i:8,id:s.lots.at(-1).id});act(s,'open');
+ cook(s);act(s,'deliver');
+ const r=s.review;assert(r.score>=70);
+ assert.deepEqual(r.trace.finish,origin);assert.equal(r.trace.tag,102);
+ assert.equal(s.localDishes.willow.served,1);assert.equal(s.record[0].sales.pay,r.earned);
+ assert.ok(r.notes.at(-1).includes('白杨湾'));assert.equal(cents(r.earned-r.cost),r.margin);
+ assert.equal(readSave(JSON.stringify(s)).reviews[0].trace.finish.days,1);
+ const bad=structuredClone(s);bad.meatBook[0].finish.id='false';assert(!validSave(bad));
+});

@@ -1,3 +1,4 @@
+import {fieldLine,signature,feeding} from '../core/grassfed.js';
 import {mantel,mantelInput,shelfLink,closingStory,expected} from './neighbors.js';
 import {nature,paired,keepsake,petPlaces} from '../core/friend.js';
 import {dispatchChange} from './runs.js';
@@ -88,7 +89,8 @@ function cattlePanel(s,u){
     (paired(cow)?kv('最爱轻抚',petPlaces[profile.spot]+' · '+keepsake(cow))+kv('默契 '+paired(cow)+' 天','初次在第 '+cow.friend.first+' 天 · '+(cow.friend.last===s.day?'今天已陪伴':'上次在第 '+cow.friend.last+' 天'))+
      tip(paired(cow)<3?'再陪它 '+(3-paired(cow))+' 天就能系上小铜铃，不必连续。':paired(cow)<7?'已经认得回程的哨声，跑远也不易跟丢。默契满 7 天可得到四叶扣。':'听见哨声就会追上你，四叶扣一直留在它身上。','HandHeart'):
      tip('出门后靠近，长按牛或名字。留意它把哪里送到手边，摸到喜欢的位置再完成三次轻抚。','HandHeart'))+
-    title('个体档案')+kv('种源',esc(cow.parent||v.origin))+kv('草坡采食', (cow.rangeDays||0)+' 天 · 草饲风味 '+Math.round(cow.grass)+'/100')+kv('日粮',rations[cow.feed].name)+
+    title('个体档案')+kv('种源',esc(cow.parent||v.origin))+kv('草坡采食', (cow.rangeDays||0)+' 天 · 草饲风味 '+Math.round(cow.grass)+'/100')+
+    (cow.fields?kv('主牧地',fieldLine(signature(cow.fields)))+tip('外牧地中吃草天数最多的一片会印在肉源卡上。天数相同取最近一次。做成汉堡获 70 分以上有原产地小费。','Leaf'):'')+kv('日粮',rations[cow.feed].name)+
     kv('累计养殖成本',cash(animalCost(cow)))+kv('出栏净肉估算',one(quoteCow(cow).grams/1000)+' kg')+
     kv('繁育状态',cow.pregnant?'预计 '+cow.pregnant+' 天后产犊':cow.sex==='M'?'公牛':'未孕')+
     field('牧场名','<div class="rename"><input id="cowName" maxlength="8" value="'+esc(cow.name)+'">'+b('rename','改名','','slim')+'</div>')+
@@ -186,7 +188,7 @@ function dinner(s,net,u){
   (all.map(l=>{
    const listed=!s.menu.length||s.menu.includes(l.id);
    return '<div class="lot">'+kv('<b>'+esc(l.name)+'</b>　'+l.id,l.grams+' g')+
-   '<small>'+(l.form?styles[l.form.style].name+' × '+packCount(l)+' · '+l.form.g+' g / '+l.form.mm+' mm':'现点现做 · 散绞')+' · '+cash(kgCost(l))+' / kg<br>'+breeds[l.breed].name+' · '+esc(l.source)+'<br>含脂 '+l.fat+'% · '+l.grind+' mm · 品质 '+l.quality+' · 保鲜 '+l.fresh+' 天</small>'+
+   '<small>'+(l.form?styles[l.form.style].name+' × '+packCount(l)+' · '+l.form.g+' g / '+l.form.mm+' mm':'现点现做 · 散绞')+' · '+cash(kgCost(l))+' / kg<br>'+breeds[l.breed].name+' · '+esc(l.source)+(feeding(s,l)?'<br>主牧地 '+fieldLine(feeding(s,l)):'')+'<br>含脂 '+l.fat+'% · '+l.grind+' mm · 品质 '+l.quality+' · 保鲜 '+l.fresh+' 天</small>'+
    bar(b('feature/'+l.id,s.feature===l.id&&listed?'今日主推':'设为主推','Star',s.feature===l.id&&listed?'selected':''),b('menu/'+l.id,listed?'下架':'重新上架',listed?'Minus':'Plus','',all.length===1))+'</div>';
   }).join('')||tip('先在制饼台把自养鲜肉绞好、称重、成型，再冷藏上架。'))+
   forecastFees(s,plan.orders)+title('全店定价','影响散客与耐心，团餐按合同')+
