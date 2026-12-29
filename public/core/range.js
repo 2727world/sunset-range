@@ -1,4 +1,6 @@
 // One coordinate system for fences, paths, the water's edge and animal hooves.
+import {extent} from './country.js';
+import {uplandHeight,slidePast} from './terrain.js';
 import {clamp} from './catalog.js';
 export const grounds={
  west:{x:-19,z:-4,r:9.1,title:'西坡苜蓿',field:1},
@@ -11,7 +13,7 @@ export const near=(v,site)=>Math.hypot(v.x-site.x,v.z-site.z)<=site.r;
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const coursePosts=[{x:6.3,z:5.38},{x:-6.3,z:5.38},{x:0,z:-5.76}];
 export const mouth=18.1,hinge=5.05;
-export const bounds={left:-36,right:31,top:-31,bottom:32,pen:9.4};
+export const bounds={...extent,right:31,bottom:32,pen:9.4};
 export const creek=z=>25.5+1.47*Math.sin(z*.26)+1.42*Math.sin(z*.077);
 export const heightAt=(x,z)=>{
  const hill=clamp((13-z)/27,0,1);
@@ -19,7 +21,8 @@ export const heightAt=(x,z)=>{
  const shore=clamp((creek(z)-x)/6.5,0,1);
  const roll=.33*Math.cos(x*.195+z*.061)+.29*Math.sin(z*.264-x*.072);
  const bluff=3.28*Math.exp(-((x+22)**2+(z+23)**2)*.0043);
- return (roll+bluff+.41)*hill2*shore*shore*(3-2*shore)-.49*clamp((x-creek(z)+1.1)/1.65,0,1);
+ const land=(roll+bluff+.41)*hill2*shore*shore*(3-2*shore);
+ return uplandHeight(x,z,land)-.49*clamp((x-creek(z)+1.1)/1.65,0,1);
 };
 export const gateLift=p=>p.opened==null?0:clamp((p.time-p.opened)/1.34,0,1);
 export const allowed=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&x>=bounds.left&&x<=bounds.right&&z>=bounds.top&&z<=bounds.bottom;
@@ -76,10 +79,17 @@ export function constrain(p,v,x,z,r,front=0,back=0){
    else z=mouth+side*pad;
   }
  }
- z=clamp(z,Math.max(-31,-32.16+fore),Math.min(32,32.75-aft));
+ z=clamp(z,Math.max(bounds.top,bounds.top-1.16+fore),Math.min(32,32.75-aft));
  if(z>mouth)x=clamp(x,-9.74+left,9.74-right);
- else x=Math.max(x,-37.27+left);
+ else {
+  x=Math.max(x,bounds.left-1.27+left);
+  return boundWithTimber(v,x,z,r,front,back);
+ }
  return boundPoint(x,z,r);
+}
+function boundWithTimber(v,x,z,r,front,back){
+ const pt=slidePast(v,x,z,r,front,back);
+ return boundPoint(pt.x,pt.z,r);
 }
 export function safeTarget(p,x,z){
  if(p.opened===null)z=Math.max(z,mouth+.88);

@@ -1,5 +1,6 @@
 // The stock horse is part of the shared meadow, even while its rider is
 // walking. A whistle calls it to an open side of the rider, through the gate.
+import {timberAim} from './terrain.js';
 import {bypass} from './bridle.js';
 import {allowed,dist,constrain,trailAim,creek,mouth,hinge,gateLift} from './range.js';
 import {clamp} from './catalog.js';
@@ -78,7 +79,7 @@ export function horseSpace(p,r,x,z){
 function ride(p,r,dt){
  const h=r.horse,manual=r.heading!=null;
  let target=trailAim(p,r,r.tx,r.tz,hoofSpace);
- if(!manual&&!r.race)target=bypass(p,r,target,.875,r);
+ if(!manual&&!r.race)target=bypass(p,r,timberAim(r,target,1.46),.875,r);
  const dx=target.x-r.x,dz=target.z-r.z,d=Math.hypot(dx,dz);
  const want=manual?r.heading+Math.PI:d>.04?Math.atan2(dx,dz):r.angle;
  const delta=wrapAngle(want-r.angle);

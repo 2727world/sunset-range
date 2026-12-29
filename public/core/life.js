@@ -1,3 +1,4 @@
+import {initialRange,newGrass} from './country.js';
 import {guestLine,rememberWork,conversation} from './neighbors.js';
 import {wear,keepClothes} from './wardrobe.js';
 import {clockRun,courseNames,gradeOf,topMedal,medal} from './barrels.js';
@@ -35,7 +36,7 @@ export const chores={
  long:['把牧场托管一周',0,0,'每天 $16 另计固定费用，停业七天。若资金不足将提前结束']
 };
 export function createSave(seed=42){
- const s={v:1,seed,day:1,minute:420,weather:'clear',money:540,rep:41,hunger:84,fatigue:7,hygiene:85,
+ const s={v:1,seed,range:initialRange(),day:1,minute:420,weather:'clear',money:540,rep:41,hunger:84,fatigue:7,hygiene:85,
    fuel:34,condition:86,owns:{},prep:null,debt:0,failed:false,arrears:0,stock:stockRoom(8),menu:[],price:1,staff:[],dishes:0,focus:101,
    state:'ranch',k:null,ticket:null,review:null,regulars:{},summary:null,reviews:[],log:[],totals:{guests:0,stars:0,own:0,earned:0},
    records:[],badges:[],avatar:0,lastPlan:[],farm:farmStart(),...ranchStart()};
@@ -518,7 +519,7 @@ function endDay(s,auto) {
  if(s.today.picture)logs.push('小镇报社 · 「'+s.today.picture.title+'」稿费 $'+s.today.picture.pay+'。');
  if(s.today.handFed)logs.push('亲手喂完 '+s.today.handFed+' 头牛，增进心情和信任。');
  const bills=charges(s,auto);
- nightHerd(s,logs);nightCold(s,logs);nextHarvest(s,logs);
+ nightHerd(s,logs);newGrass(s);nightCold(s,logs);nextHarvest(s,logs);
  if(s.day%4===0){
    let lost=0;
    for(const id in s.stock)if(['veg','bun'].includes(section(id))&&s.stock[id]>0){s.stock[id]--;s.today.spoilage=cents((s.today.spoilage||0)+takeIngredient(s,id));lost++}
