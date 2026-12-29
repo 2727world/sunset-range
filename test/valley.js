@@ -158,6 +158,19 @@ async function barrels(ui){
  await mark.waitFor({timeout:26000});await t(810);
  if(!touch||wide)await click('trailView');
  await ss('start');
+ if(touch)await p.evaluate(()=>{
+  // Deliver another tap exactly as the final footprint becomes the scorecard.
+  // On a phone that footprint overlaps the return and replay buttons.
+  const result=document.getElementById('runResult');
+  const observer=new MutationObserver(()=>{
+   if(result.hidden)return;
+   observer.disconnect();
+   const controls=[...result.querySelectorAll('button')];
+   window.ignoredFinishTaps=controls.filter(b=>b.disabled).length;
+   for(const b of controls)b.click();
+  });
+  observer.observe(result,{attributes:true,attributeFilter:['hidden']});
+ });
  const guide=async()=>{
   const r=await mark.boundingBox({timeout:750}).catch(()=>null);if(!r)return;
   const x=r.x+r.width/2,y=r.y+r.height/2;
@@ -165,7 +178,12 @@ async function barrels(ui){
   await t(touch?260:308);
  };
  for(let i=0;i<98&&!await p.isVisible('#runResult');i++)await guide();
- await p.locator('#runResult').waitFor({timeout:4000});await ss('finish');
+ await p.locator('#runResult').waitFor({timeout:4000});
+ if(touch){
+  assert.equal(await p.evaluate(()=>window.ignoredFinishTaps),2);
+  await p.locator('#runResult [data-c="reRun"]:enabled').waitFor({timeout:3000});
+ }
+ await ss('finish');
  const run=(await slot()).bestRuns?.[side];
  assert.equal(run?.splits.length,3);
  console.log(side,run.time/100,run.faults);
