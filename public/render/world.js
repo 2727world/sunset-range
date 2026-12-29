@@ -153,7 +153,7 @@ export class Range {
    blob(this.truck,0,.016,0,3.98,7.42,.88);
    this.highway=new Highway(this.scene);
    this.town=mainStreet(this.scene,assets.rancher);
-   this.haul=buildHaul(this.scene,this.truck);this.haul.update(null,0);
+   this.haul=buildHaul(this.scene,this.truck,assets.rancher);this.haul.update(null,0);
    this.wheels=['FL','FR','BL','BR'].map(n=>this.truck.getObjectByName('Wheel'+n));
    this.care=new Grooming(this.scene);this.guests=[];this.cows=new Map();this.bodies=[];this.person=new T.Vector3();
    this.view=1;this.yaw=0;this.pitch=-.09;this.wheel=0;this.speed=0;this.driving=false;
@@ -171,10 +171,14 @@ export class Range {
   const grade=(roadY(t.x+1.73)-roadY(t.x-1.73))/3.46;
   this.truck.rotation.set(-Math.atan(grade*t.sn),t.angle,Math.atan(grade*t.cs),'YXZ');
  }
+ handbrake(){
+  this.speed=0;this.parkBrake=true;
+ }
  park(){
-  this.putTruck(restartTruck());this.speed=0;
+  this.putTruck(restartTruck());this.speed=0;this.parkBrake=false;
  }
  resumeHaul(route){
+  this.parkBrake=false;
   let t=pickup(route.x,route.z,route.angle);
   if(!driveable(t,this.bodies)){
    t=restartTruck(route);
@@ -390,7 +394,8 @@ export class Range {
    if(move.tilt)this.pitch=clamp(this.pitch+move.tilt*dt*1.25,-1.36,1.08);
    if(move.center){this.pitch=-.09;this.lookTime=0}
    if(this.driving){
-    const route=s.today.route,locked=route&&loading(route);
+    if(!move.forward)this.parkBrake=false;
+    const route=s.today.route,locked=this.parkBrake||route&&loading(route);
     const result=vehicleStep({t:vehicle,speed:this.speed,move,dt,animals:this.bodies,route,fuel:s.fuel,locked});
     this.speed=result.speed;
     // A saved single-drop job must keep the old coordinate bounds until it
@@ -404,7 +409,7 @@ export class Range {
       s.fuel-=gas;s.today.km+=Math.abs(travel)*.001;
       this.yaw=wrapAngle(this.yaw+result.t.angle-vehicle.angle);
       vehicle=result.t;this.putTruck(vehicle);
-      this.wheels.forEach((w,i)=>{w.rotation.x-=result.travel/.46;if(i<2)w.rotation.y=-r*.28});
+      this.wheels.forEach((w,i)=>{w.rotation.x-=result.travel/.46;if(i<2)w.rotation.y=-result.steer*.28});
       if(result.stopped)this.speed=0;
     }else {this.speed=0;s.fuel=0}
     pos.copy(truck.position);
@@ -426,7 +431,7 @@ export class Range {
    if(this.routeEvent==='homebound'&&s.today.route){this.resumeHaul(s.today.route);this.routeEvent='homebound'}
    this.town(s,animate?t:0,dt,pos,this.quality==='low',this.partners);
    this.highway.update(pos.x,t,s.minute);
-   this.haul.update(s.today.route,t);
+   this.haul.update(s.today.route,animate?t:0,dt);
    this.player.root.visible=!this.driving&&this.view===3;this.player.root.position.copy(pos);
    this.player.wear(appearance(s,this.seat??0));
    this.player.dress(Math.abs(pos.x)>7.32||Math.abs(pos.z)>5.52);
@@ -473,7 +478,7 @@ export class Range {
    if(this.view===1)first();
    else{
     const center=pos.clone();center.y+=this.driving?1.55:1.26;
-    const t=this.driving?null:this.truckBody(),length=this.driving?6.7:3.31;
+    const t=this.driving?null:this.truckBody(),length=this.driving?(cam.aspect<.72?8.151:6.7):3.31;
     const desired=clamp(this.pitch-.155,-1.26,1.02);
     const view=chase(center,rot,desired,length,t,this.bodies,this.doorAngle,this.partners,this.autoLift,dt);
     this.autoLift=desired-view.tilt;

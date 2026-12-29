@@ -1,3 +1,4 @@
+import {atEnd,custom,returning,nextDrop} from '../core/freight.js';
 import {locals} from '../core/community.js';
 import {Utility} from './utility.js';
 import {Yard} from './yard.js';
@@ -138,6 +139,26 @@ export class Stage{
     if(motion.act)cow.rig.Head.rotation.x+=.4*motion.act;
     focus=dist*.86;
    }
+  }else if(custom(s.today.route)&&w.driving&&w.view===3&&
+   (s.today.route.busy||atEnd(s.today.route)||!s.today.route.step)&&this.prefs.motion){
+   // Cut to the tailgate for the handoff. The overhead doors always
+   // face the road, even if the driver parked a little out of square.
+   const r=s.today.route,p=w.truck.position,d=r.east?1:-1;
+   const wide=this.aspect>1.17;
+   if(!r.step){
+    cam.position.set(p.x-(wide?2.11:2.42),p.y+2.838,p.z-(wide?3.875:5.53));
+    cam.lookAt(p.x+.285,p.y+1.48,p.z-1.457);
+   }else{
+    const front=returning(r)?-d:d;
+    const corner=atEnd(r);
+    const gap=corner?(wide?7.211:10.297):wide?3.476:6.567;
+    cam.position.set(p.x-front*(corner?5.84:3.181),p.y+(corner?3.023:2.868),p.z-front*gap);
+    if(corner){
+     const site=nextDrop(r);
+     cam.lookAt(site.x-front*(wide?1.364:.789),p.y+(wide?2.115:1.854),site.z+front*9.23);
+    }else cam.lookAt(p.x-front*(wide?1.403:.65),p.y+1.528,p.z+front*(wide?1.284:1.954));
+   }
+   cam.updateMatrixWorld();
   }else if(panel==='town'&&s.state==='ranch'){
    const v=locals[preview],portrait=innerWidth<720&&innerHeight>innerWidth,ratio=Math.min(innerWidth*.465,421)/innerWidth;
    const frame=portrait?0:Math.atan(.62*ratio*this.aspect);

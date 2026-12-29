@@ -3,6 +3,8 @@ import {node,mat,box,rim} from './food.js';
 import {canvasMap,batchStatic,tex} from './assets.js';
 import {targetOf,transferTime,legacy} from '../core/route.js';
 import {roadY} from '../core/highway.js';
+import {consignments} from './consignments.js';
+import {custom,headingEast,returning} from '../core/freight.js';
 import {roll} from '../core/catalog.js';
 // Crop stalk detail in UV space and loose geometry on exposed faces keep
 // the load readable at cab distance without a separate downloaded model.
@@ -45,7 +47,8 @@ function bales(g,x,y,z,stack){
    }
  }
 }
-export function buildHaul(scene,truck){
+export function buildHaul(scene,truck,asset){
+ const freight=consignments(scene,truck,asset);
  const load=node(truck);bales(load,0,.871,-1.394,8);
  const cargo=load.children.map(a=>({root:batchStatic(a,{all:true}),at:a.position.clone()}));
  const barn=node(scene);
@@ -79,12 +82,12 @@ export function buildHaul(scene,truck){
   box(flag,side*.332,.18,0,.913,.146,.153,material,.038).rotation.z=side*.52;
  }
  const flag2=flag.clone();marker.add(flag2);
- return {update(r,t){
-   load.visible=marker.visible=!!r;
+ return {update(r,t,dt=0){
+   freight(r,t,dt);load.visible=!!r&&!custom(r);marker.visible=!!r;
    if(!r)return;
    const old=legacy(r),progress=old?0:1-r.busy/transferTime;
    const amount=old?8:r.cargo+(r.busy?progress*(r.step?-4:8):0);
-   cargo.forEach(({root,at},i)=>{
+   if(load.visible)cargo.forEach(({root,at},i)=>{
     const f=Math.min(1,Math.max(0,amount-i));
     root.visible=f>0;
     if(!root.visible)return;
@@ -97,10 +100,10 @@ export function buildHaul(scene,truck){
    marker.position.set(x,roadY(x)+.063,z);
    const dock=!old&&r.step>=2;
    circle.visible=!dock;
-   marker.rotation.y=dock?(r.east?-1:1)*Math.PI/2:0;
+   marker.rotation.y=dock?(headingEast(r)?-1:1)*Math.PI/2:0;
    flag.position.y=3.189+Math.sin(t*3)*.123;
    flag2.position.y=flag.position.y+.475;
    flag.visible=flag2.visible=!dock||Math.abs(r.x-x)>6;
-   material.color.setHex(dock&&r.parked&&Math.hypot(r.x-x,r.z-z)<3.65?0x6aeca0:0xffbe42);
+   material.color.setHex(dock&&r.parked&&Math.hypot(r.x-x,r.z-z)<3.65?0x6aeca0:returning(r)?0x59dcff:0xffbe42);
  }};
 }
