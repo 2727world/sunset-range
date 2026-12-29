@@ -7,6 +7,7 @@ import {roll} from '../core/catalog.js';
 export const coverGLSL=`
  uniform vec3 crop[16],mats[4],traces[3];
  uniform vec4 sightLine;
+ uniform vec3 signAt[11];uniform int nSign;
  uniform float barrelsOn;
  uniform int nCrop,nMats;
  float coverAt(vec2 xz){
@@ -15,6 +16,10 @@ export const coverGLSL=`
    if(i>=nCrop)break;
    vec2 d=xz-crop[i].xy;
    g-=crop[i].z*(1.-smoothstep(.27,2.3,dot(d,d)))*.78;
+  }
+  for(int i=0;i<11;i++){
+   if(i>=nSign)break;
+   vec3 p=signAt[i];g=min(g,smoothstep(.64,1.,distance(xz,p.xy)/p.z));
   }
   for(int i=0;i<4;i++){
    if(i>=nMats)break;

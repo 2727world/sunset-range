@@ -59,9 +59,17 @@ export const grassAt=v=>{
  if(!farFromHome(v.x,v.z))return null;
  for(const f of highlands)if((f.x-v.x)**2+(f.z-v.z)**2<=f.r*f.r)return f;
 };
+export function poolEdge(pool,x,z){
+ // Break up a surveyed radius by less than one muzzle length.
+ const a=Math.atan2(x-pool.x,z-pool.z),phase=pool.x*.37;
+ return pool.r+.39*Math.sin(3*a+phase)+.31*Math.cos(5*a+phase)+.17*Math.sin(7*a-phase);
+}
 export const besidePool=v=>{
  if(!farFromHome(v.x,v.z))return null;
- for(const f of highlands)if((f.pool.x-v.x)**2+(f.pool.z-v.z)**2<=(f.pool.r+1.82)**2)return f;
+ for(const f of highlands){
+  const a=(f.pool.x-v.x)**2+(f.pool.z-v.z)**2;
+  if(a<81&&a<=(poolEdge(f.pool,v.x,v.z)+1.17)**2)return f;
+ }
 };
 export function nearestWater(v){
  let w={x:20.7,z:-1},cost=Math.hypot(w.x-v.x,w.z-v.z);

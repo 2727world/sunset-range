@@ -1,8 +1,8 @@
 import {near,grounds,dist,waypoint,mouth,creek} from './range.js';
-import {highlands,highland,byField,grassAt,bestGrazing,pastureUnits,besidePool} from './country.js';
+import {highlands,highland,byField,grassAt,bestGrazing,pastureUnits,besidePool,poolEdge} from './country.js';
 import {tend} from './herd.js';
 const boarding=r=>['up','down'].includes(r.horse?.mode);
-import {clamp} from './catalog.js';
+import {roll,clamp} from './catalog.js';
 
 export const grazeNeed=c=>c.fed?0:c.age<6?3.3:6.2;
 export function travelTo(p,r,seat,a){
@@ -51,12 +51,11 @@ export function countryTarget(s,p,r,v,c,site,a,i){
  if(toWater){
   const bearing=Math.atan2(f.x-pool.x,f.z-pool.z);
   const angle=bearing+((i*17)%p.herd.length-(p.herd.length-1)*.5)*Math.min(.72,4.94/p.herd.length);
-  const d=pool.r+.25;
+  const d=poolEdge(pool,pool.x+Math.sin(angle),pool.z+Math.cos(angle))+.12;
   return {x:pool.x+d*Math.sin(angle),z:pool.z+d*Math.cos(angle),pool};
  }
  const spread=5.7+Math.sqrt(i/p.herd.length)*7.4;
- const angle=a+(v.ate||p.walk?Math.floor((p.time+i)*.063)*.77:0);
- if(!free&&v.ate&&v.drank&&dist(r,f)>16)return;
+ const angle=a+(v.ate||p.walk?Math.floor(p.time*(.036+.022*roll(v.id*143))+roll(v.id*87)*4)*.77:0);
  return {x:f.x+Math.sin(angle)*spread,z:f.z+Math.cos(angle)*spread};
 }
 export function fieldAt(v){

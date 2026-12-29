@@ -1,4 +1,4 @@
-import {extent,highlands,farFromHome} from './country.js';
+import {extent,highlands,farFromHome,poolEdge} from './country.js';
 import {roll,clamp} from './catalog.js';
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 const hill=(x,z,r)=>Math.exp(-(x*x+z*z)/(r*r));
@@ -22,7 +22,7 @@ export function uplandHeight(x,z,home){
   if(Math.abs(dx)>28||Math.abs(dz)>28)continue;
   const d=Math.hypot(dx,dz),u=smooth((d-11)/17);
   // A shallow, hoof-deep watering hole. Its grassy margin stays walkable.
-  return h*u+(pool.level-.24+.24*smooth((d-pool.r+1.5)/2))*(1-u);
+  return h*u+(pool.level-.24+.24*smooth((d-(d<9?poolEdge(pool,x,z):pool.r)+1.29)/2))*(1-u);
  }
  return h;
 }

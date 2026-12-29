@@ -1,9 +1,14 @@
 // Meadow paths are cut into a rolling height field. The boundary of the
 // moving water is the very same contour used by the grazing simulation.
 import * as T from 'three';
+import {sward} from './sward.js';
+import {windpumps} from './windpumps.js';
+import {woodland} from './woodland.js';
 import {trailSight} from './sight.js';
 import {coverGLSL,wildflowers} from './wildflowers.js';
-import {commonGLSL,horizon} from './valley.js';
+import {commonGLSL} from './valley.js';
+import {fieldUniforms,fieldGLSL,rollingGround,lakes,banks,divide,landSurface} from './uplands.js';
+import {extent} from '../core/country.js';
 import {tex,batchStatic,canvasMap} from './assets.js';
 import {node,box,mat,disc,mesh,cable,oval} from './food.js';
 import {heightAt,creek,hinge,mouth,gateOffset} from '../core/range.js';
@@ -30,7 +35,7 @@ function soil(scene,U){
  floor.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,maps,U);
   shader.vertexShader='varying vec2 worldXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldXZ=position.xz;');
-  shader.fragmentShader=commonGLSL+trailGLSL+`
+  shader.fragmentShader=commonGLSL+trailGLSL+fieldGLSL+`
    varying vec2 worldXZ;
    uniform sampler2D roadTex,soilTex,pastureTex;
    uniform vec2 feed;
@@ -50,12 +55,13 @@ function soil(scene,U){
     grass=mix(grass,g*vec3(.62,1.38,.67),west*feed.y);
     grass=mix(grass,g*vec3(1.32,1.39,.56),east*feed.x);
     vec3 dirt=texture2D(soilTex,p*.183).rgb*vec3(1.72,1.44,1.099);
+    float bank=abs(riverX(p.y)+3.19-p.x)-3.19;
     float cut=west*(1.-feed.y)+east*(1.-feed.x);
+    pasture(grass,cut,path,bank,g,p,q,a,c);
     vec3 base=mix(grass*1.32,dirt*1.12,clamp(path+pen*(.71+.35*b)+.71*cut,0.,1.));
     float penEdge=max(abs(q.x)-10.16,abs(q.y-2.34)-11.42);
     float arena=barrelsOn*(1.-smoothstep(-.76,1.16,penEdge+.42*c));
     base=mix(base,dirt*vec3(1.38,1.18,.922),arena*.89);
-    float bank=abs(riverX(p.y)+3.19-p.x)-3.19;
     vec3 stone=texture2D(roadTex,p*.29).rgb*vec3(1.59,1.31,1.034);
     base=mix(stone,base,smoothstep(.16,2.8,bank+.81*c-.49*b));
     base*=.71+.38*a+.19*b;
@@ -64,31 +70,26 @@ function soil(scene,U){
    }
    `+shader.fragmentShader.replace('#include <map_fragment>','diffuseColor.rgb*=getGround(worldXZ);');
  };
- const geo=new T.PlaneGeometry(142,133,334,284).rotateX(-pi/2),pos=geo.getAttribute('position'),uv=geo.getAttribute('uv');
- for(let i=0;i<pos.count;i++){
-  let x=pos.getX(i),z=pos.getZ(i);
-  // Stretch only the outer skirt. The same dense grid still supports every
-  // traversable point, but looking down the return lane cannot reveal sky
-  // between the last metre of pasture and the distant hills.
-  const u=Math.max(0,(Math.abs(x)-57)/14),v=Math.max(0,(Math.abs(z)-53)/13.5);
-  x+=Math.sign(x)*u*u*62;z+=Math.sign(z)*v*v*67;
-  pos.setXYZ(i,x,heightAt(x,z)+Math.max(u,v)**2*(3.9+1.37*Math.sin(x*.18+z*.14)),z);
-  uv.setXY(i,x*.18,z*.18);
- }
- geo.computeVertexNormals();
- const land=new T.Mesh(geo,floor);land.receiveShadow=true;scene.add(land);
+ rollingGround(scene,floor);
  const water=new T.ShaderMaterial({uniforms:U,
   vertexShader:`varying vec2 v;void main(){v=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:commonGLSL+trailGLSL+`
    varying vec2 v;
    uniform float uClock,uDusk;
-   uniform vec3 noses[8];
+   uniform vec3 noses[8],bank,haze;
+   uniform float mist,uNight,uWeather;
    uniform vec4 wake;
    uniform int nRings;
    void main(){
     float d=v.x-riverX(v.y);
     float t=uClock;
-    if(d<-.92||d>7.28)discard;
+    bool still=bank.z>0.;
+    if(still){
+     vec2 side=v-bank.xy;
+     float a=atan(side.x,side.y),phase=bank.x*.37;
+     d=bank.z+.39*sin(3.*a+phase)+.31*cos(5.*a+phase)+.17*sin(7.*a-phase)-length(side);
+    }
+    if(!still&&(d<-.92||d>8.22))discard;
     vec2 q=v*vec2(3.48,8.2);
     float wave=fb(q*.28-vec2(.08,.83)*t);
     q+=vec2(wave*4.,1.14*wave);
@@ -118,23 +119,26 @@ function soil(scene,U){
     vec3 pale=vec3(.259,.401,.301),deep=vec3(.024,.089,.098);
     vec3 col=mix(pale,deep,smoothstep(-.68,3.17,d+.56*warp));
     col=mix(col,vec3(.216,.531,.678),clamp(.22+.74*(ripples-.51)+.56*(wave-.46),0.,1.)*.72);
+    if(still){
+     float sky=.57+.08*cos(v.x*.8+v.y*1.4+.68*warp);
+     float branches=smoothstep(.43,.65,fb(v*vec2(.72,.22)+warp*.23))*(1.-smoothstep(.2,3.16,d));
+     col=mix(col,vec3(.21,.51,.602),sky*.51);
+     col*=1.-.48*branches;
+     col+=vec3(.098,.24,.18)*(1.-smoothstep(0.,1.15,d));
+    }
     col*=1.-shade;
     col+=.086*warp+.14*riffle+.54*rings;
     col*=mix(vec3(.91,1.,1.),vec3(1.46,.83,.66),uDusk);
     float sparkle=smoothstep(.96,1.064,ripples+.066*sin(v.y*53.+warp*3.+t));
     col+=vec3(1.8,1.58,1.2)*sparkle;
     col+=vec3(.25,.27,.23)*(1.-smoothstep(.012,.084,abs(d+.73+.076*sin(v.x*7.+t*2.))));
+    float distanceFog=mist*length(v-cameraPosition.xz);
+    col=mix(col*(1.-.8*uNight-.14*uWeather),haze,1.-exp(-distanceFog*distanceFog));
     gl_FragColor=vec4(col,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`});
- scene.add(new T.Mesh(new T.PlaneGeometry(18,130).rotateX(-pi/2).translate(28,-.143,0),water));
- const far=new T.Mesh(new T.PlaneGeometry(77,130,8,150).rotateX(-pi/2),floor);
- const v=far.geometry.attributes.position;
- for(let i=0;i<v.count;i++){
-  const x=v.getX(i)+38.5,z=v.getZ(i);v.setXYZ(i,x+creek(z)+6.3,Math.min(2.84,x*.23)-.371,z);
- }
- far.geometry.computeVertexNormals();far.receiveShadow=true;scene.add(far);
+ lakes(scene,U,water);
 }
 function vegetation(scene,U){
  // Each clump shares a blade mesh. Wind changes the tips, and the same patch
@@ -214,7 +218,7 @@ function vegetation(scene,U){
 }
 function backdrop(scene,assets,U){
  const sight=trailSight();
- const rim=node(scene);rim.scale.set(1.77,1.62,1.75);horizon(rim);
+ divide(scene);banks(scene);
  const timber=new T.MeshStandardMaterial({map:tex('weathered_brown_planks'),color:0xb88553,roughness:.9});
  const pale=new T.MeshStandardMaterial({map:tex('worn_planks'),color:0xf0c483,roughness:.86});
  const iron=mat(0x565f60,.37,.53),dark=mat(0x41474b,.47,.39);
@@ -245,9 +249,9 @@ function backdrop(scene,assets,U){
   rail([9.96*side,mouth],[9.96*side,32.94]);
   rail([9.96*side,32.94],[2.16*side,32.94]);
   rail([2.28*side,33.12],[3.09*side,41.2]);
-  rail([9.96*side,mouth],[side<0?-37.5:24.75,mouth]);
+  rail([9.96*side,mouth],[side<0?extent.left:24.75,mouth]);
  }
- rail([-37.5,mouth],[-37.5,-32.35]);rail([-37.5,-32.35],[22.5,-32.35]);
+ rail([extent.left,mouth],[extent.left,extent.top]);rail([extent.left,extent.top],[creek(extent.top),extent.top]);
  // The return lane ends at a real latched loading gate. The narrow dirt
  // trail outside used to look walkable even though it is off the map.
  const end=node(yard,0,0,32.94);
@@ -308,16 +312,16 @@ function backdrop(scene,assets,U){
  };
  marker(-7.49,start,'WEST CLOVER','01   /   WEST MEADOW','#2d5846');
  marker(7.49,start,'WHITE CREEK','03   /   RIVER WALK','#325c64');
- marker(-20,-33.31,'PINE RIDGE','04   /   LOOKOUT','#6e3324');
- marker(7.66,-33.64,'EAST FIELD','02   /   NATIVE GRASSES','#6e522b');
+ marker(-19.7,19.13,'OPEN RANGE','05   /   WILLOW BEND','#6e3324');
+ marker(15.75,19.2,'MOON LAKE','10   /   NORTH TRAIL','#6e522b');
  const barn=assets.ranch.getObjectByName('Barn').clone();
- barn.position.set(16.2,0,-32.6);scene.add(barn);sight.include(barn);
- const tower=node(scene,28,0,-28.8);
+ barn.position.set(79,1.65,-45.6);scene.add(barn);sight.include(barn);
+ const tower=node(scene,78,1.64,-41.8);
  for(const name of ['Mill','Rotor'])tower.add(assets.ranch.getObjectByName(name).clone());
  sight.include(tower);
  for(const name of ['Silos','Hay']){
   const item=assets.ranch.getObjectByName(name).clone();
-  item.position.set(16,0,-32.6);scene.add(item);sight.include(item);
+  item.position.set(79,1.65,-45.6);scene.add(item);sight.include(item);
  }
  batchStatic(yard,{all:true});sight.include(yard,true);
  // Birch and pine silhouettes stop outside the stock fences.
@@ -325,7 +329,7 @@ function backdrop(scene,assets,U){
  material.color.multiplyScalar(1.29);
  for(let i=1;i<=322;i++){
   let x=roll(i*633)*117-61,z=roll(i*473)*101-51;
-  if(Math.abs(x)<39&&z>-36&&z<33)continue;
+  if(z<33&&x<39||Math.abs(x-49)<12&&z<-27)continue;
   if(z>=33&&Math.abs(x)<13&&z<38)continue;
   if(z>33&&z<44&&Math.abs(x)<5.6)continue;
   if(Math.abs(x-28)<8||Math.abs(x)<16&&z<0)continue;
@@ -333,7 +337,7 @@ function backdrop(scene,assets,U){
   const g=new T.PlaneGeometry(h*.532,h),uv=g.attributes.uv;
   for(let j=0;j<uv.count;j++)uv.setX(j,((i%4)+.01+uv.getX(j)*.98)/4);
   for(let j=0;j<2;j++){
-   const t=new T.Mesh(g,material);trees.add(t);t.rotation.y=j*pi/2+i*.726;t.position.set(x,h*.476+heightAt(x,z),z);
+   const t=new T.Mesh(g,material);trees.add(t);t.rotation.y=j*pi/2+i*.726;t.position.set(x,h*.476+landSurface(x,z),z);
   }
  }
  batchStatic(trees,{all:true});sight.include(trees);
@@ -358,8 +362,8 @@ function backdrop(scene,assets,U){
   }
  }
  const bark=mat(0x664832,.89);
- for(const [i,x,z] of [[1,-26,-32.78],[2,-14,-33.21],[3,-35,-32.95],[4,14.2,19.8],[5,-14.5,19.6],[6,-38.74,-2],[7,36,-5.3],[8,37.5,-9.2],[9,38,1.9],[10,37.6,-19.7],[11,-23,20.54]]){
-  const trunk=node(scene,x,x>33?.47:heightAt(x,z),z);
+ for(const [i,x,z] of [[1,-26,23.3],[2,-30,22.4],[3,-35,23.3],[4,12.4,20.6],[5,-14.5,19.6],[6,36,-29.54],[7,36,-5.3],[8,37.5,-9.2],[9,38,1.9],[10,37.6,-19.7],[11,-23,20.54]]){
+  const trunk=node(scene,x,landSurface(x,z),z);
   const branch=(pts,r)=>cable(trunk,pts,r,bark,9,6);
   branch([[0,-.27,0],[.147,1.85,-.071],[-.21,4.38,.14],[.46,6.7,0]],.217);
   for(let j=0;j<8;j++){
@@ -414,7 +418,7 @@ function backdrop(scene,assets,U){
  const leaves=new T.Mesh(canopy,leafMat);
  leaves.castShadow=true;leaves.receiveShadow=true;scene.add(leaves);sight.include(leaves);
  const limits=[faces[0].length,faces[0].length+faces[1].length,canopy.index.count];
- return {track:sight.track,rotor:tower.getObjectByName('Rotor'),gates,foliage:level=>canopy.setDrawRange(0,limits[level])};
+ return {include:sight.include,track:sight.track,rotor:tower.getObjectByName('Rotor'),gates,foliage:level=>canopy.setDrawRange(0,limits[level])};
 }
 function skyLife(scene){
  const birds=[];
@@ -443,6 +447,13 @@ export function makeMeadow(scene,assets,U){
  Object.assign(U,{feed:{value:new T.Vector2(1,1)},frost:{value:0},nRings:{value:0},nCrop:{value:0},nMats:{value:0},
   barrelsOn:{value:0},sightLine:{value:new T.Vector4(0,0,0,0)},wake:{value:new T.Vector4()},traces:{value:Array.from({length:3},()=>new T.Vector3(99,99,0))},
   mats:{value:Array.from({length:4},()=>new T.Vector3())},noses:{value:Array.from({length:8},()=>new T.Vector3())},crop:{value:Array.from({length:16},()=>new T.Vector3())}});
- soil(scene,U);const grass=vegetation(scene,U);
- return {...backdrop(scene,assets,U),grass,birds:skyLife(scene)};
+ fieldUniforms(U);soil(scene,U);const grass=vegetation(scene,U);
+ const back=backdrop(scene,assets,U);
+ const outer=sward(scene,U),mills=windpumps(scene,assets,U,back.include),woods=woodland(scene,U,back.include);
+ let density=.7;
+ return {...back,grass:d=>{density=d;grass(d)},birds:skyLife(scene),
+  update(s,dt,my,motion,close){
+   outer(my.x,my.z,density,close);mills(s,dt,my,motion);woods(my.x,my.z,!close);
+  }
+ };
 }

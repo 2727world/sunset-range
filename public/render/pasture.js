@@ -1,3 +1,7 @@
+import {tracking} from './tracker.js';
+import {bounds,mouth} from '../core/range.js';
+import {besidePool,farFromHome,highlands,poolEdge} from '../core/country.js';
+import {nearFeatures} from '../core/terrain.js';
 import {appearance} from '../core/wardrobe.js';
 import * as T from 'three';
 import {barrelField,arenaView} from './barrels.js';
@@ -85,19 +89,19 @@ function swing(lens,p,subject,facing,d){
     for(const rider of p.riders)if(rider)obstruction(rider,.44);
    }
    const cx=subject.x+d*dx,cz=subject.z+d*dz;
-   if(cx< -35||cx>creek(cz)+(lens.wild==='Drake'?5:1)||cz< -30||cz>30)cost+=lens.wild?4:.8;
+   if(cx<bounds.left+1||cx>creek(cz)+(lens.wild==='Drake'?5:1)||cz<bounds.top+1||cz>30)cost+=lens.wild?4:.8;
+   for(const o of nearFeatures(cx,cz))obstruction(o,o.r+1.21);
    if(Math.abs(cz-18.1)<1.46&&Math.abs(cx)>4.6)cost+=2;
    if(cost<best){best=cost;lens.base=a}
   }
  }
  return lens.base+lens.pan;
 }
-const base=new T.Plane(new T.Vector3(0,1,0),0);
 export class Pasture{
  constructor(assets,env){
   this.assets=assets;this.scene=new T.Scene();this.scene.environment=env.texture;this.scene.environmentIntensity=.57;
   this.scene.fog=new T.FogExp2(0xfff0cf,.0076);
-  this.camera=new T.PerspectiveCamera(49,1,.05,410);
+  this.camera=new T.PerspectiveCamera(49,1,.073,845);
   this.atm=sky(this.scene);
   const U=this.atm.U;
   this.land=makeMeadow(this.scene,assets,U);this.stockWork=stockMarkers(this.scene);
@@ -112,6 +116,7 @@ export class Pasture{
   this.ray=new T.Raycaster();this.t=0;this.shadow=-1;this.cows=new Map();this.riders=[];this.horses=[];
   this.target=new T.Vector3();this.ready=false;
   this.dog=collie(this.scene,assets.sheepdog);this.toy=throwingDisc(this.scene);
+  this.tracking=tracking(this,U,contour);
   this.way=band(this.scene,.52,0xffe6a1,.092);
   for(let i=0;i<4;i++){
    const human=makeHuman(assets.rancher,i,true);
@@ -132,11 +137,21 @@ export class Pasture{
  point(x,y,p){
   this.ray.setFromCamera({x,y},this.camera);
   const ray=this.ray.ray;
-  if(ray.direction.y>-.016)return;
-  const pos=ray.intersectPlane(base,new T.Vector3());if(!pos)return;
-  for(let i=0;i<5;i++)ray.at((heightAt(pos.x,pos.z)-ray.origin.y)/ray.direction.y,pos);
-  if(Math.abs(pos.x)>41||Math.abs(pos.z)>38)return;
-  return safeTarget(p,pos.x,pos.z);
+  // Find the first hillside in front of the lens, including an uphill
+  // click above the horizon. Iterating a horizontal plane skips ridges.
+  const pos=new T.Vector3();
+  let lo=.04;
+  for(let t=.3;t<=490;t+=Math.min(1.07,.28+.024*t)){
+   ray.at(t,pos);
+   if(pos.y>heightAt(pos.x,pos.z)){lo=t;continue}
+   for(let k=0;k<12;k++){
+    const m=(lo+t)*.5;ray.at(m,pos);
+    if(pos.y>heightAt(pos.x,pos.z))lo=m;else t=m;
+   }
+   if(pos.x<bounds.left-1||pos.x>creek(pos.z)+2||pos.z<bounds.top-1||pos.z>bounds.bottom+2||
+    pos.z>mouth+1&&Math.abs(pos.x)>bounds.pen+2)return;
+   return safeTarget(p,pos.x,pos.z);
+  }
  }
  project(x,y,z){
   const p=new T.Vector3(x,y+heightAt(x,z),z).project(this.camera);
@@ -151,15 +166,19 @@ export class Pasture{
   U.uNight.value=clamp((s.minute-1150)/175,0,.77);
   U.frost.value=Number(cold);U.feed.value.set(Math.min(1,s.grass[0]/75),Math.min(1,s.grass[1]/70));
   this.sun.intensity=rain?1.28:3.19-U.uNight.value*1.9;
-  this.sun.target.position.set(my.x*.69,0,my.z*.69);
-  this.sun.position.set(my.x*.69+(s.minute<780?-32:32),42-21*U.uDusk.value,my.z*.69-26);
+  const groundY=heightAt(my.x,my.z);
+  this.sun.target.position.set(my.x,groundY,my.z);
+  this.sun.position.set(my.x+(s.minute<780?-32:32),groundY+42-21*U.uDusk.value,my.z-26);
+  U.uSun.value.subVectors(this.sun.position,this.sun.target.position).normalize();
+  this.rain.material.uniforms.altitude.value=groundY;
+  this.land.update(s,dt,my,motion,close||!!lens);
   this.sun.color.set(rain?0xcedff7:0xffefce).lerp(new T.Color(0xffb66a),U.uDusk.value);
   if(t-this.shadow>.093){this.sun.shadow.needsUpdate=true;this.shadow=t}
   if(motion)this.land.rotor.rotation.z+=dt*(s.weather==='wind'?1.61:.58);
   this.land.birds(t,!!my.race);this.stockWork(p,seat,lens,t);
   const lift=gateTurn(p);
   for(const {pivot,side} of this.land.gates)pivot.rotation.y=-side*lift;
-  this.rain.visible=motion&&(rain||cold);
+  this.rain.visible=motion&&(rain||cold)&&(close||!!lens);
   this.rain.material.uniforms.t.value=t;this.rain.material.uniforms.f.value=Number(cold);
   const blend=!this.ready||!motion?1:1-Math.exp(-dt*18);
   const pose=(o,v,ground=true)=>{
@@ -200,6 +219,7 @@ export class Pasture{
    }
   }
   pose(this.dog.root,p.dog);this.dog.update(p.dog,p.riders[p.dog.seat],p.time,dt);
+  this.tracking(s,dt,pose,t,!this.ready);
   this.toy(p,this.riders,this.dog,seat,aim,lens);
   this.way.visible=!lens&&!my.race&&Math.hypot(my.tx-my.x,my.tz-my.z)>1.72;
   this.way.position.set(my.tx,.16+heightAt(my.tx,my.tz),my.tz);this.way.scale.setScalar(1+.12*Math.cos(t*6.7));
@@ -234,7 +254,15 @@ export class Pasture{
    }
    if(v.field>=0)U.crop.value[U.nCrop.value++].set(v.forageX,v.forageZ,1);
    else if(v.munch)U.crop.value[U.nCrop.value++].set(v.x,v.z,v.graze);
-   if(v.drinking&&U.nRings.value<8)U.noses.value[U.nRings.value++].set(creek(v.z)-.16,v.z,cow.low);
+   if(v.drinking&&U.nRings.value<8){
+    const f=besidePool(v);
+    const ring=U.noses.value[U.nRings.value++];
+    if(!f)ring.set(creek(v.z)-.16,v.z,cow.low);
+    else {
+     const d=Math.max(0,Math.min(poolEdge(f.pool,v.x,v.z)-.31,dist(v,f.pool)-1.44*cow.ox.scale.z))/Math.max(1,dist(v,f.pool));
+     ring.set(f.pool.x+(v.x-f.pool.x)*d,f.pool.z+(v.z-f.pool.z)*d,cow.low);
+    }
+   }
   }
   this.arena(s,my,motion,!this.ready);
   this.wild.tick(p,my,dt,lens,this.track,!this.ready);
@@ -246,6 +274,10 @@ export class Pasture{
   }
   this.land.track(this.camera,close,lens,my.x,heightAt(my.x,my.z),my.z,saddleHeight(p,my.horse));
   herdDetail(this.cows,this.camera,lens&&this.cows.get(lens.tag));
+  this.scene.fog.color.set(rain?0xc4cace:0xc1deec).lerp(new T.Color(0xffd39c),U.uDusk.value)
+   .lerp(new T.Color(0x243954),U.uNight.value);
+  if(rain)this.scene.fog.density*=1.34;
+  U.haze.value.copy(this.scene.fog.color);U.mist.value=this.scene.fog.density;
   this.atm.m.position.copy(this.camera.position);
   this.ready=true;
  }
@@ -253,7 +285,7 @@ export class Pasture{
   const cam=this.camera,portrait=a<.94;
   const walking=my.speed>.12||my.heading!=null&&Math.abs(my.angle-(this.lastHeading??my.angle))>.001;
   this.lastHeading=my.angle;
-  this.scene.fog.density=close||lens?.0076:.0014;
+  this.scene.fog.density=close||lens?.00488:.00163;
   const group=p.herd.filter(v=>v.leader===seat);
   const mine=group.length?group:p.herd;
   const centre=mine.reduce((u,v)=>({x:u.x+v.x/mine.length,z:u.z+v.z/mine.length}),{x:0,z:0});
@@ -290,21 +322,27 @@ export class Pasture{
    const ride=saddleHeight(p,my.horse),cut=close&&cutInfo(p,my);
    const fov=close?portrait?62:53:45;
    const yaw=close?my.angle-pi:0;
-   const auto=!walking&&far>6&&p.opened!=null&&my.heading==null;
+   const seek=p.seek?.seat===seat&&(p.seek.mode!=='home'||p.time-p.seek.at<6)?p.seek:null;
+   const outside=farFromHome(my.x,my.z);
+   const auto=!walking&&far>6&&p.opened!=null&&my.heading==null&&!seek;
    if(walking)this.pan=0;
    const flight=close&&(aim||(p.dog.seat===seat?p.dog.disc:null));
    const guided=close&&!my.free&&my.heading==null&&p.opened!=null;
-   const sideView=guided?clamp((16-my.z)*.19,0,1):0;
-   const watching=close&&!walking&&animal(p,this.track);
-   const bearing=watching?Math.atan2(my.x-watching.x,my.z-watching.z):auto?Math.atan2(my.x-centre.x,my.z-centre.z):yaw+sideView*1.09;
+   const sideView=guided?clamp((16-my.z)*.19,0,1)*(outside&&walking?.38:1):0;
+   const wind=outside&&!walking&&!seek&&highlands.find(f=>dist(my,f.wind)<8);
+   const watch=seek?.mode==='trail'?p.dog:seek?.mode==='follow'?seek.dam:seek?.calf;
+   const groupShot=close&&watch&&seek.mode!=='trail'&&dist(my,watch)<13&&!walking;
+   const watching=close&&!walking&&(watch||animal(p,this.track));
+   const bearing=wind?Math.atan2(my.x-wind.wind.x,my.z-wind.wind.z)+.69:watching?Math.atan2(my.x-watching.x,my.z-watching.z)+(groupShot?1.28:seek?.mode==='trail'?.45:0):auto?Math.atan2(my.x-centre.x,my.z-centre.z):yaw+sideView*1.09;
    const want=cut?my.cut.angle:flight?flight.angle-pi:(close?bearing:0)+(this.pan||0);
    this.orbit=snap?want:followAngle(this.orbit??0,want,dt,walking?8.2:3.1);
    const dir=new T.Vector3(Math.sin(this.orbit),0,Math.cos(this.orbit));
    let distance=cut?clamp(10.4+cut.d*.81,12,portrait?30:25):flight?(portrait?9.31:8.1):close?(portrait?10.84:8.41)+(pen?.82:0)+1.34*sideView+.89*ride:Math.max(98,Math.min(137,66/a));
-   const elev=cut?.697:flight?.314:close?(pen?.422:.281)+(this.tilt||0):1.13;
+   const elev=cut?.697:flight?.314:groupShot?.315:close?(pen?.422:wind?.18:.281)+(this.tilt||0):1.13;
    const ahead=flight?2.8:close?(portrait?2.65:1.81)*(1-sideView)+sideView*.51:0;
+   const mapMix=clamp((Math.max(-my.x,-my.z)-19)/19,0,1);
    const look=close?new T.Vector3(my.x,heightAt(my.x,my.z)+.84+ride*.456,my.z).addScaledVector(dir,-ahead):
-    new T.Vector3(portrait?my.x*.5:-5,1.2,3);
+    new T.Vector3((portrait?my.x*.5:-5)*(1-mapMix)+mapMix*my.x,1.2+mapMix*heightAt(my.x,my.z),3+(my.z-3)*mapMix);
    if(cut){
     // Frame the animal, both possible approaches and the rider, not
     // just a centre point that would put the flank off a portrait screen.
@@ -325,6 +363,19 @@ export class Pasture{
     const trail=p.dog.disc?.phase==='return'?p.dog:flight;
     look.x+=follow*(trail.x-my.x)*.52;look.z+=follow*(trail.z-my.z)*.52;
     look.y+=follow*(heightAt(trail.x,trail.z)-heightAt(my.x,my.z))*.52;
+   }else if(close&&wind){
+    look.x+=(wind.wind.x-look.x)*.36;look.z+=(wind.wind.z-look.z)*.36;
+    look.y+=1.21;distance+=2.28;
+   }else if(groupShot){
+    const w=seek.mode==='home'?.64:.56;
+    look.set(my.x*(1-w)+watch.x*w,1.032+ride*.17,my.z*(1-w)+watch.z*w);
+    look.y+=heightAt(look.x,look.z);
+    distance=Math.max(7.92,(dist(my,watch)+4.3)/Math.min(1.28,a*.81));
+   }else if(close&&watch&&dist(my,watch)<18){
+    const share=.29;
+    look.x+=(watch.x-look.x)*share;look.z+=(watch.z-look.z)*share;
+    look.y+=(heightAt(watch.x,watch.z)-heightAt(my.x,my.z))*share;
+    distance+=.34*dist(my,watch);
    }else if(guided&&far<11){
     look.x+=.5*sideView*(centre.x-my.x);look.z+=.5*sideView*(centre.z-my.z);
    }
@@ -334,6 +385,11 @@ export class Pasture{
    cam.position.copy(this.target).addScaledVector(dir,this.radius*Math.cos(this.elevation));
    cam.position.y+=this.radius*Math.sin(this.elevation);
    cam.position.y=Math.max(cam.position.y,heightAt(cam.position.x,cam.position.z)+1.15);
+   if(close)for(let i=1;i<7;i++){
+    const u=i/7,q=this.target;
+    const floor=heightAt(q.x+u*(cam.position.x-q.x),q.z+u*(cam.position.z-q.z))+.27;
+    cam.position.y=Math.max(cam.position.y,q.y+(floor-q.y)/u);
+   }
    cam.fov=fov;cam.lookAt(this.target);
   }
   cam.aspect=a;cam.updateProjectionMatrix();cam.updateMatrixWorld();

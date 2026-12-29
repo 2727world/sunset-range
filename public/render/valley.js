@@ -329,11 +329,11 @@ export function precipitation(scene){
  const verts=new Float32Array(5000*3);
  for(let i=0;i<verts.length;i++)verts[i]=roll(i*73)*36-18;
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(verts,3));
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:0},f:{value:0}},
- vertexShader:`uniform float t,f;varying float snow;
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:0},f:{value:0},altitude:{value:0}},
+ vertexShader:`uniform float t,f,altitude;varying float snow;
  void main(){
    vec3 p=position; snow=f;
-   p.x+=sin(t*.87+position.z)*.5;p.y=mod(p.y-t*mix(12.,1.25,f),20.)-4.;
+   p.x+=sin(t*.87+position.z)*.5;p.y=mod(p.y-t*mix(12.,1.25,f),20.)-4.+altitude;
    p.xz+=cameraPosition.xz;
    if(abs(p.x)<7.6&&abs(p.z)<5.2||abs(p.x-15.)<3.8&&abs(p.z+8.)<4.5||abs(p.x+22.)<6.4&&abs(p.z+11.)<5.)p.y+=8.;
    vec4 v=viewMatrix*vec4(p,1.);

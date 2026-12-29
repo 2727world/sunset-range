@@ -538,8 +538,10 @@ function step(s,p,dt,animals){
   // reachable grass. Do not make them fight the horse for a fixed slot.
   const patch=(r.speed<.44||Math.hypot(r.x-r.tx,r.z-r.tz)<1.29)&&!r.picnic&&!free&&!dog&&!p.walk&&!atWater&&to<6.83&&v.visited&&
    westEast.find(key=>near(r,grounds[key])&&near(v,grounds[key])&&s.grass[grounds[key].field]>=forage(c));
-  const resting=local&&(Math.hypot(v.x-local.x,v.z-local.z)<(local.pool?1.23:2.1)||v.munch&&fieldAt(v)>=2&&!v.ate&&!local.pool||
-   local.pool&&besidePool(v)&&!v.drank);
+  // A curved bank may recede between a lane and a hoof. Stop on the
+  // actual drinking margin, never just within one stride of the lane.
+  const resting=local&&(local.pool?besidePool(v)&&(!v.drank||dist(v,local)<1.23):
+   dist(v,local)<2.1||v.munch&&fieldAt(v)>=2&&!v.ate);
   const browsing=resting||patch&&(!v.ate||v.field===grounds[patch].field&&p.time<v.relaxUntil+5);
   const slow=free&&v.visited&&dist(v,{x,z})<5.2;
   const max=(2.27+roll(c.id*71)*.56+c.trust*.007+(recall?1.07+(nature(c).kind==='pal'?.67:0)+(paired(c)?.38:0):0)+(dog?1.94:0))*
@@ -557,7 +559,7 @@ function step(s,p,dt,animals){
    }
    if(v.speed<.62&&near(v,grounds.shade)&&near(r,grounds.shade))v.rested=Math.min(ridgeTime,v.rested+dt);
   }
-  if(!atWater&&v.speed<.12&&v.visited&&!v.parked&&(near(v,grounds.west)||near(v,grounds.east)||near(v,grounds.shade))){
+  if(!atWater&&v.speed<.12&&v.visited&&!v.parked&&(near(v,grounds.west)||near(v,grounds.east)||near(v,grounds.shade)||local&&!local.pool)){
    // Graze at different bearings, with slow steps round the rooted patch.
    const want=a+.83*Math.sin(p.time*.157+c.id*2);
    const delta=want-v.angle;
