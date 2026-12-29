@@ -46,65 +46,103 @@ try{
  await B.page.fill('#roomCode',code);await B.click('join');
  await B.page.locator('.match-code').waitFor();
  await both(u=>u.click('ready'));
- await both(async({click,page},i)=>{
-  await page.locator('.field-screen').waitFor();await click('map');await click('go/house');await click('fit/open');
- });
- await A.page.waitForTimeout(550);
- await both(async({cmd,click},i)=>{
-   await click('fitCoat/'+(i?2:3));
-   await click('fit/look');await click('fitHat/'+(i?1:2));await click('fitFace/'+(i?7:6));
-   await click('fit/save');
-   await cmd('fit/save').filter({hasText:'正在穿'}).waitFor();
- });
- await both((u,i)=>snap(i,'Fitting'+i));
- await both(async({click,page,cmd},i)=>{
-  await click('fit/back');await click('fit/open');await click('fit/look');
-  assert.equal(await cmd('fitHat/'+(i?1:2)).getAttribute('aria-pressed'),'true');
-  assert.equal(await cmd('fitFace/'+(i?7:6)).getAttribute('aria-pressed'),'true');
-  await click('fit/coat');assert.equal(await cmd('fitCoat/'+(i?2:3)).getAttribute('aria-pressed'),'true');
-  await click('fit/back');await click('closePanel');
- });
- await A.page.waitForTimeout(670);await snap(0,'Clothed');
- await B.click('map');await B.click('go/house');await B.click('fit/open');
- await A.page.locator('#crewBar').filter({hasText:'换装'}).waitFor({state:'attached',timeout:5600});
- await B.click('fit/back');await B.click('closePanel');
- await both(async({click},i)=>{
-  const steps=i?['go/herd','enterBarn/fillTrough']:['map','go/barn','enterBarn','shedGo/pumpWell'];
-  for(const step of steps)await click(step);
- });
- const ready=()=>both(({page})=>page.locator('#shedHold.ready').waitFor({timeout:8100}));
- await ready();const wait=n=>A.page.waitForTimeout(n);
- const hold=async(label,jobs)=>{
-  await both(({page})=>page.keyboard.down('Space'));
-  try{
-   if(jobs)await both(({page},i)=>page.locator('#shedMate'+(1-i)+'[data-job="'+jobs[1-i]+'"]').waitFor({state:'attached',timeout:1900}));
-   await wait(211);await Promise.all([snap(0,label),snap(1,label+'Mob')]);
-   await wait(1080);
-  }finally{await both(({page})=>page.keyboard.up('Space'))}
-  await wait(485);console.log(label,await both(u=>u.page.locator('#shedStock').innerText()));
- };
- await hold('Water',['pumpWell','fillTrough']);
- await both(async({page})=>{
-  assert.equal(await page.locator('#shedWater').innerText(),'井泵 10/24');
-  assert.equal(await page.locator('#shedHerd').innerText(),'牛群饮足');
- });
- await both(({click})=>click('shedWide'));await wait(925);
- await Promise.all([snap(0,'Wide'),snap(1,'WideMob')]);
- await both(({page})=>page.locator('[data-shed=fork0]').click());await ready();await wait(200);
- await hold('Same');
- await both(async({page})=>{assert((await page.locator('#shedTask').innerText()).includes('1 / 4'))});
- await wait(643);
- const pair=await A.page.locator('[data-shed^=fork]').evaluateAll(a=>a.map(b=>b.dataset.shed));
- await both(async({page},i)=>{
-  const btn=page.locator('[data-shed="'+pair[i]+'"]');
-  if(await btn.isVisible()){await btn.click()}else throw Error('missing pin '+pair[i])
- });
- await ready();await wait(170);await hold('Fork',['fork','fork']);
- await both(async({page})=>{assert((await page.locator('#shedTask').innerText()).includes('3 / 4'))});
- await both(u=>u.click('shedExit'));await both(u=>u.click('closePanel'));
- await A.click('go/start');await A.click('open');await A.click('confirmed');
- await Promise.all([A.page.locator('.counter').waitFor(),B.page.locator('.frying').waitFor()]);
- assert.deepEqual(errors,[]);console.log('shared barn ok');
+ if(process.argv.includes('--country')){
+  await both(({page})=>page.locator('.field-screen').waitFor());
+  await A.click('map');await A.click('go/herd');await A.click('turnout');
+  await both(({cmd})=>cmd('unlatch').waitFor());
+  await A.click('routeTo/willow');
+  await B.page.locator('#trailControl').waitFor();
+  await B.page.keyboard.press('m');await B.click('routeTo/willow');
+  await both(({cmd})=>cmd('penStart/willow').waitFor({timeout:96000}));
+  await A.click('penStart/willow');await A.cmd('pen/bark').waitFor();
+  await B.cmd('penStart/willow').filter({hasText:'合围帮手'}).waitFor();await B.click('penStart/willow');
+  await B.cmd('pen/down').filter({hasText:'站住'}).waitFor();
+  assert.equal(await B.cmd('pen/bark').count(),0);
+  await B.page.touchscreen.tap(88,423);
+  await B.page.locator('#musterLine').filter({hasText:'走位'}).waitFor({timeout:6000});
+  await A.page.keyboard.press('e');
+  await A.page.waitForTimeout(590);await both((_,i)=>snap(i,'Flank'+i));
+  await B.click('pen/down');
+  for(let i=0;i<18;i++){
+   await A.page.waitForFunction(()=>document.querySelector('#penBtns .hot:enabled')?.offsetHeight||
+    document.querySelector('#penDone')?.offsetHeight);
+   if(await A.cmd('pen/close').count())break;
+   await A.click('pen/flank');
+   await A.page.waitForTimeout(651);
+  }
+  await both(({cmd})=>cmd('pen/close').waitFor());
+  const pay=await both(({page})=>page.locator('#penSettle').textContent());
+  assert.equal(pay[0],pay[1]);assert.match(pay[0],/交差/);
+  await both((_,i)=>snap(i,'Safe'+i));
+  await B.click('pen/close');
+  await both(({cmd})=>cmd('returnGate').waitFor());
+  await both(({page})=>page.locator('#trNum1.ok').waitFor({timeout:35000}));
+  await both(({click})=>click('returnGate'));
+  await A.page.locator('#trNum2.ok').waitFor({timeout:101000});await A.click('stable');
+  await both(({page})=>page.locator('.ranch-panel').waitFor());
+  console.log('Two handlers, one dog, same receipt:',pay[0]);
+  assert.deepEqual(errors,[]);
+ }else{
+  await both(async({click,page},i)=>{
+   await page.locator('.field-screen').waitFor();await click('map');await click('go/house');await click('fit/open');
+  });
+  await A.page.waitForTimeout(550);
+  await both(async({cmd,click},i)=>{
+    await click('fitCoat/'+(i?2:3));
+    await click('fit/look');await click('fitHat/'+(i?1:2));await click('fitFace/'+(i?7:6));
+    await click('fit/save');
+    await cmd('fit/save').filter({hasText:'正在穿'}).waitFor();
+  });
+  await both((u,i)=>snap(i,'Fitting'+i));
+  await both(async({click,page,cmd},i)=>{
+   await click('fit/back');await click('fit/open');await click('fit/look');
+   assert.equal(await cmd('fitHat/'+(i?1:2)).getAttribute('aria-pressed'),'true');
+   assert.equal(await cmd('fitFace/'+(i?7:6)).getAttribute('aria-pressed'),'true');
+   await click('fit/coat');assert.equal(await cmd('fitCoat/'+(i?2:3)).getAttribute('aria-pressed'),'true');
+   await click('fit/back');await click('closePanel');
+  });
+  await A.page.waitForTimeout(670);await snap(0,'Clothed');
+  await B.click('map');await B.click('go/house');await B.click('fit/open');
+  await A.page.locator('#crewBar').filter({hasText:'换装'}).waitFor({state:'attached',timeout:5600});
+  await B.click('fit/back');await B.click('closePanel');
+  await both(async({click},i)=>{
+   const steps=i?['go/herd','enterBarn/fillTrough']:['map','go/barn','enterBarn','shedGo/pumpWell'];
+   for(const step of steps)await click(step);
+  });
+  const ready=()=>both(({page})=>page.locator('#shedHold.ready').waitFor({timeout:8100}));
+  await ready();const wait=n=>A.page.waitForTimeout(n);
+  const hold=async(label,jobs)=>{
+   await both(({page})=>page.keyboard.down('Space'));
+   try{
+    if(jobs)await both(({page},i)=>page.locator('#shedMate'+(1-i)+'[data-job="'+jobs[1-i]+'"]').waitFor({state:'attached',timeout:1900}));
+    await wait(211);await Promise.all([snap(0,label),snap(1,label+'Mob')]);
+    await wait(1080);
+   }finally{await both(({page})=>page.keyboard.up('Space'))}
+   await wait(485);console.log(label,await both(u=>u.page.locator('#shedStock').innerText()));
+  };
+  await hold('Water',['pumpWell','fillTrough']);
+  await both(async({page})=>{
+   assert.equal(await page.locator('#shedWater').innerText(),'井泵 10/24');
+   assert.equal(await page.locator('#shedHerd').innerText(),'牛群饮足');
+  });
+  await both(({click})=>click('shedWide'));await wait(925);
+  await Promise.all([snap(0,'Wide'),snap(1,'WideMob')]);
+  await both(({page})=>page.locator('[data-shed=fork0]').click());await ready();await wait(200);
+  await hold('Same');
+  await both(async({page})=>{assert((await page.locator('#shedTask').innerText()).includes('1 / 4'))});
+  await wait(643);
+  const pair=await A.page.locator('[data-shed^=fork]').evaluateAll(a=>a.map(b=>b.dataset.shed));
+  await both(async({page},i)=>{
+   const btn=page.locator('[data-shed="'+pair[i]+'"]');
+   if(await btn.isVisible()){await btn.click()}else throw Error('missing pin '+pair[i])
+  });
+  await ready();await wait(170);await hold('Fork',['fork','fork']);
+  await both(async({page})=>{assert((await page.locator('#shedTask').innerText()).includes('3 / 4'))});
+  await both(u=>u.click('shedExit'));await both(u=>u.click('closePanel'));
+  await A.click('go/start');await A.click('open');await A.click('confirmed');
+  await Promise.all([A.page.locator('.counter').waitFor(),B.page.locator('.frying').waitFor()]);
+  assert.deepEqual(errors,[]);console.log('shared barn ok');
+ }
 } catch(e){
  console.log(errors);for(let i=0;i<pages.length;i++){
   console.log((await pages[i].locator('body').innerText()).slice(-480));await snap(i,'Fail'+i);
