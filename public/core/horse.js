@@ -1,5 +1,6 @@
 // The stock horse is part of the shared meadow, even while its rider is
 // walking. A whistle calls it to an open side of the rider, through the gate.
+import {drivePace} from './droving.js';
 import {timberAim} from './terrain.js';
 import {bypass} from './bridle.js';
 import {allowed,dist,constrain,trailAim,creek,mouth,hinge,gateLift} from './range.js';
@@ -85,7 +86,7 @@ function ride(p,r,dt){
  const delta=wrapAngle(want-r.angle);
  r.angle=wrapAngle(r.angle+clamp(delta,-3.86*dt,3.86*dt));
  const reverse=manual&&Math.cos(r.angle)*dz+Math.sin(r.angle)*dx<0;
- const pace=reverse?2.28:r.pace?9.68:r.free?3.87:3.44;
+ const pace=reverse?2.28:drivePace(p,r)??(r.pace?9.68:r.free?3.87:3.44);
  const max=d<.055?0:Math.min(d*(manual?10:4),pace*clamp(Math.cos(delta)+.24,.14,1));
  const speed=clamp(max,h.speed-dt*19.2,h.speed+dt*10.7);
  const inc=Math.min(speed*dt,d);

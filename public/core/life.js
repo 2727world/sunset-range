@@ -559,7 +559,7 @@ export function action(s,a,seat=0,seats=[0]) {
 export function tick(s,dt) {
  if(!Number.isFinite(dt)||dt<=0)return;
  if(s.state==='ranch'){
-  if(s.outing){trailTick(s,dt);work(s,dt*1.38,.83)}
+  if(s.outing)work(s,trailTick(s,dt),.83);
   else work(s,dt*.95,.3);
   return;
  }

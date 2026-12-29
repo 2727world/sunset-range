@@ -6,10 +6,10 @@ import {scalarTree} from './save.js';
 // relative to its revision and can be applied without earlier samples.
 const motionKeys=['minute','hunger','fatigue'];
 const panKeys=['seconds','contact','brown','skin','marks','core','peak','oil','melt','smoke','water'];
-const cowKeys=['food','water','calm','fed','feed','checked','trust'];
+const cowKeys=['food','water','calm','fed','feed','checked','trust','basis'];
 const oxKeys=['x','z','speed','angle','graze','sip','walk','waiting','missed','munch','drinking','ate','drank','field','plot','visited','look','rested','bond','parked','relaxUntil','forageX','forageZ','next'];
 const faunaKeys=['x','z','tx','tz','speed','angle','flight','phase','next'];
-const riderKeys=['x','z','tx','tz','speed','angle','pace','rest','heading','free','horse','cut','race'];
+const riderKeys=['x','z','tx','tz','speed','angle','pace','rest','heading','free','horse','cut','race','drove','hay'];
 const access=(o,keys)=>o?keys.map(k=>o[k]??null):null;
 function merge(o,keys,values){
  if(!o||!values||!Array.isArray(values)||values.length!==keys.length)throw Error('incomplete snapshot');
@@ -17,7 +17,7 @@ function merge(o,keys,values){
  keys.forEach((k,i)=>{
   // Optional rider attachments disappear in a single tick. JSON uses null
   // for the empty slot, while the save validator expects absence.
-  if(keys===riderKeys&&(k==='horse'||k==='cut'||k==='race')&&values[i]===null)delete copy[k];
+  if(keys===riderKeys&&(k==='horse'||k==='cut'||k==='race'||k==='drove'||k==='hay')&&values[i]===null)delete copy[k];
   else copy[k]=values[i];
  });
  return copy;
@@ -36,6 +36,9 @@ export function sample(m){
  }else if(p){
   msg.trip={trail:m.players.map(p=>p?.work.trail??null),time:p.time,dog:p.dog,used:p.used,fed:s.today.fed,grass:s.grass,herd:p.herd.map(v=>access(v,oxKeys)),
    farm:s.herd.map(c=>access(c,cowKeys)),riders:p.riders.map(v=>access(v,riderKeys))};
+  msg.trip.range=s.range;
+  if(p.cropped)msg.trip.cropped=p.cropped;
+  if(p.hayFed){msg.trip.hay=[p.hayFed,s.feedStock,s.farm.hay,s.today.hayUsed??0]}
   if(p.fauna)msg.trip.fauna=p.fauna.map(v=>access(v,faunaKeys));
   if(s.today.herded)msg.trip.herded=s.today.herded;
   if(s.totals.herded!=null)msg.trip.drives=s.totals.herded;
@@ -56,11 +59,17 @@ export function applySample(prev,msg){
      stack:k.stack.map((v,i)=>v.type==='meat'?merge(v,panKeys,msg.plate[i]):Number.isFinite(msg.plate[i])?{...v,melt:msg.plate[i]}:v)};
    }else if(p){
     v.players=v.players.map((q,i)=>q?{...q,work:{...q.work,trail:d.trail[i]}}:null);
-    s.grass=d.grass;s.today={...s.today,fed:d.fed};
+    s.range=d.range;s.grass=d.grass;s.today={...s.today,fed:d.fed};
     if(d.herded!==undefined)s.today.herded=d.herded;
     if(d.drives!==undefined)s.totals={...s.totals,herded:d.drives};
     s.herd=zip(s.herd,cowKeys,d.farm);
     s.outing={...p,time:d.time,dog:d.dog,used:d.used,herd:zip(p.herd,oxKeys,d.herd),riders:zip(p.riders,riderKeys,d.riders)};
+    if(d.cropped)s.outing.cropped=d.cropped;
+    if(d.hay){
+     const [n,stock,hay,used]=d.hay;
+     s.feedStock=stock;s.farm={...s.farm,hay};s.outing.hayFed=n;
+     if(used)s.today.hayUsed=used;
+    }
     if(p.fauna)s.outing.fauna=zip(p.fauna,faunaKeys,d.fauna);
    }else if(s.state==='ranch')v.players=v.players.map((p,i)=>p?{...p,pose:msg.poses[i]}:null);
   }

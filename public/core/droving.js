@@ -1,0 +1,99 @@
+import {near,grounds,dist,waypoint,mouth,creek} from './range.js';
+import {highlands,highland,byField,grassAt,bestGrazing,pastureUnits,besidePool} from './country.js';
+import {tend} from './herd.js';
+const boarding=r=>['up','down'].includes(r.horse?.mode);
+import {clamp} from './catalog.js';
+
+export const grazeNeed=c=>c.fed?0:c.age<6?3.3:6.2;
+export function travelTo(p,r,seat,a){
+ if(p.opened==null)return '拉开门闩，再选放牧路线';
+ const f=highland(a.id);
+ const goal=a.id==='home'?waypoint(p,seat,'gate'):f&&(a.task==='pool'?f.pool:f);
+ if(!goal)return '没有找到这条牧道';
+ const waiting=boarding(r)||r.horse?.mode==='call';
+ if(waiting&&!r.horse)return '等马走近再上路';
+ const ang=seat*Math.PI*.5+.29,offset=f?1.53:0;
+ const x=goal.x+offset*Math.cos(ang),z=goal.z+offset*Math.sin(ang);
+ delete r.cut;delete r.hay;
+ Object.assign(r,{drove:a.id,free:false,rest:false,heading:null,pace:0,call:p.time});
+ if(waiting)r.horse.route={x,z};
+ else {r.tx=x;r.tz=z}
+ for(const v of p.herd)if(v.leader===seat){v.parked=v.missed=v.waiting=false}
+ return '';
+}
+// Trot just ahead of the last calf instead of losing a hundred metres on
+// steep country. Riders can still spur or steer out of the line at any time.
+export function drivePace(p,r){
+ if(!r.drove||r.free||r.pace||r.heading!=null||r.z>mouth-2)return;
+ const leader=p.riders.indexOf(r);
+ const far=p.herd.reduce((n,v)=>v.leader!==leader||v.parked||v.missed?n:Math.max(n,dist(r,v)),0);
+ const mount=r.horse?.mode==='ride';
+ const spread=p.herd.length>10?13:p.herd.length>5?10:8;
+ return clamp((mount?3.84:3.37)-Math.max(0,far-spread)*.32,1.91,mount?3.84:3.37);
+}
+export function releaseTarget(s,v,c){
+ const f=byField(v.field),here=grassAt(v);
+ if(v.ate&&f)return f;
+ if(!v.ate&&here&&pastureUnits(s,here.field)>=grazeNeed(c))return here;
+ if(!v.ate)return bestGrazing(s,v,grazeNeed(c));
+}
+// A leader reaches the centre of a parcel. Animals fan out, eat, then
+// find their own place along the water's edge. No four-legged teleport.
+export function countryTarget(s,p,r,v,c,site,a,i){
+ if(!v.visited)return;
+ const free=!!site;
+ const f=free?highland(site):highland(r.drove);
+ if(!f||!free&&dist(r,f)>f.r-.5)return;
+ const {pool}=f;
+ const toWater=site==='pause'?false:!free&&dist(r,pool)<6||
+   !v.drank&&(v.ate||p.walk||c.water<30||s.weather==='heat'||pastureUnits(s,f.field)<grazeNeed(c));
+ // Allocate a place on the near half-circle for each ear tag.
+ if(toWater){
+  const bearing=Math.atan2(f.x-pool.x,f.z-pool.z);
+  const angle=bearing+((i*17)%p.herd.length-(p.herd.length-1)*.5)*Math.min(.72,4.94/p.herd.length);
+  const d=pool.r+.25;
+  return {x:pool.x+d*Math.sin(angle),z:pool.z+d*Math.cos(angle),pool};
+ }
+ const spread=5.7+Math.sqrt(i/p.herd.length)*7.4;
+ const angle=a+(v.ate||p.walk?Math.floor((p.time+i)*.063)*.77:0);
+ if(!free&&v.ate&&v.drank&&dist(r,f)>16)return;
+ return {x:f.x+Math.sin(angle)*spread,z:f.z+Math.cos(angle)*spread};
+}
+export function fieldAt(v){
+ if(near(v,grounds.east))return 0;
+ if(near(v,grounds.west))return 1;
+ return grassAt(v)?.field??-1;
+}
+export const springBank=v=>Math.abs(v.z-grounds.spring.z)<12.9&&v.x>creek(v.z)-2.27;
+export const drinkingPlace=v=>springBank(v)||!!besidePool(v);
+export const stockCount=s=>s.feedStock+s.farm.hay;
+export const hayRange=10;
+export function hayNet(s,p,r,seat){
+ if(p.walk)return '散步时不补饲，开门放牧时可展开草网';
+ if(p.opened==null||r.z>mouth-3)return '走出木门，在草场一起停下再铺草';
+ if(boarding(r))return '等站稳再展开草网';
+ if(!p.herd.some(v=>v.leader===seat&&!v.ate))return '你带的牛都已饱腹';
+ if(!stockCount(s))return '没有备用干草，打开牧区图选一片还有草的地';
+ const sign=Math.sin(r.angle);
+ const x=clamp(r.x+3*sign,-381,creek(r.z)-6),z=clamp(r.z+3*Math.cos(r.angle),-353,14);
+ delete r.cut;delete r.drove;
+ r.hay={x,z};r.free=r.rest=false;r.call=p.time;r.tx=r.x;r.tz=r.z;r.heading=null;
+ for(const v of p.herd)if(v.leader===seat)v.missed=v.parked=false;
+ return '';
+}
+export function eatHay(s,p,r,v,c,dt){
+ if(!r.hay||v.ate||p.walk||!stockCount(s)||!v.visited||dist(v,r.hay)>hayRange)return false;
+ if(v.plot!==-2){v.plot=-2;v.graze=0}
+ if(v.speed>.66)return true;
+ v.munch=true;
+ v.graze=Math.min(1,v.graze+dt/4.25);
+ if(v.graze<1)return true;
+ if(tend(s,c,'feed','hay'))return false;
+ v.ate=true;v.field=-2;v.forageX=v.x;v.forageZ=v.z;
+ s.today.fed++;p.hayFed=(p.hayFed||0)+1;
+ return true;
+}
+export const countryCheck=(v,p)=>(v.drove===undefined||v.drove==='home'||!!highland(v.drove))&&
+ (v.hay===undefined||!p.walk&&Number.isFinite(v.hay?.x)&&Number.isFinite(v.hay.z)&&
+   v.hay.x>=-381&&v.hay.x<=24&&v.hay.z>=-353&&v.hay.z<=14);
+export const plotNumber=j=>Number.isInteger(j)&&j>=-2&&j<highlands.length+2;
