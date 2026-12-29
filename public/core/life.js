@@ -1,7 +1,7 @@
 import {lostNotice,rescuePay} from './stray.js';
 import {locals,callOn,friends,streetFair} from './community.js';
 import {grazingLine} from './lease.js';
-import {initialRange,newGrass} from './country.js';
+import {initialRange,newGrass,highland} from './country.js';
 import {guestLine,rememberWork,conversation} from './neighbors.js';
 import {wear,keepClothes} from './wardrobe.js';
 import {clockRun,courseNames,gradeOf,topMedal,medal} from './barrels.js';
@@ -137,11 +137,12 @@ export function drive(s,dist) {
  s.fuel-=dist*fuelRate;s.today.km+=dist*.001;return true;
 }
 export const seasonGoal=s=>[
+ ['第一桌','送出一份顾客接受的汉堡',s.totals.guests,1],
+ ['牧场领队','全群吃饱喝足，亲自清点归栏',s.totals.outings||0,1],
+ ['风车匠','接通三台双路风力水泵，灌溉牧草',s.totals.waterworks||0,3],
  ['寻牛好搭档','把三头迷路的小牛带回母牛身边',s.totals.reunited||0,3],
  ['转场牧人','完成 3 次邻场控草，带全群归栏',s.totals.leases||0,3],
  ['老街坊','帮过忙又来店吃过饭的邻居达到 3 家',friends(s).length,3],
- ['第一桌','送出一份顾客接受的汉堡',s.totals.guests,1],
- ['牧场领队','全群吃饱喝足，亲自清点归栏',s.totals.outings||0,1],
  ['飞盘好搭档','麦粒在半空接住 10 次飞盘',s.totals.catches||0,10],
  ['干草清香','亲手铲运并铺完 3 次牛舍',s.totals.barns||0,3],
  ['老朋友','与牛群慢走同行 8 头次',s.totals.bonds||0,8],
@@ -197,6 +198,9 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    const walk=s.outing?.walk,previous=walk?s.today.ramble:s.today.pasture;
    const error=trailCommand(s,a,seat,seats);
    if(error)return error;
+   if(a.op==='windmill'&&a.task==='open'){
+    work(s,8,.62);log(s,highland(a.id).title+' · 接通分水箱，连续 3 夜增草，每夜多长 12 份，长满为止。');
+   }
    if(a.op==='reunite')log(s,'送回'+lostNotice(s).name+' · '+lostNotice(s).owner+' 致谢 +$'+rescuePay);
    if(a.op==='observe'){
     const w=wildlife[a.id];
@@ -512,6 +516,7 @@ function endDay(s,auto) {
  if(!auto)feedSupper(s,logs);
  if(!auto&&s.herd.some(c=>!c.fed||c.water<40))logs.push('有牛没有吃饱或喝足水，明天记得巡栏。');
  const day=s.today.pasture;
+ if(s.today.waterworks)logs.push(s.today.waterworks.map(id=>highland(id).title).join('、')+' · 风车灌溉启动。');
  if(s.today.reunited)logs.push('走失的'+lostNotice(s).name+'与母牛团聚 · 收到 $'+rescuePay+'。');
  if(s.today.grazing?.done)logs.push(grazingLine(s.today.grazing));
  if(day?.cropped)logs.push('外牧地 · 采食鲜草 '+one(sum(day.cropped))+' 份。');

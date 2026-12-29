@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {fixWater,validPipes} from './irrigation.js';
 import {rescueOps,helpCalf,searchStep,dogSearch,validSearch} from './stray.js';
 import {startNote,settleLease} from './lease.js';
 import {timberAim} from './terrain.js';
@@ -21,7 +22,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=grazeNeed;
-export const trailWords=new Set(['turnout',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
+export const trailWords=new Set(['turnout','windmill',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -188,6 +189,7 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  if(looking&&['cutCow','droving','hayNet','whistle','roundUp','roam','waitHerd'].includes(a.op))return '先交还小牛，或结束搜寻';
  const mine=p.herd.filter(v=>v.leader===seat);
  switch(a.op){
+  case 'windmill':return fixWater(s,p,rider,a);
   case 'droving':return travelTo(p,rider,seat,a);
   case 'hayNet':return hayNet(s,p,rider,seat);
   case 'cutCow':{
@@ -615,7 +617,7 @@ export function migrateOuting(s){
  });
 }
 export function validOuting(s){
- if(!validSearch(s)||!validAwards(s)||!validWild(s)||!validHerded(s)||!validHello(s))return false;
+ if(!validPipes(s)||!validSearch(s)||!validAwards(s)||!validWild(s)||!validHerded(s)||!validHello(s))return false;
  const p=s.outing;if(p==null)return true;
  const old=p.v===undefined;
  const finite=(v,keys)=>keys.every(k=>Number.isFinite(v?.[k]));

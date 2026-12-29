@@ -8,11 +8,11 @@ export const grazeNeed=c=>c.fed?0:c.age<6?3.3:6.2;
 export function travelTo(p,r,seat,a){
  if(p.opened==null)return '拉开门闩，再选放牧路线';
  const f=highland(a.id);
- const goal=a.id==='home'?waypoint(p,seat,'gate'):f&&(a.task==='pool'?f.pool:f);
+ const approach=f&&a.task==='pump'?{x:f.wind.x+Math.sign(f.pool.x-f.wind.x)*3.96,z:f.wind.z}:null;
+ const goal=a.id==='home'?waypoint(p,seat,'gate'):f&&(approach|| (a.task==='pool'?f.pool:f));
  if(!goal)return '没有找到这条牧道';
  const waiting=boarding(r)||r.horse?.mode==='call';
- if(waiting&&!r.horse)return '等马走近再上路';
- const ang=seat*Math.PI*.5+.29,offset=f?1.53:0;
+ const ang=seat*Math.PI*.5+.29,offset=approach?1.18:f?1.53:0;
  const x=goal.x+offset*Math.cos(ang),z=goal.z+offset*Math.sin(ang);
  delete r.cut;delete r.hay;delete r.camp;
  Object.assign(r,{drove:a.id,free:false,rest:false,heading:null,pace:0,call:p.time});
@@ -43,9 +43,9 @@ export function countryTarget(s,p,r,v,c,site,a,i){
  if(!v.visited)return;
  const free=!!site;
  const f=free?highland(site):highland(r.drove);
- if(!f||!free&&dist(r,f)>f.r-.5)return;
+ if(!f||!free&&dist(r,f)>f.r-.5&&dist(r,f.wind)>12.5&&dist(r,f.pool)>10)return;
  const {pool}=f;
- const toWater=site==='pause'?false:!free&&dist(r,pool)<6||
+ const toWater=!free&&dist(r,pool)<6&&(v.ate||p.walk||!v.drank)||
    !v.drank&&(v.ate||p.walk||c.water<30||s.weather==='heat'||pastureUnits(s,f.field)<grazeNeed(c));
  // Allocate a place on the near half-circle for each ear tag.
  if(toWater){
