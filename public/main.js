@@ -10,6 +10,8 @@ import {entries,barrelFrame} from './ui/barrels.js';
 import {fieldBook,trackAnimal} from './ui/journal.js';
 import {album,lensCommand,lensFrame,finder,expose} from './ui/lens.js';
 import {receipt} from './ui/freight.js';
+import {needsTag,cargoTags} from './ui/runs.js';
+import {custom,atEnd,nextDrop} from './core/freight.js';
 import {atBay,legacy,distance} from './core/route.js';
 import {ledgerMap} from './ui/atlas.js';
 import {waterPanel} from './ui/pump.js';
@@ -335,11 +337,16 @@ class RangeApp{
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');
      }
     if(s.today.route){
-     const event=world.routeEvent;
+     const event=world.routeEvent,route=s.today.route;
      if(event==='turn'){this.toast(s.today.route.east?'左转进入东线':'右转进入西线');this.audio.fx('bell')}
      if(event==='loaded'||event==='receipt'){
-      this.toast(event==='loaded'?'货物已固定，先直行到路口':'第一站已签收 · 还剩 4 捆');
+      this.toast(event==='loaded'?(custom(route)&&!route.manual?'按住 W 或向前推摇杆，辅助转向已开':'货物已固定，先直行到路口'):
+       custom(route)?'已签收 · 余 '+route.cargo+' 箱，下一站 '+nextDrop(route).name:'第一站已签收 · 还剩 4 捆');
       this.audio.fx('bell');this.store(true);
+     }
+     if(event==='offerBack'||event==='homebound'){
+      this.audio.fx('bell');this.resetKeys();this.store(true);
+      if(event==='homebound')this.toast('已调头 · 沿蓝线回七号街，靠右停进蓝框');
      }
      if(event==='retry')this.toast('请回到收货区停稳后再卸货',true);
      if(event==='bump')this.toast('发生碰撞，注意减速和转向',true);
@@ -430,7 +437,9 @@ class RangeApp{
    if(legacy(r)){
     if(r.step&&distance(r)<5.1){this.world.speed=0;return}
    }else{
-    if(atBay(r)&&!r.parked){this.world.speed=0;return}
+    if(custom(r)&&atEnd(r))return this.toast('选 1 结算，或选 2 接回程货');
+    if(atBay(r)&&!r.parked){this.world.handbrake();return}
+    if(custom(r)&&needsTag(r))return this.toast('对照收货牌，按数字键或点货签');
     if(!r.step||atBay(r))return this.do({op:'transferHay'});
     if(!this.game.fuel)return this.click('quitTrip');
     return this.toast('跟随导航，到收货区停稳再按 E 卸货');
@@ -542,7 +551,12 @@ class RangeApp{
   }
   this.motionTime=performance.now()+710;
   this.audio.fx(a.op==='cow'?a.task:a.op==='chore'?a.id:a.op);
-  if(a.op==='transferHay'){
+  if(a.op==='pilot'||a.op==='compressor'){
+   this.storeWork(false);
+   if(a.op==='pilot')this.toast(s.today.route.manual?'手动转向 · A / D 或摇杆左右':'辅助转向 · 按住 W 或向前推摇杆');
+   return;
+  }
+  if(a.op==='transferHay'||a.op==='backload'){
    this.resetKeys();this.audio.fx('bale');this.store(true);return;
   }
   if(a.op==='startHaul'){
@@ -693,6 +707,18 @@ class RangeApp{
   if(this.scene==='feed')return op==='endFeed'?endFeed(this):undefined;
   if(op==='closePanel'){this.clearModal();return}
   if(this.mode==='play'&&this.s.today.route){
+   const r=this.s.today.route;
+   if(custom(r)){
+    if(['pilot','compressor','finishHaul','backload'].includes(op))return this.do({op});
+    if(op==='wayTag'&&['1','2','3'].includes(id)){
+     if(atEnd(r)&&id!=='3')return this.do({op:id==='1'?'finishHaul':'backload'});
+     if(needsTag(r)){
+      const site=cargoTags(r)[Number(id)-1];
+      if(site)return this.do({op:'transferHay',id:site.id});
+     }
+     return;
+    }
+   }
    if(op==='quitTrip')return this.confirm('取消送货吗？','退回剩余货物，本次不结算运费。已经消耗的油和时间不会退回。',()=>this.do({op:'abortHaul'},'已返回车库'),'结束委托');
    if(['go','map','cowSelect','stockBook','doorstep','supper','favor'].includes(op))return this.toast('送货中，点导航右上角的 × 可以退单');
   }
@@ -704,7 +730,7 @@ class RangeApp{
   if(this.scene==='field'&&this.ranch.land&&op!=='go')return landAction(this,op,id);
   if(op==='interact')return this.interact();
   if(op==='view')return this.toggleView();
-  if(op==='brake'){this.world.speed=0;return}
+  if(op==='brake'){this.world.handbrake();return}
   if(op==='mantel'&&this.scene==='guest'&&this.game.review)return mantelInput(this,id);
   if(this.scene==='counter'||this.scene==='guest')return kitchenCommand(this,op,id);
   if(this.live)return ranchCommand(this,op,id);

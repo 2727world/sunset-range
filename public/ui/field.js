@@ -7,6 +7,7 @@ import {fieldSummary} from './farm.js';
 import {teamStrip,teamButton} from './session.js';
 import {needsCare} from './pasture.js';
 import {availableCow,forage} from '../core/pasture.js';
+import {custom,returning,nextDrop} from '../core/freight.js';
 import {dashboard,updateDash} from './freight.js';
 import {trip,highwayStart} from '../core/highway.js';
 import {clock,dateOf,weatherTable,breeds,people} from '../core/catalog.js';
@@ -22,6 +23,7 @@ const locations={
 };
 const go=(id,cls='',description='',name='')=>b('go/'+id,'<span>'+(name||locations[id][0])+(description?'<small>'+description+'</small>':'')+'</span>',locations[id][1],cls);
 export function agenda(s){
+ if(custom(s.today.route))return ['truck','自驾送货',returning(s.today.route)?'返程 · 七号街':nextDrop(s.today.route).name];
  if(s.today.route)return ['truck','运送干草','前往乡道货站'];
  const n=s.herd.length,fed=s.herd.filter(c=>c.fed).length,watered=s.herd.filter(c=>c.water>=90).length;
  if(s.arrears)return ['office','今晚还清欠费','破产预警 · 查看账单和补救办法'];

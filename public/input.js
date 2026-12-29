@@ -11,6 +11,7 @@ import {landKey,gardenHit} from './ui/farm.js';
 import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
+const dispatchKeys={Digit1:'wayTag/1',Digit2:'wayTag/2',Digit3:'wayTag/3',KeyC:'compressor',KeyG:'pilot'};
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
 import {startFollow,endFollow} from './ui/expedition.js';
 const trailCodes={KeyM:'atlas',KeyL:'course',KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
@@ -139,7 +140,10 @@ export function bindInput(app){
   app.keys.add(e.code);
   if(e.repeat)return;
   let cmd;
-  if(app.scene==='field')cmd=app.ranch.land?landKey(app,e.code):fieldKeys[e.code];
+  if(app.scene==='field'){
+   cmd=app.ranch.land?landKey(app,e.code):fieldKeys[e.code];
+   if(app.game.today.route?.v===3)cmd=dispatchKeys[e.code]||cmd;
+  }
   if(app.scene==='shed')cmd=({KeyE:'shedGo/next',KeyV:'shedWide',Digit1:'shedGo/pumpWell',Digit2:'shedGo/fillTrough',KeyH:'guide'})[e.code];
   if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
   if(app.scene==='pasture'){

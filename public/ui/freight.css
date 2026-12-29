@@ -1,0 +1,154 @@
+/* The brown edges are paper. Maps, route signs and the in-car GPS use the
+   same green, yellow outbound line and blue return line. */
+.carriage{border:1px solid #c3ab85;border-radius:12px;background:#f4e4c7;overflow:hidden}
+.carriage .regions{display:grid;grid-template-columns:1fr 1fr;background:#143d37;gap:7px;padding:8px 8px 0}
+.regions .btn{background:#29544c;color:#fff1cf;border:1px solid #91a88f;font-weight:bold}
+.regions .btn.selected{background:#ffce7e;color:#212e24;border-color:#f7b055}
+.dispatch-map{background:radial-gradient(ellipse at 50% 16%,#355d50,#143d37 90%);color:#f6ebcc;padding:5px 9px 7px;font-size:.85rem}
+.county-chart{display:block;width:100%}
+.county-chart [data-c]{cursor:pointer;touch-action:manipulation}
+.county-chart [data-c]:hover rect{fill:#ffe1a0}
+.county-chart text{font-family:var(--mono)}
+.dispatch-map>div,.bill-summary{display:flex;align-items:center;justify-content:space-between}
+.dispatch-map>div>span:last-child{color:#ffd37f}
+.bill-details,.no-order{padding:8px 11px 0;font-size:.84rem;line-height:1.68;color:#4f4336}
+.bill-summary b{font-size:.93rem;color:#143e36}
+.empty-order{background:none;color:#8e3c1b;text-decoration:underline;text-underline-offset:3px}
+.bill-details .cold-note{color:#8e371a}
+.bill-details .btn{margin-top:7px;font-size:.97rem;min-height:42px}
+.postboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:9px;gap:6px}
+.postage{display:block;padding:7px 8px;border-radius:7px;border:1px solid #c7ac84;background:#fff1d6;text-align:left;font-size:.89rem;color:var(--ink)}
+.postage b{display:flex;align-items:center;gap:6px;line-height:1.46}
+.postage i,.postage em{font:normal .83rem var(--mono);display:inline-block;padding:3px 5px;background:#dfd5ba;color:#423523;border-radius:4px}
+.postage em{margin-left:auto;background:transparent}
+.postage small{display:flex;align-items:center;color:#655235;font-size:.78rem;gap:4px;margin-top:2px}
+.postage strong{margin-left:auto;color:#a6381b}
+.postage.checked{box-shadow:inset 0 0 0 1px #226052;background:#e7efd7;border-color:#226052}
+.postage.checked b{color:#15473f}
+.postage.checked i,.postage.checked em{background:#1b4b42;color:#ffefd2}
+.carriage p{padding:0 12px 10px;color:#705438;line-height:1.6;font-size:.84rem}
+@media(hover:hover){
+ .postage:enabled:hover{border-color:#64371d;box-shadow:inset 0 0 0 1px #bc6431}
+ .regions .btn:enabled:hover{background:#fff1cb;color:#1e392c}
+}
+@media(max-width:400px){
+ .postboard{padding:7px;gap:5px}
+ .postage{padding:7px 4px;font-size:.86rem}
+ .postage i,.postage em{padding:3px;font-size:.78rem}
+ .postage b,.postage small{gap:3px}
+ .postage small{font-size:.75rem}
+}
+@media(max-width:344px){
+ .postage em{display:none}
+ .postage b{font-size:.81rem}
+ .postage small{font-size:.7rem;flex-wrap:wrap}
+}
+.on-route .haul.run-gps{width:min(351px,43vw);padding:9px 13px;top:var(--top)}
+.run-gps .directions b{white-space:nowrap;letter-spacing:.025em}
+.run-gps .directions small{font-size:.84rem;color:#f5d69d}
+.run-gps .haul-foot{font:normal .86rem var(--ch);color:#ffeecf}
+#runMap .county-chart{height:69px;margin:-2px 0}
+.cargo-care{display:flex;align-items:center;gap:6px;margin-top:5px}
+.cargo-care .btn{flex:1;background:#3e483e;color:#fff5d9;border:1px solid #8d9169;padding:4px 6px;white-space:nowrap;gap:4px;line-height:1.18}
+.cargo-care .btn.on{background:#236659;color:#fff7e6;border-color:#809e8f}
+.cargo-care .btn.on[data-c="compressor"]{background:#205478;border-color:#659bb6}
+.cargo-care .btn.alarm{background:#963325;color:#ffe2ba;border-color:#ffbc73}
+.cargo-care .btn:enabled:hover{background:#93581e;color:#fff9e8}
+.cargo-care kbd{font-size:11px;padding:1px 4px}
+.cargo-care #padding{font-size:.79rem;color:#ffce85;white-space:nowrap}
+#unloading{position:absolute;text-align:center;left:50%;transform:translateX(-50%);display:block;width:max-content;max-width:calc(100vw - var(--right) - var(--left));bottom:calc(var(--bottom) + 66px);padding:12px 16px 15px;background:linear-gradient(145deg,#123d36f7,#141e19f2);min-width:310px;z-index:2}
+#unloading b{font-size:1.05rem}
+#unloading>small{margin-top:4px;color:#f8dfb7}
+.drop-choices{display:flex;align-items:stretch;justify-content:center;gap:8px;margin-top:10px}
+.drop-choices .btn{text-shadow:none;min-height:44px;letter-spacing:0;font-size:.9rem;line-height:1.37;padding:7px 11px;font-weight:700}
+.drop-choices small{font-weight:500;font-size:.79rem;color:#584732}
+.drop-choices .tag-chill{background:#d2ebeb}
+.drop-choices .tag-glass{background:#ffd7bc}
+.drop-choices .tag-mail{background:#ffe0a5}
+.touch .drop-choices kbd,.touch .cargo-care kbd{display:none}
+.on-route:has(#unloading:not([hidden])) :is(#stick,.switch-view,.driver){visibility:hidden}
+@media(max-width:1000px) and (min-height:501px){
+ .on-route:has(.run-gps) .wallet{display:none}
+ .on-route:has(.run-gps) .clockbox>div:last-child,.on-route:has(.run-gps) .clockbox i{display:none}
+ .on-route .haul.run-gps{width:min(346px,49vw)}
+}
+@media(max-width:740px) and (min-height:501px){
+ .on-route .haul.run-gps{width:min(351px,95vw);top:calc(var(--top) + 55px)}
+ .on-route:has(.run-gps) .wallet{display:inline-flex}
+ .on-route .haul.run-gps .drive-help{font-size:.76rem}
+}
+@media(max-width:585px){
+ #unloading{padding:12px;min-width:0;width:94%;bottom:calc(var(--bottom) + 36px)}
+ .drop-choices{flex-wrap:wrap;gap:6px}
+ .drop-choices .btn{flex:1 0 45%;font-size:.88rem;padding:6px}
+ .drop-choices kbd{display:none}
+ .cargo-care .btn{font-size:.81rem}
+ .on-route:has(.run-gps) .wallet{display:none}
+ .on-route .haul.run-gps{padding:7px 9px}
+ .run-gps .directions small{font-size:.81rem}
+ #runMap .county-chart{height:58px}
+}
+@media(max-height:690px) and (min-height:501px){
+ .on-route .haul.run-gps{padding-block:5px}
+ #runMap .county-chart{height:42px}
+ .run-gps .directions{min-height:30px}
+ .run-gps .haul-foot{font-size:.76rem}
+}
+@media(max-height:500px){
+ .on-route .haul.run-gps{width:min(288px,51vw);left:var(--left);transform:none;padding:6px 8px}
+ .on-route .run-gps .directions b{font-size:.92rem}
+ .on-route .run-gps small{font-size:.77rem}
+ .on-route .run-gps .directions{min-height:31px}
+ #runMap .county-chart{height:45px}
+ .run-gps:has(.drive-help:not([hidden])) #runMap{display:none}
+ .cargo-care .btn{font-size:.77rem;padding:3px 5px}
+ #unloading{bottom:var(--bottom);max-width:92%;padding:8px 10px}
+ #unloading b{font-size:.91rem}
+ #unloading>small{margin-top:1px}
+ .drop-choices{margin-top:5px;gap:4px}
+ .drop-choices .btn{padding:5px 8px;min-height:38px}
+ .on-route:has(#unloading:not([hidden])) #runMap{display:none}
+}
+@media(max-height:500px) and (max-width:740px){
+ .on-route .haul.run-gps{width:254px}
+ .run-gps .cargo-care .ic,.on-route .run-gps kbd,#runMap{display:none}
+ .on-route .haul.run-gps .drive-help{font-size:.73rem}
+}
+
+/* Leave the road horizon and overhead signs clear while driving. */
+@media(min-width:1001px) and (min-height:501px){
+ .on-route .haul.run-gps{top:calc(var(--top) + 76px);left:var(--left);transform:none;width:clamp(277px,25vw,348px)}
+}
+@media(max-width:1000px) and (min-height:501px){
+ .on-route .haul.run-gps{display:grid;grid-template-columns:auto 1fr;gap:1px 8px}
+ .run-gps :is(.directions,.cargo-care,.drive-help){grid-column:1/-1}
+ #runMap .county-chart{width:clamp(112px,34vw,164px);height:39px}
+ .run-gps .haul-foot{display:block;align-self:center;font-size:.76rem;text-align:right}
+ .run-gps .haul-foot span{display:block}
+ .run-gps .cargo-care{margin-top:1px}
+ .run-gps .drive-help{margin:4px 0 1px}
+}
+@media(max-width:740px) and (min-height:501px){
+ .on-route:has(.run-gps) .sky-right .help{display:none}
+ .on-route .haul.run-gps{top:var(--top);width:min(353px,calc(100vw - var(--left) - var(--right) - 52px));left:var(--left);transform:none}
+ .on-route:has(.run-gps) .skyline{justify-content:flex-end}
+ .on-route:has(.run-gps) .clockbox,.on-route:has(.run-gps) .wallet{display:none}
+ .on-route .run-gps .cargo-care .btn{min-height:35px}
+}
+@media(max-width:408px){
+ .on-route .run-gps .cargo-care .btn{padding-inline:3px;gap:2px;font-size:12px}
+ .run-gps .cargo-care #padding{font-size:11px}
+ .run-gps .cargo-care .btn .ic{display:none}
+ .run-gps .directions b{font-size:.93rem}
+ .run-gps .directions small{font-size:.77rem}
+ #runMap .county-chart{height:33px}
+}
+@media(max-width:365px){
+ .on-route .haul.run-gps{width:calc(100vw - var(--left) - var(--right) - 46px);padding-inline:6px;gap:3px}
+ .run-gps .cargo-care kbd{display:none}
+ .run-gps .directions{gap:4px}
+ .run-gps .directions .btn{width:32px;height:33px}
+}
+@media(max-width:840px),(max-height:500px){
+ .on-route:has(#unloading:not([hidden])) .run-gps{visibility:hidden}
+}

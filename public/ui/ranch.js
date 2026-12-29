@@ -1,5 +1,6 @@
 import {mantel,mantelInput,shelfLink,closingStory,expected} from './neighbors.js';
 import {nature,paired,keepsake,petPlaces} from '../core/friend.js';
+import {dispatchChange} from './runs.js';
 import {freightBoard} from './freight.js';
 import {nurseryLink,maternity,breedCommand} from './nursery.js';
 import {wardrobe,closetLink,fitInput} from './wardrobe.js';
@@ -218,7 +219,7 @@ export function panel(s,u,net){
     closetLink(s,net)+job('food',s)+job('nap',s)+basket(s)+title('休息到稍晚')+bar(...[30,60,120,240].map(n=>b('advance/'+n,n>=60?n/60+' 小时':'半小时','','slim')))+
     (net?'':job('long',s))+title('结束这一天')+tip('过夜会结算牧草、繁育、冷链和成本。若还没营业，今天将暂停接客。','BedDouble')+
     b('sleep',net?.seat?'请房主结束今天':'睡到明天','BedDouble','prime full',!!net?.seat);break;
-  case 'gas':content=net?tip('大家可以一起码放货物和固定绑带。自驾长途送货可在单人牧场体验。','Truck')+job('job',s)+job('gas',s):nums(metric('余油',one(s.fuel)+' L'),metric('今日里程',s.today.km.toFixed(2)+' km'))+job('gas',s)+(s.today.load?tip('装车委托进行中。清空货斗可改接自驾单。','Truck'):freightBoard(s))+job('job',s)+
+  case 'gas':content=net?tip('大家可以一起码放货物和固定绑带。自驾长途送货可在单人牧场体验。','Truck')+job('job',s)+job('gas',s):nums(metric('余油',one(s.fuel)+' L'),metric('今日里程',s.today.km.toFixed(2)+' km'))+job('gas',s)+(s.today.load?tip('装车委托进行中。清空货斗可改接自驾单。','Truck'):freightBoard(s,u))+job('job',s)+
     tip('可步行到皮卡旁按 E 上车。W / S 加减速，A / D 转向，空格制动，V 切换视角。','Truck')+b('go/truck','前往皮卡','Truck','prime full');break;
   case 'office':content=book(s,u,net);break;
   case 'road':content=market(s,u);break;
@@ -273,6 +274,7 @@ export function ranchInput(s,u,input,event){
 }
 export function ranchCommand(app,op,id){
  const {game:s,ranch:u}=app;
+ if(['haulSide','dropPoint','emptyOrder'].includes(op))return dispatchChange(app,op,id);
  if(['doorstep','supper','favor'].includes(op))return streetAction(app,op,id);
  if(op==='mantel')return mantelInput(app,id);
  if(['fit','fitCoat','fitFace','fitHat'].includes(op))return fitInput(app,op,id);
