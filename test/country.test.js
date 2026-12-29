@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,action} from '../public/core/life.js';
-import {highlands,growthTonight,farFromHome,newGrass,bestGrazing} from '../public/core/country.js';
+import {highlands,poolEdge,growthTonight,farFromHome,newGrass,bestGrazing} from '../public/core/country.js';
 import {clearOfTimber,features} from '../public/core/terrain.js';
 import {heightAt,constrain,allowed,bounds} from '../public/core/range.js';
 import {readSave,validSave} from '../public/core/save.js';
@@ -11,7 +11,18 @@ test('the seven outlying meadows and pools are contiguous, grazeable and on foot
   assert(farFromHome(f.x,f.z)&&allowed(f.x,f.z));
   assert(clearOfTimber(f.x,f.z,9)&&clearOfTimber(f.pool.x,f.pool.z,8));
   assert(heightAt(f.pool.x,f.pool.z)<f.pool.level-.1);
-  assert(heightAt(f.pool.x+7.5,f.pool.z)>f.pool.level-.01);
+  // Measure the actual irregular shoreline on all sides, not just a
+  // fixed distance east that can be inside the inlet on the lake.
+  const pool=f.pool;
+  for(let j=0;j<64;j++){
+   const a=j*Math.PI/32,x=Math.sin(a),z=Math.cos(a);
+   const r=poolEdge(pool,pool.x+x,pool.z+z);
+   const height=b=>heightAt(pool.x+x*(r+b),pool.z+z*(r+b));
+   assert(r>=5.83&&r<=7.57);
+   assert(height(-1)<pool.level-.17);
+   assert(height(.8)>pool.level-.001);
+   assert(height(.1)>height(-.1));
+  }
  }
  assert(features.length>100);
  for(const o of features){
