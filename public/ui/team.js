@@ -145,12 +145,14 @@ export function receiveTeam(app,v,code){
  if(change&&s.outing){
   const a=prev.game.outing?.muster,b=s.outing.muster;
   const q=s.outing.fold,old=prev.game.outing?.fold;
-  if(!!q!==!!old){app.clearModal();app.lens=null;app.holding=false;app.windup=null}
+  const driving=!!s.outing.drive!==!!prev.game.outing?.drive;
+  if(driving||!!q!==!!old){app.clearModal();app.lens=null;app.holding=false;app.windup=null}
   if(q&&old&&q.marks.some((v,i)=>v!==old.marks[i]))app.audio.fx(q.marks.some((v,i)=>v===2&&!old.marks[i])?'firmPeg':'peg');
-  if(!!q!==!!old||!!a?.hands[v.seat]!==!!b?.hands[v.seat]||b?.hands[v.seat]&&a?.lead!==b.lead){
+  if(driving||!!q!==!!old||!!a?.hands[v.seat]!==!!b?.hands[v.seat]||b?.hands[v.seat]&&a?.lead!==b.lead){
    app.resetKeys();app.track=null;app.hurry=false;app.pasturePrimary=null;
    app.draw();
   }
+  if(s.today.drive&&!prev.game.today.drive){app.audio.fx('chime');app.toast(s.log[0].text)}
   if(s.today.penned&&!prev.game.today.penned){app.audio.fx('chime');app.toast(s.log[0].text)}
  }
  if(change&&app.overlay==='team')app.redraw(true);

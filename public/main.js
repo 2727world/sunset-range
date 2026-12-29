@@ -341,7 +341,7 @@ class RangeApp{
     if(moving&&!this.lens)trailKeys(this,move,now,dt);
     this.stage.pasture(s,Math.min(.14,dt*rate),this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track);
     if(this.lens){if(now>=this.nextUI)lensFrame(this);expose(this)}
-    else if(s.outing.fold||!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail,this);
+    else if(s.outing.fold||s.outing.drive||!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail,this);
    }else if(this.scene==='counter'){
     this.stage.cook(s,dt,this.station);
     if(now>=this.nextUI)counterFrame(s,this.stage.bench,this.net);
@@ -547,6 +547,17 @@ class RangeApp{
    this.audio.fx(a.op);
    if(a.op!=='mow')this.toast(s.log[0]?.text||'已完成');
    this.storeWork(a.op!=='mow'||s.farm.rows[a.i]?.end>=0);
+   return;
+  }
+  if(a.op==='escort'){
+   if(a.task==='start'||!s.outing.drive){
+    this.resetKeys();this.hurry=false;this.pasturePrimary=null;this.lens=null;this.track=null;
+    this.draw();this.store(true);
+    if(!s.outing.drive&&s.today.drive){this.audio.fx('chime');this.toast(s.log[0].text)}
+   }else{
+    this.audio.fx(a.task==='dog'?'fetch':a.task==='ease'?'whistle':'click');
+    this.storeWork(false);
+   }
    return;
   }
   if(a.op==='nightPen'&&a.task!=='finish'){

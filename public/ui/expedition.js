@@ -1,4 +1,5 @@
 import {near,grounds,dist} from '../core/range.js';
+import {canEscort,incident} from '../core/escort.js';
 import {canFold,penField} from '../core/nightpen.js';
 import {yardAt,wages} from '../core/muster.js';
 import {grazingNote,progressAt} from '../core/lease.js';
@@ -28,9 +29,17 @@ export function countryKit(){
 export function canHurry(app){
  const p=app.game?.outing,r=p?.riders[0];
  return !app.net&&!app.lens&&!!r?.drove&&routeLeft(r)>4&&!r.rest&&!r.picnic&&!r.hello&&!r.race&&!r.cut&&
-  !p.fold&&!['call','up','down'].includes(r.horse?.mode)&&!p.dog.disc&&!app.windup&&(!p.seek||p.seek.mode==='home');
+  !p.drive&&!p.fold&&!['call','up','down'].includes(r.horse?.mode)&&!p.dog.disc&&!app.windup&&(!p.seek||p.seek.mode==='home');
 }
 export function travelRate(app){
+ const d=app.game?.outing?.drive;
+ if(d&&!app.net){
+  const e=incident(d);
+  // Long gaps can be trotted briskly. Return to real time within sight
+  // of an incident to leave room for a deliberate change of flank.
+  if(d.phase==='gather')return 2.2;
+  if(d.phase==='trail'&&d.pace==='jog'&&(!e||e.atDistance-d.along>13))return 1.92;
+ }
  if(!app.hurry||!canHurry(app)){app.hurry=false;return 1}
  return routeLeft(app.game.outing.riders[0])>15?6:2.7;
 }
@@ -101,6 +110,7 @@ function outsideActions(app,r,m,out,fast,at,drive,net){
   text='正在前往'+dest+' · 还有 '+distance(routeLeft(r));
   if(fast)push('hurry',app.hurry?'恢复常速':'快行 ×6',app.hurry?'Pause':'Play','hot');
   if(!fast&&r.horse?.mode==='call')text='牧马正在过来，坐上马就出发';
+  if(!seat&&drive&&!canEscort(s,drive))push('guardTo/'+drive.id,'亲自赶场','Footprints');
   push('atlas','换牧地','MapPinned');
   if(!home)push('returnGate','回木门','Fence');
   return {text,buttons,primary};
@@ -194,7 +204,7 @@ export function countryFrame(app,s,stage,seat,net,closed,me){
   return '两坡缺草，点牧区图带队去'+other.title+'。自由放养的牛也会自己去找草。';
  }
 }
-const ops=new Set(['campAt','penStart','atlas','parcel','routeTo','returnGate','rideMill','ridePool','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
+const ops=new Set(['guardTo','campAt','penStart','atlas','parcel','routeTo','returnGate','rideMill','ridePool','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
 export const expeditionOp=op=>ops.has(op);
 export function expeditionClick(app,op,id){
  const s=app.game,p=s.outing,r=p.riders[app.net?.seat||0];
@@ -210,6 +220,10 @@ export function expeditionClick(app,op,id){
   app.do({op:'windmill',task:op==='pipe'?'turn':'open',id:f.id,i:Number(id||0),value});return;
  }
  if(app.overlay==='atlas')app.back();
+ if(op==='guardTo'){
+  app.hurry=false;app.windup=null;app.holding=false;app.track=null;
+  return app.do({op:'escort',task:'start',id});
+ }
  if(op==='campAt'){
   app.hurry=false;app.windup=null;app.holding=false;app.track=null;
   return app.do({op:'nightPen',task:'start',id});

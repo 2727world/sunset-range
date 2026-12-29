@@ -24,6 +24,7 @@
     "test:daylight": "node test/daylight.js",
     "test:valley": "node test/valley.js",
     "test:country": "node test/open-country.js",
+    "test:country:ride": "node test/open-country.js --ride",
     "test:country:camp": "node test/open-country.js --camp",
     "test:country:lunch": "node test/open-country.js --lunch",
     "test:country:team": "node test/valley-team.js --country",

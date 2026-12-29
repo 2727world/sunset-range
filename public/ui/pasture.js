@@ -1,3 +1,4 @@
+import {escortFrame,escortScreen,escortClick} from './escort.js';
 import {foldFrame,foldScreen,foldClick} from './nightpen.js';
 import {atCamp} from '../core/nightpen.js';
 import {miniCountry} from './atlas.js';
@@ -110,6 +111,7 @@ function compass(p){
 }
 export function trailScreen(s,net,close){
  const seat=net?.seat||0,host=!seat,p=s.outing,trip=p.walk?'林间散步':'山谷放牧';
+ if(p.drive)return escortScreen(p,net);
  if(p.fold)return foldScreen(p,net);
  const loc=Object.entries(grounds);
  const actions=b('whistle','短哨','Volume2','glass')+b('roam','<span id="freeLabel">自由放养</span>','Leaf','glass')+
@@ -203,7 +205,12 @@ function suggest(s,seat){
 }
 export function trailFrame(s,stage,net,close,app){
  const p=s.outing,me=net?.seat||0,all=herdReport(s),r=p.riders[me];
+ if(p.drive)return escortFrame(app,stage,me);
  if(p.fold)return foldFrame(app,stage,me);
+ // The herd can reach the grass before the last rider mounts.
+ if(!el('trTime')&&el('reins')){
+  app.resetKeys();app.draw();app.toast('已经接近牧地，继续带队去吃草');return;
+ }
  if(!r||!el('trTime'))return;
  set('trTime',clock(s.minute));
  if(ridgeFrame(s,r,el)||petFrame(s,r,me,stage,el))return;
@@ -320,7 +327,7 @@ export function trailFrame(s,stage,net,close,app){
  }
 }
 export function trailKeys(app,move,now,dt){
- if(app.game.outing?.fold)return;
+ if(app.game.outing?.fold||app.game.outing?.drive)return;
  const seat=app.net?.seat||0,r=app.game.outing?.riders[seat];if(!r||r.picnic)return;
  stayOnPrints(app,move,now);
  if(r.race)return runKeys(app,r,move,now);
@@ -354,6 +361,7 @@ export function trailKeys(app,move,now,dt){
 }
 export function trailClick(app,op,id){
  const s=app.game;
+ if(s.outing.drive)return op==='stock'?escortClick(app,id):undefined;
  if(s.outing.fold)return foldClick(app,op,id);
  if(s.outing.riders[app.net?.seat||0]?.race||op==='barrel'||op==='course')return runClick(app,op,id);
  if(expeditionOp(op))return expeditionClick(app,op,id);

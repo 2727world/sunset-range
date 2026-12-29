@@ -1,3 +1,5 @@
+import {driveView,covey,trailDust} from './escort.js';
+import {incident} from '../core/escort.js';
 import {nightKit,foldView} from './nightpen.js';
 import {tracking} from './tracker.js';
 import {bounds,mouth} from '../core/range.js';
@@ -193,7 +195,7 @@ export class Pasture{
   pose(this.dog.root,p.dog);this.dog.update(p.dog,p.riders[p.dog.seat],p.time,dt,emblemCount(s));
   this.tracking(s,dt,pose,t,!this.ready);
   this.toy(p,this.riders,this.dog,seat,aim,lens);
-  this.way.visible=!p.fold&&!lens&&!my.race&&Math.hypot(my.tx-my.x,my.tz-my.z)>1.72;
+  this.way.visible=!p.drive&&!p.fold&&!lens&&!my.race&&Math.hypot(my.tx-my.x,my.tz-my.z)>1.72;
   this.way.position.set(my.tx,.16+heightAt(my.tx,my.tz),my.tz);this.way.scale.setScalar(1+.12*Math.cos(t*6.7));
   for(const [id,m] of this.cows)if(!p.herd.some(v=>v.id===id)){
    m.dispose();m.ox.removeFromParent();this.cows.delete(id);
@@ -212,7 +214,8 @@ export class Pasture{
    if(cow.coatU)cow.coatU.dust.value=clamp((100-c.clean)/60,0,.9);
    pose(cow.ox,v);
    cow.stride+=dt*(v.speed>.15?Math.max(1,v.speed*.55):1);
-   const bow=v.munch||v.drinking;
+   const turn=p.drive&&incident(p.drive);
+   const bow=v.munch||v.drinking||!!(turn?.at&&turn.index===i&&turn.kind==='grass'&&v.speed<.7);
    cow.update(cow.stride,Math.min(1.7,v.speed*.57),bow);
    const rig=cow.rig;
    cow.low+=(Number(bow)-cow.low)*(1-Math.exp(-dt*4.8));
@@ -239,6 +242,8 @@ export class Pasture{
   this.arena(s,my,motion,!this.ready);
   this.wild.tick(p,my,dt,lens,this.track,!this.ready);
   meet(this,s,seat,t,dt);
+  if(p.drive){this.covey??=covey(this);this.cloud??=trailDust(this)}
+  this.covey?.(p,motion);this.cloud?.(s,motion);
   if(p.fold)this.nightKit??=nightKit(this);
   this.nightKit?.(p,t,dt);
   this.frame(p,my,aspect,seat,close,lens,dt,motion,aim);
@@ -264,12 +269,14 @@ export class Pasture{
   const mine=group.length?group:p.herd;
   const centre=mine.reduce((u,v)=>({x:u.x+v.x/mine.length,z:u.z+v.z/mine.length}),{x:0,z:0});
   const far=dist(my,centre),pen=my.z>17;
-  const snap=!!p.fold!==!!this.inFold||!!my.race!==this.inArena||!this.ready||!motion||!!lens!==this.lens||!!my.picnic!==(this.resting!=null)||!!my.hello!==(this.browTime!=null);
+  const snap=!!p.drive!==!!this.inDrive||!!p.fold!==!!this.inFold||!!my.race!==this.inArena||!this.ready||!motion||!!lens!==this.lens||!!my.picnic!==(this.resting!=null)||!!my.hello!==(this.browTime!=null);
   if(!my.hello)this.browTime=null;
   if(!my.picnic)this.resting=null;
-  this.lens=!!lens;this.inArena=!!my.race;this.inFold=!!p.fold;
+  this.lens=!!lens;this.inArena=!!my.race;this.inFold=!!p.fold;this.inDrive=!!p.drive;
   const lerp=snap?1:1-Math.exp(-dt*6.42);
-  if(p.fold){
+  if(p.drive){
+   driveView(this,p,seat,a,dt,motion,snap);
+  }else if(p.fold){
    foldView(this,p,seat,a,dt,motion,snap);
   }else if(my.race){
    arenaView(this,p,my,a,dt,close,snap);

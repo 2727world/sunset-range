@@ -1,3 +1,4 @@
+import {canEscort} from '../core/escort.js';
 import {canFold} from '../core/nightpen.js';
 import {emblemCount,yardAt,wages} from '../core/muster.js';
 import {creek,dist,heightAt,grounds} from '../core/range.js';
@@ -90,6 +91,7 @@ export function ledgerMap(app){
  const tips=active?'灌溉还剩 '+(g.watered-s.day+1)+' 晚':g.last===s.day?'今天已放牧':g.last?'已休牧 '+(s.day-g.last-1)+' 天':'草地未动';
  const projected=Math.round(dest/(r.horse?.mode==='ride'?3.1:2.85)*.67);
  const label=local?'让牛在这里吃草':home?'带队去'+f.title:'开门去'+f.title;
+ const drive=!seat&&!canEscort(s,f),story=s.trailBook?.[f.id];
  const launch=(working?b('back','继续带小牛','PawPrint','prime'):b('routeTo/'+f.id,label,'Route','prime'));
  return dialog('远牧地图','OPEN RANGE   /   第 '+s.day+' 天 · '+clock(s.minute),`
  <div class="atlas-spread">
@@ -125,9 +127,11 @@ export function ledgerMap(app){
    </div>
    <div class="atlas-ctas">
     ${canSearch?b('searchCalf','麦粒，去找'+notice.name,'Dog','prime'):launch}
+    ${drive?b('guardTo/'+f.id,'亲自赶场','Footprints','slim'):''}
     ${canPen?b('penStart/'+f.id,help?'去守侧翼':s.today.penned?'练习收牛':'帮忙收牛','Fence','slim'):''}
     ${!working&&home&&atMill&&!active?b('pumpBox/'+f.id,'检查分水箱','Wind'):!working&&!active?b('rideMill/'+f.id,'去风车','Wind'):''}
    </div>
+   ${drive||story?`<p class="escort-brief">${story?'赶场 '+story.trips+' 次 · '+(story.stars?'全程照应过':'最好照应 '+story.best+' 次')+'。 ':''}${drive?'从后面护住牛群，惊鸟时缓行，左右换位拢牛。每次照应 +$5。':''}</p>`:''}
    <div class="atlas-foot">
     ${!seat&&home&&local&&!canFold(s,f)?b('campAt/'+f.id,'搭夜栏','Hammer','clear'):''}
     ${home&&!working?b('returnGate','原路归栏','Fence','clear'):''}
