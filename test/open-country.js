@@ -97,7 +97,16 @@ async function ride({p,cmd,press,tap,slot,shot,resume}){
  const s=await slot();assert.equal(s.today.drive.helped,2);assert.equal(s.money,557);
  assert.equal(s.trailBook.willow.stars,true);
  await cmd('campAt/willow').waitFor();
- console.log('Ride: flank, reload, calm birds, settle, 4 fed and watered');
+ await tap('atlas','parcel/willow','porch/willow','hurry');
+ await cmd('postNote/willow').waitFor();await p.waitForTimeout(1809);
+ await shot('porch');await press('e');
+ await cmd('postNote/willow').waitFor({state:'hidden'});
+ assert.equal((await slot()).today.porch,'willow');
+ await tap('returnGate','hurry','stable','closePanel','map','go/start','inbox');
+ assert.equal(await p.locator('.envelope').count(),2,'the normal Jo letter upgrades in place');
+ assert.match(await p.locator('.wish-paper').innerText(),/白杨湾便签/);
+ await tap('sendMail');await cmd('open').waitFor();assert.equal((await slot()).today.letter.id,'jo');
+ console.log('Ride: flank, reload, calm birds, settle, 4 fed and watered, visit the field vet, reserve her table');
 }
 async function night({p,cmd,press,tap,slot,shot,resume}){
  await tap('map','go/herd','turnout','saddle');

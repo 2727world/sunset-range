@@ -31,7 +31,7 @@ export const tableGuest=s=>highland(s.today?.porch)?.neighbor;
 export const mealExtra=(s,id)=>tableGuest(s)===id?6:0;
 export function inviteReady(s,f){
  const k=f.field-2;
- return !!(s.range[k].last===s.day||s.range[k].watered>=s.day||s.trailBook?.[f.id]||
+ return !!(s.today.reunited===f.id||s.range[k].last===s.day||s.range[k].watered>=s.day||s.trailBook?.[f.id]||
   s.dogBook?.[f.id]||s.village?.[f.neighbor]?.work);
 }
 export function collectNote(s,r,id){

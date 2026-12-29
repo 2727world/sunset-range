@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {draft,patrons,quoteLetter,todaysLetters} from '../public/core/letters.js';
 import {highlands} from '../public/core/country.js';
-import {station,nearPorch,porchPoint} from '../public/core/outposts.js';
+import {station,nearPorch,porchPoint,inviteReady} from '../public/core/outposts.js';
 import {clearOfTimber} from '../public/core/terrain.js';
 import {createSave,action,tick} from '../public/core/life.js';
 import {readSave,validSave} from '../public/core/save.js';
@@ -24,6 +24,12 @@ test('the seven stations are solid, with four separate clear approaches each',()
    assert.ok(clearOfTimber(u.x,u.z,2));assert.ok(nearPorch(t,u));
   }
  }
+});
+test('a small walk to reunite a calf earns the dinner request on the plot where it was found',()=>{
+ const s=createSave();
+ s.today.reunited='willow';
+ assert.ok(inviteReady(s,highlands[0]));
+ assert.ok(!inviteReady(s,highlands[1]));
 });
 test('a visit can add one dinner choice without overwriting a table, and every pennant is earned on the plate',()=>{
  for(const f of highlands){
