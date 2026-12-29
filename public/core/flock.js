@@ -35,6 +35,11 @@ export function handlers(p){
    all.push(b);
   }
  }
+ if(p.seek){
+  const {calf,dam}=p.seek;
+  const small=body(calf,.421,.414,.84,.242),large=body(dam,.558,.69,1.39,.32);
+  small.kind=large.kind='guest';large.locked=true;small.mass=3;all.push(small,large);
+ }
  const dog=body(p.dog,.265,.296,.536,.153);
  dog.kind='dog';all.push(dog);
  return all;
@@ -44,6 +49,7 @@ function project(p,b,x,z){
  let q;
  if(b.stock)q=constrain(p,v,x,z,.62,b.front,b.back);
  else if(b.kind==='horse')q=horseSpace(p,v,x,z);
+ else if(b.kind==='guest')q=constrain(p,v,x,z,.472,1.09,.75);
  else q=constrain(p,v,x,z,b.kind==='dog'?.289:.39,b.nose+b.cheek,b.kind==='dog'?.538:0);
  v.x=q.x;v.z=q.z;
 }

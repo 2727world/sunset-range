@@ -14,7 +14,7 @@ export function travelTo(p,r,seat,a){
  if(waiting&&!r.horse)return '等马走近再上路';
  const ang=seat*Math.PI*.5+.29,offset=f?1.53:0;
  const x=goal.x+offset*Math.cos(ang),z=goal.z+offset*Math.sin(ang);
- delete r.cut;delete r.hay;
+ delete r.cut;delete r.hay;delete r.camp;
  Object.assign(r,{drove:a.id,free:false,rest:false,heading:null,pace:0,call:p.time});
  if(waiting)r.horse.route={x,z};
  else {r.tx=x;r.tz=z}
@@ -93,7 +93,7 @@ export function eatHay(s,p,r,v,c,dt){
  s.today.fed++;p.hayFed=(p.hayFed||0)+1;
  return true;
 }
-export const countryCheck=(v,p)=>(v.drove===undefined||v.drove==='home'||!!highland(v.drove))&&
+export const countryCheck=(v,p)=>(v.camp===undefined||!!highland(v.camp))&&(v.drove===undefined||v.drove==='home'||!!highland(v.drove))&&
  (v.hay===undefined||!p.walk&&Number.isFinite(v.hay?.x)&&Number.isFinite(v.hay.z)&&
    v.hay.x>=-381&&v.hay.x<=24&&v.hay.z>=-353&&v.hay.z<=14);
 export const plotNumber=j=>Number.isInteger(j)&&j>=-2&&j<highlands.length+2;

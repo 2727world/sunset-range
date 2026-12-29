@@ -1,3 +1,4 @@
+import {crowd} from './community.js';
 import {people,roll} from './catalog.js';
 
 // The two ways of keeping a promise are ordinary actions in the simulation.
@@ -102,13 +103,14 @@ export function featuredGuest(s){
 export function guestLine(s,n){
  const first=s.today.letter?.id||(s.today.group?'ray':null),line=[];
  const add=id=>{if(id&&!line.includes(id))line.push(id)};
- add(first);add(featuredGuest(s));
+ add(first);add(featuredGuest(s));add(s.today.invited);
  const wait=id=>promiseOf(s,id)?.ready||s.day;
  const last=id=>s.regulars[id]?.day||0;
  const rest=s.day===1?['sam','jo','tom','mae','ray','lyn','ida','ben']:
   neighborsList.slice().sort((a,b)=>last(a)-last(b)||
     roll(s.seed+s.day*251+neighborsList.indexOf(a)*1877)-roll(s.seed+s.day*251+neighborsList.indexOf(b)*1877));
  rest.filter(id=>readyToVisit(s,id)).sort((a,b)=>wait(a)-wait(b)).forEach(add);
+ crowd(s).forEach(v=>add(v.id));
  rest.forEach(add);
  // On the busiest nights two walk-ins can come back, never the reserved
  // table's guest or someone who is still seated from the last few orders.

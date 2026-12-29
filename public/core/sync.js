@@ -9,7 +9,7 @@ const panKeys=['seconds','contact','brown','skin','marks','core','peak','oil','m
 const cowKeys=['food','water','calm','fed','feed','checked','trust','basis'];
 const oxKeys=['x','z','speed','angle','graze','sip','walk','waiting','missed','munch','drinking','ate','drank','field','plot','visited','look','rested','bond','parked','relaxUntil','forageX','forageZ','next'];
 const faunaKeys=['x','z','tx','tz','speed','angle','flight','phase','next'];
-const riderKeys=['x','z','tx','tz','speed','angle','pace','rest','heading','free','horse','cut','race','drove','hay'];
+const riderKeys=['x','z','tx','tz','speed','angle','pace','rest','heading','free','horse','cut','race','drove','hay','camp'];
 const access=(o,keys)=>o?keys.map(k=>o[k]??null):null;
 function merge(o,keys,values){
  if(!o||!values||!Array.isArray(values)||values.length!==keys.length)throw Error('incomplete snapshot');
@@ -17,7 +17,7 @@ function merge(o,keys,values){
  keys.forEach((k,i)=>{
   // Optional rider attachments disappear in a single tick. JSON uses null
   // for the empty slot, while the save validator expects absence.
-  if(keys===riderKeys&&(k==='horse'||k==='cut'||k==='race'||k==='drove'||k==='hay')&&values[i]===null)delete copy[k];
+  if(keys===riderKeys&&(k==='horse'||k==='cut'||k==='race'||k==='drove'||k==='hay'||k==='camp')&&values[i]===null)delete copy[k];
   else copy[k]=values[i];
  });
  return copy;
@@ -36,6 +36,7 @@ export function sample(m){
  }else if(p){
   msg.trip={trail:m.players.map(p=>p?.work.trail??null),time:p.time,dog:p.dog,used:p.used,fed:s.today.fed,grass:s.grass,herd:p.herd.map(v=>access(v,oxKeys)),
    farm:s.herd.map(c=>access(c,cowKeys)),riders:p.riders.map(v=>access(v,riderKeys))};
+  if(p.seek)msg.trip.seek=p.seek;
   msg.trip.range=s.range;
   if(p.cropped)msg.trip.cropped=p.cropped;
   if(p.hayFed){msg.trip.hay=[p.hayFed,s.feedStock,s.farm.hay,s.today.hayUsed??0]}
@@ -64,6 +65,7 @@ export function applySample(prev,msg){
     if(d.drives!==undefined)s.totals={...s.totals,herded:d.drives};
     s.herd=zip(s.herd,cowKeys,d.farm);
     s.outing={...p,time:d.time,dog:d.dog,used:d.used,herd:zip(p.herd,oxKeys,d.herd),riders:zip(p.riders,riderKeys,d.riders)};
+    if(p.seek)s.outing.seek=d.seek;
     if(d.cropped)s.outing.cropped=d.cropped;
     if(d.hay){
      const [n,stock,hay,used]=d.hay;

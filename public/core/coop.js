@@ -23,7 +23,7 @@ export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
 const hostOnly=new Set(['invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set(['wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+const ranchOps=new Set(['visit','wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
  'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
@@ -92,6 +92,7 @@ function guard(s,a){
  const k=s?.k,op=a.op;
  if(!k){
   if(!s)return '';
+  if(op==='visit')return [s.today.invited,s.today.shared].join('/');
   if(op==='wear')return clothingGuard(s,a.seat);
   if(cleaningOps.has(op))return utilityGuard(s,a);
   if(yardOps.has(op))return yardGuard(s,a);
@@ -129,6 +130,10 @@ function guard(s,a){
   if(op==='stayCow'){
    const v=s.outing?.herd.find(v=>v.id===a.tag);
    return [v?.leader,!!v?.parked].join('/');
+  }
+  if(['searchCalf','soothe','showDam','reunite'].includes(op)){
+   const q=s.outing?.seek;
+   return [q?.at,q?.seat,q?.mode,q?.heard].join('/');
   }
   if(op==='greet'||op==='stroke'){
    const h=s.outing?.riders[a.seat]?.hello;
@@ -169,7 +174,7 @@ const coords=(z,spot)=>Array.isArray(z)&&z.every(Number.isFinite)&&
  (z.length===4||spot==='shed'&&validGesture(z))&&Math.abs(z[0])<=streetLimit(z[0])&&z[1]>=-48&&z[1]<=96&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
 function addWork(p,a){
  if(a.op==='cow'||a.op==='chore'||cleaningOps.has(a.op)||yardOps.has(a.op)||barnOps.has(a.op)||fieldOps.has(a.op)||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
- if(a.op==='observe')p.work.trail++;
+ if(['observe','reunite'].includes(a.op))p.work.trail++;
  if(a.op==='lift')p.work.grill++;
  if(a.op==='cap'||a.op==='takeSide'||a.op==='side'&&!hotSides.includes(a.id)&&!isDrink(a.id))p.work.sides++;
  if(a.op==='close')p.work.plated++;

@@ -1,3 +1,6 @@
+import {lostNotice,rescuePay} from './stray.js';
+import {locals,callOn,friends,streetFair} from './community.js';
+import {grazingLine} from './lease.js';
 import {initialRange,newGrass} from './country.js';
 import {guestLine,rememberWork,conversation} from './neighbors.js';
 import {wear,keepClothes} from './wardrobe.js';
@@ -50,6 +53,7 @@ export function currentEvent(s){
   const v=s.regulars.ben;
   return {title:'班尼又来了',text:'他想点之前那款「'+v.blend+'」。备好同品种、同配方的肉馅，老主顾愿意多付 $4。',extra:0};
  }
+ if(streetFair(s))return {title:'七号街夜市',text:'老朋友喊街坊过来逛夜市，今晚多留两桌。',extra:2};
  if(s.day%7===0)return {title:'周末车聚',text:'车友们开始在镇上集合。今晚多备两份牛肉。',extra:2};
  if(s.day%5===0)return {title:'小镇美食专栏',text:'报社编辑会到店，满意的专访能让更多人记住你的招牌。',extra:1};
  if(s.weather==='rain')return {title:'雨夜',text:s.day%4===0?'有停电预警。后备电源可以保护冷库。':'雨天会让牧草生长，今晚客流偏少。',extra:0};
@@ -133,6 +137,9 @@ export function drive(s,dist) {
  s.fuel-=dist*fuelRate;s.today.km+=dist*.001;return true;
 }
 export const seasonGoal=s=>[
+ ['寻牛好搭档','把三头迷路的小牛带回母牛身边',s.totals.reunited||0,3],
+ ['转场牧人','完成 3 次邻场控草，带全群归栏',s.totals.leases||0,3],
+ ['老街坊','帮过忙又来店吃过饭的邻居达到 3 家',friends(s).length,3],
  ['第一桌','送出一份顾客接受的汉堡',s.totals.guests,1],
  ['牧场领队','全群吃饱喝足，亲自清点归栏',s.totals.outings||0,1],
  ['飞盘好搭档','麦粒在半空接住 10 次飞盘',s.totals.catches||0,10],
@@ -190,6 +197,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    const walk=s.outing?.walk,previous=walk?s.today.ramble:s.today.pasture;
    const error=trailCommand(s,a,seat,seats);
    if(error)return error;
+   if(a.op==='reunite')log(s,'送回'+lostNotice(s).name+' · '+lostNotice(s).owner+' 致谢 +$'+rescuePay);
    if(a.op==='observe'){
     const w=wildlife[a.id];
     log(s,'山谷手记 · '+w.name+' · '+(s.today.finds.at(-1).gold?w.habit+'（金边）':'初见'));
@@ -202,7 +210,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    if(day&&!s.outing&&previous!==day){
      if(!walk&&day.full)s.totals.outings=(s.totals.outings||0)+1;
      work(s,day.abort?24:8,1.12);
-     log(s,(day.abort?'提前收队':walk?'散步归来':'清点归栏')+' · 平均 '+day.distance+' 米 · '+(walk?'':day.fresh+' 头吃草 · ')+day.bonds+' 头结伴同行。');
+     log(s,(!walk&&s.today.grazing?.done?grazingLine(s.today.grazing)+' · ':'')+(day.abort?'提前收队':walk?'散步归来':'清点归栏')+' · 平均 '+day.distance+' 米 · '+(walk?'':day.fresh+' 头吃草 · ')+day.bonds+' 头结伴同行。');
    }
    return '';
  }
@@ -237,6 +245,11 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
  }
  const id=a.id;
  switch(a.op){
+  case 'visit':{
+    const err=callOn(s,a);if(err)return err;
+    work(s,6,.45);
+    log(s,people[id].name+' · '+(a.task==='invite'?'约好营业后来吃饭，有空桌就来':locals[id].gift));return '';
+  }
   case 'invite':return invite(s,a);
   case 'convoy':
    if(a.i&&s.today.letter)return '首桌已留给食客来信，请先取消邀请';
@@ -499,6 +512,10 @@ function endDay(s,auto) {
  if(!auto)feedSupper(s,logs);
  if(!auto&&s.herd.some(c=>!c.fed||c.water<40))logs.push('有牛没有吃饱或喝足水，明天记得巡栏。');
  const day=s.today.pasture;
+ if(s.today.reunited)logs.push('走失的'+lostNotice(s).name+'与母牛团聚 · 收到 $'+rescuePay+'。');
+ if(s.today.grazing?.done)logs.push(grazingLine(s.today.grazing));
+ if(day?.cropped)logs.push('外牧地 · 采食鲜草 '+one(sum(day.cropped))+' 份。');
+ if(day?.hayFed)logs.push('就地铺草网 · 补饲 '+day.hayFed+' 头。');
  if(day)logs.push('放牧 · '+(day.fresh??day.ate)+' 头吃鲜草，'+day.drank+' 头饮足。消耗东坡 '+day.used[0]+'、西坡 '+day.used[1]+' 份草。');
  if(s.today.herded)logs.push('骑马分牛 · 温和赶入花甸 '+s.today.herded.length+' 头。');
  if(s.today.barrels){
