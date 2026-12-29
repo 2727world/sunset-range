@@ -96,6 +96,10 @@ function guard(s,a){
    const m=s.outing?.muster;
    return [m?.field,m?.at,m?.lead,!!m?.hands[a.seat],op==='muster'&&a.task==='bark'?m?.calls:''].join('/');
   }
+  if(op==='escort'){
+   const d=s.outing?.drive,e=d?.stops[d.passed];
+   return [d?.id,d?.at,a.task==='dog'?e?.at:null,a.task==='dog'?e?.dog:null].join('/');
+  }
   if(op==='nightPen'){
    const q=s.outing?.fold,h=q?.hands[a.seat];
    return [q?.id,q?.at,h?.i,h?.at,a.task==='peg'?q?.marks[a.i]:''].join('/');
@@ -244,8 +248,10 @@ export function command(m,i,raw){
  if(op==='pour'&&s.k?.cup?.running&&m.tap!==i)return '队友正在接这杯饮料';
  if(op==='binCup'&&s.k?.cup?.running)return '先松开手柄';
  const startTime=s.k?.time,prior=s.state;
+ const escorts=op==='escort'&&s.outing?.drive?.phase==='arrived'&&s.outing.drive.crew;
  const helpers=op==='muster'&&a.task==='close'&&!s.today.penned&&s.outing?.muster?.hands;
  const err=action(s,a,i,crew(m));if(err)return err;
+ if(escorts&&s.today.drive)escorts.forEach((h,j)=>{if(h)m.players[j].work.trail+=1+h.saves});
  if(helpers)helpers.forEach((h,j)=>{if(h)m.players[j].work.trail++});
  if(op==='lead'){m.seq++;return ''}
  if(op==='pour')m.tap=a.value?i:null;

@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {escort,onDrive,trackEscort,escortDog,escortOx,validEscort} from './escort.js';
 import {penAction,penCenter,penCow,moveToPeg,validNightPen,dawnPasture} from './nightpen.js';
 import {recordField} from './grassfed.js';
 import {musterCommand,musterTick,validMuster,leaveRound,handAt} from './muster.js';
@@ -25,7 +26,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=grazeNeed;
-export const trailWords=new Set(['turnout','nightPen','muster','windmill',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
+export const trailWords=new Set(['turnout','escort','nightPen','muster','windmill',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -185,6 +186,8 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  if(!p)return a.op==='turnout'?start(s,seats,a):'还没有开始放牧';
  const rider=p.riders[seat];
  if(!rider)return '领队尚未到达';
+ if(a.op==='escort')return escort(s,a,seat);
+ if(p.drive&&a.op!=='abandonTrail')return '请先交回领队或结束护送';
  if(a.op==='nightPen'){
   const err=penAction(s,a,seat);
   return err||a.task!=='finish'?err:finish(s,false,true);
@@ -328,6 +331,7 @@ export function releaseHerd(s,seat,backup){
  const p=s?.outing;if(!p||!p.riders[backup])return;
  leaveRound(p,seat);
  if(p.fold)p.fold.hands[seat]=null;
+ if(p.drive)p.drive.crew[seat]=null;
  p.riders[seat]=null;
  if(p.seek?.seat===seat){
   if(p.seek.mode==='home')p.seek.seat=backup;
@@ -403,6 +407,10 @@ function destination(s,p,v,c){
  return v.field===1?'west':'east';
 }
 function dogStep(p,dt){
+ if(onDrive(p)){
+  const to=escortDog(p);
+  stride(p,p.dog,to.x,to.z,9.6,dt,.27);return;
+ }
  if(dogSearch(p,dt,stride))return;
  if(p.dog.disc){chase(p,dt,stride);return}
  const dog=p.dog,r=p.riders[dog.seat],v=dog.tag?p.herd.find(o=>o.id===dog.tag):null;
@@ -449,6 +457,7 @@ function splitBank(h,i,n){
 }
 function step(s,p,dt,animals){
  p.time+=dt;
+ trackEscort(s,p,dt);
  const hands=handlers(p);
  for(const r of p.riders)if(r){
   if(r.picnic){restTick(s,r);continue}
@@ -470,14 +479,14 @@ function step(s,p,dt,animals){
   if(animals[i].driven){moveCut(s,p,r,v,c,dt,stride);continue}
   const to=dist(v,r),recall=p.time-r.call<12,dog=p.dog.tag===v.id&&p.dog.bark>=p.dog.at;
   const free=r.free&&!dog;
-  if(open&&!free&&!v.parked&&!recall&&!dog&&to>13+c.trust*.065&&c.age<9&&paired(c)<3&&r.pace&&r.speed>4.5)v.missed=true;
+  if(open&&!onDrive(p)&&!free&&!v.parked&&!recall&&!dog&&to>13+c.trust*.065&&c.age<9&&paired(c)<3&&r.pace&&r.speed>4.5)v.missed=true;
   v.waiting=r.rest||v.missed||!!v.parked;
   if(!open||v.waiting){
    v.speed=0;continue;
   }
   const a=i*2.39996+.67,rad=1.56+2.74*Math.sqrt(i/p.herd.length);
   const site=free?destination(s,p,v,c):'';
-  const local=p.fold?penCow(p.fold,i):countryTarget(s,p,r,v,c,site,a,i);
+  const local=onDrive(p)?escortOx(p,i):p.fold?penCow(p.fold,i):countryTarget(s,p,r,v,c,site,a,i);
   const hay=r.hay&&!v.ate&&stockCount(s);
   const watching=dist(r,grounds.spring);
   const atWater=free?site==='spring':watching<4.55||
@@ -488,7 +497,7 @@ function step(s,p,dt,animals){
   }else if(local){
    // Crossing a field behind the saddle is common on the way to water.
    // Take a clear tangent round either shoulder before aiming for the pool.
-   const target=(local.pool||p.fold)&&p.riders.some(u=>u&&dist(u,v)<6.1)?bypass(p,v,local,.95,null):local;
+   const target=(local.pool||p.fold||onDrive(p))&&p.riders.some(u=>u&&dist(u,v)<6.1)?bypass(p,v,local,.95,null):local;
    x=target.x;z=target.z;
   }
   else if(atWater){
@@ -568,10 +577,11 @@ function step(s,p,dt,animals){
   // A curved bank may recede between a lane and a hoof. Stop on the
   // actual drinking margin, never just within one stride of the lane.
   const resting=local&&(local.pool?besidePool(v)&&(!v.drank||dist(v,local)<1.23):
-   dist(v,local)<(p.fold?.9:2.1)||v.munch&&fieldAt(v)>=2&&!v.ate);
+   dist(v,local)<(onDrive(p)?.56:p.fold?.9:2.1)||!onDrive(p)&&v.munch&&fieldAt(v)>=2&&!v.ate);
   const browsing=resting||patch&&(!v.ate||v.field===grounds[patch].field&&p.time<v.relaxUntil+5);
   const slow=free&&v.visited&&dist(v,{x,z})<5.2;
-  const max=(2.27+roll(c.id*71)*.56+c.trust*.007+(recall?1.07+(nature(c).kind==='pal'?.67:0)+(paired(c)?.38:0):0)+(dog?1.94:0))*
+  const catchUp=onDrive(p)&&local?clamp((dist(v,local)-3.15)*.39,0,2.83):0;
+  const max=(2.27+catchUp+roll(c.id*71)*.56+c.trust*.007+(recall?1.07+(nature(c).kind==='pal'?.67:0)+(paired(c)?.38:0):0)+(dog?1.94:0))*
    (c.age<6?.82:1)*weather*(slow?.57:1);
   const prior=v.angle,atBank=atWater&&Math.hypot(x-v.x,z-v.z)<2.57;
   if(browsing)v.speed=0;
@@ -646,7 +656,7 @@ export function migrateOuting(s){
  });
 }
 export function validOuting(s){
- if(!validNightPen(s)||!validMuster(s)||!validPipes(s)||!validSearch(s)||!validAwards(s)||!validWild(s)||!validHerded(s)||!validHello(s))return false;
+ if(!validEscort(s)||!validNightPen(s)||!validMuster(s)||!validPipes(s)||!validSearch(s)||!validAwards(s)||!validWild(s)||!validHerded(s)||!validHello(s))return false;
  const p=s.outing;if(p==null)return true;
  const old=p.v===undefined;
  const finite=(v,keys)=>keys.every(k=>Number.isFinite(v?.[k]));

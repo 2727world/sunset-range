@@ -15,8 +15,8 @@ export function travelTo(p,r,seat,a){
  // Do not park several mounts across the line from pasture to water.
  // Leave a fan of clear approaches, with the horses on the dry side.
  const team=f&&goal===f&&p.riders.filter(Boolean).length>1;
- const ang=team?Math.atan2(f.z-f.pool.z,f.x-f.pool.x)+(seat-1.5)*.574:seat*Math.PI*.5+.29;
- const offset=team?8.37:approach?1.18:f?1.53:0;
+ const ang=team?Math.atan2(f.z-f.pool.z,f.x-f.pool.x)+(seat-1.5)*.416:seat*Math.PI*.5+.29;
+ const offset=team?17.46:approach?1.18:f?1.53:0;
  const x=goal.x+offset*Math.cos(ang),z=goal.z+offset*Math.sin(ang);
  delete r.cut;delete r.hay;delete r.camp;
  Object.assign(r,{drove:a.id,free:false,rest:false,heading:null,pace:0,call:p.time});
@@ -33,7 +33,17 @@ export function drivePace(p,r){
  const far=p.herd.reduce((n,v)=>v.leader!==leader||v.parked||v.missed?n:Math.max(n,dist(r,v)),0);
  const mount=r.horse?.mode==='ride';
  const spread=p.herd.length>10?13:p.herd.length>5?10:8;
- return clamp((mount?3.84:3.37)-Math.max(0,far-spread)*.32,1.91,mount?3.84:3.37);
+ let speed=clamp((mount?3.84:3.37)-Math.max(0,far-spread)*.32,1.91,mount?3.84:3.37);
+ // Riding the same leg in separate strings should not put a fast adult
+ // eighty metres ahead of a partner with a young calf. Leave unrelated
+ // journeys, a different windmill destination and free riders alone.
+ const left=Math.hypot(r.tx-r.x,r.tz-r.z);
+ for(const q of p.riders){
+  if(!q||q===r||q.drove!==r.drove||q.free||q.rest||q.pace||q.heading!=null||Math.hypot(q.tx-r.tx,q.tz-r.tz)>16)continue;
+  const gap=Math.hypot(q.tx-q.x,q.tz-q.z)-left;
+  if(gap>6)speed=Math.min(speed,Math.max(1.36,3.74-(gap-6)*.27));
+ }
+ return speed;
 }
 export function releaseTarget(s,v,c){
  const f=byField(v.field),here=grassAt(v);

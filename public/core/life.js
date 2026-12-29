@@ -224,6 +224,10 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    const muster=a.op==='muster'&&a.task==='close'&&!s.today.penned;
    const error=trailCommand(s,a,seat,seats);
    if(error)return error;
+   if(a.op==='escort'&&s.today.drive&&!s.outing.drive){
+    const t=s.today.drive;
+    log(s,highland(t.id).title+' · 护送 '+t.heads+' 头牛，照应 '+t.helped+'/'+t.n+' 次 · 收到 $'+t.amount);
+   }
    if(a.op==='windmill'&&a.task==='open'){
     work(s,8,.62);log(s,highland(a.id).title+' · 接通分水箱，连续 3 夜增草，每夜多长 12 份，长满为止。');
    }
@@ -561,6 +565,10 @@ function endDay(s,auto) {
  if(s.today.invited&&s.regulars[s.today.invited]?.day!==s.day)logs.push('今天没能招待'+people[s.today.invited].name+'，改天还能再约。');
  if(s.today.waterworks)logs.push(s.today.waterworks.map(id=>highland(id).title).join('、')+' · 风车灌溉启动。');
  if(s.today.reunited)logs.push('走失的'+lostNotice(s).name+'与母牛团聚 · 收到 $'+rescuePay+'。');
+ if(s.today.drive){
+  const t=s.today.drive;
+  logs.push(highland(t.id).title+' · 赶场 '+t.metres+' 米，照应 '+t.helped+'/'+t.n+' 次 · 领路费 $'+t.amount+'。');
+ }
  if(s.today.penned){
   const t=s.today.penned;
   logs.push(highland(t.field).title+' · 合围收牛 '+t.count+' 头，安稳进栏 '+t.quiet+' 头 · $'+t.pay+'。牧犬足迹 '+emblemCount(s)+'/7。');
