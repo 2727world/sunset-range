@@ -2,7 +2,7 @@ import {clothingGuard} from './wardrobe.js';
 import {cleaningOps,utilityGuard} from './utility.js';
 import {yardOps,yardGuard} from './yard.js';
 import {barnOps,barnGuard,validGesture} from './barn.js';
-import {streetLimit} from './highway.js';
+import {streetLimit,countyNorth,countySouth} from './highway.js';
 import {prepOps} from './prep.js';
 import {fieldOps,plantOps} from './farm.js';
 import {action,createSave,tick} from './life.js';
@@ -172,7 +172,7 @@ function permitted(s,a){
  return s.state==='open'&&kitchenOps.has(a.op)&&(!s.review||['next','end'].includes(a.op));
 }
 const coords=(z,spot)=>Array.isArray(z)&&z.every(Number.isFinite)&&
- (z.length===4||spot==='shed'&&validGesture(z))&&Math.abs(z[0])<=streetLimit(z[0])&&z[1]>=-48&&z[1]<=96&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
+ (z.length===4||spot==='shed'&&validGesture(z))&&Math.abs(z[0])<=streetLimit(z[0])&&z[1]>=countyNorth&&z[1]<=countySouth&&Math.abs(z[2])<7&&z[3]>=0&&z[3]<=2;
 function addWork(p,a){
  if(a.op==='cow'||a.op==='chore'||cleaningOps.has(a.op)||yardOps.has(a.op)||barnOps.has(a.op)||fieldOps.has(a.op)||prepOps.has(a.op)&&a.op!=='reshape')p.work.care++;
  if(['observe','reunite'].includes(a.op)||a.op==='windmill'&&a.task==='open')p.work.trail++;

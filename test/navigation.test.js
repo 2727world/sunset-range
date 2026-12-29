@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {blocked,free,cowBody,hitsCow,driveStep,driveable,pickup,dismount,safePoint,walkStep,restartTruck} from '../public/core/navigation.js';
 import {sites,Range} from '../public/render/world.js';
 import {startHaul,haulStep,transferHay} from '../public/core/route.js';
-import {trip,roadZ,roadPose,bay,routeLength,direction} from '../public/core/highway.js';
+import {trip,roadZ,roadPose,bay,routeLength,direction,widthsAt} from '../public/core/highway.js';
 import * as T from 'three';
 
 test('every travel point has a walkable route from the yard, including the diner and kitchen doors and cabin stairs',()=>{
@@ -29,7 +29,7 @@ test('every travel point has a walkable route from the yard, including the diner
 });
 test('no way around rear ridge or highway rail, even on a long frame or at a corner',()=>{
  const truck=restartTruck();
- for(const [x,z] of [[-40,-12],[-40,13],[32,-2],[30.3,13.3],[14,-18.4],[10,32.01],[.53,38.73],[884,28],[-766,11],[215,87]]){
+ for(const [x,z] of [[-40,-12],[-40,13],[32,-2],[30.3,13.3],[14,-18.4],[10,32.01],[.53,38.73],[884,28],[-766,11],[215,65],[215,109]]){
   assert.ok(blocked(x,z));assert.ok(!driveable(pickup(x,z,Math.PI*.63)));
  }
  const p={x:-36,z:11};walkStep(p,0,-60,truck,[]);assert.ok(p.z>-17.6&&p.z<-17);
@@ -119,12 +119,13 @@ test('full roads are continuous at every turn, the stopping areas are reachable 
    assert.equal(next.stopped,false,'clipped '+x);
    assert.ok(Math.abs(next.t.z-p.z)<.92,'drift '+x);
    t=next.t;
-   if(i>street.end)assert.ok(blocked(x,roadZ(x)+9.42));
+   const [min,max]=widthsAt(x);
+   if(i>street.end)assert.ok(blocked(x,roadZ(x)+max+9.42));
    else assert.ok(!driveable(pickup(x,roadZ(x)+9.42,p.angle)));
-   if(i>63)assert.ok(blocked(x,roadZ(x)-9.74));
+   if(i>63)assert.ok(blocked(x,roadZ(x)+min-9.74));
    if(i>94&&i%8===0){
     for(const side of [-1,1]){
-     const wall=driveStep(pickup(x,p.z,side>0?0:Math.PI),14,0,[]);
+     const wall=driveStep(pickup(x,p.z+(side>0?max:min),side>0?0:Math.PI),14,0,[]);
      assert.ok(wall.stopped);assert.ok(wall.travel<7);
     }
    }

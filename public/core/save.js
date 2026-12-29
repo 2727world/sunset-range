@@ -8,6 +8,8 @@ import {validUtility} from './utility.js';
 import {validYard} from './yard.js';
 import {validDisc} from './disc.js';
 import {validBedding} from './barn.js';
+import {custom} from './freight.js';
+import {validDispatchBook} from './dispatch.js';
 import {validRoute} from './route.js';
 import {validCombo} from './letters.js';
 import {restoreBook,validBook} from './stock.js';
@@ -131,7 +133,7 @@ function business(s){
 export function validSave(s){
  try{
   const r=s?.today?.route;
-  if(r&&(!validRoute(r)||s.state!=='ranch'||s.today.job))return false;
+  if(r&&(!validRoute(r)||s.state!=='ranch'||s.today.job&&!custom(r))||!validDispatchBook(s))return false;
   const fare=s?.today?.freight;
   if(fare&&(!record(fare)||typeof fare.east!=='boolean'||!numbers(fare,['pay','prompt','base','smooth','metres','seconds','litres'])))return false;
   return isSave(s)&&validRange(s)&&validCommunity(s)&&validLease(s)&&validClothes(s)&&business(s)&&validOuting(s)&&validPicnic(s)&&farmValid(s)&&validBedding(s)&&validUtility(s)&&validYard(s)&&validDisc({stats:s.today?.dogPlay},0)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&

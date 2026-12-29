@@ -22,7 +22,9 @@ import {souvenirs} from './souvenirs.js';
 import {dinerGallery} from './gallery.js';
 import {buildHaul} from './haul.js';
 import {haulStep,loading,legacy,fuelRate} from '../core/route.js';
-import {roadY,offset,slope,highwayStart} from '../core/highway.js';
+import {vehicleStep} from '../core/pilot.js';
+import {custom,atEnd,collecting,backHome} from '../core/freight.js';
+import {roadY} from '../core/highway.js';
 import {Highway} from './highway.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {sky,earth,landscape,precipitation} from './valley.js';
@@ -31,10 +33,6 @@ import {clamp} from '../core/catalog.js';
 import {visitors} from './visitors.js';
 
 const PI=Math.PI;
-function laneError(t){
- const a=t.rotation.y-Math.atan2(1,slope(t.position.x));
- return a-Math.round(a/PI)*PI;
-}
 export const sites={
  town:square,
  farm:{label:'草田',at:[21.28,3.47],spot:[19.22,4.55],yaw:-1.13,target:1.35,reach:3.14},
@@ -180,8 +178,8 @@ export class Range {
   let t=pickup(route.x,route.z,route.angle);
   if(!driveable(t,this.bodies)){
    t=restartTruck(route);
-   Object.assign(route,{x:t.x,z:t.z,angle:t.angle,parked:!route.step});
-   if(!legacy(route))route.busy=0;
+   Object.assign(route,{x:t.x,z:t.z,angle:t.angle,parked:true});
+   if(!legacy(route)&&!collecting(route))route.busy=0;
   }
   this.putTruck(t);this.yaw=wrapAngle(t.angle+PI);this.pitch=-.17;this.lookTime=0;
   this.person.copy(this.truck.position);this.driving=true;this.speed=0;this.view=3;
@@ -190,7 +188,7 @@ export class Range {
  recover(route){
   this.lookTime=0;this.speed=0;
   if(route){
-   if(route.busy||route.step===4)return '装卸中，请稍等';
+   if(route.busy||(custom(route)?atEnd(route)||backHome(route):route.step===4))return '装卸中，请稍等';
    const {x,z,angle}=restartTruck(route);
    Object.assign(route,{x,z,angle,parked:!route.step});
    this.resumeHaul(route);
@@ -379,7 +377,7 @@ export class Range {
  }
  step(s,dt,move={},animate=true){
    this.clock+=dt;const t=this.clock;
-   const f=(move.forward||0),r=(move.right||0),running=move.run&&s.fatigue<88&&s.hunger>10;
+   const running=move.run&&s.fatigue<88&&s.hunger>10;
    let walk=0,travel=0,impact=false;const pos=this.person,truck=this.truck;
    this.gallery(s);this.syncHerd(s);
    let vehicle=this.truckBody();
@@ -392,18 +390,9 @@ export class Range {
    if(move.tilt)this.pitch=clamp(this.pitch+move.tilt*dt*1.25,-1.36,1.08);
    if(move.center){this.pitch=-.09;this.lookTime=0}
    if(this.driving){
-    const route=s.today.route,locked=route&&loading(route),throttle=locked||move.brake?0:f;
-    const lateral=Math.abs(offset(vehicle.x,vehicle.z));
-    const outer=Math.abs(vehicle.x)>highwayStart;
-    const limit=outer?(lateral>4.4?8:16):13;
-    this.speed=locked?0:clamp(this.speed+dt*(s.fuel>0?throttle*7:0),-6,limit)*Math.exp(-dt*(move.brake?8:throttle?.28:1.41));
-    const magnitude=Math.abs(this.speed),turn=outer?1.16:1.59;
-    let q=-r*Math.min(turn,magnitude*.256)*Math.sign(this.speed)*dt;
-    if(!r&&lateral<7&&magnitude>1){
-     const deviation=laneError(truck);
-     if(Math.abs(deviation)<(outer?.24:.32))q=-deviation*Math.min(1,dt*(outer?1.65:6.4));
-    }
-    const result=driveStep(vehicle,this.speed*dt,q,this.bodies);
+    const route=s.today.route,locked=route&&loading(route);
+    const result=vehicleStep({t:vehicle,speed:this.speed,move,dt,animals:this.bodies,route,fuel:s.fuel,locked});
+    this.speed=result.speed;
     // A saved single-drop job must keep the old coordinate bounds until it
     // is handed in. It cannot turn into a new route by driving past the depot.
     if(route&&legacy(route)&&Math.abs(result.t.x)>60.3){
@@ -411,7 +400,7 @@ export class Range {
     }
     const gas=Math.abs(result.travel)*fuelRate;
     if(s.fuel>=gas){
-      travel=result.travel;impact=result.stopped&&magnitude>6;
+      travel=result.travel;impact=result.stopped&&Math.abs(result.speed)>6;
       s.fuel-=gas;s.today.km+=Math.abs(travel)*.001;
       this.yaw=wrapAngle(this.yaw+result.t.angle-vehicle.angle);
       vehicle=result.t;this.putTruck(vehicle);
@@ -434,6 +423,7 @@ export class Range {
     if(running&&!move.shared) s.fatigue=clamp(s.fatigue+dt*.31*stride);
    }
    if(s.today.route&&this.driving)this.routeEvent=haulStep(s,truck.position.x,truck.position.z,truck.rotation.y,this.speed,dt,travel,impact);
+   if(this.routeEvent==='homebound'&&s.today.route){this.resumeHaul(s.today.route);this.routeEvent='homebound'}
    this.town(s,animate?t:0,dt,pos,this.quality==='low',this.partners);
    this.highway.update(pos.x,t,s.minute);
    this.haul.update(s.today.route,t);

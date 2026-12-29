@@ -19,6 +19,8 @@ import {prepOps,prepAction,usable} from './prep.js';
 import {reserveGroup,quoteGroup,groupTicket,gradeGroup} from './catering.js';
 import {flow,sold,bulkValue,charges,billTotal,valueOf,cents,closeBooks} from './accounts.js';
 import {trailCommand,trailTick,trailWords} from './pasture.js';
+import {custom,backHome} from './freight.js';
+import {takeReturn,compressor} from './dispatch.js';
 import {startHaul,endHaul,transferHay,fuelRate} from './route.js';
 import {weatherTable,upgrades,clamp,one,people,styles,clock,sum,roll,has,section,costOf,caseCost,refill} from './catalog.js';
 import {ranchStart,feedSupper,tend,purchase,processCow,releaseBox,consolidate,startMeat,nightHerd,nightCold,orderBeef,grind,storeRecipe,weatherAt,metrics,phase} from './herd.js';
@@ -188,10 +190,14 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
  if(s.state!=='ranch')return '营业期间无法离开厨房';
  if(s.today.route){
    if(a.op==='abortHaul'){s.today.route=null;return ''}
-   if(a.op==='transferHay')return transferHay(s);
+   const r=s.today.route;
+   if(a.op==='transferHay')return transferHay(s,a.id);
+   if(custom(r)&&a.op==='backload')return takeReturn(s,r);
+   if(custom(r)&&a.op==='compressor')return compressor(s,r);
+   if(custom(r)&&a.op==='pilot'){r.manual=!r.manual;return ''}
    if(a.op!=='finishHaul')return '先完成或取消送货委托';
    const cash=s.money,err=endHaul(s);
-   if(!err){work(s,35,1.1);log(s,'亲自送货，收到 $'+(s.money-cash))}
+   if(!err){work(s,custom(r)?backHome(r)?5:21:35,1.1);log(s,(backHome(r)?'返程到镇':'亲自送货')+'，收到 $'+Math.round(s.money-cash))}
    return err;
  }
  if(s.outing||trailWords.has(a.op)){
