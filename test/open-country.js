@@ -30,7 +30,7 @@ async function game(s,run,phone=false){
  const shot=async id=>{await p.waitForTimeout(180);await p.screenshot({path:directory+'/'+id+'.jpg',quality:92})};
  const resume=async()=>{
   await p.goto(server.url,{waitUntil:'networkidle'});await tap('start');
-  await p.locator('.field-screen,.trail-screen').first().waitFor();
+  await p.locator('.field-screen,.trail-screen,.counter,.doorstep').first().waitFor();
  };
  try{
   await p.goto(server.url+'/licenses.txt');
@@ -124,10 +124,40 @@ async function county({p,cmd,press,tap,slot,shot,resume}){
  assert.equal((await slot()).money,balance);assert.equal((await slot()).today.route,null);
  console.log('Desktop: two labels, crossing, receipt after restart, return to town, earn once and cancel a cold job');
 }
+async function lunch({p,cmd,press,tap,slot,shot,resume}){
+ await tap('map','calls','callView/rodeo');await shot('calls');
+ await tap('callView/cream');
+ const select=p.locator('[data-c^="callLot/"]').last();
+ await select.click();await tap('lunchOrder/cream');
+ assert.equal((await slot()).ticket.lot,'G12');
+ await tap('quick/sesame','selectOrder','drop','season/salt');
+ await p.waitForTimeout(8800);
+ await tap('flip','quick/american');await p.waitForTimeout(8920);
+ await tap('probe');await shot('griddle');await tap('lift','quick/pickle','quick/mustard','close','deliver');
+ await p.locator('.run-gps.courier').waitFor();await shot('insulated');
+ assert.equal((await slot()).today.used,140);
+ await p.keyboard.down('w');
+ await p.locator('#context').filter({hasText:/制动/}).waitFor({timeout:126000});
+ await press('e');await p.keyboard.up('w');
+ await p.locator('#context').filter({hasText:'下车交餐'}).waitFor();
+ await tap('interact');await cmd('unbox').waitFor();await shot('parcel');
+ await press('e');await cmd('pushMeal').waitFor();await shot('lift-lid');
+ const save=await slot();assert(save.takeaway.opened);assert.equal(save.today.income,0);
+ await p.goto(server.url+'/licenses.txt');await resume();await cmd('pushMeal').waitFor();await shot('burger');
+ await p.mouse.move(714,544);await p.mouse.down();
+ await p.mouse.move(714,425,{steps:12});await p.mouse.up();await p.locator('.revenue').waitFor();
+ const done=await slot(),o=done.today.outside;assert.equal(o.site,'cream');assert.equal(done.money,540+o.fee+o.earned);
+ assert.equal(done.today.scores.length,0);assert.equal(done.reviews[0].trace.grams,140);
+ assert.equal(done.reviews[0].trace.batch,'F09');await shot('signed');
+ await tap('back','go/start','open','confirmed');await cmd('accept').waitFor();
+ assert.equal((await slot()).ticket.id,0);
+ console.log('Lunch: two stock choices, melt, pack, deliver, reload, drag to serve, open for dinner');
+}
 try{
  browser=await chromium.launch({channel:'chromium',args});
- if(!process.env.ROAD_ONLY)await game(createSave(),trail,true);
- if(!process.env.TRAIL_ONLY){
+ if(process.argv.includes('--lunch'))await game(createSave(),lunch);
+ else if(!process.env.ROAD_ONLY)await game(createSave(),trail,true);
+ if(!process.argv.includes('--lunch')&&!process.env.TRAIL_ONLY){
   const s=createSave();
   assert.equal(action(s,{op:'sleep'}),'');assert.equal(action(s,{op:'morning'}),'');
   await game(s,county);
