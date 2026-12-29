@@ -1,13 +1,15 @@
+import {crossings,street,neighborAt,doorstep} from '../public/core/street.js';
+import {addresses} from '../public/core/community.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {blocked,free,cowBody,hitsCow,driveStep,driveable,pickup,dismount,safePoint,walkStep,restartTruck} from '../public/core/navigation.js';
 import {sites,Range} from '../public/render/world.js';
 import {startHaul,haulStep,transferHay} from '../public/core/route.js';
-import {trip,roadZ,roadPose,bay,routeLength,direction} from '../public/core/highway.js';
+import {trip,roadZ,roadPose,bay,routeLength,direction,widthsAt} from '../public/core/highway.js';
 import * as T from 'three';
 
 test('every travel point has a walkable route from the yard, including the diner and kitchen doors and cabin stairs',()=>{
- const pitch=.25,n=510,m=210,seen=new Uint8Array(n*m),queue=[];
+ const pitch=.25,n=510,m=236,seen=new Uint8Array(n*m),queue=[];
  const id=(x,z)=>Math.round((x+64)/pitch)+n*Math.round((z+19)/pitch);
  const t=restartTruck();
  const consider=p=>{
@@ -27,7 +29,7 @@ test('every travel point has a walkable route from the yard, including the diner
 });
 test('no way around rear ridge or highway rail, even on a long frame or at a corner',()=>{
  const truck=restartTruck();
- for(const [x,z] of [[-40,-12],[-40,13],[32,-2],[30.3,13.3],[14,-18.4],[0,32.01],[884,28],[-766,11],[215,87]]){
+ for(const [x,z] of [[-40,-12],[-40,13],[32,-2],[30.3,13.3],[14,-18.4],[10,32.01],[.53,38.73],[884,28],[-766,11],[215,65],[215,109]]){
   assert.ok(blocked(x,z));assert.ok(!driveable(pickup(x,z,Math.PI*.63)));
  }
  const p={x:-36,z:11};walkStep(p,0,-60,truck,[]);assert.ok(p.z>-17.6&&p.z<-17);
@@ -40,6 +42,25 @@ test('no way around rear ridge or highway rail, even on a long frame or at a cor
  assert.ok(run.stopped&&run.travel>2&&run.t.z>-15.3);
  const slide={x:1.3,z:5.8};walkStep(slide,2,-2,truck,[]);
  assert.ok(slide.x>3.2&&slide.z>=5.28);
+});
+test('three pedestrian crossings open onto the whole boardwalk but stop the pickup',()=>{
+ for(const [x,r] of crossings){
+  const start={x,z:18},truck=restartTruck();
+  walkStep(start,0,17.8,truck,[]);
+  assert(Math.abs(start.z-35.8)<.01,'crosswalk '+x);
+  assert(blocked(x-r-.31,32)&&blocked(x+r+.31,32));
+  const stop=driveStep(pickup(x,18,0),19,0,[]);
+  assert(stop.stopped&&stop.t.z<29.51&&stop.t.z>29.2);
+  for(const id of addresses){
+   const v={...start},goal=doorstep(id);
+   walkStep(v,goal.x-v.x,0,truck,[]);
+   assert(Math.abs(v.x-goal.x)<.001);
+   assert.equal(neighborAt(v.x,v.z),id);
+   assert.equal(Range.prototype.near.call({person:v}), 'town');
+   walkStep(v,0,28,truck,[]);
+   assert(v.z>37.51&&v.z<37.78,'counter '+id);
+  }
+ }
 });
 test('pickup contacts on a rotated corner and a growing cow are resolved before the next step',()=>{
  const t=pickup(3,9,.73),cow=cowBody(-18,.8,1.1,1.15);
@@ -98,11 +119,13 @@ test('full roads are continuous at every turn, the stopping areas are reachable 
    assert.equal(next.stopped,false,'clipped '+x);
    assert.ok(Math.abs(next.t.z-p.z)<.92,'drift '+x);
    t=next.t;
-   assert.ok(blocked(x,roadZ(x)+9.42));
-   if(i>63)assert.ok(blocked(x,roadZ(x)-9.74));
+   const [min,max]=widthsAt(x);
+   if(i>street.end)assert.ok(blocked(x,roadZ(x)+max+9.42));
+   else assert.ok(!driveable(pickup(x,roadZ(x)+9.42,p.angle)));
+   if(i>63)assert.ok(blocked(x,roadZ(x)+min-9.74));
    if(i>94&&i%8===0){
     for(const side of [-1,1]){
-     const wall=driveStep(pickup(x,p.z,side>0?0:Math.PI),14,0,[]);
+     const wall=driveStep(pickup(x,p.z+(side>0?max:min),side>0?0:Math.PI),14,0,[]);
      assert.ok(wall.stopped);assert.ok(wall.travel<7);
     }
    }

@@ -1,5 +1,6 @@
 import {clamp,one} from './catalog.js';
-import {mouth,bounds,creek,dist,heightAt} from './range.js';
+import {clearOfTimber} from './terrain.js';
+import {mouth,bounds,creek,dist,heightAt,allowed} from './range.js';
 
 export const trainedAt=3;
 export const discTallies=()=>({throws:0,caught:0,streak:0,record:0,meters:0});
@@ -22,10 +23,10 @@ export function planThrow(s,seat,power,side=0){
   const bearing=start+Math.ceil(i/2)*(i%2?-1:1)*Math.PI/11;
   const sx=r.x+.34*Math.sin(bearing)-.22*Math.cos(bearing),sz=r.z+.34*Math.cos(bearing)+.22*Math.sin(bearing);
   const f={sx,sz,angle:wrap(bearing),wind,length:one(length),duration:1.065+.92*power,start:p.time,phase:'air',picked:-1,caught:false};
-  for(let q=1;q<=14;q++){
-   const v=discAt(f,q/14);
-   if(!lane(v.x,v.z))break;
-   if(q===14)return {...f,x:v.x,z:v.z};
+  for(let q=1;q<=44;q++){
+   const v=discAt(f,q/44);
+   if(!lane(v.x,v.z)||!clearOfTimber(v.x,v.z,.62))break;
+   if(q===44)return {...f,x:v.x,z:v.z};
   }
  }
  return {error:'离围栏或溪水远一点再抛'};
@@ -79,5 +80,5 @@ export function validDisc(d,time){
  return !!f&&!!s&&!d.tag&&typeof f.caught==='boolean'&&['air','ground','return'].includes(f.phase)&&
   ['sx','sz','x','z','angle','wind','length','start','duration','picked'].every(k=>Number.isFinite(f[k]))&&
   f.start>=0&&f.start<=time&&f.duration>=1&&f.duration<2.1&&Math.abs(f.angle)<=Math.PI&&Math.abs(f.wind)<=1.4&&
-  f.length>5&&f.length<=21.5&&Math.abs(f.sx)<38&&Math.abs(f.sz)<33&&lane(f.x,f.z)&&dist(discAt(f,1),f)<.02;
+  f.length>5&&f.length<=21.5&&allowed(f.sx,f.sz)&&lane(f.x,f.z)&&dist(discAt(f,1),f)<.02;
 }

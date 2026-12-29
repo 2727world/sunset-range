@@ -1,3 +1,4 @@
+import {highlands} from './core/country.js';
 import {reaction} from './core/sizzle.js';
 // All sound is synthesized locally, including the wind, grease and vehicle engine.
 export class Sound{
@@ -86,6 +87,19 @@ export class Sound{
     play(980,3020,.38,.11,'noise');play(3120,661,.35,.082,'noise',.26);break;
    case 'scrapeGrid':
     play(1630,761,.121,.094,'noise');play(311,207,.123,.058,'triangle',.024);break;
+   case 'covey':
+    for(let j=0;j<7;j++)play(901+j*153,422,.25,.144-j*.011,'noise',j*.122);
+    play(2981,2281,.189,.034,'sine');play(2261,2576,.117,.03,'sine',.19);break;
+   case 'strayBell':
+    for(const t of [0,.12,.51]){
+     play(658,644,.388,.062,'triangle',t);play(1413,1398,.23,.046,'sine',t+.006);
+    }
+    break;
+   case 'firmPeg':play(962,1164,.23,.038,'sine',.22);
+   // The mallet reaches the iron head a short beat after the arm moves.
+   case 'peg':
+    play(1328,307,.144,.19,'noise',.139);play(196,81,.184,.24,'triangle',.136);
+    play(511,257,.082,.08,'sine',.144);break;
    case 'ratchet':case 'torque':
     for(let i=0;i<4;i++){
      play(1326,479,.051,.075,'triangle',i*.068);
@@ -102,6 +116,16 @@ export class Sound{
    case 'spray':
     play(2580,1465,.37,.118,'noise');play(468,942,.06,.025,'sine',.05);break;
    case 'toss':play(2600,600,.143,.12,'noise');break;
+   case 'hayNet':
+    play(2920,688,.59,.12,'noise');play(182,66,.25,.082,'triangle',.24);break;
+   case 'searchCalf':
+    play(912,1340,.18,.064,'sine');play(1161,715,.28,.061,'sine',.175);break;
+   case 'soothe':
+    play(499,639,.27,.05,'sine');play(633,391,.58,.063,'sine',.24);
+    play(227,185,.6,.065,'triangle',.83);break;
+   case 'reunite':
+    play(134,89,1.31,.097,'triangle');play(244,202,.715,.052,'triangle',.73);
+    play(363,156,.71,.021,'sine',.96);break;
    case 'throwDisc':
     play(1490,4250,.126,.12,'noise');play(3940,721,.435,.087,'noise',.083);break;
    case 'fetch':
@@ -256,7 +280,8 @@ export class Sound{
   }else this.barked=null;
   const cup=s.k?.cup;
   const brook=s.outing?.riders[seat];
-  const creek=brook?Math.max(0,1-Math.abs(brook.x-25)/14):0;
+  const creek=brook?Math.max(0,1-Math.abs(brook.x-25)/14,
+    ...highlands.map(({pool})=>.61*Math.max(0,1-Math.hypot(brook.x-pool.x,brook.z-pool.z)/18))):0;
   this.tap.set(cup?.running?.174:creek*.093,.1);
   if(creek)this.tap.filter.frequency.setTargetAtTime(1275+300*Math.sin(t*1.58),t,.27);
   if(cup?.running){

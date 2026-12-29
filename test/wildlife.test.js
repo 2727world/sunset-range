@@ -87,3 +87,12 @@ test('a visit from before the field guide upgrade resumes with tracks and reject
   const bad=structuredClone(c);change(bad);assert(!validSave(bad));
  }
 });
+
+test('a deer crowded against the old northern tree line keeps both its muzzle and new destination valid',()=>{
+ const s=valley(32),p=s.outing,v=animal(p,'Fawn');
+ Object.assign(v,{x:-24,tx:-24,z:-29.8,tz:-29.8,flight:1});
+ Object.assign(p.herd[0],{x:-24,z:-28.7,visited:true});
+ trailTick(s,.05);
+ assert(v.z>=-29.84&&v.tz>=-29.84);
+ assert(validSave(s));assert.deepEqual(readSave(JSON.stringify(s)).outing.fauna,p.fauna);
+});

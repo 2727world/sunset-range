@@ -1,13 +1,18 @@
 // Low-stress stock work. A rancher picks a single animal and uses the
 // edge of its flight zone to move it. There is no loss for walking away.
+import {highlands,byField,pastureUnits} from './country.js';
 import {dist,mouth,boundPoint,grounds} from './range.js';
 import {mounted} from './horse.js';
 import {roll,clamp} from './catalog.js';
 
 const meadows=[[-14.1,.46],[-13.26,-6.27],[-20.5,-9.45],[-24.1,-2.8],
  [5.21,-11.23],[-2.11,-13.48],[8.17,-15.22],[1.07,-21.8]];
+for(const f of highlands)for(let i=0;i<6;i++){
+ const a=i*Math.PI/3;
+ meadows.push([f.x+12*Math.sin(a),f.z+12*Math.cos(a),f.field]);
+}
 export const flowerRadius=3.28,settle=1.66;
-const spot=i=>({x:meadows[i][0],z:meadows[i][1],field:i<4?1:0});
+const spot=i=>({x:meadows[i][0],z:meadows[i][1],field:meadows[i][2]??(i<4?1:0)});
 const drove=(s,id)=>s.today.herded?.includes(id);
 const active=(p,id)=>p.riders.some(r=>r?.cut?.tag===id);
 export function validCut(s,p,r,i){
@@ -41,7 +46,7 @@ export function cutCommand(s,seat,tag){
   const a=spot(j),d=dist(ox,a);
   if(d<8||p.riders.some(v=>v?.cut?.spot===j))continue;
   const cost=Math.abs(12-d)+roll(seed+j)*5+
-   (!c.fed&&!p.walk&&s.grass[a.field]<(c.age<6?3.3:6.2)?13:0);
+   (!c.fed&&!p.walk&&pastureUnits(s,a.field)<(c.age<6?3.3:6.2)?13:0);
   if(cost<best){best=cost;choice=j}
  }
  if(choice==null)return '附近的花坡已有伙伴练习，稍后再来';
@@ -115,4 +120,4 @@ export function moveCut(s,p,r,v,c,dt,stride){
  v.look=1;c.checked=true;
 }
 export function endCut(p){for(const r of p.riders)if(r)delete r.cut}
-export function flowerTitle(field){return (field?grounds.west:grounds.east).title.slice(0,2)+'花甸'}
+export function flowerTitle(field){return (byField(field)||(field?grounds.west:grounds.east)).title.slice(0,2)+'花甸'}

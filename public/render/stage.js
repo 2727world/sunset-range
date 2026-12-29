@@ -1,3 +1,6 @@
+import {LunchTable} from './takeaway.js';
+import {atEnd,custom,returning,nextDrop} from '../core/freight.js';
+import {locals} from '../core/community.js';
 import {Utility} from './utility.js';
 import {Yard} from './yard.js';
 import {Barn} from './barn.js';
@@ -5,6 +8,7 @@ import {FeedingStation} from './offering.js';
 import {herdDetail} from './herd-detail.js';
 import {Chiller} from './chiller.js';
 import {Butcher} from './butcher.js';
+import {CollectingYard} from './workingdog.js';
 import {Pasture} from './pasture.js';
 import {SideBench} from './sidebench.js';
 import {SampleBoard} from './slice.js';
@@ -69,10 +73,23 @@ export class Stage{
    this.world.camera.aspect=this.aspect;this.world.camera.updateProjectionMatrix();
   }
  }
-  ranch(s,dt,motion,panel,cowId,land,net,offer,preview){
+ handover(s,dt,hand){
+  this.lastTarget='world';
+  const w=this.world;
+  w.step(s,dt,{},this.prefs.motion);
+  this.pass.set(null);
+  const table=this.lunch??=new LunchTable(w);
+  table.update(s,dt,this.prefs.motion,hand,this.aspect);
+  w.truck.visible=false;
+  try{this.film.render(w.scene,w.camera,{bloom:.058,off:this.prefs.quality!=='high'})}
+  finally{w.truck.visible=true}
+ }
+ ranch(s,dt,motion,panel,cowId,land,net,offer,preview){
   this.lastTarget='world';
   const w=this.world,cam=w.camera;
    w.step(s,dt,motion,this.prefs.motion);
+   if(s.today.route?.hot)(this.lunch??=new LunchTable(w)).update(s,dt,this.prefs.motion,null,this.aspect);
+   else if(this.lunch?.key)this.lunch.clear();
    const board=w.special(s,panel==='start'?preview:null);
    w.shelf.step(s,panel==='regulars'?preview:null);
   const served=s.review&&s.served;
@@ -137,6 +154,39 @@ export class Stage{
     if(motion.act)cow.rig.Head.rotation.x+=.4*motion.act;
     focus=dist*.86;
    }
+  }else if(custom(s.today.route)&&w.driving&&w.view===3&&
+   (s.today.route.busy||atEnd(s.today.route)||!s.today.route.step)&&this.prefs.motion){
+   // Cut to the tailgate for the handoff. The overhead doors always
+   // face the road, even if the driver parked a little out of square.
+   const r=s.today.route,p=w.truck.position,d=r.east?1:-1;
+   const wide=this.aspect>1.17;
+   if(!r.step){
+    cam.position.set(p.x-(wide?2.11:2.42),p.y+2.838,p.z-(wide?3.875:5.53));
+    cam.lookAt(p.x+.285,p.y+1.48,p.z-1.457);
+   }else{
+    const front=returning(r)?-d:d;
+    const corner=atEnd(r);
+    const gap=corner?(wide?7.211:10.297):wide?3.476:6.567;
+    cam.position.set(p.x-front*(corner?5.84:3.181),p.y+(corner?3.023:2.868),p.z-front*gap);
+    if(corner){
+     const site=nextDrop(r);
+     cam.lookAt(site.x-front*(wide?1.364:.789),p.y+(wide?2.115:1.854),site.z+front*9.23);
+    }else cam.lookAt(p.x-front*(wide?1.403:.65),p.y+1.528,p.z+front*(wide?1.284:1.954));
+   }
+   cam.updateMatrixWorld();
+  }else if(panel==='town'&&s.state==='ranch'){
+   const v=locals[preview],portrait=innerWidth<720&&innerHeight>innerWidth,ratio=Math.min(innerWidth*.465,421)/innerWidth;
+   const frame=portrait?0:Math.atan(.62*ratio*this.aspect);
+   if(v){
+    cam.position.set(v.x+.184,1.887,portrait?36.83:37.38);
+    cam.rotation.set(portrait?-.401:-.107,Math.PI-frame-.093,0,'YXZ');
+    focus=2.15;
+   }else{
+    cam.position.set(4.49,3.31,26.328);
+    cam.rotation.set(portrait?-.346:-.06,Math.PI-.241-frame,0,'YXZ');
+   }
+   cam.updateMatrixWorld();w.player.root.visible=false;
+   w.renderer.toneMappingExposure=1.17;
   }else if(panel==='house'&&s.state==='ranch'&&innerWidth>740){
    cam.position.set(15.526,2.042,-5.382);
    cam.rotation.set(-.153,-.128,0,'YXZ');cam.updateMatrixWorld();
@@ -175,6 +225,14 @@ export class Stage{
      g.rig.Face.rotation.x+=.077;
      g.rig.Face.rotation.y+=.021;
     }
+  }else if(greeting&&w.crossing){
+    const v=w.crossing,portrait=this.aspect<=1;
+    const angle=portrait?-.042:Math.atan(.151*this.aspect);
+    const d=portrait?4.13:3.93;
+    cam.position.set(v.x+.296,1.313,v.z-d);
+    cam.rotation.set(portrait?-.201:-.047,Math.PI-angle-.071,0,'YXZ');
+    cam.updateMatrixWorld();w.player.root.visible=false;
+    focus=d;w.renderer.toneMappingExposure=1.21;
   }else if(greeting){
     // Stay on the till side of the counter. Frame the face beside the
     // ticket on desktop and above it when the receipt docks at the bottom.
@@ -226,6 +284,12 @@ export class Stage{
   herdDetail(room.cows,room.camera,null,this.detail===0?.63:1);
   this.lastTarget='shed';this.renderer.toneMappingExposure=1;
   this.film.render(room.scene,room.camera,{bloom:.088,off:this.prefs.quality!=='high'});
+ }
+ gather(s,dt,seat){
+  const yard=this.collect??=new CollectingYard(this.world.assets,this.env);
+  yard.step(s,dt,this.aspect,seat,this.prefs.motion,this.lastTarget!=='muster');
+  this.lastTarget='muster';this.renderer.toneMappingExposure=.956;
+  this.film.render(yard.scene,yard.camera,{bloom:.083,off:this.prefs.quality!=='high'});
  }
  pasture(s,dt,seat,close,lens,aim,track){
   this.meadow??=new Pasture(this.world.assets,this.env);

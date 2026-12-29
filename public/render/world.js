@@ -1,3 +1,8 @@
+import {homeHerd} from '../core/nightpen.js';
+import {traffic} from './crossing.js';
+import {houseColours} from './pennant.js';
+import {mainStreet} from './mainstreet.js';
+import {square,neighborAt,doorstep} from '../core/street.js';
 import {packedRolls} from './hay.js';
 import {troughs} from './trough.js';
 import {yardBarn} from './shed.js';
@@ -20,7 +25,9 @@ import {souvenirs} from './souvenirs.js';
 import {dinerGallery} from './gallery.js';
 import {buildHaul} from './haul.js';
 import {haulStep,loading,legacy,fuelRate} from '../core/route.js';
-import {roadY,offset,slope,highwayStart} from '../core/highway.js';
+import {vehicleStep} from '../core/pilot.js';
+import {custom,atEnd,collecting,backHome} from '../core/freight.js';
+import {roadY} from '../core/highway.js';
 import {Highway} from './highway.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {sky,earth,landscape,precipitation} from './valley.js';
@@ -29,11 +36,8 @@ import {clamp} from '../core/catalog.js';
 import {visitors} from './visitors.js';
 
 const PI=Math.PI;
-function laneError(t){
- const a=t.rotation.y-Math.atan2(1,slope(t.position.x));
- return a-Math.round(a/PI)*PI;
-}
 export const sites={
+ town:square,
  farm:{label:'草田',at:[21.28,3.47],spot:[19.22,4.55],yaw:-1.13,target:1.35,reach:3.14},
  garden:{label:'菜园',at:[20.24,10.33],spot:[20.24,11.48],yaw:0,target:1.42,reach:5.76},
  barn:{label:'牛舍',at:[-22,-7],spot:[-21.18,-4.3],yaw:.28,target:1.54,reach:4.7},
@@ -150,8 +154,10 @@ export class Range {
    this.people=[this.player];this.partners=new Map();
    this.truck=assets.truck.clone();this.scene.add(this.truck);this.truck.position.set(6.77,.01,9.34);this.truck.rotation.y=-1.12;
    blob(this.truck,0,.016,0,3.98,7.42,.88);
-   this.highway=new Highway(this.scene);
-   this.haul=buildHaul(this.scene,this.truck);this.haul.update(null,0);
+   this.highway=new Highway(this.scene);this.traffic=traffic(this.scene,assets);
+   this.colours=houseColours(this.scene);
+   this.town=mainStreet(this.scene,assets.rancher);
+   this.haul=buildHaul(this.scene,this.truck,assets.rancher);this.haul.update(null,0);
    this.wheels=['FL','FR','BL','BR'].map(n=>this.truck.getObjectByName('Wheel'+n));
    this.care=new Grooming(this.scene);this.guests=[];this.cows=new Map();this.bodies=[];this.person=new T.Vector3();
    this.view=1;this.yaw=0;this.pitch=-.09;this.wheel=0;this.speed=0;this.driving=false;
@@ -169,15 +175,19 @@ export class Range {
   const grade=(roadY(t.x+1.73)-roadY(t.x-1.73))/3.46;
   this.truck.rotation.set(-Math.atan(grade*t.sn),t.angle,Math.atan(grade*t.cs),'YXZ');
  }
+ handbrake(){
+  this.speed=0;this.parkBrake=true;
+ }
  park(){
-  this.putTruck(restartTruck());this.speed=0;
+  this.putTruck(restartTruck());this.speed=0;this.parkBrake=false;
  }
  resumeHaul(route){
+  this.parkBrake=false;
   let t=pickup(route.x,route.z,route.angle);
   if(!driveable(t,this.bodies)){
    t=restartTruck(route);
-   Object.assign(route,{x:t.x,z:t.z,angle:t.angle,parked:!route.step});
-   if(!legacy(route))route.busy=0;
+   Object.assign(route,{x:t.x,z:t.z,angle:t.angle,parked:true});
+   if(!legacy(route)&&!collecting(route))route.busy=0;
   }
   this.putTruck(t);this.yaw=wrapAngle(t.angle+PI);this.pitch=-.17;this.lookTime=0;
   this.person.copy(this.truck.position);this.driving=true;this.speed=0;this.view=3;
@@ -186,7 +196,7 @@ export class Range {
  recover(route){
   this.lookTime=0;this.speed=0;
   if(route){
-   if(route.busy||route.step===4)return '装卸中，请稍等';
+   if(route.busy||(custom(route)?atEnd(route)||backHome(route):route.step===4))return '装卸中，请稍等';
    const {x,z,angle}=restartTruck(route);
    Object.assign(route,{x,z,angle,parked:!route.step});
    this.resumeHaul(route);
@@ -211,6 +221,9 @@ export class Range {
   const spot=safePoint(...loc.spot,this.truckBody(),this.bodies);
   this.place(spot,key==='herd'&&this.camera.aspect<.82?1.087:loc.yaw,['cold','prep','cook','sink'].includes(key)?-.18:-.086);
  }
+ visit(id){
+  this.place(doorstep(id),PI,.046);
+ }
  besideTruck(){
   const t=this.truckBody(),p=dismount(t,this.bodies)||safePoint(t.x,t.z,t,this.bodies);
   this.place(p,Math.atan2(p.x-t.x,p.z-t.z),-.12);
@@ -229,6 +242,7 @@ export class Range {
  near(){
    if(this.driving)return 'truck';
    const x=this.person.x,z=this.person.z;
+   if(neighborAt(x,z))return 'town';
    if(atBarn(this.person))return 'workroom';
    if(x>2.72&&x<4.56&&z>2.846&&z<4.31)return 'cabinet';
    const vals=Object.entries(sites).map(([id,s])=>[id,Math.hypot(x-s.at[0],z-s.at[1]),s.reach]);
@@ -256,17 +270,18 @@ export class Range {
    this.cameraYaw=this.yaw;this.lookTime=.84;
  }
  syncHerd(s){
+   const herd=homeHerd(s);
    const count=[0,0],sizes=[0,0],stock=[];
-   const layout=s.seed+':'+s.herd.map(c=>c.id+'/'+c.field+'/'+c.breed).join(',');
+   const layout=s.seed+':'+herd.map(c=>c.id+'/'+c.field+'/'+c.breed).join(',');
    const change=this.layout!==layout;this.layout=layout;
-   for(const c of s.herd)sizes[c.field]++;
+   for(const c of herd)sizes[c.field]++;
    for(const [id,h] of this.cows){
-     const c=s.herd.find(c=>c.id===id);
+     const c=herd.find(c=>c.id===id);
      if(!c||c.breed!==h.breed){
        h.ox.removeFromParent();h.dispose();this.cows.delete(id);
      }
    }
-   for(const c of s.herd){
+   for(const c of herd){
      const j=count[c.field]++;
      const crowded=sizes[c.field]>8;
      let cow=this.cows.get(c.id);
@@ -327,6 +342,13 @@ export class Range {
    if(inBarn)this.lamp.position.set(-22.163,3.09,-12.231);
    else this.lamp.position.set(14.72,2.61,-7.04);
    this.lamp.intensity=inBarn?9.24+6.17*dusk:3.16+3.14*dusk;
+   if(this.crossing){
+    this.lamp.position.set(1.437,2.774,this.crossing.z-2.03);
+    this.lamp.intensity=8.311+5.2*dusk;
+   }else if(this.person.z>26&&Math.abs(this.person.x)<40){
+    this.lamp.position.set(this.person.x+.66,2.58,36.86);
+    this.lamp.intensity=7.92+6.13*dusk;
+   }
    hidden.forEach((l,i)=>{l.intensity=([8,8,18,9][i])*(.57+.43*dusk)});
    bulbs.forEach(b=>b.material.opacity=b.userData.base*(.16+.84*dusk));
    for (const m of this.glowing)m.emissiveIntensity=m.userData.glow*(.12+.62*dusk);
@@ -364,7 +386,7 @@ export class Range {
  }
  step(s,dt,move={},animate=true){
    this.clock+=dt;const t=this.clock;
-   const f=(move.forward||0),r=(move.right||0),running=move.run&&s.fatigue<88&&s.hunger>10;
+   const running=move.run&&s.fatigue<88&&s.hunger>10;
    let walk=0,travel=0,impact=false;const pos=this.person,truck=this.truck;
    this.gallery(s);this.syncHerd(s);
    let vehicle=this.truckBody();
@@ -377,18 +399,10 @@ export class Range {
    if(move.tilt)this.pitch=clamp(this.pitch+move.tilt*dt*1.25,-1.36,1.08);
    if(move.center){this.pitch=-.09;this.lookTime=0}
    if(this.driving){
-    const route=s.today.route,locked=route&&loading(route),throttle=locked||move.brake?0:f;
-    const lateral=Math.abs(offset(vehicle.x,vehicle.z));
-    const outer=Math.abs(vehicle.x)>highwayStart;
-    const limit=outer?(lateral>4.4?8:16):13;
-    this.speed=locked?0:clamp(this.speed+dt*(s.fuel>0?throttle*7:0),-6,limit)*Math.exp(-dt*(move.brake?8:throttle?.28:1.41));
-    const magnitude=Math.abs(this.speed),turn=outer?1.16:1.59;
-    let q=-r*Math.min(turn,magnitude*.256)*Math.sign(this.speed)*dt;
-    if(!r&&lateral<7&&magnitude>1){
-     const deviation=laneError(truck);
-     if(Math.abs(deviation)<(outer?.24:.32))q=-deviation*Math.min(1,dt*(outer?1.65:6.4));
-    }
-    const result=driveStep(vehicle,this.speed*dt,q,this.bodies);
+    if(!move.forward)this.parkBrake=false;
+    const route=s.today.route,locked=this.parkBrake||route&&loading(route);
+    const result=vehicleStep({t:vehicle,speed:this.speed,move,dt,animals:this.bodies,route,fuel:s.fuel,locked});
+    this.speed=result.speed;
     // A saved single-drop job must keep the old coordinate bounds until it
     // is handed in. It cannot turn into a new route by driving past the depot.
     if(route&&legacy(route)&&Math.abs(result.t.x)>60.3){
@@ -396,11 +410,11 @@ export class Range {
     }
     const gas=Math.abs(result.travel)*fuelRate;
     if(s.fuel>=gas){
-      travel=result.travel;impact=result.stopped&&magnitude>6;
+      travel=result.travel;impact=result.stopped&&Math.abs(result.speed)>6;
       s.fuel-=gas;s.today.km+=Math.abs(travel)*.001;
       this.yaw=wrapAngle(this.yaw+result.t.angle-vehicle.angle);
       vehicle=result.t;this.putTruck(vehicle);
-      this.wheels.forEach((w,i)=>{w.rotation.x-=result.travel/.46;if(i<2)w.rotation.y=-r*.28});
+      this.wheels.forEach((w,i)=>{w.rotation.x-=result.travel/.46;if(i<2)w.rotation.y=-result.steer*.28});
       if(result.stopped)this.speed=0;
     }else {this.speed=0;s.fuel=0}
     pos.copy(truck.position);
@@ -419,8 +433,12 @@ export class Range {
     if(running&&!move.shared) s.fatigue=clamp(s.fatigue+dt*.31*stride);
    }
    if(s.today.route&&this.driving)this.routeEvent=haulStep(s,truck.position.x,truck.position.z,truck.rotation.y,this.speed,dt,travel,impact);
+   if(this.routeEvent==='homebound'&&s.today.route){this.resumeHaul(s.today.route);this.routeEvent='homebound'}
+   this.colours(s,animate?t:0);
+   this.town(s,animate?t:0,dt,pos,this.quality==='low',this.partners);
    this.highway.update(pos.x,t,s.minute);
-   this.haul.update(s.today.route,t);
+   this.traffic(s.today.route,animate?t:0);
+   this.haul.update(s.today.route,animate?t:0,dt);
    this.player.root.visible=!this.driving&&this.view===3;this.player.root.position.copy(pos);
    this.player.wear(appearance(s,this.seat??0));
    this.player.dress(Math.abs(pos.x)>7.32||Math.abs(pos.z)>5.52);
@@ -467,7 +485,7 @@ export class Range {
    if(this.view===1)first();
    else{
     const center=pos.clone();center.y+=this.driving?1.55:1.26;
-    const t=this.driving?null:this.truckBody(),length=this.driving?6.7:3.31;
+    const t=this.driving?null:this.truckBody(),length=this.driving?(cam.aspect<.72?8.151:6.7):3.31;
     const desired=clamp(this.pitch-.155,-1.26,1.02);
     const view=chase(center,rot,desired,length,t,this.bodies,this.doorAngle,this.partners,this.autoLift,dt);
     this.autoLift=desired-view.tilt;

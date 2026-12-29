@@ -1,3 +1,4 @@
+import {registerTrailModel} from './trail-detail.js';
 import {stepCycle,walkFeet} from './feet.js';
 import {cowBell} from './bell.js';
 import {sameClothes,threads} from '../core/wardrobe.js';
@@ -205,8 +206,15 @@ export function loadModel(key,onRetry){
   e.model=key;throw e;
  });
 }
+let rangeModels;
 export async function loadTrail(assets){
- await Promise.all(['horse','sheepdog'].map(async k=>{assets[k]??=await loadModel(k)}));
+ const mounts=Promise.all(['horse','sheepdog'].map(async k=>{assets[k]??=await loadModel(k)}));
+ // Lower detail models are optional. Never delay a ride on their transfer.
+ rangeModels??=Promise.all(['horse','sheepdog','rancher'].map(async k=>{
+  try{registerTrailModel(k,await loadModel(k+'-range'))}
+  catch{console.warn('Using full '+k+' along the trail')}
+ }));
+ await mounts;
 }
 export async function loadWorld(progress) {
  const assets=['ranch','diner','cattle','truck','rancher'];let count=0,active=true;
@@ -362,6 +370,7 @@ export function makeHuman(asset,index,player=false){
  function wear(v){
   if(last&&sameClothes(last,v))return;
   last={face:v.face,hat:v.hat,coat:v.coat};i=v.face;
+  root.userData.fitting=(root.userData.fitting||0)+1;
   const suit=player?threads[v.coat]:null;
   const hair=!player&&i===0?0x68625d:[0x482617,0x5f3621,0x33221d,0x241917,0x44342a,0x9c4928,0x51483e,0x1e1615][i];
   const skin=new T.Color(skins[i]);

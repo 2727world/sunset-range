@@ -1,3 +1,4 @@
+import {signature} from './grassfed.js';
 import {openSource,moveMeat} from './stock.js';
 import {breeds,cuts,formulas,weatherTable,rations,clamp,one,roll,idName,has,sum,dateOf,pick} from './catalog.js';
 
@@ -177,14 +178,16 @@ export function feedSupper(s,logs){
 }
 export function nightHerd(s,logs) {
   const w=weatherTable[s.weather],born=[];
+  const away=new Set(s.today?.camp?.tags);
   for (const c of s.herd) {
     const b=breeds[c.breed],r=rations[c.feed],kid=c.age<6;
     const weatherStress=s.weather==='heat'?Math.max(0,100-b.heat)*.4*(s.owns.awning||c.shade?.18:1):s.weather==='frost'?(c.breed==='highland'?0:8):0;
     const poor=c.food<36||c.water<30;
-    const crowd=Math.max(0,s.herd.filter(a=>a.field===c.field).length-capacity(s)*.55);
+    const outside=away.has(c.id),dust=outside?8:100-s.barn;
+    const crowd=outside?0:Math.max(0,s.herd.filter(a=>!away.has(a.id)&&a.field===c.field).length-capacity(s)*.55);
     c.calm=one(clamp(c.calm+(c.brushed?4:-2)+(c.walked?3:0)+c.trust*.035-2*crowd-weatherStress-(poor?14:0)));
-    c.clean=one(clamp(c.clean-10-(100-s.barn)*.09-(w.id==='rain'?10:0)));
-    const risk=((100-c.clean)*.0015+(100-s.barn)*.001+weatherStress*.004)*(c.checked?.61:1);
+    c.clean=one(clamp(c.clean-10-dust*.09-(w.id==='rain'?10:0)));
+    const risk=((100-c.clean)*.0015+dust*.001+weatherStress*.004)*(c.checked?.61:1);
     const ill=!c.vet&&roll(s.seed+c.id*991+s.day*41)<risk;
     c.health=one(clamp(c.health+(poor?-12:2.5)-(ill?15:0)-(c.calm<22?6:0)-(c.clean<28?4:0),7,100));
     if(ill||c.health<40)logs.push(c.name+' 身体不适，可以预约兽医。');
@@ -208,10 +211,10 @@ export function nightHerd(s,logs) {
     c.food=one(clamp(c.food-47));c.water=one(clamp(c.water-47*w.water));
     c.checked=c.grazed=c.brushed=c.vet=c.fed=c.walked=c.shade=c.accompanied=false;
     delete c.manger;
-    if(s.owns.pump)c.water=100;
+    if(s.owns.pump&&!outside)c.water=100;
   }
   s.herd.push(...born);
-  s.barn=one(clamp(s.barn-s.herd.length*2.7));
+  s.barn=one(clamp(s.barn-(s.herd.length-away.size)*2.7));
   s.grass=s.grass.map(x=>one(clamp(x+w.growth*(s.owns.field?11:7))));
 }
 export const yieldGrams=c=>Math.floor(c.kg*1000*.39/100)*100;
@@ -232,6 +235,7 @@ export function processCow(s,c,plan) {
   if(s.shipments.length+s.cuts.length>=18||s.freezer.length+s.shipments.filter(x=>x.own).length>=24)return '预留仓位不足，请先清理库存';
   const shipment={arrival:s.day+2,id:'F'+s.serial++,breed:c.breed,source:'自养 · '+c.name+' #'+c.id,own:true,
     plan,...quoteCow(c,plan)};
+  if(c.fields)shipment.finish=signature(c.fields);
   flow(s,'care',-62);s.shipments.push(shipment);openSource(s,shipment,s.day,c.id);
   s.herd.splice(s.herd.indexOf(c),1);
   s.record.unshift({day:s.day,tag:c.id,kg:c.kg,months:one(c.age),feed:c.feed,basis:animalCost(c),

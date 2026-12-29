@@ -1,3 +1,4 @@
+import {homeHerd} from './nightpen.js';
 import {clamp,one,roll} from './catalog.js';
 import {tend} from './herd.js';
 
@@ -21,12 +22,12 @@ export function inReach(p,a){
 export const barnBounds=(x,z)=>({x:clamp(x,-4.38,4.38),z:clamp(z,-2.39,3.85)});
 export const distanceTo=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const popcount=n=>(n>>>0).toString(2).replaceAll('0','').length;
-export const thirsty=s=>s.herd.filter(c=>c.water<90);
+export const thirsty=s=>homeHerd(s).filter(c=>c.water<90);
 export const drinkingNow=s=>thirsty(s).slice(0,Math.min(s.waterTank,4));
 // Keep the current occupants where possible. For larger herds, make room
 // for the exact batch about to receive water, even beyond the sixth cow.
 export function stallHerd(s,old,group,n=6){
- const slots=Array.from({length:n},(_,i)=>s.herd.find(c=>old[i]===c.id));
+ const slots=Array.from({length:n},(_,i)=>homeHerd(s).find(c=>old[i]===c.id));
  const reserved=new Set(group);
  for(const c of group){
   if(slots.includes(c))continue;
@@ -34,7 +35,7 @@ export function stallHerd(s,old,group,n=6){
   if(index<0)index=slots.findLastIndex(a=>!reserved.has(a));
   if(index>=0)slots[index]=c;
  }
- for(const c of s.herd){
+ for(const c of homeHerd(s)){
   const index=slots.indexOf(undefined);if(index<0)break;
   if(!slots.includes(c))slots[index]=c;
  }

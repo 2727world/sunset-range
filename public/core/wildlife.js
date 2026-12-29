@@ -124,7 +124,10 @@ export function roamWild(s,p,dt){
     avoid(r,buffer+(r.picnic?1.8:.43));
    }
    avoid(p.dog,buffer+.59);
+   // Several bodies can push an animal toward the edge in a single tick.
+   // A just-cancelled destination must stay inside as well as the animal.
    v.x=clamp(v.x,-34,19);v.z=clamp(v.z,-29.84,13);
+   v.tx=clamp(v.tx,-34,19);v.tz=clamp(v.tz,-29.84,13);
   }
   v.speed=Math.min(7,Math.hypot(v.x-priorX,v.z-priorZ)/dt);
  }

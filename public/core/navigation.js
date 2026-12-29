@@ -1,5 +1,7 @@
+import {streetBounds,railBreaks,onStreet} from './street.js';
 import {aisleDrift,doorContact} from './entrance.js';
-import {highwayStart,onExtension,streetLimit,roadPose,safeRoadX} from './highway.js';
+import {custom,recoverPose} from './freight.js';
+import {highwayStart,onCounty,countyNorth,countySouth,streetLimit,roadPose,safeRoadX} from './highway.js';
 // Coordinates are the Blender footprints in metres (+Z faces the highway).
 // The junction and both delivery bays are part of the walkable space.
 export const bounds={west:-38,east:30,back:-18,front:13.5,road:23,outer:32,end:highwayStart};
@@ -47,12 +49,12 @@ for(let x=-65;x<63;x+=18)walls.push([x-.16,x+.16,27.84,28.16]);
 // on each side of the old highway as it joins the two winding routes.
 const {west,east,back,front,outer,end}=bounds;
 walls.push([-end,west,front-.11,front+.11,1.23],[east,end,front-.11,front+.11,1.23],
- [-end,end,outer-.1,outer+.1,1.23]);
+ ...railBreaks(end).map(([a,b])=>[a,b,outer-.1,outer+.1,1.23]),...streetBounds);
 
 export const walkerRadius=.386;
 export function inside(x,z,r=0){
- if(Math.abs(x)>end)return onExtension(x,z,r);
- return z>=back+r&&z<=outer-r&&
+ if(Math.abs(x)>end)return onCounty(x,z,r);
+ return onStreet(x,z,r)||z>=back+r&&z<=outer-r&&
    (z>=front+r||x>=west+r&&x<=east-r);
 }
 export function blocked(x,z,r=walkerRadius,y=0){
@@ -118,7 +120,7 @@ export function driveable(t,cows=[]){
   // Four corners plus side midpoints at the rail, even on tight bends.
   for(const u of [-width,width])for(const v of [-length,0,length]){
    const px=x+cs*u+sn*v,pz=z-sn*u+cs*v;
-   if(!onExtension(px,pz,.035))return false;
+   if(!onCounty(px,pz,.035))return false;
   }
  }else if(z-ez<=back||z+ez>=outer)return false;
  // SAT on both sets of axes catches a corner clipping a gate while turning.
@@ -146,7 +148,7 @@ export function free(x,z,t,cows=[],r=walkerRadius){
 // an old save or parking over a map marker can invalidate yesterday's pose.
 export function safePoint(x,z,t,cows=[]){
  if(free(x,z,t,cows))return {x,z};
- if(Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<streetLimit(x)+6&&Math.abs(z)<108){
+ if(Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<streetLimit(x)+6&&z>countyNorth-8&&z<countySouth+8){
   for(let i=1;i<=36;i++){
    const count=8+3*i,d=.158*i;
    for(let j=0;j<count;j++){
@@ -201,6 +203,9 @@ export function driveStep(start,distance,turn,cows){
 export function restartTruck(route){
  if(!route)return pickup(6.77,9.34,-1.12);
  const {east,step}=route;
+ if(custom(route)){
+  const {x,z,angle}=recoverPose(route);return pickup(x,z,angle);
+ }
  if(route.v===2&&step>=2){
   const p=roadPose(safeRoadX(route),east);
   return pickup(p.x,p.z,p.angle);

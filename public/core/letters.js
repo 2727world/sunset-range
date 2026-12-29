@@ -1,4 +1,5 @@
 import {has,styles,labels,people,section,pantry,names,idName,sum,costOf,roll} from './catalog.js';
+import {mealExtra,tableGuest} from './outposts.js';
 import {fitsStyle,unit,usable} from './prep.js';
 import {charFlavor,meatFlaws} from './fire.js';
 import {menuPrice,plateCheeses} from './kitchen.js';
@@ -37,7 +38,8 @@ export function todaysLetters(s){
  const i=s.day-1;
  // A staggered second route changes partners between rotations.
  const offset=i<4?0:1+Math.floor(roll(s.seed+Math.floor(i/4)*719)*3);
- return [ids[i%4],ids[4+(i+offset)%4]];
+ const pair=[ids[i%4],ids[4+(i+offset)%4]],visitor=tableGuest(s);
+ return visitor?[visitor,...pair.filter(id=>id!==visitor)]:pair;
 }
 export const eligible=(p,l)=>!!l&&usable(l)&&fitsStyle(l,p.style,p.patties||1)&&(!p.own||l.own)&&
  (!p.formed||l.form&&Math.abs(l.form.g-styles[p.style].g)<=5);
@@ -80,7 +82,7 @@ export function quoteLetter(s,a){
  })));
  const base=menuPrice(s,lot,q)+(a.rerun?4:0);
  const repeat=a.rerun&&saved.breed===lot.breed&&saved.grind===lot.grind;
- return {q,lot,grams,cost,price:base,bonus:a.rerun?repeat?6:3:p.tip};
+ return {q,lot,grams,cost,price:base,bonus:(a.rerun?repeat?6:3:p.tip)+mealExtra(s,a.id)};
 }
 export function invite(s,a){
  if(a.id==='cancel'){delete s.today.letter;return ''}
@@ -142,6 +144,7 @@ export function gradeLetter(s,r){
   breed:lot.breed,grind:lot.grind,own:!!lot.own};
  s.totals.letters=(s.totals.letters||0)+1;
  r.notes.unshift(p.reply);
+ if(mealExtra(s,t.person))r.notes.push('牧站便签的 $6 已计入小费。店里和牧站都挂上了这桌的彩旗。');
  if(garden)r.notes.push('自种蔬菜额外获得 $3。');
  if(milestone)r.notes.push('已收集 '+(amount+1)+' 枚不同的食客印章，镇上送来 $'+milestone+' 奖金。');
 }

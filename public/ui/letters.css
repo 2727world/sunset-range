@@ -57,3 +57,6 @@
 }
 #mail-error:not(:empty){display:block;color:#9e321f;font-weight:600;margin:0 0 6px}
 #mail-title[aria-invalid=true]{border-color:#9e321f}
+
+.letter-pair:has(>:nth-child(3)) .envelope:first-child{grid-column:1/-1;flex-flow:row;align-items:center}
+.letter-pair:has(>:nth-child(3)) .envelope:first-child .route-seal{display:grid}

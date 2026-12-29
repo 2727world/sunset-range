@@ -1,3 +1,4 @@
+import {fieldLine} from '../core/grassfed.js';
 import {reviewStory} from './neighbors.js';
 import {slip} from './slip.js';
 import {brief,signatureLine} from './letters.js';
@@ -8,6 +9,7 @@ import {mass} from './stock.js';
 import {teamStrip,teamButton} from './session.js';
 import {breeds,styles,people,traits,pantry,labels,section,clock} from '../core/catalog.js';
 import {displayProbe} from '../core/fire.js';
+import {depot} from '../core/freight.js';
 import {cheeseStatus,itemCount} from '../core/kitchen.js';
 import {ico,button as b,iconBtn as ib,esc,set,dialog,tip,kv,metric,starRow,money,opt,tabs,duration} from './kit.js';
 import {isDrink,hotSides} from '../core/sides.js';
@@ -64,7 +66,7 @@ function receipt(s,u,v){
  const guest=people[t.person],source=s.lots.find(x=>x.id===t.lot);
  const ready=v.placed>=t.patties;
  const state='装盘 '+v.placed+' / '+t.patties+(v.working?' · 煎台 '+v.working:'');
- const note=t.letter?brief(t):t.group?'<div class="slip-wish">车队 '+t.group+' 份 · 先做一份，75 分验收</div>':t.matchingHouse?'<div class="slip-wish">熟客招牌 · 餐费已含 $4 加价</div>':'';
+ const note=s.takeaway?'<div class="slip-wish">外送 · '+depot(s.takeaway.site).name+'　配齐后装盒</div>':t.letter?brief(t):t.group?'<div class="slip-wish">车队 '+t.group+' 份 · 先做一份，75 分验收</div>':t.matchingHouse?'<div class="slip-wish">熟客招牌 · 餐费已含 $4 加价</div>':'';
  const fillings=v.rows.filter(r=>r.kind!=='side'),sides=v.rows.filter(r=>r.kind==='side');
  return `<div class="stub">
   <div class="check-head"><b>点菜单 <span>№ ${String(t.id+1).padStart(2,'0')}</span></b>
@@ -161,7 +163,7 @@ function finishButtons(s){
   ib('clear','Trash2','清空装配盘和配餐','clear')+
   b('undo',top?'揭面包':'撤一层','Undo2','line-btn',!k.stack.length)+
   b('close',top?'已盖好':'盖面包','Sandwich','line-btn',top||!meat)+
-  b('deliver',tasting?'品尝':'出餐','HandPlatter','hot',tasting?!meat:!top)+'</div>';
+  b('deliver',tasting?'品尝':s.takeaway?'装盒出发':'出餐','HandPlatter','hot',tasting?!meat:!top)+'</div>';
 }
 
 // In close-up, follow the food across transfers, plating and undo, even when
@@ -187,10 +189,10 @@ export function counter(s,u,net){
  return `<section id="counter" class="counter tab-${u.tab} ${u.inspect>=0?'zoomed':''}">
   <header class="service">
    <span class="sign">SUNSET <i>★</i> RANGE</span>
-   <span class="courses">${s.state==='tasting'?'试煎':net?'协作第 '+s.day+' 天':'第 '+s.day+' 天'}${s.ticket?'　'+(s.ticket.id+1)+' / '+s.today.orders+' 桌':''}</span>
+   <span class="courses">${s.takeaway?'镇外午餐':s.state==='tasting'?'试煎':net?'协作第 '+s.day+' 天':'第 '+s.day+' 天'}${s.ticket&&!s.takeaway?'　'+(s.ticket.id+1)+' / '+s.today.orders+' 桌':''}</span>
    ${head}<span class="flex"></span>
    ${ib('guide','BookOpen','厨房手册','clear manual')+(net?teamButton(net):ib('pause','Pause','暂停','clear'))}
-   ${b('end',net?'退出':s.state==='tasting'?'返回':'打烊','DoorOpen','clear end')}
+   ${b('end',net?'退出':s.takeaway?'取消外送':s.state==='tasting'?'返回':'打烊','DoorOpen','clear end')}
   </header>
   <div id="lineView">
    ${u.inspect<0?shortcutBay(k):''}
@@ -217,7 +219,7 @@ export function review(s,net){
   '<div class="grade">'+starRow(r.stars)+'<span>'+r.score+' <small>/ 100</small></span></div>'+
   signatureLine(r)+reviewStory(s,r)+'<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
   (r.sideNotes?.length?'<div class="side-feedback">'+r.sideNotes.map(esc).join('<br>')+'</div>':'')+
-  (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm'+(v.formed?'<br>手工制饼 · '+v.mm+' mm · '+esc(v.batch):'')+(v.order?'<br>'+esc(v.order)+'　出栏 '+v.animalKg+' kg · 牧场品质 '+v.grade:'')+'</small></div>':'')+
+  (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm'+(v.formed?'<br>手工制饼 · '+v.mm+' mm · '+esc(v.batch):'')+(v.finish?'<br>主牧地 '+fieldLine(v.finish):'')+(v.order?'<br>'+esc(v.order)+'　出栏 '+v.animalKg+' kg · 牧场品质 '+v.grade:'')+'</small></div>':'')+
   kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv(net?'团队实收':'实收',money(r.earned),'positive')+
   (r.cost==null?'':kv('本桌领料'+(r.group?'与人工':'')+' / 毛利',cash(r.cost)+' / '+cash(r.margin),r.margin<0?'negative':'positive'))+
   kv('等餐用时',duration(r.seconds))+(r.unsafe?tip('中心温度未达到门店的食品安全要求。下次可以插入探针，用读数复核。','Thermometer'):''),
@@ -228,7 +230,7 @@ export function review(s,net){
 export function counterFrame(s,bench,net){
  if(!s.k)return;
  if(document.querySelector('.bay'))return sideFrame(s,net);
- if(s.ticket)set('waited',duration(s.k.time-s.ticket.time));
+ if(s.ticket)set('waited',s.takeaway?'余 '+duration(s.ticket.patience-s.k.time):duration(s.k.time-s.ticket.time));
  set('dinnerTime',clock(s.minute));
  const probe=displayProbe(s.k),el=document.getElementById('probeDisplay');
  if(el){
@@ -320,9 +322,10 @@ export function kitchenCommand(app,op,id){
  else if(op==='quickFire')return kitchenCommand(app,p?'flip':'drop');
  else if(simple.has(op)){
   const go=()=>doIt(op,{id,lot:u.lot,style:u.style});
+  if(s.takeaway&&(op==='end'||op==='refuse'))return app.confirm('取消这份外送？','用掉的食材不会退回。今天还可以重新接单。',go,'取消外送');
   if(op==='end'&&app.net)return app.click('quitRoom');
   if(op==='end')return app.confirm(s.state==='tasting'?'结束试煎':'提前打烊','未出餐的食材不会退回库存。',go);
-  if(op==='deliver'&&t){
+  if(op==='deliver'&&t&&!s.takeaway){
    const missing=slip(k,t).sides.map(r=>r.id);
    if(missing.length)return app.confirm('还有配餐没做好','托盘还缺'+missing.map(id=>labels[id]).join('、')+(app.net?'。可以等队友做好后再出餐。':'。回到小票点配餐，可以继续制作。'),()=>doIt('deliver',{partial:true}),'仍然出餐');
   }

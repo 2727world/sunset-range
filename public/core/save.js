@@ -1,3 +1,9 @@
+import {validMeals} from './takeaway.js';
+import {validOrigins} from './grassfed.js';
+import {tableGuest,mealExtra} from './outposts.js';
+import {validCommunity} from './community.js';
+import {validLease} from './lease.js';
+import {initialRange,validRange} from './country.js';
 import {validPromise,validLine} from './neighbors.js';
 import {validClothes} from './wardrobe.js';
 import {validPicnic} from './picnic.js';
@@ -5,6 +11,8 @@ import {validUtility} from './utility.js';
 import {validYard} from './yard.js';
 import {validDisc} from './disc.js';
 import {validBedding} from './barn.js';
+import {custom} from './freight.js';
+import {validDispatchBook} from './dispatch.js';
 import {validRoute} from './route.js';
 import {validCombo} from './letters.js';
 import {restoreBook,validBook} from './stock.js';
@@ -113,7 +121,7 @@ function business(s){
  }
  if(a!=null&&(!validCombo(a)||!str(a.lot,24)||g))return false;
  if(s.ticket?.letter!=null&&(!a||s.ticket.letter!==a.title||s.ticket.lot!==a.lot||s.ticket.person!==a.id||
-    !integer(s.ticket.bonus,0,18)))return false;
+    !integer(s.ticket.bonus,0,18+mealExtra(s,s.ticket.person))))return false;
  if(s.postcards!=null&&(!record(s.postcards)||Object.entries(s.postcards).some(([key,c])=>
   !validCombo(c)||c.id!==key||!str(c.lot,24)||!integer(c.day,1,s.day)||!integer(c.best,0,100)||
   !integer(c.visits,1,1e9)||!has(breeds,c.breed)||!integer(c.grind,3,10)||typeof c.own!=='boolean')))return false;
@@ -128,10 +136,10 @@ function business(s){
 export function validSave(s){
  try{
   const r=s?.today?.route;
-  if(r&&(!validRoute(r)||s.state!=='ranch'||s.today.job))return false;
+  if(r&&(!validRoute(r)||s.state!=='ranch'||s.today.job&&!custom(r))||!validDispatchBook(s))return false;
   const fare=s?.today?.freight;
   if(fare&&(!record(fare)||typeof fare.east!=='boolean'||!numbers(fare,['pay','prompt','base','smooth','metres','seconds','litres'])))return false;
-  return isSave(s)&&validClothes(s)&&business(s)&&validOuting(s)&&validPicnic(s)&&farmValid(s)&&validBedding(s)&&validUtility(s)&&validYard(s)&&validDisc({stats:s.today?.dogPlay},0)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
+  return isSave(s)&&validMeals(s,validTicket,validDish)&&validOrigins(s)&&validRange(s)&&validCommunity(s)&&(s.today.porch===undefined||!!tableGuest(s))&&validLease(s)&&validClothes(s)&&business(s)&&validOuting(s)&&validPicnic(s)&&farmValid(s)&&validBedding(s)&&validUtility(s)&&validYard(s)&&validDisc({stats:s.today?.dogPlay},0)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
@@ -159,6 +167,7 @@ export function validSave(s){
 export function resumeSave(s){
  if(s?.v===1&&record(s.stock)){
   // v0.2: keep every old lot, loan, and open ticket. No starter items added.
+  if(s.range===undefined)s.range=initialRange();
   if(s.prep===undefined)s.prep=null;
   if(s.farm===undefined)s.farm=farmStart();
   if(s.freezer===undefined)s.freezer=[];

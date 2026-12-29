@@ -1,3 +1,4 @@
+import {tasteOfHome} from './grassfed.js';
 import {originOf,moveMeat} from './stock.js';
 import {sum} from './catalog.js';
 import {cents} from './accounts.js';
@@ -36,4 +37,11 @@ export function traceService(s,t,r,meat){
   // Mixed patties share a receipt by mass. Only a paid meal is attributed.
   out.pay=cents(out.pay+r.earned*part.grams/all);
  }
+}
+
+export function recordDish(s,t,r,meat){
+ const source=s.lots.find(l=>l.id===r.lot);
+ r.trace={name:meat[0].name,breed:meat[0].breed,source:source?.source||r.lot,style:r.style,
+  count:meat.length,grams:sum(meat.map(p=>p.g)),fat:meat[0].fat,age:source?.age??0,grind:meat[0].grind,formed:!!source?.form,mm:source?.form?.mm??0,rate:source?.rate??0,batch:source?.batch||''};
+ tasteOfHome(s,r,meat);traceService(s,t,r,meat);
 }

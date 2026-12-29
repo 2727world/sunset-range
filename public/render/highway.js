@@ -1,42 +1,63 @@
 import * as T from 'three';
-import {direction,trip,shoulder,roadY,roadZ,highwayStart,chainage} from '../core/highway.js';
+import {direction,trip,shoulder,roadY,roadZ,highwayStart,chainage,widthsAt,nearestLane,laneZ,sideRoads} from '../core/highway.js';
+import {depots,branchSites} from '../core/freight.js';
 import {clamp,roll} from '../core/catalog.js';
 import {node,box,disc,oval,rim} from './food.js';
 import {batchStatic,canvasMap,tex} from './assets.js';
 import {commonGLSL} from './valley.js';
+import {carpentry} from './carpentry.js';
+import {cattleGrid} from '../core/crossing.js';
+import {stockGate} from './crossing.js';
+import {branchDepot} from './depot.js';
 
 const pi=Math.PI;
 const onBridge=x=>x>=480&&x<=552;
-const dock=(x,r=16)=>trip(x>0).stops.some(([at])=>Math.abs(x-at)<r);
+const dock=(x,r=16)=>depots.some(d=>Math.abs(x-d.x)<r);
+const farmGap=x=>Math.abs(x-cattleGrid(x>0));
 const gravel=()=>new T.MeshStandardMaterial({map:tex('asphalt_01'),roughness:.91});
 function pavement(){
  const m=gravel();
  m.onBeforeCompile=shader=>{
   shader.uniforms.shingle={value:tex('gravel_road')};
-  shader.fragmentShader='uniform sampler2D shingle;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+  shader.vertexShader='attribute vec2 branches; varying vec2 vBranches;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    vBranches=branches;`);
+  shader.fragmentShader='uniform sampler2D shingle; varying vec2 vBranches;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
    vec2 lane=vMapUv;
+   float fork=lane.y<0.?vBranches.x:vBranches.y;
+   float span=abs(fork),other=abs(lane.y-fork);
+   float branch=step(other+.001,abs(lane.y));
+   lane.y-=branch*fork;
    float side=abs(lane.y);
+   if(side>9.)discard;
    vec3 aggregate=texture2D(map,lane/7.).rgb;
    vec3 shale=texture2D(shingle,lane/2.7).rgb;
    float dirt=smoothstep(3.9,4.23,side+(shale.r-.2)*.52);
    vec3 base=mix(aggregate*.86,shale*vec3(.95,.87,.7),dirt);
+   float local=branch*smoothstep(.0,15.,span);
+   vec3 gravelPath=shale*vec3(1.19,.99,.763);
+   base=mix(base,gravelPath,local*.51);
    float track=abs(abs(side-1.86)-.765);
    base*=.78+.22*smoothstep(.0,.36,track);
    float fade=clamp(.84+shale.r*.82,0.,1.);
    float aa=clamp(fwidth(lane.y),.012,.09);
    float white=1.-smoothstep(.052,.052+aa,abs(side-3.63));
    float centre=1.-smoothstep(.053,.053+aa,abs(side-.123));
-   base=mix(base,vec3(.92,.87,.67),white*fade);
-   base=mix(base,vec3(.95,.53,.049),centre*fade);
+   float meeting=1.-smoothstep(5.21,9.08,other+branch*(abs(vMapUv.y)-other));
+   float joint=smoothstep(.2,4.,span)*meeting;
+   float dash=smoothstep(.38,.436,fract(lane.x*.187));
+   base=mix(base,vec3(.92,.87,.67),white*fade*(1.-.96*joint));
+   base=mix(base,vec3(.95,.53,.049),centre*fade*mix(1.,dash,max(joint,local)));
    diffuseColor.rgb*=base;
   `);
  };
  return m;
 }
 function terrainY(x,side){
- const d=Math.abs(side),a=Math.abs(x),m=roadY(x);
+ const z=roadZ(x)+side;
+ const d=Math.abs(z-laneZ(nearestLane(x,z),x)),a=Math.abs(x),m=roadY(x);
  if(onBridge(x)&&d>=shoulder)return -2.4;
- if(d<=10)return m;
+ if(d<=26&&farmGap(x)<9||d<=11||d<=23&&dock(x,16))return m;
  const n=Math.sin(x*.037+side*.041)*.57+Math.sin(x*.11-side*.04)*.21+Math.cos(side*.41)*.11;
  const valley=Math.min(1,(d-10)/18);
  const rise=Math.max(0,d-19);
@@ -46,20 +67,30 @@ function terrainY(x,side){
 // Cross sections have a common 1 m x-grid. UV.x is arc length so road texture
 // and lane markings continue across chunk boundaries, including the bends.
 function strip(root,mat,from,to,lanes,road=false){
- const pos=[],uv=[],idx=[],w=lanes.length,step=from<to?1:-1;
- for(let x=from;x!==to+step;x+=step)for(let j=0;j<w;j++){
-  const z=roadZ(x)+lanes[j],y=road?roadY(x)+.018:terrainY(x,lanes[j])-.016;
-  const i=pos.length/3;
-  pos.push(x,y,z);
-  if(road)uv.push(chainage(x),lanes[j]);else uv.push(x*.143,z*.143);
-  if(x!==from&&j){
-   if(step>0)idx.push(i-w-1,i-w,i,i-w-1,i,i-1);
-   else idx.push(i-w-1,i,i-w,i-w-1,i-1,i);
+ const pos=[],uv=[],idx=[],forks=[],step=from<to?1:-1;
+ for(let x=from;x!==to+step;x+=step){
+  const [low,high]=widthsAt(x);
+  // One surface covers the union of all three driveable corridors. Its
+  // shader paints around the median, without coplanar duplicate asphalt.
+  const near=[-13,-9,0,9,13];
+  const cross=road?[low-9,0,high+9]:[...lanes,...near.map(v=>low+v),...near.map(v=>high+v)].sort((a,b)=>a-b);
+  const w=cross.length;
+  for(let j=0;j<w;j++){
+   const z=roadZ(x)+cross[j],y=road?roadY(x)+.018:terrainY(x,cross[j])-.027;
+   const i=pos.length/3;
+   pos.push(x,y,z);
+   if(road){uv.push(chainage(x),cross[j]);forks.push(low,high)}
+   else uv.push(x*.143,z*.143);
+   if(x!==from&&j){
+    if(step>0)idx.push(i-w-1,i-w,i,i-w-1,i,i-1);
+    else idx.push(i-w-1,i,i-w,i-w-1,i-1,i);
+   }
   }
  }
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ if(road)g.setAttribute('branches',new T.Float32BufferAttribute(forks,2));
  g.setIndex(idx);g.computeVertexNormals();
  const ground=new T.Mesh(g,mat);ground.receiveShadow=true;root.add(ground);
 }
@@ -89,8 +120,10 @@ class Scatter{
   });
  }
 }
-function rail(sc,x,X,side){
- const a=roadY(x),b=roadY(X),z=roadZ(x)+side*shoulder,Z=roadZ(X)+side*shoulder;
+function rail(sc,x,X,side,offset,far){
+ const a=roadY(x),b=roadY(X),z=roadZ(x)+side*shoulder+offset,Z=roadZ(X)+side*shoulder+far;
+ if(farmGap((x+X)/2)<5.98)return;
+ if(depots.some(p=>Math.abs(p.x-x)<7.59&&Math.abs(p.bay-z)<8))return;
  const bridge=onBridge(x)&&onBridge(X);
  const metal=bridge||Math.abs(x)>170&&Math.abs(x)<245;
  const lamp=bridge?0xffdf98:0xff8f1b;
@@ -104,9 +137,28 @@ function rail(sc,x,X,side){
    sc.beam(x,a+.113,z,X,b+.113,Z,.36,.396,0xb3a791);
    sc.beam(x,a-.235,z,X,b-.235,Z,.66,.38,0x625853);
   }
- }else if(!dock(x,7)){
+ }else{
   for(const h of [.394,.932])sc.beam(x,a+h,z,X,b+h,Z,.092,.146,0x8b5d36);
  }
+}
+function rails(sc,x,X){
+ const a=widthsAt(x),b=widthsAt(X);
+ for(let i=0;i<2;i++){
+  const side=i?1:-1;
+  rail(sc,x,X,side,a[i],b[i]);
+  // Leave both mouths open. Two inside fences only start on the island.
+  if(Math.min(Math.abs(a[i]),Math.abs(b[i]))>18.33){
+   rail(sc,x,X,side,0,0);
+   rail(sc,x,X,-side,a[i],b[i]);
+  }
+ }
+}
+function outOfWay(x,z,r){
+ if(farmGap(x)<10+r&&Math.abs(z-roadZ(x))<24+r)return false;
+ for(const u of [x-r,x-r*.5,x,x+r*.5,x+r]){
+  if(Math.abs(laneZ(nearestLane(u,z),u)-z)<10.17+r)return false;
+ }
+ return !depots.some(p=>Math.abs(p.x-x)<21+r&&Math.abs(p.z-z)<36+r);
 }
 function wilds(sc,east,i){
  const d=direction(east),x=d*i;
@@ -118,17 +170,20 @@ function wilds(sc,east,i){
    const z=roadZ(x)+depth,y=terrainY(x,depth);
    if(j<2&&Math.abs(depth)>13&&rand(22+j)<(east?.78:.42)){
     const h=3.71+11.6*rand(j+18),w=h*(.384+.225*rand(j+12));
+    if(!outOfWay(x,z,Math.min(w*.32,2.1)))continue;
     const tint=new T.Color(east?0x9cbc87:0xd8b668).multiplyScalar(1.5+rand(j+21));
     for(const a of [0,pi/2])sc.add(2,x,y-.39,z,w,h,1,tint,a+v*.062);
    }else if(j===2||!east&&j===3){
     const tall=!east&&Math.abs(depth)>27&&(i<240||i>378&&i<676);
     const r=tall?4+rand(37)*9:.35+rand(34)*2.5;
+    if(!outOfWay(x,z,r*1.22))continue;
     sc.add(1,x,y-.33*r,z,r*1.14,tall?r*(1.09+rand(26)):r*.83,r,
      east?0xa9a391:[0xba7055,0x9a614d,0xc98c53,0xa95940][i%4],v,rand(31)*.35);
    }
   }
-  if(!onBridge(x)&&!dock(x,15)){
+  if(!onBridge(x)&&!dock(x,15)&&farmGap(x)>10){
    const n=10+rand(113)*2.56;
+   if(Math.abs(laneZ(nearestLane(x,roadZ(x)+n*side),x)-roadZ(x))>1)continue;
    sc.add(1,x,terrainY(x,n*side),roadZ(x)+n*side,.24+rand(32),.21+rand(23)*.61,.35+rand(31),
     east?0x74813e:0xb4853d,i*.46);
   }
@@ -145,11 +200,39 @@ function enamel(root,x,y,z,width,h,line,sub,angle,bg='#134a44'){
  sign.position.set(x,y,z);sign.rotation.y=angle;root.add(sign);
 }
 function directionBoard(g,x,side,sub,name,bg){
- const root=node(g,x,roadY(x),roadZ(x)+side*9.47);
+ const root=node(g,x,roadY(x),roadZ(x)+side*12.16+widthsAt(x)[side>0?1:0]);
  root.rotation.y=-side*pi/2;
  for(const i of [-1,1])box(root,i*1.39,1.456,0,.104,2.93,.157,0x725237);
  box(root,0,2.916,0,4.68,1.868,.127,0x5f6761);
  enamel(root,0,2.916,.069,4.652,1.84,name,sub,0,bg);
+}
+// Each sign stands above the last straight leading into a fork. With
+// outbound +X, +Z is right. Reverse both axes for westbound traffic.
+function gantry(root,x){
+ const east=x>0,d=direction(east),post=node(root,x,roadY(x),roadZ(x));
+ const forks=sideRoads.filter(f=>f.east===east&&f.from>=Math.abs(x)&&f.from-Math.abs(x)<58);
+ post.rotation.y=-d*pi/2;
+ const b=carpentry(post),steel=0x4d5b5b,edge=0xefe5ba;
+ for(const k of [-1,1]){
+  b.post(k*9.5,3.72,0,.244,7.924,.244,steel);
+  b.post(k*9.5,.429,0,.666,1.899,.666,0x837f72);
+  b.span([k*9.5,4.458,0],[k*7.217,7.483,0],.18,steel);
+  b.block(0,6.574+k*.91,0,19.27,.145,.215,steel);
+ }
+ for(let i=-9;i<=9;i++)b.block(i,6.537,0,2.11,.092,.094,steel,0,0,(i%2?1:-1)*1.058);
+ const label=(x,code,name,colour)=>{
+  b.block(x,6.519,.178,5.28,2.438,.189,edge);
+  b.lettering(x,7.102,.285,5.11,1.078,name,colour,'#ffeac0',0);
+  b.lettering(x,5.944,.285,5.11,1.149,code,colour,'#fff9e8',0);
+ };
+ label(0,'↑   07   '+(east?'E':'W'),east?(x>500?'LAKE RANCH':'PINE POST'):(x< -300?'RED ROCK':'WINDMILL'),0x1e554a);
+ for(const f of forks){
+  const sign=f.side*d,sites=branchSites.filter(s=>s.road===f.id);
+  const name=sites.length===1?sites[0].sign:sites.map(p=>p.code).join('   /   ');
+  label(sign*5.64,(sign>0?'↗':'↖')+'   '+f.code+'   •   '+sites[0].code,name,0x744121);
+ }
+ b.lettering(0,6.56,-.16,7.59,1.874,'↑   SUNSET   07',0x234e47);
+ return b.finish();
 }
 function lake(root){
  const m=new T.MeshStandardMaterial({color:0x377780,roughness:.17,metalness:.17});
@@ -300,22 +383,24 @@ export class Highway{
  section(i){
   const east=i>0,road=trip(east),d=direction(east);
   const from=highwayStart+(Math.abs(i)-1)*80,to=Math.min(from+80,road.end+160);
-  const root=node(this.scene),sc=new Scatter(),segment={root,from:d*from,to:d*to};
+  const root=node(this.scene),sc=new Scatter(),segment={root,from:d*from,to:d*to,lights:[]};
   root.name='Highway '+i;
   for(let x=from;x<to;x++){
    if(x<road.end&&(x-highwayStart)%3===0){
-    for(const side of [-1,1])rail(sc,d*x,d*Math.min(road.end,x+3),side);
+    rails(sc,d*x,d*Math.min(road.end,x+3));
    }
    if(x>=105)wilds(sc,east,x);
   }
-  const lanes=[0,8,10,13,17,21,25,34,48,64,83,110,152,193];
+  const lanes=[0,8,10,13,17,21,25,34,48,64,83,104,129,158,193,247,310];
   strip(root,this.turf[+east],d*from,d*to,[...lanes.slice(1).reverse().map(k=>-k),...lanes]);
   if(from<road.end)strip(root,this.pavement,d*Math.max(91,from),d*Math.min(to,road.end),[-9,0,9],true);
   if(from<=road.end&&road.end<to)endFence(sc,d*road.end);
   sc.finish(root,this.materials);
   const owns=x=>x>=from&&x<to;
-  if(owns(112))directionBoard(root,d*112,d,'COUNTY  '+road.code,east?'PINE LAKE':'RED ROCK');
-  if(!east&&owns(268))segment.rotor=windmill(root,-268,1);
+  for(const m of (east?[87,554]:[83,351]))if(owns(m))segment.lights.push(gantry(root,d*m));
+  if(owns(Math.abs(cattleGrid(east))))segment.lights.push(stockGate(root,east));
+  for(const p of branchSites)if(p.east===east&&owns(Math.abs(p.x)))segment.lights.push(branchDepot(root,p));
+  if(!east&&owns(287))segment.rotor=windmill(root,-287,1);
   if(east&&owns(480)){
    trestle(root);segment.water=lake(root);
    directionBoard(root,466,1,'BRIDGE  /  72 m','CEDAR RIVER','#693826');
@@ -326,7 +411,7 @@ export class Highway{
   });
   this.sections.set(i,segment);return segment;
  }
- update(x,t){
+ update(x,t,minute=720){
   // Haze has reached full opacity before the next section is hidden.
   const zone=Math.floor(x/32);
   if(this.near!==zone){
@@ -343,6 +428,7 @@ export class Highway{
    }
   }
   for(const section of this.sections.values())if(section.root.visible){
+   for(const piece of section.lights)piece.light(clamp((minute-1038)/149,0,1));
    if(section.water)section.water.value=t;
    if(section.rotor)section.rotor.rotation.z=t*.752;
   }

@@ -1,3 +1,5 @@
+import {countyPlanner,dispatchSlip,runHUD,updateRun} from './runs.js';
+import {custom} from '../core/freight.js';
 import {trip,direction,roadZ,routeLength,joinAt} from '../core/highway.js';
 import {atBay,distance,legacy,navigation,transferTime,fuelNeeded} from '../core/route.js';
 import {button as b,ico,iconBtn as ib,dialog,kv,money,set,tip,title} from './kit.js';
@@ -14,11 +16,13 @@ function overview(e){
  ${road.stops.map(([x],i)=>`<circle id="stop${i}" cx="${x0(x)}" cy="${z0(roadZ(x))}" r="5" stroke="#ffc976" stroke-width="2.5" fill="#21463c"/>`).join('')}
  <circle id="routeDot" cx="9" cy="31" r="5.3" stroke="#203a34" stroke-width="2.25" fill="#ffbd56"/></svg>`;
 }
-export function freightBoard(s){
+export function freightBoard(s,u={}){
  if(s.today.packed)return tip('今天已帮邻场完成装车，收到 $58。明天可以再选自驾送货。','PackageCheck');
  const available=!s.today.job&&s.minute<=1260;
- return title('自驾送货 · 每日 1 单',b('manual/haul','怎么送货','CircleHelp','clear tiny'))+
-  (available?[true,false].map(e=>{
+ const order=countyPlanner(s,u);
+ if(!available)return order;
+ return order+title('整车干草 · 可改选一条固定线')+
+  ([true,false].map(e=>{
    const road=trip(e),need=fuelNeeded(e);
    return `<div class="haul-job">
     <div><b>${road.name}</b><small>${road.code}　·　约 ${routeLength(e)} m</small><strong>${money(road.base)} 起</strong></div>
@@ -27,10 +31,11 @@ export function freightBoard(s){
     <p>${e?'穿过松林，走钢桥送到湖边':'途经风车粮仓，绕过红岩峡谷'}。${road.limit} 秒内送达加 $18，平稳驾驶最多再奖 $18。</p>
     ${b('startHaul/'+(e?'east':'west'),s.fuel<need?'请先加油 · 需要 '+need+' L':'接单 · 至少 '+need+' L','Truck','full '+(e?'hot':''),s.fuel<need)}
    </div>`;
-  }).join(''):tip(s.today.job?'今天的干草委托已经结清。':'21:00 之后停止派单，明天再来。','PackageCheck'))+
+  }).join(''))+
   tip('装上 8 捆，每站靠右停进黄框，停稳再卸 4 捆。最后一站签收后自动回车库。','Package');
 }
 export function receipt(f){
+ if(custom(f))return dispatchSlip(f);
  const road=trip(f.east);
  return dialog(road.name+' · 已签收','DELIVERY   /   '+road.code,
   '<div class="revenue">'+ico('PackageCheck',32)+'<b>+'+money(f.pay)+'</b><small>已计入今天的运费收入</small></div>'+
@@ -42,6 +47,7 @@ export function receipt(f){
   {cls:'small',dismiss:'back',foot:b('back','收好回执','Check','prime full')});
 }
 export function dashboard(r){
+ if(custom(r))return runHUD(r);
  return `<div class="haul glass">
  <div class="directions"><span id="turn">${ico('ArrowRight',25)}</span><div class="flex"><b id="waypoint"></b><small id="metres"></small></div>
  ${ib('quitTrip','X','取消送货','tiny clear')}</div>
@@ -50,6 +56,7 @@ export function dashboard(r){
  </div>`;
 }
 export function updateDash(r,world,fuel){
+ if(custom(r))return updateRun(r,world,fuel);
  const arrow=document.getElementById('turn');
  if(!arrow)return '';
  const {angle,left,hint,name}=navigation(r,world.speed);

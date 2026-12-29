@@ -1,4 +1,5 @@
-import {roadZ as highwayZ} from '../core/highway.js';
+import {nearestLane,laneZ} from '../core/highway.js';
+import {railBreaks} from '../core/street.js';
 import * as T from 'three';
 import {tex,canvasMap,blob} from './assets.js';
 import {bounds} from '../core/navigation.js';
@@ -129,8 +130,9 @@ function ridges(scene){
     // The innermost ridge used to cut through the rear field corners.
     const edge=Math.min((Math.cos(a)<0?35:39)/Math.abs(Math.cos(a)),21/Math.abs(Math.sin(a)));
     const d=Math.max(edge,42+27*k+6*Math.sin(a*5+k))+21*t+roll(i%n+k*31+j*74)*2;
-    const roadZ=Math.sin(a)*d-(highwayZ(-6+Math.cos(a)*d)-23);
-    const corridor=clamp((Math.abs(roadZ-23)-12.5)/16,0,1);
+    const x=-6+Math.cos(a)*d,z=Math.sin(a)*d;
+    const edgeDist=Math.abs(z-laneZ(nearestLane(x,z),x));
+    const corridor=z>30&&z<64&&Math.abs(x)<44?0:clamp((edgeDist-14.8)/16,0,1);
     const h=(points[i%n]*Math.pow(t,1.27)+roll(i%n+j*91+k*27)*.75)*corridor-1;
     pos.push(-6+Math.cos(a)*d,h,Math.sin(a)*d);
     uv.push(i*.28+k,h*.24);
@@ -215,7 +217,7 @@ function forest(scene) {
  for(let i=1;i<1490;i++){
   const phi=roll(i*67)*6.283,d=31+roll(i*19)*66;
   let x=d*Math.sin(phi)-5,z=d*Math.cos(phi);
-  if(Math.abs(z-23)<11.8||(x<32&&x>-40&&z<16&&z>-20)||(x>10&&x<40&&z<16&&z>-27))continue;
+  if(z>=32&&z<66&&Math.abs(x)<45||Math.abs(z-23)<11.8||(x<32&&x>-40&&z<16&&z>-20)||(x>10&&x<40&&z<16&&z>-27))continue;
   if(i%9===0&&z>18)continue;
   const h=3.65+8.21*roll(i*179),w=h*(.185+.089*roll(i*49));
   const c=new T.Color().setHSL(.099+.19*roll(i*2),.24,.48+roll(i*127)*.38);
@@ -252,7 +254,7 @@ function roadside(scene){
   obj.position.set(x,y,z);obj.rotation.set(slant,0,0);obj.scale.set(w,h,d);obj.updateMatrix();
   pieces.push([obj.matrix.clone(),color.setHex(tint).multiplyScalar(.78+.3*roll(pieces.length+217)).clone()]);
  }
- for(const [a,b,z] of [[-end,west,front],[east,end,front],[-end,end,outer]]){
+ for(const [a,b,z] of [[-end,west,front],[east,end,front],...railBreaks(end).map(([a,b])=>[a,b,outer])]){
   const n=Math.ceil((b-a)/2.57),dx=(b-a)/n;
   for(let j=0;j<=n;j++){
    const x=a+dx*j;
@@ -329,11 +331,11 @@ export function precipitation(scene){
  const verts=new Float32Array(5000*3);
  for(let i=0;i<verts.length;i++)verts[i]=roll(i*73)*36-18;
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(verts,3));
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:0},f:{value:0}},
- vertexShader:`uniform float t,f;varying float snow;
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:0},f:{value:0},altitude:{value:0}},
+ vertexShader:`uniform float t,f,altitude;varying float snow;
  void main(){
    vec3 p=position; snow=f;
-   p.x+=sin(t*.87+position.z)*.5;p.y=mod(p.y-t*mix(12.,1.25,f),20.)-4.;
+   p.x+=sin(t*.87+position.z)*.5;p.y=mod(p.y-t*mix(12.,1.25,f),20.)-4.+altitude;
    p.xz+=cameraPosition.xz;
    if(abs(p.x)<7.6&&abs(p.z)<5.2||abs(p.x-15.)<3.8&&abs(p.z+8.)<4.5||abs(p.x+22.)<6.4&&abs(p.z+11.)<5.)p.y+=8.;
    vec4 v=viewMatrix*vec4(p,1.);

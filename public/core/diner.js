@@ -9,6 +9,12 @@ const turn=Math.atan2(till.x-queue.x,till.z-queue.z);
 const soft=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const mix=(x,y,k)=>x+(y-x)*k;
 const arrive=t=>t>=1?1:t<0?0:t<=.82?t/.91:1-(1-t)**2/.3276;
+// A short establishing shot for the first table only. Accepting the
+// order always skips it. The second person keeps a full stride of space.
+export const crossingTime=2.04;
+export function walkOver(second,age){
+ return {x:second?-.939:.132,z:(second?33.081:31.914)-1.63*age,yaw:Math.PI};
+}
 export function approach(first,age){
  const a=first?2.94:1.97;
  const k=arrive((age-(first?0:.69))/(first?a:a-.69));

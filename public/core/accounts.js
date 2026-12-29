@@ -11,7 +11,7 @@ export const kgCost=b=>b.rate??(b.own?3.2:11);
 export const valueOf=(b,g)=>kgCost(b)*g/1000;
 export const cashKeys={
  inventory:'进货与日粮',livestock:'购牛与繁育',care:'兽医与加工',equipment:'设备购置',
- press:'报社稿酬',upkeep:'维护、燃料与餐食',freight:'送货报酬',trade:'分销与转售',crew:'团餐协作费',
+ range:'邻里牧务',press:'报社稿酬',upkeep:'维护、燃料与餐食',freight:'送货报酬',trade:'分销与转售',crew:'团餐协作费',
  fees:'每日账单',loan:'新增借款',repay:'偿还本金'
 };
 export function flow(s,key,amount){
@@ -62,6 +62,6 @@ export function closeBooks(s,logs,bills){
  else if(s.money<=50)logs.push('现金吃紧。可接车库委托、转售库存或开店回款。');
  const d=s.today,f=d.flows||{};
  const margin=cents(d.income-d.items+(f.crew||0));
- const profit=cents(margin-fees+(f.press||0)+(f.freight||0)+(f.upkeep||0)+(f.trade||0)-(d.tradeCost||0)-(d.spoilage||0));
+ const profit=cents(margin-fees+(f.range||0)+(f.press||0)+(f.freight||0)+(f.upkeep||0)+(f.trade||0)-(d.tradeCost||0)-(d.spoilage||0));
  return {fees,bills,margin,profit,debt:s.debt};
 }

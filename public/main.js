@@ -1,3 +1,5 @@
+import {doorstep} from './core/takeaway.js';
+import {callsBoard,mealSlip,callCommand,doorstepScreen,passMeal,handoverFrame} from './ui/takeaway.js';
 import {cleaningOps} from './core/utility.js';
 import {openUtility,utilityClick,utilityScreen,clearUtility,utilityStep,utilityFrame} from './ui/utility.js';
 import {yardOps} from './core/yard.js';
@@ -10,7 +12,15 @@ import {entries,barrelFrame} from './ui/barrels.js';
 import {fieldBook,trackAnimal} from './ui/journal.js';
 import {album,lensCommand,lensFrame,finder,expose} from './ui/lens.js';
 import {receipt} from './ui/freight.js';
+import {needsTag,cargoTags} from './ui/runs.js';
+import {custom,atEnd,nextDrop} from './core/freight.js';
+import {openCrossing} from './core/crossing.js';
 import {atBay,legacy,distance} from './core/route.js';
+import {ledgerMap} from './ui/atlas.js';
+import {waterPanel} from './ui/pump.js';
+import {travelRate} from './ui/expedition.js';
+import {herding} from './core/muster.js';
+import {musterScreen,musterFrame,dogKeys,callDog} from './ui/muster.js';
 import {trailClick,trailScreen,trailFrame,trailKeys} from './ui/pasture.js';
 import {controls} from './core/steering.js';
 import {startFeed,endFeed,offerFrame} from './ui/offering.js';
@@ -30,6 +40,7 @@ import {mirrorDrag,fittingNews} from './ui/wardrobe.js';
 import {panel,ranchState,ranchInput,ranchCommand,report,refreshGrind} from './ui/ranch.js';
 import {counter,review,cutScreen,counterFrame,kitchenState,firstStation,kitchenCommand} from './ui/counter.js';
 import {meet,lobby,waiting,teamBoard} from './ui/session.js';
+import {neighborAt} from './core/street.js';
 import {esc,set,tip,dialog,button as b} from './ui/kit.js';
 import {bindInput} from './input.js';
 
@@ -98,13 +109,17 @@ class RangeApp{
   const target=$('overlay'),which=this.overlay;
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
+  if(which==='atlas')html=ledgerMap(this);
+  if(which==='pump')html=waterPanel(this);
   if(which==='course')html=entries(this.game);
   if(which==='journal')html=fieldBook(this);
   if(which==='photos')html=album();
   if(which==='team'&&this.net)html=teamBoard(this.net);
   if(which==='ranch'){this.redrawStage=true;html=panel(this.game,this.ranch,this.net)}
   if(which==='receipt')html=receipt(this.game.today.freight);
-  if(which==='map')html=mapPanel(this.game,this.world);
+  if(which==='map')html=mapPanel(this.game,this.world,this.net);
+  if(which==='calls')html=callsBoard(this);
+  if(which==='mealSlip')html=mealSlip(this.game);
   if(which==='pause')html=pause(this.s);
   if(which==='guide')html=guide(this.chapter);
   if(which==='settings')html=settings(this.prefs);
@@ -131,7 +146,7 @@ class RangeApp{
   clearUtility(this);clearYard(this);releaseShed(this);this.windup=null;
   if(this.ranch.land?.hands)this.ranch.land.hands.pointer=null;
   if(this.offer){this.offer.finger=null;this.offer.pull=0}
-  this.keys.clear();this.cancelStick?.();this.stick.x=this.stick.y=0;this.holding=false;
+  this.followPrint=null;this.keys.clear();this.cancelStick?.();this.stick.x=this.stick.y=0;this.holding=false;
   const knob=document.querySelector('#stick i');if(knob)knob.style.transform='';
  }
  store(server=false){
@@ -219,7 +234,10 @@ class RangeApp{
    this.scene='report';this.showStage(false);this.audio.muteAmbience();
    hud.innerHTML=report(s,this.net);return;
   }
-  if(this.utility&&s.state==='ranch'&&!s.outing){
+  if(doorstep(s)){
+    this.scene='door';this.showStage(true);
+    this.handing={slide:0,sent:false,time:0};hud.innerHTML=doorstepScreen(this);
+  }else if(this.utility&&s.state==='ranch'&&!s.outing){
     this.scene='utility';this.showStage(true);hud.innerHTML=utilityScreen(this);
   }else if(this.yard&&s.state==='ranch'&&!s.outing){
     this.scene='yard';this.showStage(true);hud.innerHTML=yardScreen(this);
@@ -228,6 +246,8 @@ class RangeApp{
   }else if(this.ranch.land&&s.state==='ranch'&&!s.outing){
     this.scene='field';this.showStage(true);
     hud.innerHTML=landScreen(this);landFrame(this);
+  }else if(herding(this)){
+    this.scene='muster';this.showStage(true);hud.innerHTML=musterScreen(this);
   }else if(s.outing){
     this.scene='pasture';this.showStage(true);this.holding=false;
     hud.innerHTML=this.lens?finder(s,this.lens):trailScreen(s,this.net,this.closeTrail);
@@ -269,8 +289,12 @@ class RangeApp{
    // Rendered poses stay smooth, but tools and feeding advance by elapsed
    // contact time even on slow devices. Never finish a hold in one frame.
    const hands=Math.min(.25,raw);
-   if(this.mode==='play'&&!this.paused&&this.scene!=='brush'&&this.scene!=='feed'){
-    const prior=!!s.review;tick(s,Math.min(raw,.35));
+   const rate=this.scene==='pasture'?travelRate(this):1;
+   if(this.mode==='play'&&!this.paused&&this.scene!=='brush'&&this.scene!=='feed'&&this.scene!=='door'){
+    const prior=!!s.review;tick(s,Math.min(raw*rate,rate>1?.57:.35));
+    if(this.scene==='counter'&&!s.k){
+     this.stage.bench.reset();this.world.travel('cook');this.draw();this.store(true);this.toast(s.log[0].text,true);return;
+    }
     if(!prior&&s.review){this.store(true);this.draw();return}
     if(now>this.nextSave){this.nextSave=now+12000;this.store(true)}
    }
@@ -283,14 +307,14 @@ class RangeApp{
    // static ledger is open. Only the 3D preview can sleep. The cutting
    // board and cold room have interactive cameras and keep animating.
    const snapshot=this.scene==='field'&&this.overlay==='ranch'&&this.prefs.quality==='low'&&
-    !this.ranch.land&&!['prep','cold','wardrobe','regulars'].includes(this.ranch.page);
+    !this.ranch.land&&!['prep','cold','wardrobe','regulars','town'].includes(this.ranch.page);
    if(snapshot&&!this.redrawStage&&this.stage.lastTarget==='world'){
     if(this.net&&now>=this.nextUI){
      updateGoal(s);updateField(s,world,false);sendPose(this,{},now);this.nextUI=now+125;
     }
     return;
    }
-   const moving=!this.paused&&!this.overlay&&['field','pasture','shed'].includes(this.scene);
+   const moving=!this.paused&&!this.overlay&&['field','pasture','muster','shed'].includes(this.scene);
    const move=moving?controls(this.keys,this.stick):{};
    move.shared=!!this.net;
    move.act=Math.max(0,(this.motionTime-now)/710);
@@ -300,18 +324,24 @@ class RangeApp{
    if(this.scene==='slice'){
     this.stage.cut(dt);return;
    }
-   if(this.scene==='utility'){
+   if(this.scene==='door'){
+    handoverFrame(this,dt);
+   }else if(this.scene==='utility'){
     utilityStep(this,hands);this.stage.backroom(s,this.utility,dt);utilityFrame(this);
    }else if(this.scene==='yard'){
     yardStep(this,hands);this.stage.garage(s,this.yard,dt);yardFrame(this);
    }else if(this.scene==='shed'){
     if(moving)barnStep(this,move,this.shed.goal||!move.forward&&!move.right?hands:dt);
     this.stage.shed(s,this.shed,this.net,dt);barnFrame(this);
+   }else if(this.scene==='muster'){
+    if(moving)dogKeys(this,move,now);
+    this.stage.gather(s,dt,this.net?.seat||0);
+    if(now>=this.nextUI)musterFrame(this);
    }else if(this.scene==='pasture'){
-     if(moving&&!this.lens)trailKeys(this,move,now,dt);
-    this.stage.pasture(s,dt,this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track);
+    if(moving&&!this.lens)trailKeys(this,move,now,dt);
+    this.stage.pasture(s,Math.min(.14,dt*rate),this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track);
     if(this.lens){if(now>=this.nextUI)lensFrame(this);expose(this)}
-    else if(!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail);
+    else if(s.outing.fold||s.outing.drive||!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail,this);
    }else if(this.scene==='counter'){
     this.stage.cook(s,dt,this.station);
     if(now>=this.nextUI)counterFrame(s,this.stage.bench,this.net);
@@ -324,15 +354,27 @@ class RangeApp{
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
     else if(this.overlay==='ranch'&&this.ranch.page==='cold')this.stage.chill(s,this.ranch,dt);
     else{
-       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.page==='regulars'?this.ranch.mantel:this.ranch.mail);
+       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.page==='regulars'?this.ranch.mantel:this.ranch.page==='town'?this.ranch.local:this.ranch.mail);
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');
      }
     if(s.today.route){
-     const event=world.routeEvent;
+     const event=world.routeEvent,route=s.today.route;
      if(event==='turn'){this.toast(s.today.route.east?'左转进入东线':'右转进入西线');this.audio.fx('bell')}
      if(event==='loaded'||event==='receipt'){
-      this.toast(event==='loaded'?'货物已固定，先直行到路口':'第一站已签收 · 还剩 4 捆');
+      this.toast(event==='loaded'?(custom(route)&&!route.manual?'按住 W 或向前推摇杆，辅助转向已开':'货物已固定，先直行到路口'):
+       custom(route)?'已签收 · 余 '+route.cargo+' 箱，下一站 '+nextDrop(route).name:'第一站已签收 · 还剩 4 捆');
       this.audio.fx('bell');this.store(true);
+     }
+     if(event==='cattle'){this.audio.fx('bell');this.toast('前方有牛过路 · 提前制动，等牛群通过')}
+     if(event==='thanks'||event==='clearRoad'){
+      this.audio.fx('chime');this.toast(event==='thanks'?'汤姆向你挥手道谢，交货时名气 +1':'牛群已通过，可以走了');this.store(true);
+     }
+     if(event==='doorstep'){
+      this.audio.fx('bell');this.store(true);this.draw();return;
+     }
+     if(event==='offerBack'||event==='homebound'){
+      this.audio.fx('bell');this.resetKeys();this.store(true);
+      if(event==='homebound')this.toast('已调头 · 沿蓝线回七号街，靠右停进蓝框');
      }
      if(event==='retry')this.toast('请回到收货区停稳后再卸货',true);
      if(event==='bump')this.toast('发生碰撞，注意减速和转向',true);
@@ -413,6 +455,7 @@ class RangeApp{
    this.world.besideTruck();this.toast('按 E 或点「驾驶皮卡」上车');return;
   }
   if(!stay)this.world.travel(id);
+  if(id==='town')this.ranch.local=stay?neighborAt(this.world.person.x,this.world.person.z):null;
   this.ranch.page=id;this.open('ranch');
  }
  interact(){
@@ -422,7 +465,10 @@ class RangeApp{
    if(legacy(r)){
     if(r.step&&distance(r)<5.1){this.world.speed=0;return}
    }else{
-    if(atBay(r)&&!r.parked){this.world.speed=0;return}
+    if(custom(r)&&atEnd(r))return this.toast('选 1 结算，或选 2 接回程货');
+    if(openCrossing(r)){this.world.handbrake();return}
+    if(atBay(r)&&!r.parked){this.world.handbrake();return}
+    if(custom(r)&&needsTag(r))return this.toast('对照收货牌，按数字键或点货签');
     if(!r.step||atBay(r))return this.do({op:'transferHay'});
     if(!this.game.fuel)return this.click('quitTrip');
     return this.toast('跟随导航，到收货区停稳再按 E 卸货');
@@ -462,7 +508,7 @@ class RangeApp{
   }
   if(!this.s||this.mode!=='play')return;
   const s=this.s,begin=s.state,fromKitchen=!!s.k;
-  if(a.op==='turnout'&&!this.stage.trailReady){
+  if((a.op==='turnout'||a.op==='morning'&&a.id==='camp')&&!this.stage.trailReady){
    if(this.valleyWait)return;
    const source=this.ranch,path=this.overlay,page=source.page;
    this.toast('正在备好马鞍和牧犬…');
@@ -474,7 +520,7 @@ class RangeApp{
   }
   const sample=begin==='tasting'&&a.op==='deliver'?s.k.stack.filter(x=>x.type==='meat'):null;
   const previousTrip=s.outing&&(s.outing.walk?s.today.ramble:s.today.pasture);
-  const wasWalk=!!s.outing?.walk;
+  const wasWalk=!!s.outing?.walk,paidRound=!!s.today.penned;
   const former=fieldOps.has(a.op)?structuredClone(s.farm):null;
   const err=action(s,a);
   if(err){this.toast(err,true);return}
@@ -503,6 +549,44 @@ class RangeApp{
    this.storeWork(a.op!=='mow'||s.farm.rows[a.i]?.end>=0);
    return;
   }
+  if(a.op==='escort'){
+   if(a.task==='start'||!s.outing.drive){
+    this.resetKeys();this.hurry=false;this.pasturePrimary=null;this.lens=null;this.track=null;
+    this.draw();this.store(true);
+    if(!s.outing.drive&&s.today.drive){this.audio.fx('chime');this.toast(s.log[0].text)}
+   }else{
+    this.audio.fx(a.task==='dog'?'fetch':a.task==='ease'?'whistle':'click');
+    this.storeWork(false);
+   }
+   return;
+  }
+  if(a.op==='nightPen'&&a.task!=='finish'){
+   if(['start','cancel'].includes(a.task)){
+    this.resetKeys();this.hurry=false;this.pasturePrimary=null;this.draw();
+   }else if(a.task==='hit')this.audio.fx(s.outing.fold.marks[a.i]===2?'firmPeg':'peg');
+   this.store(true);return;
+  }
+  if(a.op==='muster'){
+   if(['close','leave','start'].includes(a.task)){
+    this.resetKeys();this.track=null;this.hurry=false;this.pasturePrimary=null;
+    this.draw();this.store(true);
+    if(a.task==='close'){this.audio.fx('chime');this.toast(paidRound?'已记下成绩 · 今天的收牛工钱已领':s.log[0].text)}
+   }else if(a.task==='flank')this.storeWork(false);
+   return;
+  }
+  if(a.op==='postNote'){
+   this.store(true);this.audio.fx('chime');this.toast(s.log[0].text);return;
+  }
+  if(a.op==='windmill'){
+   if(a.task==='stop'){this.store();return}
+   this.audio.fx(a.task==='open'?'spray':'torque');this.storeWork(a.task==='open');
+   if(a.task==='open'){this.back();this.toast(s.log[0].text)}
+   else this.redraw(true);
+   return;
+  }
+  if(['droving','hayNet','searchCalf','soothe','showDam','reunite'].includes(a.op)){
+   this.audio.fx(a.op);this.store(true);return;
+  }
   if(a.op==='lead')return;
   if(a.op==='observe'||a.op==='barrel'){this.store(true);return}
   if(['unlatch','greet','stroke','picnic','enjoy','cutCow','saddle','roam','fetch','throwDisc','picture'].includes(a.op)){
@@ -512,9 +596,9 @@ class RangeApp{
    this.audio.fx('click');this.store(true);return;
   }
   if(['whistle','waitHerd','roundUp'].includes(a.op)){this.audio.fx(a.op);return}
-  if(['turnout','stable','abandonTrail'].includes(a.op)){
-   this.clearModal();this.hintUntil=0;this.closeTrail=true;this.lens=null;this.track=null;
-   this.audio.fx(a.op);this.draw();this.store(true);
+  if(['turnout','stable','abandonTrail'].includes(a.op)||a.op==='nightPen'&&a.task==='finish'){
+   this.clearModal();this.hintUntil=0;this.closeTrail=true;this.lens=null;this.track=null;this.hurry=false;this.pasturePrimary=null;
+   this.audio.fx(a.op==='nightPen'?'stable':a.op);this.draw();this.store(true);
    if(!s.outing){
     this.go('herd');
     const logged=wasWalk?s.today.ramble:s.today.pasture;
@@ -524,12 +608,23 @@ class RangeApp{
   }
   this.motionTime=performance.now()+710;
   this.audio.fx(a.op==='cow'?a.task:a.op==='chore'?a.id:a.op);
-  if(a.op==='transferHay'){
+  if(a.op==='pilot'||a.op==='compressor'){
+   this.storeWork(false);
+   if(a.op==='pilot')this.toast(s.today.route.manual?'手动转向 · A / D 或摇杆左右':'辅助转向 · 按住 W 或向前推摇杆');
+   return;
+  }
+  if(a.op==='transferHay'||a.op==='backload'){
    this.resetKeys();this.audio.fx('bale');this.store(true);return;
   }
-  if(a.op==='startHaul'){
+  if(a.op==='unbox'){this.audio.fx('bale');this.store(true);$('hud').innerHTML=doorstepScreen(this);return}
+  if(a.op==='handMeal'){
+   this.handing=null;this.audio.fx('bell');this.clearModal();this.world.park();
+   this.world.view=this.previousView||1;this.world.travel('gas');this.draw();this.store(true);this.open('mealSlip');return;
+  }
+  if(a.op==='startHaul'||begin==='takeaway'&&s.today.route){
    this.previousView=this.world.view;this.world.resumeHaul(s.today.route);
    this.hintUntil=0;this.clearModal();
+   if(s.today.route.hot)success='午餐已装车 · 沿黄线送达，湿度高时开口排湿';
   }
   if(a.op==='finishHaul'||a.op==='abortHaul'){
    if(a.op==='finishHaul'){this.audio.fx('bell');success=s.today.freight?null:s.log[0].text}
@@ -546,7 +641,8 @@ class RangeApp{
     this.station=kitchenState();
     if(fromKitchen||s.k)this.stage.bench.reset();
     if(a.op==='restart')this.ranch=ranchState();
-    if(s.state==='ranch')this.world.travel(begin==='tasting'?'cook':'herd');
+    if(s.outing){this.resetKeys();this.closeTrail=true;this.pasturePrimary=null;this.audio.fx('turnout')}
+    if(s.state==='ranch'&&!s.today.route&&!s.outing)this.world.travel(['tasting','takeaway'].includes(begin)?'cook':'herd');
     this.draw();this.store(true);
     if(sample)this.showSample(sample,0,true);
   }else if(s.k){
@@ -657,6 +753,7 @@ class RangeApp{
     this.stage.board.clear();this.sample=null;this.draw();return;
    }
   }
+  if(op==='pen'&&this.scene==='muster')return callDog(this,id);
   if(op==='journal'&&this.scene==='pasture')return this.open('journal');
   if(op==='track'&&this.scene==='pasture')return trackAnimal(this,id);
   if(op==='unframe'&&this.overlay==='photos'){
@@ -674,9 +771,28 @@ class RangeApp{
   if(op==='handFeed'&&this.overlay==='ranch')return startFeed(this);
   if(this.scene==='feed')return op==='endFeed'?endFeed(this):undefined;
   if(op==='closePanel'){this.clearModal();return}
+  if(this.scene==='door'){
+   if(op==='unbox')return this.do({op});
+   if(op==='pushMeal')return passMeal(this);
+   return;
+  }
+  if(['calls','callView','callLot','lunchOrder','mealSlip','lunchShop'].includes(op))return callCommand(this,op,id);
   if(this.mode==='play'&&this.s.today.route){
+   const r=this.s.today.route;
+   if(custom(r)){
+    if(['pilot','compressor','finishHaul','backload'].includes(op))return this.do({op});
+    if(op==='wayTag'&&['1','2','3'].includes(id)){
+     if(atEnd(r)&&id!=='3')return this.do({op:id==='1'?'finishHaul':'backload'});
+     if(needsTag(r)){
+      const site=cargoTags(r)[Number(id)-1];
+      if(site)return this.do({op:'transferHay',id:site.id});
+     }
+     return;
+    }
+   }
+   if(op==='quitTrip'&&r.hot)return this.confirm('取消这份热餐？','用掉的食材和油不会退还，未收到餐费。截单前可以重新做一单。',()=>this.do({op:'abortHaul'},'餐盒已报损，返回车库'),'取消外送');
    if(op==='quitTrip')return this.confirm('取消送货吗？','退回剩余货物，本次不结算运费。已经消耗的油和时间不会退回。',()=>this.do({op:'abortHaul'},'已返回车库'),'结束委托');
-   if(['go','map','cowSelect','stockBook'].includes(op))return this.toast('送货中，点导航右上角的 × 可以退单');
+   if(['go','map','cowSelect','stockBook','doorstep','supper','favor'].includes(op))return this.toast('送货中，点导航右上角的 × 可以退单');
   }
   if(op==='rescue'&&this.scene==='field'&&!this.ranch.land){
    this.clearModal();this.resetKeys();
@@ -686,7 +802,7 @@ class RangeApp{
   if(this.scene==='field'&&this.ranch.land&&op!=='go')return landAction(this,op,id);
   if(op==='interact')return this.interact();
   if(op==='view')return this.toggleView();
-  if(op==='brake'){this.world.speed=0;return}
+  if(op==='brake'){this.world.handbrake();return}
   if(op==='mantel'&&this.scene==='guest'&&this.game.review)return mantelInput(this,id);
   if(this.scene==='counter'||this.scene==='guest')return kitchenCommand(this,op,id);
   if(this.live)return ranchCommand(this,op,id);

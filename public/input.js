@@ -1,3 +1,6 @@
+import {pushPlate} from './ui/takeaway.js';
+import {escortKeys} from './ui/escort.js';
+import {penPoint} from './ui/muster.js';
 import {ridePoint} from './ui/barrels.js';
 import {canSit} from './core/picnic.js';
 import {bindUtility} from './ui/utility.js';
@@ -11,8 +14,10 @@ import {landKey,gardenHit} from './ui/farm.js';
 import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
+const dispatchKeys={Digit1:'wayTag/1',Digit2:'wayTag/2',Digit3:'wayTag/3',KeyC:'compressor',KeyG:'pilot'};
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
-const trailCodes={KeyL:'course',KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
+import {startFollow,endFollow} from './ui/expedition.js';
+const trailCodes={KeyM:'atlas',KeyL:'course',KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
 const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFire',KeyP:'press',KeyL:'lid',KeyT:'probe',KeyR:'lift',
  KeyS:'season/salt',KeyB:'season/black',KeyQ:'inspect',KeyV:'burger',KeyZ:'undo',KeyC:'close',Enter:'deliver',KeyH:'guide'};
 const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
@@ -70,11 +75,32 @@ export function bindInput(app){
  }
 
  document.addEventListener('pointerdown',wake,{passive:true});
+ // The trail button becomes "call softly" under a held finger. Capture
+ // on a stable parent so releasing a long press cannot also call the calf.
+ let tracker=null;
+ document.addEventListener('pointerdown',e=>{
+  if(e.button||!active()||app.scene!=='pasture')return;
+  app.ignoreTrailTap=0;
+  if(tracker||!e.target.closest('[data-c="trailTarget"]'))return;
+  startFollow(app,e.pointerId);
+  if(app.followPrint?.key!==e.pointerId)return;
+  tracker={id:e.pointerId,x:e.clientX,y:e.clientY};
+  root.setPointerCapture(e.pointerId);
+ });
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,e=>{
+  if(tracker?.id!==e.pointerId)return;
+  const short=event==='pointerup'&&app.followPrint?.key===e.pointerId&&!app.followPrint.moved&&
+   Math.hypot(e.clientX-tracker.x,e.clientY-tracker.y)<24;
+  tracker=null;endFollow(app,e.pointerId);
+  app.ignoreTrailTap=performance.now()+290;
+  if(short&&active()&&app.scene==='pasture')dispatch('trailTarget');
+ });
  document.addEventListener('click',e=>{
   const target=e.target.closest('[data-c]');
   if(!target||target.disabled||!root.contains(target))return;
   if(app.overlay&&!target.closest('#overlay'))return;
   const cmd=target.dataset.c;
+  if((cmd==='trailTarget'||cmd==='soothe')&&e.detail&&performance.now()<app.ignoreTrailTap)return;
   if(cmd!=='sound')app.audio.fx('click');
   dispatch(cmd);
  });
@@ -83,6 +109,7 @@ export function bindInput(app){
  document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
   if(!e.repeat)wake();
+  if(e.code==='KeyM'&&app.overlay==='atlas'){e.preventDefault();if(!e.repeat)dispatch('back');return}
   if(e.code==='Escape'){
    e.preventDefault();
    if(e.repeat)return;
@@ -91,6 +118,7 @@ export function bindInput(app){
    else if(app.scene==='utility')dispatch('utilExit');
    else if(app.scene==='yard')dispatch('yardExit');
    else if(app.scene==='shed')dispatch('shedExit');
+   else if(app.scene==='muster')dispatch('pen/leave');
    else if(app.scene==='pasture'&&app.game.outing.riders[app.net?.seat||0]?.race)dispatch('barrel/stop');
    else if(app.scene==='pasture'&&app.lens)dispatch('lens');
    else if(app.scene==='pasture'&&app.game.outing.riders[app.net?.seat||0]?.hello)dispatch('greet');
@@ -130,17 +158,24 @@ export function bindInput(app){
   app.keys.add(e.code);
   if(e.repeat)return;
   let cmd;
-  if(app.scene==='field')cmd=app.ranch.land?landKey(app,e.code):fieldKeys[e.code];
+  if(app.scene==='field'){
+   cmd=app.ranch.land?landKey(app,e.code):fieldKeys[e.code];
+   if(app.game.today.route?.v===3)cmd=dispatchKeys[e.code]||cmd;
+  }
+  if(app.scene==='door'&&['KeyE','Space','Enter'].includes(e.code))cmd=app.game.takeaway.opened?'pushMeal':'unbox';
+  if(app.scene==='muster')cmd=({KeyE:'pen/flank',Space:'pen/bark',KeyQ:'pen/down'})[e.code];
   if(app.scene==='shed')cmd=({KeyE:'shedGo/next',KeyV:'shedWide',Digit1:'shedGo/pumpWell',Digit2:'shedGo/fillTrough',KeyH:'guide'})[e.code];
   if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
   if(app.scene==='pasture'){
    if(app.lens)cmd=({KeyN:'journal',KeyP:'lens',Space:'shutter',Enter:'shutter',KeyA:'lensStep/-1',KeyD:'lensStep/1',KeyW:'zoom/-1',KeyS:'zoom/1'})[e.code];
    else {
     const rider=app.game.outing.riders[app.net?.seat||0];
-    if(rider?.race)cmd=({KeyV:'trailView',KeyL:'barrel/stop',KeyH:'guide',KeyE:rider.race.mode==='finish'?'reRun':''})[e.code];
+    if(app.game.outing.drive)cmd=escortKeys[e.code]?'stock/'+escortKeys[e.code]:null;
+    else if(app.game.outing.fold)cmd=e.code==='KeyE'?app.pasturePrimary:null;
+    else if(rider?.race)cmd=({KeyV:'trailView',KeyL:'barrel/stop',KeyH:'guide',KeyE:rider.race.mode==='finish'?'reRun':''})[e.code];
     else if(rider?.hello)cmd=({KeyC:'greet',KeyE:'greet',KeyH:'guide'})[e.code];
     else if(rider?.picnic)cmd=({Space:'enjoy/sip',KeyF:'enjoy/bite',KeyE:'picnic',KeyH:'guide'})[e.code];
-    else cmd=e.code==='KeyE'?(app.game.outing.opened==null?'unlatch':canSit(rider)?'picnic':'stable'):trailCodes[e.code];
+    else cmd=e.code==='KeyE'?(app.game.outing.opened==null?'unlatch':app.pasturePrimary?? (canSit(rider)?'picnic':'stable')):trailCodes[e.code];
    }
   }
   if(app.scene==='counter'&&e.shiftKey&&/^Digit[123]$/.test(e.code)){
@@ -153,9 +188,11 @@ export function bindInput(app){
     if(app.scene==='report'&&!app.net?.seat)cmd='morning';
   }
   if(cmd||['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space','Home','PageUp','PageDown'].includes(e.code))e.preventDefault();
+  if(cmd==='trailTarget'&&e.code==='KeyE')startFollow(app,e.code);
   if(cmd)dispatch(cmd);
  });
  document.addEventListener('keyup',e=>{
+  if(e.code==='KeyE')endFollow(app,e.code);
   app.keys.delete(e.code);
   if(pour?.id===e.code)app.releasePour();
   if(app.offer)releaseOffer(app);
@@ -168,8 +205,11 @@ export function bindInput(app){
  },{passive:false});
  canvas.addEventListener('pointerdown',e=>{
   if(!active()||drag||e.button!==0||app.ranch.land?.hands||app.scene==='yard'||app.scene==='utility')return;
+  if(app.scene==='pasture'&&(app.game?.outing?.fold||app.game?.outing?.drive))return;
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,move:0};
+  if(app.scene==='door'){drag.tray=true;return}
+  if(app.scene==='muster'){drag.pen=true;return}
   if(app.scene==='pasture'&&!app.lens){
    const r=app.game.outing.riders[app.net?.seat||0];
    if(r?.race){drag.race=true;ridePoint(app,...at(e));return}
@@ -218,6 +258,8 @@ export function bindInput(app){
   if(!active()||!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.x=e.clientX;drag.y=e.clientY;drag.move+=Math.abs(dx)+Math.abs(dy);
+  if(drag.tray){pushPlate(app,(drag.y0-drag.y)/Math.min(140,innerHeight*.215));return}
+  if(drag.pen){if(drag.move>=9)penPoint(app,...at(e),true);return}
   if(drag.race){if(app.scene==='pasture')ridePoint(app,...at(e),true);return}
   if(drag.bay){
    const side=app.stage?.side;
@@ -245,6 +287,14 @@ export function bindInput(app){
  canvas.addEventListener('pointerup',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const grip=drag,click=grip.move<9;clearGrip();
+  if(grip.tray){
+   if(!active()||app.scene!=='door')return;
+   if(!app.game.takeaway.opened&&click)dispatch('unbox');
+   else if(app.handing.slide>.67)dispatch('pushMeal');
+   else pushPlate(app,0);
+   return;
+  }
+  if(grip.pen){if(active())penPoint(app,...at(e),!click,true);return}
   if(app.scene==='field'&&app.ranch.land){
    if(active()&&grip.bed>=0&&app.ranch.land.kind==='garden'){
     if(click)dispatch('bed/'+grip.bed);
@@ -328,7 +378,7 @@ export function bindInput(app){
   }
  });
  window.addEventListener('resize',()=>{app.setPrefs();app.stage?.resize();app.redrawStage=true});
- window.addEventListener('blur',()=>{app.releasePour();app.resetKeys();clearGrip();stick=null;});
+ window.addEventListener('blur',()=>{tracker=null;app.releasePour();app.resetKeys();clearGrip();stick=null;});
  document.addEventListener('visibilitychange',()=>{
   app.releasePour();app.time=performance.now();app.audio.muteAmbience();app.resetKeys();clearGrip();
   if(document.hidden&&app.mode==='play'){

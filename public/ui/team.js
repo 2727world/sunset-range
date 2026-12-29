@@ -62,7 +62,7 @@ export function sendPose(app,move,now){
  if(!v||v.phase!=='playing'||!app.connection)return;
  const p=v.players[v.seat];
  const spot=app.scene==='utility'?'sink':app.scene==='yard'?'gas':app.scene==='shed'?'shed':app.scene==='field'?(app.overlay==='ranch'?app.ranch.page:app.ranch.land?.kind||'field'):
-  app.scene==='feed'||app.scene==='brush'?'herd':app.scene==='pasture'?'trail':app.scene==='counter'?app.station.bay||(app.station.tab==='items'||app.station.tab==='plate'?'plate':'grill'):null;
+  app.scene==='feed'||app.scene==='brush'?'herd':app.scene==='pasture'||app.scene==='muster'?'trail':app.scene==='counter'?app.station.bay||(app.station.tab==='items'||app.station.tab==='plate'?'plate':'grill'):null;
  if(spot&&p.spot!==spot&&(!app.lastSpot||app.lastSpot.key!==spot||now-app.lastSpot.sent>2100)){
   app.lastSpot={key:spot,sent:now};app.connection.send({op:'spot',id:spot});
  }else if(spot===p.spot)app.lastSpot=null;
@@ -128,7 +128,7 @@ export function receiveTeam(app,v,code){
  }
  if(edge){
   app.clearModal();app.resetKeys();app.world.care.close();app.ranch.land=null;app.shed=null;app.yard=null;app.utility=null;
-  app.closeTrail=true;app.lens=null;app.track=null;app.lastSpot=null;app.nextPose=0;
+  app.closeTrail=true;app.lens=null;app.track=null;app.lastSpot=null;app.hurry=false;app.pasturePrimary=null;app.nextPose=0;
   if(s.state==='ranch'&&!s.outing){
    startField(app,v);
    if(prev?.game?.outing&&s.today.pasture){
@@ -141,6 +141,19 @@ export function receiveTeam(app,v,code){
   history(app,v);app.draw();
   if(prev?.game?.outing&&!s.outing)app.go('herd');
   return;
+ }
+ if(change&&s.outing){
+  const a=prev.game.outing?.muster,b=s.outing.muster;
+  const q=s.outing.fold,old=prev.game.outing?.fold;
+  const driving=!!s.outing.drive!==!!prev.game.outing?.drive;
+  if(driving||!!q!==!!old){app.clearModal();app.lens=null;app.holding=false;app.windup=null}
+  if(q&&old&&q.marks.some((v,i)=>v!==old.marks[i]))app.audio.fx(q.marks.some((v,i)=>v===2&&!old.marks[i])?'firmPeg':'peg');
+  if(driving||!!q!==!!old||!!a?.hands[v.seat]!==!!b?.hands[v.seat]||b?.hands[v.seat]&&a?.lead!==b.lead){
+   app.resetKeys();app.track=null;app.hurry=false;app.pasturePrimary=null;
+   app.draw();
+  }
+  if(s.today.drive&&!prev.game.today.drive){app.audio.fx('chime');app.toast(s.log[0].text)}
+  if(s.today.penned&&!prev.game.today.penned){app.audio.fx('chime');app.toast(s.log[0].text)}
  }
  if(change&&app.overlay==='team')app.redraw(true);
  if(change)showCrew(v);
@@ -165,6 +178,12 @@ export function receiveTeam(app,v,code){
  }else if(app.scene==='brush'&&change&&!s.herd.some(c=>c.id===app.ranch.cow&&!c.brushed)){
   app.world.care.close();app.draw();app.toast('队友已照料这头牛');
  }else if(app.scene==='pasture'&&change){
+  if(app.overlay==='atlas')app.redraw(true);
+  if(app.overlay==='pump'){
+   if(s.today.waterworks?.includes(app.pumping))app.back();else app.redraw(true);
+  }
+  if(prev.game.today.waterworks?.length!==s.today.waterworks?.length||prev.game.today.reunited!==s.today.reunited)
+   app.toast(s.log[0]?.text||'牧场委托已完成');
   if(s.today.finds?.length>(prev.game.today.finds?.length||0)){
    if(app.overlay==='journal')app.redraw(true);
    app.toast(s.log[0]?.text||'队友记录了新的印记');
