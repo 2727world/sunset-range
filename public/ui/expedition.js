@@ -1,4 +1,5 @@
 import {near,grounds,dist} from '../core/range.js';
+import {yardAt,wages} from '../core/muster.js';
 import {grazingNote,progressAt} from '../core/lease.js';
 import {grassAt,highland,highlands,farFromHome,nextGrazing} from '../core/country.js';
 import {stockCount} from '../core/droving.js';
@@ -111,12 +112,20 @@ function outsideActions(app,r,m,out,fast,at,drive,net){
   }else text=mill.title+' · 灌溉中，今夜多长 12 份草，长满为止';
   push('routeTo/'+mill.id,'回到牛群','Footprints');
  }
- if(!p.seek&&!s.today.reunited&&dist(f,r)<=f.r+3){
-  push('searchCalf','找'+memo.name+' · $'+rescuePay,'Dog','hot');
-  if(!text)text=memo.owner+'的小牛走散了，让麦粒带你找。牛群会自己吃草喝水。';
+ const helping=p.muster?.field===at?.id&&!!p.muster;
+ const seek=!p.seek&&!s.today.reunited&&!p.muster&&dist(f,r)<=f.r+3;
+ const yard=at&&!mill&&(helping||!p.muster&&!s.today.penned)&&(!p.seek||p.seek.mode==='home');
+ const leadDog=yard&&(!seek||s.day%2===0);
+ if(seek&&!leadDog)push('searchCalf','找'+memo.name+' · $'+rescuePay,'Dog','hot');
+ if(yard){
+  const u=yardAt(s,at);
+  push('penStart/'+at.id,helping?'合围帮手':'帮忙收牛','Fence',leadDog?'hot':'clear');
+  if(!text&&leadDog)text=helping?'伙伴在收牛栏，你可以从侧翼帮忙':u.name+'家有 '+u.n+' 头散牛，和麦粒轻赶进栏，最多 $'+wages(u.n,u.n);
  }
+ if(seek&&leadDog)push('searchCalf','找'+memo.name,'Dog');
+ if(seek&&!text)text=memo.owner+'的小牛走散了，让麦粒带你找。牛群会自己吃草喝水。';
  if(!text&&q?.mode==='home'&&p.time-q.at<8)text=memo.name+'和妈妈团聚了 · '+memo.owner+'送来 $'+rescuePay;
- if(here&&!mill&&!running(s,here))push('rideMill/'+here.id,'去风车','Wind');
+ if(here&&!mill&&!running(s,here)&&(!yard||!seek||innerWidth>752))push('rideMill/'+here.id,'去风车','Wind');
  const grass=here?s.range[here.field-2].left:0;
  const dry=!p.walk&&m.need>0&&here&&grass<m.need;
  const netOut=!!r.hay&&stockCount(s)>0;
@@ -178,7 +187,7 @@ export function countryFrame(app,s,stage,seat,net,closed,me){
   return '两坡缺草，点牧区图带队去'+other.title+'。自由放养的牛也会自己去找草。';
  }
 }
-const ops=new Set(['atlas','parcel','routeTo','returnGate','rideMill','ridePool','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
+const ops=new Set(['penStart','atlas','parcel','routeTo','returnGate','rideMill','ridePool','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
 export const expeditionOp=op=>ops.has(op);
 export function expeditionClick(app,op,id){
  const s=app.game,p=s.outing,r=p.riders[app.net?.seat||0];
@@ -194,6 +203,10 @@ export function expeditionClick(app,op,id){
   app.do({op:'windmill',task:op==='pipe'?'turn':'open',id:f.id,i:Number(id||0),value});return;
  }
  if(app.overlay==='atlas')app.back();
+ if(op==='penStart'){
+  app.hurry=false;app.windup=null;app.holding=false;
+  return app.do({op:'muster',task:'start',id});
+ }
  if(op==='pumpBox'){
   if(!highland(id)||dist(r,highland(id).wind)>pumpReach)return app.toast('先走到风车底下');
   if(['call','up','down'].includes(r.horse?.mode))return app.toast('等马站稳再检修');

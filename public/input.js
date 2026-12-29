@@ -1,3 +1,4 @@
+import {penPoint} from './ui/muster.js';
 import {ridePoint} from './ui/barrels.js';
 import {canSit} from './core/picnic.js';
 import {bindUtility} from './ui/utility.js';
@@ -115,6 +116,7 @@ export function bindInput(app){
    else if(app.scene==='utility')dispatch('utilExit');
    else if(app.scene==='yard')dispatch('yardExit');
    else if(app.scene==='shed')dispatch('shedExit');
+   else if(app.scene==='muster')dispatch('pen/leave');
    else if(app.scene==='pasture'&&app.game.outing.riders[app.net?.seat||0]?.race)dispatch('barrel/stop');
    else if(app.scene==='pasture'&&app.lens)dispatch('lens');
    else if(app.scene==='pasture'&&app.game.outing.riders[app.net?.seat||0]?.hello)dispatch('greet');
@@ -158,6 +160,7 @@ export function bindInput(app){
    cmd=app.ranch.land?landKey(app,e.code):fieldKeys[e.code];
    if(app.game.today.route?.v===3)cmd=dispatchKeys[e.code]||cmd;
   }
+  if(app.scene==='muster')cmd=({KeyE:'pen/flank',Space:'pen/bark',KeyQ:'pen/down'})[e.code];
   if(app.scene==='shed')cmd=({KeyE:'shedGo/next',KeyV:'shedWide',Digit1:'shedGo/pumpWell',Digit2:'shedGo/fillTrough',KeyH:'guide'})[e.code];
   if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
   if(app.scene==='pasture'){
@@ -199,6 +202,7 @@ export function bindInput(app){
   if(!active()||drag||e.button!==0||app.ranch.land?.hands||app.scene==='yard'||app.scene==='utility')return;
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,move:0};
+  if(app.scene==='muster'){drag.pen=true;return}
   if(app.scene==='pasture'&&!app.lens){
    const r=app.game.outing.riders[app.net?.seat||0];
    if(r?.race){drag.race=true;ridePoint(app,...at(e));return}
@@ -247,6 +251,7 @@ export function bindInput(app){
   if(!active()||!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.x=e.clientX;drag.y=e.clientY;drag.move+=Math.abs(dx)+Math.abs(dy);
+  if(drag.pen){if(drag.move>=9)penPoint(app,...at(e),true);return}
   if(drag.race){if(app.scene==='pasture')ridePoint(app,...at(e),true);return}
   if(drag.bay){
    const side=app.stage?.side;
@@ -274,6 +279,7 @@ export function bindInput(app){
  canvas.addEventListener('pointerup',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const grip=drag,click=grip.move<9;clearGrip();
+  if(grip.pen){if(active())penPoint(app,...at(e),!click,true);return}
   if(app.scene==='field'&&app.ranch.land){
    if(active()&&grip.bed>=0&&app.ranch.land.kind==='garden'){
     if(click)dispatch('bed/'+grip.bed);

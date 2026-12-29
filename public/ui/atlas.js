@@ -1,3 +1,4 @@
+import {emblemCount,yardAt,wages} from '../core/muster.js';
 import {creek,dist,heightAt,grounds} from '../core/range.js';
 import {highlands,highland,countryTitle,growthTonight,grassAt} from '../core/country.js';
 import {features} from '../core/terrain.js';
@@ -81,7 +82,9 @@ export function ledgerMap(app){
  const home=p.opened!=null,local=dist(r,f)<f.r+3,atMill=dist(r,f.wind)<pumpReach;
  const working=p.seek?.seat===seat&&p.seek.mode!=='home',task=notice.field===f.id;
  const leased=f.id===today?.id,herdTask=leased&&!p.walk;
- const canSearch=task&&local&&!s.today.reunited&&!p.seek;
+ const canSearch=task&&local&&!s.today.reunited&&!p.seek&&!p.muster;
+ const u=yardAt(s,f),mark=s.dogBook?.[f.id],help=p.muster?.field===f.id;
+ const canPen=home&&grassAt(r)===f&&!working&&(!p.muster||help)&&(!p.seek||p.seek.mode==='home');
  const dest=dist(r,f),crowd=p.riders.map((v,i)=>v?`<circle cx="${v.x}" cy="${v.z}" r="${i===seat?5:3.6}" fill="${i===seat?'#ffedba':'#ffeea0'}" stroke="#372718" stroke-width="1.42"/>`:'').join('');
  const tips=active?'灌溉还剩 '+(g.watered-s.day+1)+' 晚':g.last===s.day?'今天已放牧':g.last?'已休牧 '+(s.day-g.last-1)+' 天':'草地未动';
  const projected=Math.round(dest/(r.horse?.mode==='ride'?3.1:2.85)*.67);
@@ -116,9 +119,12 @@ export function ledgerMap(app){
     <div class="post-name">${ico(herdTask?'Star':'Wind',17)}${herdTask?owner+'的控草委托':owner+'的风车'}<strong>${herdTask?(today.done?'已收 ':'')+'$'+today.pay:active?'供水中':'可检修'}</strong></div>
     <p>${herdTask?'至少 '+today.min+' 头在这里吃鲜草，全群吃饱喝足后清点归栏。已吃 '+progressAt(s)+' 头。':'转通分水管，接下来三晚各多长 12 份草，长满为止。'}</p>
     ${task?`<div class="post-name">${ico('Dog',17)}${notice.owner}在找「${notice.name}」<strong>${s.today.reunited?'已团聚':'$'+rescuePay}</strong></div><p>${s.today.reunited?'小牛已经跟妈妈回去了。':notice.hint+'。到了草地，让麦粒带你去找。'}</p>`:''}
+    <div class="post-name">${ico('PawPrint',17)}收牛栏 · ${u.n} 头 <strong>${help?'伙伴在等你':s.today.penned?'可练习':'最高 $'+wages(u.n,u.n)}</strong></div>
+    <p>${mark?'安稳 '+mark.quiet+'/'+u.n+' 头 · '+mark.time.toFixed(1)+' 秒':'带麦粒从牛群侧后方合围'}　牧犬足迹 ${emblemCount(s)}/7</p>
    </div>
    <div class="atlas-ctas">
     ${canSearch?b('searchCalf','麦粒，去找'+notice.name,'Dog','prime'):launch}
+    ${canPen?b('penStart/'+f.id,help?'去守侧翼':s.today.penned?'练习收牛':'帮忙收牛','Fence','slim'):''}
     ${!working&&home&&atMill&&!active?b('pumpBox/'+f.id,'检查分水箱','Wind'):!working&&!active?b('rideMill/'+f.id,'去风车','Wind'):''}
    </div>
    <div class="atlas-foot">

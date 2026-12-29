@@ -34,6 +34,12 @@
 .ranch-post p+.post-name{border-top:1px dashed #c7b48e;margin-top:8px;padding-top:8px}
 .atlas-ctas .btn{min-height:46px;font-size:.99rem}
 .atlas-ctas .prime{flex:1}
+.atlas-ctas:has(>:nth-child(3)){gap:4px}
+.atlas-ctas:has(>:nth-child(3)) .btn{padding:6px 9px;min-width:0;font-size:.89rem}
+@media(max-width:850px),(max-height:520px){
+ .atlas-ctas:has(>:nth-child(3)) .btn{font-size:11px;padding:5px}
+ .atlas-ctas:has(>:nth-child(3)) .ic{display:none}
+}
 .atlas-foot{justify-content:center;flex-wrap:wrap}
 .atlas-foot:empty{display:none}
 .atlas-foot .btn{font-size:.84rem;padding:4px 9px;min-height:28px}

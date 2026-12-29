@@ -18,8 +18,9 @@ import {throwingDisc} from './disc.js';
 import {sky,precipitation} from './valley.js';
 import {coat} from './care.js';
 import {growth,herdDetail} from './herd-detail.js';
-import {blob,makeCow,makeHuman} from './assets.js';
-import {node} from './food.js';
+import {makeCow,makeHuman} from './assets.js';
+import {collie} from './collie.js';
+import {emblemCount} from '../core/muster.js';
 import {makeMeadow} from './meadow.js';
 import {clamp} from '../core/catalog.js';
 import {creek,heightAt,gateTurn,dist,safeTarget} from '../core/range.js';
@@ -29,37 +30,6 @@ const pi=Math.PI,herb=[0xfac768,0x99e3d6,0xf6967c,0xc5b1ff];
 function band(parent,r,color,w=.059){
  const m=new T.Mesh(new T.RingGeometry(r-w,r,68),new T.MeshBasicMaterial({color,transparent:true,opacity:.73,depthWrite:false,toneMapped:false,side:T.DoubleSide}));
  m.rotation.x=-pi/2;m.position.y=.046;parent.add(m);return m;
-}
-function collie(scene,asset){
- const root=node(scene),model=asset.clone(),rig={};
- root.add(model);model.traverse(o=>{if(!o.isMesh&&o.name)rig[o.name]=o});
- blob(root,0,.026,0,.84,1.42,.83);
- let phase=0;
- return {root,rig,update(d,r,t,dt){
-  const pace=clamp(d.speed/3.85,0,1),run=clamp((d.speed-3.3)*.41,0,1);
-  phase+=dt*(6.7+Math.min(6.9,d.speed)*1.77)*Math.min(1,d.speed*3);
-  for(const side of ['L','R']){
-   const v=side==='L'?1:-1;
-   const front=phase+(v>0?0:pi-run*2.45);
-   const rear=front+pi-.47*run;
-   rig['Shoulder'+side].rotation.x=Math.sin(front)*(.56+.31*run)*pace;
-   rig['Hip'+side].rotation.x=Math.sin(rear)*.68*pace;
-   rig['Wrist'+side].rotation.x=-Math.max(0,-Math.cos(front))*.81*pace;
-   rig['Heel'+side].rotation.x=Math.max(0,Math.cos(rear))*.78*pace;
-   rig['Prick'+side].rotation.x=.14*Math.cos(t*3.6+v*.4)+.26*pace*Math.cos(phase+.22);
-   rig['Prick'+side].rotation.z=v*.13*(1+Math.sin(t*4.8));
-  }
-  const call=Math.max(0,.52-(t-d.bark))/.52;
-  const look=Math.atan2(r.x-d.x,r.z-d.z)-d.angle;
-  rig.Collie.position.y=.021*pace*(.4+Math.cos(phase*2))+.058*run*(1+Math.sin(phase));
-  rig.Collie.rotation.x=.084*run*Math.sin(phase-.3);
-  rig.Ruff.rotation.x=-.067+.043*Math.sin(t*2.73)+.083*pace*Math.cos(phase*2)-.28*call;
-  rig.Skull.rotation.y=clamp(Math.atan2(Math.sin(look),Math.cos(look)),-.74,.74)*(1-pace)+.11*Math.sin(t*2.13);
-  rig.Skull.rotation.z=.082*(1-pace)*Math.sin(t*2.61);
-  rig.Jaw.rotation.x=.099+.09*pace+.079*Math.sin(t*10)+.29*call;
-  rig.BrushTail.rotation.y=.52*Math.sin(t*(d.tag?8.8:6.11));
-  rig.BrushTail.rotation.x=.21+.35*pace+.086*Math.sin(phase*1.7);
- }};
 }
 function contour(obj,x,z,yaw){
  const c=Math.cos(yaw)*.58,s=Math.sin(yaw)*.58;
@@ -218,7 +188,8 @@ export class Pasture{
     actor.call.scale.setScalar(1+u*7);actor.call.material.opacity=1-u;
    }
   }
-  pose(this.dog.root,p.dog);this.dog.update(p.dog,p.riders[p.dog.seat],p.time,dt);
+  this.dog.root.visible=!p.muster;
+  pose(this.dog.root,p.dog);this.dog.update(p.dog,p.riders[p.dog.seat],p.time,dt,emblemCount(s));
   this.tracking(s,dt,pose,t,!this.ready);
   this.toy(p,this.riders,this.dog,seat,aim,lens);
   this.way.visible=!lens&&!my.race&&Math.hypot(my.tx-my.x,my.tz-my.z)>1.72;

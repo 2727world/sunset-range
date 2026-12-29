@@ -62,7 +62,7 @@ export function sendPose(app,move,now){
  if(!v||v.phase!=='playing'||!app.connection)return;
  const p=v.players[v.seat];
  const spot=app.scene==='utility'?'sink':app.scene==='yard'?'gas':app.scene==='shed'?'shed':app.scene==='field'?(app.overlay==='ranch'?app.ranch.page:app.ranch.land?.kind||'field'):
-  app.scene==='feed'||app.scene==='brush'?'herd':app.scene==='pasture'?'trail':app.scene==='counter'?app.station.bay||(app.station.tab==='items'||app.station.tab==='plate'?'plate':'grill'):null;
+  app.scene==='feed'||app.scene==='brush'?'herd':app.scene==='pasture'||app.scene==='muster'?'trail':app.scene==='counter'?app.station.bay||(app.station.tab==='items'||app.station.tab==='plate'?'plate':'grill'):null;
  if(spot&&p.spot!==spot&&(!app.lastSpot||app.lastSpot.key!==spot||now-app.lastSpot.sent>2100)){
   app.lastSpot={key:spot,sent:now};app.connection.send({op:'spot',id:spot});
  }else if(spot===p.spot)app.lastSpot=null;
@@ -141,6 +141,14 @@ export function receiveTeam(app,v,code){
   history(app,v);app.draw();
   if(prev?.game?.outing&&!s.outing)app.go('herd');
   return;
+ }
+ if(change&&s.outing){
+  const a=prev.game.outing?.muster,b=s.outing.muster;
+  if(!!a?.hands[v.seat]!==!!b?.hands[v.seat]||b?.hands[v.seat]&&a?.lead!==b.lead){
+   app.resetKeys();app.track=null;app.hurry=false;app.pasturePrimary=null;
+   app.draw();
+  }
+  if(s.today.penned&&!prev.game.today.penned){app.audio.fx('chime');app.toast(s.log[0].text)}
  }
  if(change&&app.overlay==='team')app.redraw(true);
  if(change)showCrew(v);

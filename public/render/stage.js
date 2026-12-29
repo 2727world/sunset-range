@@ -7,6 +7,7 @@ import {FeedingStation} from './offering.js';
 import {herdDetail} from './herd-detail.js';
 import {Chiller} from './chiller.js';
 import {Butcher} from './butcher.js';
+import {CollectingYard} from './workingdog.js';
 import {Pasture} from './pasture.js';
 import {SideBench} from './sidebench.js';
 import {SampleBoard} from './slice.js';
@@ -269,6 +270,12 @@ export class Stage{
   herdDetail(room.cows,room.camera,null,this.detail===0?.63:1);
   this.lastTarget='shed';this.renderer.toneMappingExposure=1;
   this.film.render(room.scene,room.camera,{bloom:.088,off:this.prefs.quality!=='high'});
+ }
+ gather(s,dt,seat){
+  const yard=this.collect??=new CollectingYard(this.world.assets,this.env);
+  yard.step(s,dt,this.aspect,seat,this.prefs.motion,this.lastTarget!=='muster');
+  this.lastTarget='muster';this.renderer.toneMappingExposure=.956;
+  this.film.render(yard.scene,yard.camera,{bloom:.083,off:this.prefs.quality!=='high'});
  }
  pasture(s,dt,seat,close,lens,aim,track){
   this.meadow??=new Pasture(this.world.assets,this.env);

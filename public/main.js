@@ -17,6 +17,8 @@ import {atBay,legacy,distance} from './core/route.js';
 import {ledgerMap} from './ui/atlas.js';
 import {waterPanel} from './ui/pump.js';
 import {travelRate} from './ui/expedition.js';
+import {herding} from './core/muster.js';
+import {musterScreen,musterFrame,dogKeys,callDog} from './ui/muster.js';
 import {trailClick,trailScreen,trailFrame,trailKeys} from './ui/pasture.js';
 import {controls} from './core/steering.js';
 import {startFeed,endFeed,offerFrame} from './ui/offering.js';
@@ -237,6 +239,8 @@ class RangeApp{
   }else if(this.ranch.land&&s.state==='ranch'&&!s.outing){
     this.scene='field';this.showStage(true);
     hud.innerHTML=landScreen(this);landFrame(this);
+  }else if(herding(this)){
+    this.scene='muster';this.showStage(true);hud.innerHTML=musterScreen(this);
   }else if(s.outing){
     this.scene='pasture';this.showStage(true);this.holding=false;
     hud.innerHTML=this.lens?finder(s,this.lens):trailScreen(s,this.net,this.closeTrail);
@@ -300,7 +304,7 @@ class RangeApp{
     }
     return;
    }
-   const moving=!this.paused&&!this.overlay&&['field','pasture','shed'].includes(this.scene);
+   const moving=!this.paused&&!this.overlay&&['field','pasture','muster','shed'].includes(this.scene);
    const move=moving?controls(this.keys,this.stick):{};
    move.shared=!!this.net;
    move.act=Math.max(0,(this.motionTime-now)/710);
@@ -317,8 +321,12 @@ class RangeApp{
    }else if(this.scene==='shed'){
     if(moving)barnStep(this,move,this.shed.goal||!move.forward&&!move.right?hands:dt);
     this.stage.shed(s,this.shed,this.net,dt);barnFrame(this);
+   }else if(this.scene==='muster'){
+    if(moving)dogKeys(this,move,now);
+    this.stage.gather(s,dt,this.net?.seat||0);
+    if(now>=this.nextUI)musterFrame(this);
    }else if(this.scene==='pasture'){
-     if(moving&&!this.lens)trailKeys(this,move,now,dt);
+    if(moving&&!this.lens)trailKeys(this,move,now,dt);
     this.stage.pasture(s,Math.min(.14,dt*rate),this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track);
     if(this.lens){if(now>=this.nextUI)lensFrame(this);expose(this)}
     else if(!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail,this);
@@ -497,7 +505,7 @@ class RangeApp{
   }
   const sample=begin==='tasting'&&a.op==='deliver'?s.k.stack.filter(x=>x.type==='meat'):null;
   const previousTrip=s.outing&&(s.outing.walk?s.today.ramble:s.today.pasture);
-  const wasWalk=!!s.outing?.walk;
+  const wasWalk=!!s.outing?.walk,paidRound=!!s.today.penned;
   const former=fieldOps.has(a.op)?structuredClone(s.farm):null;
   const err=action(s,a);
   if(err){this.toast(err,true);return}
@@ -524,6 +532,14 @@ class RangeApp{
    this.audio.fx(a.op);
    if(a.op!=='mow')this.toast(s.log[0]?.text||'已完成');
    this.storeWork(a.op!=='mow'||s.farm.rows[a.i]?.end>=0);
+   return;
+  }
+  if(a.op==='muster'){
+   if(['close','leave','start'].includes(a.task)){
+    this.resetKeys();this.track=null;this.hurry=false;this.pasturePrimary=null;
+    this.draw();this.store(true);
+    if(a.task==='close'){this.audio.fx('chime');this.toast(paidRound?'已记下成绩 · 今天的收牛工钱已领':s.log[0].text)}
+   }else if(a.task==='flank')this.storeWork(false);
    return;
   }
   if(a.op==='windmill'){
@@ -695,6 +711,7 @@ class RangeApp{
     this.stage.board.clear();this.sample=null;this.draw();return;
    }
   }
+  if(op==='pen'&&this.scene==='muster')return callDog(this,id);
   if(op==='journal'&&this.scene==='pasture')return this.open('journal');
   if(op==='track'&&this.scene==='pasture')return trackAnimal(this,id);
   if(op==='unframe'&&this.overlay==='photos'){
