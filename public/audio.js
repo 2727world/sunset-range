@@ -1,3 +1,4 @@
+import {highlands} from './core/country.js';
 import {reaction} from './core/sizzle.js';
 // All sound is synthesized locally, including the wind, grease and vehicle engine.
 export class Sound{
@@ -102,6 +103,16 @@ export class Sound{
    case 'spray':
     play(2580,1465,.37,.118,'noise');play(468,942,.06,.025,'sine',.05);break;
    case 'toss':play(2600,600,.143,.12,'noise');break;
+   case 'hayNet':
+    play(2920,688,.59,.12,'noise');play(182,66,.25,.082,'triangle',.24);break;
+   case 'searchCalf':
+    play(912,1340,.18,.064,'sine');play(1161,715,.28,.061,'sine',.175);break;
+   case 'soothe':
+    play(499,639,.27,.05,'sine');play(633,391,.58,.063,'sine',.24);
+    play(227,185,.6,.065,'triangle',.83);break;
+   case 'reunite':
+    play(134,89,1.31,.097,'triangle');play(244,202,.715,.052,'triangle',.73);
+    play(363,156,.71,.021,'sine',.96);break;
    case 'throwDisc':
     play(1490,4250,.126,.12,'noise');play(3940,721,.435,.087,'noise',.083);break;
    case 'fetch':
@@ -256,7 +267,8 @@ export class Sound{
   }else this.barked=null;
   const cup=s.k?.cup;
   const brook=s.outing?.riders[seat];
-  const creek=brook?Math.max(0,1-Math.abs(brook.x-25)/14):0;
+  const creek=brook?Math.max(0,1-Math.abs(brook.x-25)/14,
+    ...highlands.map(({pool})=>.61*Math.max(0,1-Math.hypot(brook.x-pool.x,brook.z-pool.z)/18))):0;
   this.tap.set(cup?.running?.174:creek*.093,.1);
   if(creek)this.tap.filter.frequency.setTargetAtTime(1275+300*Math.sin(t*1.58),t,.27);
   if(cup?.running){

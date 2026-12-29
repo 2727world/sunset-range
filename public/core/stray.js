@@ -166,6 +166,8 @@ export function helpCalf(s,seat,a){
  if(a.op!=='reunite'||dist(v,dam)>4.85||dist(r,dam)>10.5)return '一起走到母牛身边，再交还小牛';
  const note=lostNotice(s);
  q.mode='home';q.at=p.time;
+ r.tx=r.x;r.tz=r.z;r.pace=0;r.heading=null;
+ if(r.horse)delete r.horse.route;
  s.today.reunited=note.field;s.totals.reunited=(s.totals.reunited||0)+1;
  flow(s,'range',rescuePay);communityWork(s,note.who,'calf');
  return '';

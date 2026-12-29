@@ -280,7 +280,7 @@ export function ranchCommand(app,op,id){
   case 'go':if(id==='herd')u.animal='care';app.go(id);return;
   case 'packLunch':return yes({op,id},'便当已装好 · 带去松林野餐吧');
   case 'unpack':return yes({op},'用餐完毕');
-  case 'turnout':return yes(id==='one'?{op,tag:u.cow}:id==='walk'?{op,id}:{op});
+  case 'turnout':return yes(id==='one'?{op,tag:u.cow}:id==='walk'||id==='resume'?{op,id}:{op});
   case 'silo':return yes({op,value:s.siloOn===false},s.siloOn===false?'收工时会为缺餐的断奶牛补干草':'今晚不自动补喂');
   case 'feedDesk':u.animal='care';app.redraw();document.getElementById('feedDesk')?.scrollIntoView({block:'start'});return;
   case 'cowSelect':u.cow=+id;u.animal='care';app.go('herd',true);document.getElementById('feedDesk')?.scrollIntoView({block:'start'});return;

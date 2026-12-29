@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {action,createSave,tick} from '../public/core/life.js';
 import {highlands,growthTonight} from '../public/core/country.js';
+import {enter,newRoom,advance,command,intent,view} from '../public/core/coop.js';
 import {dist} from '../public/core/range.js';
 import {manifold,pressure,pumpReach,running} from '../public/core/irrigation.js';
 import {readSave,validSave} from '../public/core/save.js';
@@ -48,4 +49,29 @@ test('all seven mills are reachable. A split flow survives reload, ignores stale
    assert.equal(running(s,f),i<3);assert(validSave(s));
   }
  }
+});
+
+test('a rider can reach for the wrench while braking, then two partners can share the same joint safely',()=>{
+ const room=newRoom(718);
+ for(let i=0;i<2;i++){
+  enter(room,i,'牧手'+i);command(room,i,{op:'ready',value:true});
+ }
+ advance(room,3.1);
+ const act=(seat,op,more={})=>assert.equal(command(room,seat,intent(view(room,seat),{op,...more})),'',op);
+ act(0,'turnout');
+ const id='willow',f=highlands[0],p=room.game.outing;
+ assert(command(room,0,intent(view(room,0),{op:'unlatch',id:'bogus'})));assert.equal(p.opened,null);
+ act(0,'unlatch',{id,task:'pump'});act(1,'droving',{id,task:'pump'});
+ for(let k=0;k<360&&dist(p.riders[0],f.wind)>pumpReach;k++)advance(room,.25);
+ assert(p.riders[0].speed>.85);
+ act(0,'windmill',{id,task:'stop'});assert.equal(p.riders[0].speed,0);
+ for(let k=0;k<60&&dist(p.riders[1],f.wind)>pumpReach;k++)advance(room,.25);
+ act(1,'windmill',{id,task:'stop'});
+ const turn={op:'windmill',id,i:2,task:'turn',value:0};
+ const first=intent(view(room,0),turn),other=intent(view(room,1),turn);
+ assert.equal(command(room,0,first),'');assert(command(room,1,other));
+ assert.equal(manifold(room.game,f).turns,1);
+ act(1,'windmill',{...turn,value:1});
+ assert.equal(manifold(room.game,f).turns,2);
+ assert(validSave(room.game));
 });

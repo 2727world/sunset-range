@@ -57,9 +57,17 @@ export function pressure({inlet,exits,pipes}){
 export function fixWater(s,p,r,a){
  const f=highland(a.id);
  if(!f||dist(r,f.wind)>pumpReach||p.opened==null)return '走到风车底下，检查分水箱';
- if(r.speed>.85||['call','up','down'].includes(r.horse?.mode))return '等站稳了再动扳手';
+ if(['call','up','down'].includes(r.horse?.mode))return '等站稳了再动扳手';
  if(r.cut||p.seek?.seat===p.riders.indexOf(r)&&p.seek.mode!=='home')return '先完成手上的活儿';
  if(running(s,f))return '这片草地还在灌溉';
+ if(a.task==='stop'){
+  // The single-player dialog pauses the clock immediately, so waiting
+  // inside it for the final walking stride would leave every joint locked.
+  r.tx=r.x;r.tz=r.z;r.pace=0;r.speed=0;r.heading=null;
+  if(r.horse?.mode==='ride')r.horse.speed=0;
+  return '';
+ }
+ if(r.speed>.85)return '等站稳了再动扳手';
  const box=manifold(s,f);
  if(a.value!==box.turns)return '接头已经转动，检查新的水路';
  if(a.task==='open'){

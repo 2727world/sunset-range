@@ -12,7 +12,8 @@ import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const fieldKeys={KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
-const trailCodes={KeyL:'course',KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
+import {startFollow,endFollow} from './ui/expedition.js';
+const trailCodes={KeyM:'atlas',KeyL:'course',KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
 const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFire',KeyP:'press',KeyL:'lid',KeyT:'probe',KeyR:'lift',
  KeyS:'season/salt',KeyB:'season/black',KeyQ:'inspect',KeyV:'burger',KeyZ:'undo',KeyC:'close',Enter:'deliver',KeyH:'guide'};
 const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
@@ -70,11 +71,18 @@ export function bindInput(app){
  }
 
  document.addEventListener('pointerdown',wake,{passive:true});
+ document.addEventListener('pointerdown',e=>{
+  if(e.button||!active()||app.scene!=='pasture'||!e.target.closest('[data-c="trailTarget"]'))return;
+  app.ignoreTrailTap=0;
+  startFollow(app,e.pointerId);
+ });
+ for(const event of ['pointerup','pointercancel'])document.addEventListener(event,e=>endFollow(app,e.pointerId));
  document.addEventListener('click',e=>{
   const target=e.target.closest('[data-c]');
   if(!target||target.disabled||!root.contains(target))return;
   if(app.overlay&&!target.closest('#overlay'))return;
   const cmd=target.dataset.c;
+  if(cmd==='trailTarget'&&performance.now()<app.ignoreTrailTap)return;
   if(cmd!=='sound')app.audio.fx('click');
   dispatch(cmd);
  });
@@ -83,6 +91,7 @@ export function bindInput(app){
  document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
   if(!e.repeat)wake();
+  if(e.code==='KeyM'&&app.overlay==='atlas'){e.preventDefault();if(!e.repeat)dispatch('back');return}
   if(e.code==='Escape'){
    e.preventDefault();
    if(e.repeat)return;
@@ -140,7 +149,7 @@ export function bindInput(app){
     if(rider?.race)cmd=({KeyV:'trailView',KeyL:'barrel/stop',KeyH:'guide',KeyE:rider.race.mode==='finish'?'reRun':''})[e.code];
     else if(rider?.hello)cmd=({KeyC:'greet',KeyE:'greet',KeyH:'guide'})[e.code];
     else if(rider?.picnic)cmd=({Space:'enjoy/sip',KeyF:'enjoy/bite',KeyE:'picnic',KeyH:'guide'})[e.code];
-    else cmd=e.code==='KeyE'?(app.game.outing.opened==null?'unlatch':canSit(rider)?'picnic':'stable'):trailCodes[e.code];
+    else cmd=e.code==='KeyE'?(app.game.outing.opened==null?'unlatch':app.pasturePrimary?? (canSit(rider)?'picnic':'stable')):trailCodes[e.code];
    }
   }
   if(app.scene==='counter'&&e.shiftKey&&/^Digit[123]$/.test(e.code)){
@@ -153,9 +162,11 @@ export function bindInput(app){
     if(app.scene==='report'&&!app.net?.seat)cmd='morning';
   }
   if(cmd||['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space','Home','PageUp','PageDown'].includes(e.code))e.preventDefault();
+  if(cmd==='trailTarget'&&e.code==='KeyE')startFollow(app,e.code);
   if(cmd)dispatch(cmd);
  });
  document.addEventListener('keyup',e=>{
+  if(e.code==='KeyE')endFollow(app,e.code);
   app.keys.delete(e.code);
   if(pour?.id===e.code)app.releasePour();
   if(app.offer)releaseOffer(app);

@@ -11,6 +11,9 @@ import {fieldBook,trackAnimal} from './ui/journal.js';
 import {album,lensCommand,lensFrame,finder,expose} from './ui/lens.js';
 import {receipt} from './ui/freight.js';
 import {atBay,legacy,distance} from './core/route.js';
+import {ledgerMap} from './ui/atlas.js';
+import {waterPanel} from './ui/pump.js';
+import {travelRate} from './ui/expedition.js';
 import {trailClick,trailScreen,trailFrame,trailKeys} from './ui/pasture.js';
 import {controls} from './core/steering.js';
 import {startFeed,endFeed,offerFrame} from './ui/offering.js';
@@ -98,6 +101,8 @@ class RangeApp{
   const target=$('overlay'),which=this.overlay;
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
+  if(which==='atlas')html=ledgerMap(this);
+  if(which==='pump')html=waterPanel(this);
   if(which==='course')html=entries(this.game);
   if(which==='journal')html=fieldBook(this);
   if(which==='photos')html=album();
@@ -131,7 +136,7 @@ class RangeApp{
   clearUtility(this);clearYard(this);releaseShed(this);this.windup=null;
   if(this.ranch.land?.hands)this.ranch.land.hands.pointer=null;
   if(this.offer){this.offer.finger=null;this.offer.pull=0}
-  this.keys.clear();this.cancelStick?.();this.stick.x=this.stick.y=0;this.holding=false;
+  this.followPrint=null;this.keys.clear();this.cancelStick?.();this.stick.x=this.stick.y=0;this.holding=false;
   const knob=document.querySelector('#stick i');if(knob)knob.style.transform='';
  }
  store(server=false){
@@ -269,8 +274,9 @@ class RangeApp{
    // Rendered poses stay smooth, but tools and feeding advance by elapsed
    // contact time even on slow devices. Never finish a hold in one frame.
    const hands=Math.min(.25,raw);
+   const rate=this.scene==='pasture'?travelRate(this):1;
    if(this.mode==='play'&&!this.paused&&this.scene!=='brush'&&this.scene!=='feed'){
-    const prior=!!s.review;tick(s,Math.min(raw,.35));
+    const prior=!!s.review;tick(s,Math.min(raw*rate,rate>1?.57:.35));
     if(!prior&&s.review){this.store(true);this.draw();return}
     if(now>this.nextSave){this.nextSave=now+12000;this.store(true)}
    }
@@ -309,9 +315,9 @@ class RangeApp{
     this.stage.shed(s,this.shed,this.net,dt);barnFrame(this);
    }else if(this.scene==='pasture'){
      if(moving&&!this.lens)trailKeys(this,move,now,dt);
-    this.stage.pasture(s,dt,this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track);
+    this.stage.pasture(s,Math.min(.14,dt*rate),this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track);
     if(this.lens){if(now>=this.nextUI)lensFrame(this);expose(this)}
-    else if(!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail);
+    else if(!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail,this);
    }else if(this.scene==='counter'){
     this.stage.cook(s,dt,this.station);
     if(now>=this.nextUI)counterFrame(s,this.stage.bench,this.net);
@@ -503,6 +509,16 @@ class RangeApp{
    this.storeWork(a.op!=='mow'||s.farm.rows[a.i]?.end>=0);
    return;
   }
+  if(a.op==='windmill'){
+   if(a.task==='stop'){this.store();return}
+   this.audio.fx(a.task==='open'?'spray':'torque');this.storeWork(a.task==='open');
+   if(a.task==='open'){this.back();this.toast(s.log[0].text)}
+   else this.redraw(true);
+   return;
+  }
+  if(['droving','hayNet','searchCalf','soothe','showDam','reunite'].includes(a.op)){
+   this.audio.fx(a.op);this.store(true);return;
+  }
   if(a.op==='lead')return;
   if(a.op==='observe'||a.op==='barrel'){this.store(true);return}
   if(['unlatch','greet','stroke','picnic','enjoy','cutCow','saddle','roam','fetch','throwDisc','picture'].includes(a.op)){
@@ -513,7 +529,7 @@ class RangeApp{
   }
   if(['whistle','waitHerd','roundUp'].includes(a.op)){this.audio.fx(a.op);return}
   if(['turnout','stable','abandonTrail'].includes(a.op)){
-   this.clearModal();this.hintUntil=0;this.closeTrail=true;this.lens=null;this.track=null;
+   this.clearModal();this.hintUntil=0;this.closeTrail=true;this.lens=null;this.track=null;this.hurry=false;this.pasturePrimary=null;
    this.audio.fx(a.op);this.draw();this.store(true);
    if(!s.outing){
     this.go('herd');

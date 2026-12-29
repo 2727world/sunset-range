@@ -5,7 +5,7 @@ import {rescueOps,helpCalf,searchStep,dogSearch,validSearch} from './stray.js';
 import {startNote,settleLease} from './lease.js';
 import {timberAim} from './terrain.js';
 import {grazeNeed,travelTo,drivePace,releaseTarget,countryTarget,fieldAt,drinkingPlace,eatHay,hayNet,countryCheck,plotNumber,stockCount} from './droving.js';
-import {byField,highlands,grassBenefits,pastureUnits,flavourBonus,spendGrass,farFromHome,besidePool} from './country.js';
+import {byField,highland,highlands,grassBenefits,pastureUnits,flavourBonus,spendGrass,farFromHome,besidePool} from './country.js';
 import {bypass} from './bridle.js';
 import {runCommand,runStep,racing,rideIn,fenceBarrels,startMoving,validRace,validAwards} from './barrels.js';
 import {startWild,roamWild,recordWild,validWild} from './wildlife.js';
@@ -37,8 +37,8 @@ function start(s,seats,a){
  const oneCow=a.tag!=null;
  const cows=s.herd.filter(c=>availableCow(c)&&(!oneCow||c.id===a.tag));
  if(!cows.length)return '幼犊、当日就诊或虚弱的牛需要在栏内照料';
- const resume=a.id==='resume'&&!!s.today.pasture&&!s.today.pasture.full&&cows.some(c=>!c.fed);
- const walk=oneCow||!!s.today.pasture&&!resume||cows.every(c=>c.fed);
+ const resume=a.id==='resume'&&!!s.today.pasture&&!s.today.pasture.full&&cows.some(c=>!c.fed||c.water<90);
+ const walk=oneCow||!resume&&(!!s.today.pasture||cows.every(c=>c.fed));
  if(!oneCow&&!resume&&s.today.pasture&&a.id!=='walk')return '已经出过牧，未吃饱的牛可以继续放牧';
  if(s.minute>1230)return '天快黑了，今天留在牛舍吧';
  const riders=Array(4).fill(null);
@@ -205,9 +205,12 @@ export function trailCommand(s,a,seat=0,seats=[0]){
   case 'unlatch':
    if(p.opened!=null)return '木门已经打开';
    if(rider.z<mouth||Math.abs(rider.x)>8.5)return '回到门边再开门';
+   if(a.id!=null&&!highland(a.id))return '请先选定牧地';
    p.opened=p.time;
    for(const r of p.riders)if(r)r.free=true;
-   return '';
+   // Open the gate and set the first destination in one shared command.
+   // Other riders can pick their own path after the latch is released.
+   return a.id?travelTo(p,rider,seat,a):'';
   case 'lead':{
    if(!allowed(a.x,a.z))return '请在草场内指定位置';
    if(a.value!=null&&(!Number.isFinite(a.value)||Math.abs(a.value)>Math.PI))return '请重新调整朝向';
