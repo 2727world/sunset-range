@@ -96,7 +96,8 @@ export function ledgerMap(app){
  const label=local?'让牛在这里吃草':home?'带队去'+f.title:'开门去'+f.title;
  const post=station(f),enabled=inviteReady(s,f),visit=nearPorch(post,r),card=s.postcards?.[f.neighbor];
  const drive=!seat&&!canEscort(s,f),story=s.trailBook?.[f.id];
- const launch=(working?b('back','继续带小牛','PawPrint','prime'):b('routeTo/'+f.id,label,'Route','prime'));
+ const recommend=drive&&r.horse?.mode==='ride'&&!s.trailBook?.[f.id]?.stars;
+ const launch=(working?b('back','继续带小牛','PawPrint','prime'):b('routeTo/'+f.id,label,'Route',recommend?'slim':'prime'));
  return dialog('远牧地图','OPEN RANGE   /   第 '+s.day+' 天 · '+clock(s.minute),`
  <div class="atlas-spread">
   <div class="atlas-paper">
@@ -131,7 +132,7 @@ export function ledgerMap(app){
    </div>
    <div class="atlas-ctas">
     ${canSearch?b('searchCalf','麦粒，去找'+notice.name,'Dog','prime'):launch}
-    ${drive?b('guardTo/'+f.id,'亲自赶场','Footprints','slim'):''}
+    ${drive?b('guardTo/'+f.id,'亲自赶场','Footprints',recommend?'prime':'slim'):''}
     ${canPen?b('penStart/'+f.id,help?'去守侧翼':s.today.penned?'练习收牛':'帮忙收牛','Fence','slim'):''}
     ${!working&&home&&atMill&&!active?b('pumpBox/'+f.id,'检查分水箱','Wind'):!working&&!active?b('rideMill/'+f.id,'去风车','Wind'):''}
    </div>

@@ -6,7 +6,7 @@ import {neighborsList,readyToVisit} from '../core/neighbors.js';
 import {fieldSummary} from './farm.js';
 import {teamStrip,teamButton} from './session.js';
 import {homeHerd} from '../core/nightpen.js';
-import {needsCare} from './pasture.js';
+import {needsCare,resumeAdvice} from './pasture.js';
 import {availableCow,forage} from '../core/pasture.js';
 import {custom,returning,nextDrop} from '../core/freight.js';
 import {dashboard,updateDash} from './freight.js';
@@ -34,6 +34,8 @@ export function agenda(s){
  if(s.minute>=1020&&volume(s)&&s.hygiene>=20&&s.dishes<=11&&s.condition>=10)return ['start','餐厅营业时间',invite||'今晚的菜单已经可以开门'];
  const infant=s.herd.find(c=>c.age<3&&!c.fed);
  if(infant)return ['herd','给牛犊喂奶','#'+infant.id+' '+infant.name+' 在栏里等你喂代乳料'];
+ const resume=resumeAdvice(s);
+ if(resume)return ['herd','继续放牧',resume];
  const hungry=s.herd.filter(c=>availableCow(c)&&!c.fed);
  if(!s.today.pasture&&s.minute<=1230&&hungry.length){
   const g=grazingNote(s),f=highland(g?.id);

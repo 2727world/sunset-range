@@ -4,7 +4,8 @@ import {atCamp} from '../core/nightpen.js';
 import {miniCountry} from './atlas.js';
 import {countryKit,countryFrame,stayOnPrints,expeditionOp,expeditionClick,gateOptions} from './expedition.js';
 import {grazingNote,grazingLine} from '../core/lease.js';
-import {highland,farFromHome} from '../core/country.js';
+import {highland,farFromHome,nextGrazing} from '../core/country.js';
+import {stockCount} from '../core/droving.js';
 import {runButton,raceHud,runKeys,runClick} from './barrels.js';
 import {trailHint} from './journal.js';
 import {centerTrail} from './lens.js';
@@ -33,6 +34,23 @@ export function dailyNote(c){
  if(c.clean<38)return '待刷毛';
  return '已照料';
 }
+// Match the resume action and only count animals that may leave the barn.
+export function resumeAdvice(s){
+ if(!s.today.pasture||s.today.pasture.full||s.today.camp||s.minute>1230)return '';
+ const herd=s.herd.filter(availableCow),hungry=herd.filter(c=>!c.fed);
+ if(!hungry.length){
+  const dry=herd.filter(c=>c.water<90).length;
+  return dry?dry+' 头要喝水，带去白石溪，不重复扣草':'';
+ }
+ const portions=hungry.map(forage);
+ const need=Math.round(portions.reduce((a,b)=>a+b,0)*10)/10,smallest=Math.min(...portions);
+ const near=Math.max(...s.grass);
+ const f=nextGrazing(s,grounds.gate,{need,smallest});
+ const choice=near>=need?(s.grass[0]>=need?'东坡':'西坡'):f?.title;
+ if(choice)return hungry.length+' 头还要 '+need+' 份草 · 去'+choice;
+ if(near>=smallest)return '近坡还够一部分牛吃，带上干草补足';
+ return stockCount(s)?'草场休养中，可随身带 '+stockCount(s)+' 份干草铺网':'草地和料仓都空了，先收草或买干草';
+}
 export function herdPlan(s){
  const n=s.herd.length,day=s.today.pasture,ramble=s.today.ramble;
  const checked=s.herd.filter(c=>c.checked).length,fed=s.herd.filter(c=>c.fed).length,wet=s.herd.filter(c=>c.water>=90).length;
@@ -46,7 +64,7 @@ export function herdPlan(s){
  const resume=!!day&&!day.full&&ready.some(c=>!c.fed||c.water<90);
  const walk=!resume&&(!!day||!hungry.length),offer=grazingNote(s);
  const outer=Math.floor(s.range.reduce((sum,p)=>sum+p.left,0));
- const summary=camp?'有 '+camp.tags.length+' 头在'+highland(camp.id).title+'过夜。可以回店，打烊后决定从哪里出发。':resume?'还有牛没吃饱或没喝足。接着走，今天已经吃过的牛不会重复扣草。':
+ const summary=camp?'有 '+camp.tags.length+' 头在'+highland(camp.id).title+'过夜。可以回店，打烊后决定从哪里出发。':resume?(resumeAdvice(s)||'天色已晚，留在牛舍补餐或饮水。'):
   day?'今天有 '+(day.fresh??day.ate)+' 头吃鲜草 · 近坡用草 '+(day.used[0]+day.used[1]).toFixed(1)+' · 外牧地 '+(day.cropped||[]).reduce((a,b)=>a+b,0).toFixed(1):
   walk?'今天出门不扣草量，慢走陪伴能增加信任。':
   dry?'两坡缺草，远牧地图上还剩 '+outer+' 份。也可以带着干草就地补饲。':

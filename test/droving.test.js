@@ -5,6 +5,8 @@ import {makeAnimal} from '../public/core/herd.js';
 import {highlands,nextGrazing} from '../public/core/country.js';
 import {readSave,validSave} from '../public/core/save.js';
 import {herdReport} from '../public/core/pasture.js';
+import {agenda} from '../public/ui/field.js';
+import {herdPlan} from '../public/ui/pasture.js';
 import {enter,advance,newRoom,command,intent,view} from '../public/core/coop.js';
 import {sample,applySample} from '../public/core/sync.js';
 
@@ -79,4 +81,22 @@ test('on a bare day a rancher can feed in the valley and steer right to a water 
  assert.equal(h.need,0);assert.equal(h.drank,4);assert.equal(h.ate,4);
  assert.equal(s.waterTank,10);assert.equal(s.feedStock,34);gate(s);
  assert(s.today.pasture.full);assert.equal(s.today.pasture.hayFed,4);
+});
+
+test('after a partial return show only outstanding rations, a usable field or a water trip',()=>{
+ const s=createSave(713);s.grass=[0,0];s.range.forEach(f=>f.left=0);
+ s.feedStock=2;s.farm.hay=0;
+ run(s,'turnout');run(s,'unlatch','willow');wait(s,87);
+ run(s,'hayNet');wait(s,23);gate(s);
+ assert.equal(s.today.pasture.ate,2);
+ assert.match(agenda(s)[2],/先收草/);
+ s.range[3].left=56;
+ assert.match(agenda(s)[2],/2 头.*冷杉谷/);
+ assert.match(herdPlan(s),/冷杉谷/);
+ s.herd.forEach(c=>{c.fed=true;c.water=92});
+ assert.notEqual(agenda(s)[1],'继续放牧');
+ s.herd[0].water=62;
+ assert.match(agenda(s)[2],/1 头.*白石溪/);
+ s.minute=1231;
+ assert.doesNotMatch(herdPlan(s),/白石溪/);
 });

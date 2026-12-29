@@ -215,7 +215,16 @@ export function countryFrame(app,s,stage,seat,net,closed,me){
  else if(far&&seeking)label=lostNotice(s).name+' · '+lostNotice(s).hint;
  info.hidden=!label;set('leadLabel',label);
  app.pasturePrimary=kit?(kit.primary??''):null;
- if(closed)return '想走远一点，选今日牧地。也能在门口就近放养。';
+ if(closed){
+  if(p.walk)return '散步不耗草。开门后慢走一段，再长按牛名摸摸它。';
+  if(!m.need&&m.total)return '这队牛吃过了，出去喝水、散步或帮邻居找牛吧。';
+  if(!seat&&f&&!canEscort(s,f)){
+   if(['up','call'].includes(me.horse?.mode))return '等栗风停稳，选牧地 → 亲自赶场。';
+   if(me.horse?.mode==='ride')return '选牧地 → 亲自赶场。留心跑偏的牛和惊鸟。';
+   return '想亲自赶牛？先唤马，再点「选牧地 → 亲自赶场」。';
+  }
+  return '选牧地看草量、水塘和邻居的委托。也可以就近放养。';
+ }
  if(seeking||far&&!me.rest&&!m.lost&&!p.herd.some(v=>v.leader===seat&&v.parked))return kit.text;
  if(!far&&!p.walk&&m.ate<m.total&&Math.max(...s.grass)<m.smallest){
   const other=nextGrazing(s,me,m);
