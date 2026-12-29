@@ -58,7 +58,10 @@ try{
   await B.cmd('penStart/willow').filter({hasText:'合围帮手'}).waitFor();await B.click('penStart/willow');
   await B.cmd('pen/down').filter({hasText:'站住'}).waitFor();
   assert.equal(await B.cmd('pen/bark').count(),0);
-  await B.page.touchscreen.tap(88,423);
+  await B.page.locator('#musterLine').filter({hasText:'侧翼'}).waitFor();
+  // The left cow can stand right under (88,423). Tap the clear strip by
+  // the bottom rail so the gesture always means walk, never circle a cow.
+  await B.page.touchscreen.tap(318,522);
   await B.page.locator('#musterLine').filter({hasText:'走位'}).waitFor({timeout:6000});
   await A.page.keyboard.press('e');
   await A.page.waitForTimeout(590);await both((_,i)=>snap(i,'Flank'+i));
