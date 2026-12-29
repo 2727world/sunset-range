@@ -67,13 +67,13 @@ export function validBook(book){
  });
 }
 function kitchenMass(s){
- const amounts=new Map(),k=s.k;
+ const amounts=new Map(),k=s.k||s.takeaway?.box;
  if(k){
   const add=(id,g)=>{
    const key=originOf(s.lots.find(l=>l.id===id));
    amounts.set(key,(amounts.get(key)||0)+g);
   };
-  for(const p of [...k.pans,...k.stack])if(p?.type==='meat')add(p.lot,p.g);
+  for(const p of [...(k.pans||[]),...k.stack])if(p?.type==='meat')add(p.lot,p.g);
   const g=s.today?.group;
   if(g&&s.ticket?.group)add(g.lot,g.g*(g.n-1));
  }

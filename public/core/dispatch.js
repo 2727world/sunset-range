@@ -14,13 +14,17 @@ export function dispatch(s,key){
  if(s.state!=='ranch'||s.today.load||s.today.route||s.outing)return '先完成手上的工作';
  const error=issue(s,request);
  if(error)return error;
- const stops=arrange(request),{east,need}=plan(stops);
+ const stops=arrange(request),{need}=plan(stops);
  if(s.fuel<need)return '这趟建议至少带 '+need+' 升油，请先加油';
+ launch(s,stops);return '';
+}
+export function launch(s,stops,hot=false){
+ const east=depot(stops[0]).east;
  s.today.route={v:3,east,stops,step:0,x:joinAt(east),z:10.8,angle:0,elapsed:0,start:s.minute,
   parked:true,busy:0,cargo:0,bumps:0,metres:0,litres:0,coolant:0,temperature:3.2,chiller:false,
   condition:100,grade:[],manual:false};
+ if(hot)Object.assign(s.today.route,{hot:true,step:1,cargo:1,temperature:76,steam:16,vent:false});
  scheduleCrossing(s,s.today.route);
- return '';
 }
 function atDock(r){
  const [x,z]=dockOf(r);
@@ -41,11 +45,16 @@ export function beginTransfer(r,id){
  return '';
 }
 export function takeReturn(s,r){
+ if(r.hot)return '先把餐点交到客人手里';
  if(!atEnd(r)||!r.parked||r.busy||!atDock(r))return '先把最后一份货交完';
  if(s.fuel<plan(r.stops).needBack)return '余油不够跑回程，直接签收吧';
  r.step++;r.busy=transferTime;return '';
 }
 export function compressor(s,r){
+ if(r.hot){
+  if(atEnd(r)||r.busy)return '餐盒已离开保温袋';
+  r.vent=!r.vent;return '';
+ }
  if(!custom(r)||!carries(r,'chill'))return '货斗里没有冷藏品';
  if(!r.chiller&&s.fuel<.1)return '汽油不够制冷';
  r.chiller=!r.chiller;
@@ -54,6 +63,16 @@ export function compressor(s,r){
 // Each receiver grades its own consignment as it arrives. Cold air,
 // sharp steering at speed and the dirt shoulder have different costs.
 function condition(s,r,dt,speed,turn,hit){
+ if(r.hot){
+  // Warm bread traps steam. A short vent saves the crust, leaving the
+  // flap open on a cold drive costs heat. A livestock stop is neutral.
+  if(waitingAtGrid(r))return;
+  const breeze=({heat:.77,wind:1.23,rain:1.12,frost:1.31})[s.weather]??1;
+  r.temperature=Math.max(20,r.temperature-breeze*(r.vent?.41:.092)*dt);
+  r.steam=clamp(r.steam+dt*(r.vent?-5.9:1.84));
+  r.condition=clamp(r.condition-dt*Math.max(0,r.steam-67)*.077-(hit?9:0));
+  return;
+ }
  if(carries(r,'chill')){
   const burn=r.chiller?Math.min(dt*.037,s.fuel):0;
   s.fuel-=burn;r.coolant+=burn;r.litres+=burn;
@@ -69,7 +88,9 @@ function condition(s,r,dt,speed,turn,hit){
   r.condition=clamp(r.condition-(hit?18:0)-Math.min(20,shake)*dt);
  }
 }
+export const mealGrade=r=>Math.round(clamp(100-(100-r.condition)*.44-Math.max(0,60-r.temperature)*3));
 function grade(r){
+ if(r.hot)return mealGrade(r);
  const kind=nextDrop(r).kind;
  if(kind==='glass')return Math.round(r.condition);
  if(kind==='chill')return Math.round(clamp(100-Math.max(0,r.temperature-8)*13));
@@ -105,7 +126,7 @@ export function packageStep(s,r,dt,speed,travel,hardHit,turn){
   if(!carries(r,'chill'))r.chiller=false;
   if(atEnd(r)){
    r.outbound=r.elapsed;r.outMetres=r.metres;
-   return 'offerBack';
+   return r.hot?'doorstep':'offerBack';
   }
   return 'receipt';
  }
@@ -122,6 +143,7 @@ export function dispatchFare(r,s){
  return {pay:base+prompt+smooth+care+back+priority,base,prompt,smooth,care,back,priority,limit};
 }
 export function settleDispatch(s,r){
+ if(r.hot)return '这是热餐，交餐后再结算';
  if(!(atEnd(r)||backHome(r))||!r.parked||r.cargo||r.busy||!atDock(r)||r.grade.length!==r.stops.length)return '还没交完这趟货';
  const fare=dispatchFare(r,s);
  const item=finalDepot(r).back;
@@ -146,9 +168,12 @@ const nonnegative=v=>Number.isFinite(v)&&v>=0;
 const grades=a=>Array.isArray(a)&&a.every(k=>Number.isInteger(k)&&k>=0&&k<=100);
 const isOrder=r=>possible(r.stops)&&arrange(r.stops).every((id,i)=>r.stops[i]===id)&&r.east===depot(r.stops[0]).east;
 export function validDispatch(r){
+ if(r.hot!==undefined&&(r.hot!==true||r.stops?.length!==1||r.step<1||r.step>3||
+  r.temperature<20||typeof r.vent!=='boolean'||!nonnegative(r.steam)||r.steam>100||r.coolant!==0||
+  atEnd(r)&&r.grade?.[0]!==mealGrade(r)))return false;
  if(!isOrder(r)||!validCrossing(r)||typeof r.manual!=='boolean'||typeof r.chiller!=='boolean'||r.chiller&&!carries(r,'chill')||
     r.step>doneStep(r)+3||r.z<countyNorth||r.z>countySouth||r.cargo!==cargoNow(r)||!grades(r.grade)||
-    r.grade.length!==Math.min(r.stops.length,Math.max(0,r.step-2))||r.temperature<1.47||r.temperature>32||r.condition>100||
+    r.grade.length!==Math.min(r.stops.length,Math.max(0,r.step-2))||r.temperature<1.47||r.temperature>(r.hot?76:32)||r.condition>100||
     ![r.temperature,r.condition,r.coolant,r.start].every(nonnegative)||r.start>1260||
     Math.abs(r.litres-r.coolant-r.metres*fuelRate)>.0001)return false;
  if(Math.abs(r.x)>highwayStart&&!onCounty(r.x,r.z))return false;
@@ -161,7 +186,7 @@ export function validDispatch(r){
  return true;
 }
 export function validDispatchBook(s){
- const orders=s.today.dispatches,r=s.today.route,f=s.today.freight;
+ const orders=s.today.dispatches,r=s.today.route?.hot?null:s.today.route,f=s.today.freight;
  if(['returns','drops'].some(k=>s.totals[k]!==undefined&&(!Number.isSafeInteger(s.totals[k])||s.totals[k]<0)))return false;
  if(orders===undefined)return !custom(f)&&(!custom(r)||!s.today.job);
  if(!s.today.job||!Array.isArray(orders)||orders.length<1||orders.length>2||!custom(f)||r&&!custom(r))return false;

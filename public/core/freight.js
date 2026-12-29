@@ -75,9 +75,9 @@ export function dockOf(r){
  const d=nextDrop(r);
  return [d.x,d.bay];
 }
-export const cargoNow=r=>!r.step?0:returning(r)?(backHome(r)?0:4):loadCount(r.stops.slice(Math.max(0,r.step-2)));
-export const carries=(r,kind)=>r.step>0&&r.step<doneStep(r)&&r.stops.slice(Math.max(0,r.step-2)).some(id=>depot(id).kind===kind);
-export const dropCount=r=>returning(r)?4:nextDrop(r).amount;
+export const cargoNow=r=>r.hot?Number(!atEnd(r)):!r.step?0:returning(r)?(backHome(r)?0:4):loadCount(r.stops.slice(Math.max(0,r.step-2)));
+export const carries=(r,kind)=>!r.hot&&r.step>0&&r.step<doneStep(r)&&r.stops.slice(Math.max(0,r.step-2)).some(id=>depot(id).kind===kind);
+export const dropCount=r=>r.hot?1:returning(r)?4:nextDrop(r).amount;
 export function branchList(stops){
  const result=[];
  for(const id of stops){

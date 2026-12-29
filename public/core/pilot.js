@@ -46,12 +46,12 @@ export function wayfinding(r,speed=0){
  let hint='';
  if(!r.step){name='牧场装货区';hint=r.busy?'固定货箱中':'按货单装车'}
  else if(r.step===1){name='七号公路路口';hint=r.east?'直行后向左转':'直行后向右转'}
- else if(atEnd(r)||backHome(r))hint='全部签收';
- else if(r.busy)hint=loadingCrates(r)?'固定返程货':'交接货物';
+ else if(atEnd(r)||backHome(r))hint=r.hot?'送餐到门口':'全部签收';
+ else if(r.busy)hint=r.hot?'提取餐盒':loadingCrates(r)?'固定返程货':'交接货物';
  else if(openCrossing(r)){
   const gap=gridGap(r);
   hint=waitingAtGrid(r)?'礼让牛群 · 计时已停':Math.ceil(gap)+' m 牧道 · 提前制动';
- }else if(canUnload(r))hint=r.parked?(returning(r)||r.step>=r.stops.length+1?'停稳 · 可以卸货':'核对货签'):'制动停车';
+ }else if(canUnload(r))hint=r.parked?r.hot?'停稳 · 提餐下车':(returning(r)||r.step>=r.stops.length+1?'停稳 · 可以卸货':'核对货签'):'制动停车';
  else if(isOff(roads,r.x,r.z)&&Math.abs(r.x)>highwayStart){
   hint='偏离线路 · 脱困可回岔口';
   point=[r.x,laneAt(roads,r.x)];

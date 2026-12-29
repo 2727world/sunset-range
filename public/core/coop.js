@@ -312,7 +312,7 @@ export function isView(v){
   if(v.call&&(!count(v.call.seq)||!count(v.call.id)||!calls[v.call.id]||!displayName(v.call.name)||!seatNumber(v.call.seat)))return false;
   if(['lobby','countdown'].includes(v.phase))return !v.game&&!v.result;
   const s=v.game;
-  return v.phase==='playing'&&validSave(s)&&!s.today.route&&!s.awaitGuest&&s.state!=='tasting'&&
+  return v.phase==='playing'&&validSave(s)&&!s.today.route&&!s.takeaway&&!s.awaitGuest&&s.state!=='tasting'&&
     (!s.outing||v.players.every((p,i)=>!!p===!!s.outing.riders[i]))&&
     (s.state==='report'?validResult(v.result,s):!v.result);
  }catch{return false}
