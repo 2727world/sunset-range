@@ -4,6 +4,7 @@ import {people,roll,clamp} from '../core/catalog.js';
 import {locals} from '../core/community.js';
 import {carpentry} from './carpentry.js';
 import {blob,makeHuman} from './assets.js';
+import {trailDetail} from './trail-detail.js';
 import {pennant} from './pennant.js';
 
 const pi=Math.PI,cream=0xffebbd,coal=0x2b3637,oak=0x945733,brass=0xd79329,steel=0x748787;
@@ -250,7 +251,7 @@ export function farmsteads(scene,asset,U,include){
     p.host.root.position.copy(root.localToWorld(new T.Vector3(.791,.323,2.731)));
    }
    const h=p.host;
-   h.root.visible=true;
+   h.root.visible=true;trailDetail(h,'rancher',d,17.5);
    const yaw=Math.atan2(dx*Math.cos(t.yaw)-dz*Math.sin(t.yaw)-.791,dx*Math.sin(t.yaw)+dz*Math.cos(t.yaw)-2.731);
    h.root.rotation.y+=(t.yaw+clamp(yaw,-.786,.786)-h.root.rotation.y)*(motion?1-Math.exp(-dt*5.4):1);
    h.travel(time+t.z,dt,()=>t.level+.323,false,0,true,0);

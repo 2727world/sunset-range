@@ -21,6 +21,7 @@ import {mounted,saddleHeight} from '../core/horse.js';
 import {throwingDisc} from './disc.js';
 import {sky,precipitation} from './valley.js';
 import {coat} from './care.js';
+import {fieldDetail} from './trail-detail.js';
 import {growth,herdDetail} from './herd-detail.js';
 import {makeCow,makeHuman} from './assets.js';
 import {collie} from './collie.js';
@@ -253,6 +254,7 @@ export class Pasture{
    clearPortrait(this,portraitCast(this,lens.wild?null:lens.tag),subject);
   }
   this.land.track(this.camera,close,lens,my.x,heightAt(my.x,my.z),my.z,saddleHeight(p,my.horse));
+  fieldDetail(this);
   herdDetail(this.cows,this.camera,lens&&this.cows.get(lens.tag));
   this.scene.fog.color.set(rain?0xc4cace:0xc1deec).lerp(new T.Color(0xffd39c),U.uDusk.value)
    .lerp(new T.Color(0x243954),U.uNight.value);
