@@ -1,4 +1,4 @@
-import {roadZ as highwayZ} from '../core/highway.js';
+import {nearestLane,laneZ} from '../core/highway.js';
 import {railBreaks} from '../core/street.js';
 import * as T from 'three';
 import {tex,canvasMap,blob} from './assets.js';
@@ -130,8 +130,9 @@ function ridges(scene){
     // The innermost ridge used to cut through the rear field corners.
     const edge=Math.min((Math.cos(a)<0?35:39)/Math.abs(Math.cos(a)),21/Math.abs(Math.sin(a)));
     const d=Math.max(edge,42+27*k+6*Math.sin(a*5+k))+21*t+roll(i%n+k*31+j*74)*2;
-    const roadZ=Math.sin(a)*d-(highwayZ(-6+Math.cos(a)*d)-23);
-    const corridor=clamp((Math.abs(roadZ-23)-12.5)/16,0,1);
+    const x=-6+Math.cos(a)*d,z=Math.sin(a)*d;
+    const edgeDist=Math.abs(z-laneZ(nearestLane(x,z),x));
+    const corridor=z>30&&z<64&&Math.abs(x)<44?0:clamp((edgeDist-14.8)/16,0,1);
     const h=(points[i%n]*Math.pow(t,1.27)+roll(i%n+j*91+k*27)*.75)*corridor-1;
     pos.push(-6+Math.cos(a)*d,h,Math.sin(a)*d);
     uv.push(i*.28+k,h*.24);
