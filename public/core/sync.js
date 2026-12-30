@@ -28,6 +28,7 @@ export function sample(m){
  const msg={seq,revision,countdown:m.countdown,tap};
  if(!s)return msg;
  msg.time=access(s,motionKeys);
+ if(s.today.hands)msg.hands=s.today.hands;
  const k=s.k,p=s.outing;
  if(k){
   msg.cook={time:k.time,grease:k.grease,plates:k.plates,oil:k.oil,fryer:k.fryer,cup:k.cup,toast:k.toast,probe:k.probe??null};
@@ -36,6 +37,7 @@ export function sample(m){
  }else if(p){
   msg.trip={trail:m.players.map(p=>p?.work.trail??null),time:p.time,dog:p.dog,used:p.used,fed:s.today.fed,grass:s.grass,herd:p.herd.map(v=>access(v,oxKeys)),
    farm:s.herd.map(c=>access(c,cowKeys)),riders:p.riders.map(v=>access(v,riderKeys))};
+  if(p.helper)msg.trip.helper=p.helper;
   if(p.muster)msg.trip.muster=p.muster;
   if(p.fold)msg.trip.fold=p.fold;
   if(p.drive)msg.trip.drive=p.drive;
@@ -56,6 +58,7 @@ export function applySample(prev,msg){
   if(v.game){
    const s=v.game=merge(v.game,motionKeys,msg.time);
    const k=s.k,p=s.outing,d=msg.trip;
+   if(msg.hands)s.today={...s.today,hands:msg.hands};
    if(k){
     const {time,grease,plates,oil,fryer,cup,toast,probe}=msg.cook;
     s.k={...k,time,grease,plates,oil,fryer,cup,toast,probe,
@@ -68,6 +71,7 @@ export function applySample(prev,msg){
     if(d.drives!==undefined)s.totals={...s.totals,herded:d.drives};
     s.herd=zip(s.herd,cowKeys,d.farm);
     s.outing={...p,time:d.time,dog:d.dog,used:d.used,herd:zip(p.herd,oxKeys,d.herd),riders:zip(p.riders,riderKeys,d.riders)};
+    if(p.helper)s.outing.helper=d.helper;
     if(p.muster)s.outing.muster=d.muster;
     if(p.fold)s.outing.fold=d.fold;
     if(p.drive)s.outing.drive=d.drive;

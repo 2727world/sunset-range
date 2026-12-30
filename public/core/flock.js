@@ -40,6 +40,10 @@ export function handlers(p){
   const small=body(calf,.421,.414,.84,.242),large=body(dam,.558,.69,1.39,.32);
   small.kind=large.kind='guest';large.locked=true;small.mass=3;all.push(small,large);
  }
+ if(p.helper&&!p.drive&&!p.fold){
+  const b=body(p.helper,.395,0);
+  b.kind='hand';b.mass=.6;all.push(b);
+ }
  const dog=body(p.dog,.265,.296,.536,.153);
  dog.kind='dog';all.push(dog);
  return all;
@@ -57,14 +61,16 @@ function project(p,b,x,z){
 // normal component left over at a rail is transferred to the other body.
 function settle(p,a,b,nx,nz,depth){
  if(a.locked&&b.locked)return false;
- const f=a.locked||b.kind==='dog'?0:b.locked||a.kind==='dog'?1:
+ // The hired trail hand steps aside even for a parked animal or a dog.
+ const f=a.kind==='hand'?1:b.kind==='hand'?0:
+  a.locked||b.kind==='dog'?0:b.locked||a.kind==='dog'?1:
   a.stock&&!b.stock?1:!a.stock&&b.stock?0:b.mass/(a.mass+b.mass);
  const amount=Math.min(.18,depth+.0008);
  const dx=nx*amount,dz=nz*amount;
  if(f>0){
   const x=a.v.x,z=a.v.z;
   project(p,a,x+dx*f,z+dz*f);
-  if(f===1&&!b.locked&&a.kind!=='dog'){
+  if(f===1&&!b.locked&&a.kind!=='dog'&&a.kind!=='hand'){
    const held=amount-(a.v.x-x)*nx-(a.v.z-z)*nz;
    if(held>.002)project(p,b,b.v.x-nx*held,b.v.z-nz*held);
   }

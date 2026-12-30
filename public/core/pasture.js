@@ -1,5 +1,6 @@
 // Distances in metres. Only the fixed-step herd simulation can consume forage,
 // clear the gate, inspect cattle or record a successful return.
+import {startHelper,patrol,catchingUp} from './tailhand.js';
 import {collectNote} from './outposts.js';
 import {escort,onDrive,trackEscort,escortDog,escortOx,validEscort} from './escort.js';
 import {penAction,penCenter,penCow,moveToPeg,validNightPen,dawnPasture} from './nightpen.js';
@@ -69,6 +70,7 @@ function start(s,seats,a,camp=null){
     missed:false,waiting:false,parked:false,walk:0,drinking:false,munch:false};
   }),used:[0,0],called:0};
  if(camp)dawnPasture(s,s.outing,camp,a.value);
+ startHelper(s,s.outing);
  return '';
 }
 export function resumePasture(s,seats,camp,destination){
@@ -478,13 +480,14 @@ function step(s,p,dt,animals){
  const weather=s.weather==='rain'?.9:1,open=gateLift(p)>.9;
  // Respect the order of approach rather than ear-tag order. Crossing
  // lanes is particularly hard when a mounted rider is watching the bank.
+ if(p.helper)patrol(s,p,dt,stride);
  const order=p.herd.slice().sort((a,b)=>a.z-b.z||a.id-b.id);
  for(let i=0;i<p.herd.length;i++){
   const v=p.herd[i],r=p.riders[v.leader],c=animals[i].stock;
   if(r.hello?.tag===v.id){animals[i].driven=true;approach(p,r,v,c,dt,stride);continue}
   animals[i].driven=r.cut?.tag===v.id;
   if(animals[i].driven){moveCut(s,p,r,v,c,dt,stride);continue}
-  const to=dist(v,r),recall=p.time-r.call<12,dog=p.dog.tag===v.id&&p.dog.bark>=p.dog.at;
+  const to=dist(v,r),recall=p.time-r.call<12||catchingUp(p,v),dog=p.dog.tag===v.id&&p.dog.bark>=p.dog.at;
   const free=r.free&&!dog;
   if(open&&!onDrive(p)&&!free&&!v.parked&&!recall&&!dog&&to>13+c.trust*.065&&c.age<9&&paired(c)<3&&r.pace&&r.speed>4.5)v.missed=true;
   v.waiting=r.rest||v.missed||!!v.parked;

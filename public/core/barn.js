@@ -22,7 +22,7 @@ export function inReach(p,a){
 export const barnBounds=(x,z)=>({x:clamp(x,-4.38,4.38),z:clamp(z,-2.39,3.85)});
 export const distanceTo=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const popcount=n=>(n>>>0).toString(2).replaceAll('0','').length;
-export const thirsty=s=>homeHerd(s).filter(c=>c.water<90);
+export const thirsty=s=>homeHerd(s).filter(c=>c.water<90&&!s.outing?.herd.some(v=>v.id===c.id));
 export const drinkingNow=s=>thirsty(s).slice(0,Math.min(s.waterTank,4));
 // Keep the current occupants where possible. For larger herds, make room
 // for the exact batch about to receive water, even beyond the sixth cow.

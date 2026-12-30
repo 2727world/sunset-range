@@ -5,7 +5,7 @@ import {has,names,people,styles,pantry,labels,section,costOf,clamp,pick,roll,sum
 import {takeIngredient} from './farm.js';
 import {meat,addPatty,press,turn,meatFlaws,taste,slide,charFlavor} from './fire.js';
 
-import {sideRequests,sideOps,doSide,sideText,sideTaste} from './sides.js';
+import {isDrink,sideRequests,sideOps,doSide,sideText,sideTaste} from './sides.js';
 const keys=Object.keys;
 export function stockRoom(n=12) {
  return Object.fromEntries(Object.values(pantry).flatMap(g=>keys(g).map(id=>[id,n])));
@@ -73,6 +73,13 @@ export function newTicket(s,number,batch=false) {
  const bun=choose('bun',6,style==='melt'?'rye':choice?.[1]);
  const custom={style,patties,bun,cheese,veg,sauces,sides,toast:bun==='wrap'?'none':first?'any':pick(['any','light','dark','any'],n+47),amount:!first&&roll(n+89)<.27?'light':'normal'};
  const q=repeat?structuredClone(usual.last):custom;
+ // Opening the staffed soda counter brings one paid drink sale, without
+ // changing a regular's remembered order, a reservation or a chef's choice.
+ const server=s.today?.hands?.pip;
+ if(!batch&&!number&&server&&!server.paused&&server.mode!=='wash'&&!repeat&&person!=='ben'&&!sides.some(isDrink)){
+  const beverage=['cola','lemon','orange','tea'].find(id=>stock[id]>0);
+  if(beverage)sides.push(beverage);
+ }
  q.extras??=sideRequests(q.sides,n+240,first);
  const surprise=!first&&person==='ben'&&!repeat;
  const matchingHouse=repeat&&usual.house&&sameBlend(lot);

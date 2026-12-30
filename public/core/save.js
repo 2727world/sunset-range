@@ -25,6 +25,7 @@ import {cuts,sizes,hotSides,isDrink,upgradeKitchen} from './sides.js';
 import {isSave} from './life.js';
 import {breeds,weatherTable,styles,people,pantry,rations,has,section} from './catalog.js';
 import {validateRecipe} from './herd.js';
+import {validStaff} from './staff.js';
 export const MAX_BYTES=512*1024;
 const list=(x,max=128)=>Array.isArray(x)&&x.length<=max;
 const num=(x,lo=-1e10,hi=1e10)=>Number.isFinite(x)&&x>=lo&&x<=hi;
@@ -139,7 +140,7 @@ export function validSave(s){
   if(r&&(!validRoute(r)||s.state!=='ranch'||s.today.job&&!custom(r))||!validDispatchBook(s))return false;
   const fare=s?.today?.freight;
   if(fare&&(!record(fare)||typeof fare.east!=='boolean'||!numbers(fare,['pay','prompt','base','smooth','metres','seconds','litres'])))return false;
-  return isSave(s)&&validMeals(s,validTicket,validDish)&&validOrigins(s)&&validRange(s)&&validCommunity(s)&&(s.today.porch===undefined||!!tableGuest(s))&&validLease(s)&&validClothes(s)&&business(s)&&validOuting(s)&&validPicnic(s)&&farmValid(s)&&validBedding(s)&&validUtility(s)&&validYard(s)&&validDisc({stats:s.today?.dogPlay},0)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
+  return isSave(s)&&validStaff(s)&&validMeals(s,validTicket,validDish)&&validOrigins(s)&&validRange(s)&&validCommunity(s)&&(s.today.porch===undefined||!!tableGuest(s))&&validLease(s)&&validClothes(s)&&business(s)&&validOuting(s)&&validPicnic(s)&&farmValid(s)&&validBedding(s)&&validUtility(s)&&validYard(s)&&validDisc({stats:s.today?.dogPlay},0)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&
@@ -167,6 +168,7 @@ export function validSave(s){
 export function resumeSave(s){
  if(s?.v===1&&record(s.stock)){
   // v0.2: keep every old lot, loan, and open ticket. No starter items added.
+  if(s.staff===undefined)s.staff=[];
   if(s.range===undefined)s.range=initialRange();
   if(s.prep===undefined)s.prep=null;
   if(s.farm===undefined)s.farm=farmStart();
