@@ -1,3 +1,4 @@
+import {staffCommand,staffOps,staffPanel} from './ui/staff.js';
 import {doorstep} from './core/takeaway.js';
 import {callsBoard,mealSlip,callCommand,doorstepScreen,passMeal,handoverFrame} from './ui/takeaway.js';
 import {cleaningOps} from './core/utility.js';
@@ -112,6 +113,7 @@ class RangeApp{
   const target=$('overlay'),which=this.overlay;
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
+  if(which==='staff')html=staffPanel(this);
   if(which==='talk')html=visitPanel(this);
   if(which==='orders')html=ordersPanel(this);
   if(which==='atlas')html=ledgerMap(this);
@@ -297,11 +299,20 @@ class RangeApp{
    const hands=Math.min(.25,raw);
    const rate=this.scene==='pasture'?travelRate(this):1;
    if(this.mode==='play'&&!this.paused&&this.scene!=='brush'&&this.scene!=='feed'&&this.scene!=='door'){
-    const prior=!!s.review;tick(s,Math.min(raw*rate,rate>1?.57:.35));
+    const prior=!!s.review,cup=s.k?.cup?.serial,staff=s.today.handRev,drinks=s.today.hands?.pip?.work.drink;
+    tick(s,Math.min(raw*rate,rate>1?.57:.35));
     if(this.scene==='counter'&&!s.k){
      this.stage.bench.reset();this.world.travel('cook');this.draw();this.store(true);this.toast(s.log[0].text,true);return;
     }
     if(!prior&&s.review){this.store(true);this.draw();return}
+    if(staff!==s.today.handRev){
+     const ready=drinks!==s.today.hands?.pip?.work.drink;
+     if(this.scene==='counter'&&s.k&&(ready||cup!==s.k.cup?.serial))this.drawCounter();
+     if(ready){
+      this.audio.fx('bell');this.toast('佩姬 · 饮料已上托盘');
+     }
+     this.storeWork(ready||s.today.mucked&&!s.outing);
+    }
     // The gate and the camp become available on a simulation tick, between
     // player inputs. Persist that moment once, even on a long automatic ride.
     const trip=s.outing;
@@ -309,6 +320,10 @@ class RangeApp{
      trip.herd.every(c=>c.ate&&c.drank);
     if(rested||!trip)this.restedTrip=trip;
     if(rested||now>this.nextSave){this.nextSave=now+12000;this.store(true)}
+   }
+   if(this.overlay==='staff'){
+    if(this.net)sendPose(this,{},now);
+    this.stage.interview(s,this.recruit.id,dt);return;
    }
    const still=this.overlay&&!['ranch','talk'].includes(this.overlay);
    if(still&&this.mode==='play'){
@@ -537,6 +552,9 @@ class RangeApp{
   const former=fieldOps.has(a.op)?structuredClone(s.farm):null;
   const err=action(s,a);
   if(err){this.toast(err,true);return}
+  if(a.op==='staff'){
+   this.audio.fx(a.task==='hire'?'bell':'click');this.store(true);this.redraw(true);return;
+  }
   if(a.op==='cow'&&a.task==='offer'){this.store(true);return}
   if(cleaningOps.has(a.op)){
     this.audio.fx(a.op);this.storeWork(a.op==='rinseRack'||a.op==='torque');return;
@@ -781,6 +799,8 @@ class RangeApp{
    }else return;
    this.audio.fx('whistle');return;
   }
+  if(staffOps.has(op))return staffCommand(this,op,id);
+  if(op==='useCup'&&this.scene==='counter')return this.do({op},'这桌的饮料交给你了');
   if(taskOps.has(op))return taskCommand(this,op,id);
   if(op==='photos')return this.open('photos');
   if(this.scene==='utility')return utilityClick(this,op);

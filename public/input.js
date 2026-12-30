@@ -15,9 +15,9 @@ import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const dispatchKeys={Digit1:'wayTag/1',Digit2:'wayTag/2',Digit3:'wayTag/3',KeyC:'compressor',KeyG:'pilot'};
-const fieldKeys={KeyJ:'orders',KeyZ:'makeWay',KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
+const fieldKeys={Home:'centerView',KeyJ:'orders',KeyK:'staff',KeyZ:'makeWay',KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
 import {startFollow,endFollow} from './ui/expedition.js';
-const trailCodes={KeyJ:'orders',Home:'centerView',KeyZ:'makeWay',KeyM:'atlas',KeyL:'course',KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
+const trailCodes={KeyJ:'orders',KeyK:'staff',Home:'centerView',KeyZ:'makeWay',KeyM:'atlas',KeyL:'course',KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
 const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFire',KeyP:'press',KeyL:'lid',KeyT:'probe',KeyR:'lift',
  KeyS:'season/salt',KeyB:'season/black',KeyQ:'inspect',KeyV:'burger',KeyZ:'undo',KeyC:'close',Enter:'deliver',KeyH:'guide'};
 const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
@@ -109,7 +109,7 @@ export function bindInput(app){
  document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
   if(!e.repeat)wake();
-  if(e.code==='KeyM'&&app.overlay==='atlas'){e.preventDefault();if(!e.repeat)dispatch('back');return}
+  if((e.code==='KeyK'&&app.overlay==='staff')||(e.code==='KeyJ'&&app.overlay==='orders')||e.code==='KeyM'&&app.overlay==='atlas'){e.preventDefault();if(!e.repeat)dispatch('back');return}
   if(e.code==='Escape'){
    e.preventDefault();
    if(e.repeat)return;
@@ -164,7 +164,7 @@ export function bindInput(app){
   }
   if(app.scene==='door'&&['KeyE','Space','Enter'].includes(e.code))cmd=app.game.takeaway.opened?'pushMeal':'unbox';
   if(app.scene==='muster')cmd=({KeyE:'pen/flank',Space:'pen/bark',KeyQ:'pen/down'})[e.code];
-  if(app.scene==='shed')cmd=({KeyE:'shedGo/next',KeyV:'shedWide',Digit1:'shedGo/pumpWell',Digit2:'shedGo/fillTrough',KeyH:'guide'})[e.code];
+  if(app.scene==='shed')cmd=({KeyK:'staff/luz',KeyE:'shedGo/next',KeyV:'shedWide',Digit1:'shedGo/pumpWell',Digit2:'shedGo/fillTrough',KeyH:'guide'})[e.code];
   if(app.scene==='feed'&&app.offer?.done&&['Space','KeyE','Enter'].includes(e.code))cmd='endFeed';
   if(app.scene==='pasture'){
    if(app.lens)cmd=({KeyN:'journal',KeyP:'lens',Space:'shutter',Enter:'shutter',KeyA:'lensStep/-1',KeyD:'lensStep/1',KeyW:'zoom/-1',KeyS:'zoom/1'})[e.code];

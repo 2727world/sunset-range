@@ -1,3 +1,4 @@
+import {applicants} from '../core/staff.js';
 import {neighborAt,street} from '../core/street.js';
 import {addresses,locals,goodNeighbor} from '../core/community.js';
 import {grazingNote} from '../core/lease.js';
@@ -79,7 +80,7 @@ export function fieldScreen(s,world,prefs,net){
   </div>
   <div id="crewBar">${net?teamStrip(net):''}</div><div id="partnerTags"></div>
   <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
-  ${s.today.route?dashboard(s.today.route):'<div class="ranch-tools glass">'+b('orders','牧务 <kbd>J</kbd>','ClipboardList','clear')+'</div>'}
+  ${s.today.route?dashboard(s.today.route):'<div class="ranch-tools glass">'+b('orders','牧务 <kbd>J</kbd>','ClipboardList','clear')+b('staff','雇人 <kbd>K</kbd><span id="staffBadge"></span>','Users','clear')+'</div>'}
   ${passage()}${recenter()}<div id="markers"></div><div id="reticle"></div><div id="context"></div>
   <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}${b('rescue','脱困','','tiny clear')}</div>
   <div class="field-bottom">
@@ -94,6 +95,7 @@ export function fieldScreen(s,world,prefs,net){
  </section>`;
 }
 export function updateField(s,world,markers=true){
+ set('staffBadge',Object.keys(s.today.hands||{}).length||'');
  set('time',clock(s.minute));set('cash',money(s.money));set('rep',Math.round(s.rep));
  set('hunger',Math.round(s.hunger));set('energy',Math.round(100-s.fatigue));set('clean',Math.round(s.hygiene));
  set('pov',world.view===1?'第一人称':'第三人称');
@@ -122,6 +124,14 @@ export function updateField(s,world,markers=true){
   const c=cow.c;
   items.push({x:v.x,y:v.y,d,id,text:esc(c.name),ok:c.fed&&c.water>=90,sub:breeds[c.breed].name});
  }
+ for(const [id,h] of Object.entries(world.workers||{})){
+  if(!h.root.visible)continue;
+  const pos=h.root.position,d=world.person.distanceTo(pos);
+  if(d>8.8)continue;
+  const pt=world.label(pos.x,pos.y+2.08,pos.z);
+  if(!pt||pt.x<.085||pt.x>.92||pt.y<.14||pt.y>.76)continue;
+  items.push({id,x:pt.x,y:pt.y,d,worker:true,text:applicants[id].name,ok:false});
+ }
  if(world.person.z>16&&s.minute<1340){
   for(const id of addresses){
    const v=world.keepers?.[id]||locals[id],x=v.x,z=v.z??street.keeper,d=Math.hypot(world.person.x-x,world.person.z-z);
@@ -137,9 +147,9 @@ export function updateField(s,world,markers=true){
   if(placed.some(p=>Math.abs(x-p.x)*innerWidth<110&&Math.abs(y-p.y)*innerHeight<50))continue;
   if(innerWidth<650&&x<.48&&y<.32)continue;
   let el=document.getElementById('tag'+id);
-  if(!el){el=document.createElement('button');el.id='tag'+id;el.className='animal-tag';el.dataset.c=(it.person?'doorstep/':'cowSelect/')+id;layer.append(el)}
+  if(!el){el=document.createElement('button');el.id='tag'+id;el.className='animal-tag';el.dataset.c=(it.worker?'staff/':it.person?'doorstep/':'cowSelect/')+id;layer.append(el)}
   if(el.dataset.name!==it.text+it.ok){
-   el.dataset.name=it.text+it.ok;el.innerHTML=(it.person?'<b>'+locals[id].shop+'</b> ':'<b>#'+id+'</b> ')+it.text+(it.ok?' '+ico('Check',13):'');
+   el.dataset.name=it.text+it.ok;el.innerHTML=(it.worker?'<b>'+applicants[id].job+'</b> ':it.person?'<b>'+locals[id].shop+'</b> ':'<b>#'+id+'</b> ')+it.text+(it.ok?' '+ico('Check',13):'');
   }
   el.style.left=x*100+'%';el.style.top=y*100+'%';seen.add(el);placed.push(it);
  }
@@ -178,7 +188,7 @@ export function mapPanel(s,world,net){
  const event=currentEvent(s);
  return dialog('暮野牧场地图','SUNSET RANGE · ROUTE 07',`
  <div class="map-flex"><div>${chart(world)}<div class="legend"><i></i> ${onRoad('你的位置',world.person.x)}　　${ico('Truck',16)} ${onRoad('皮卡',world.truck.position.x)}</div></div><div class="map-links">
- ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}${b('orders','今日牧务','ClipboardList')}${b('rescue','脱困 <kbd>U</kbd>','Map','')}</div></div>
+ ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}${b('orders','今日牧务','ClipboardList')+b('staff','雇工与排班','Users')}${b('rescue','脱困 <kbd>U</kbd>','Map','')}</div></div>
  ${!net&&!s.today.outside&&s.minute<930?b('calls','外送来电 · 3 位街坊在镇外等午餐','PhoneCall','hot full'):''}
  ${tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunrise')}`,{cls:'atlas'});
 }

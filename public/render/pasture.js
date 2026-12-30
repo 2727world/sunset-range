@@ -11,7 +11,7 @@ import * as T from 'three';
 import {barrelField,arenaView} from './barrels.js';
 import {animal} from '../core/wildlife.js';
 import {Wilds,wildView} from './wildlife.js';
-import {portraitCast,clearPortrait,restorePortrait} from './portrait.js';
+import {portraitCast,clearPortrait,clearHandler,restorePortrait} from './portrait.js';
 import {resetReach,meet,greetView} from './greet.js';
 import {blanket,teaView} from './picnic.js';
 import {stockMarkers} from './stockwork.js';
@@ -23,6 +23,7 @@ import {sky,precipitation} from './valley.js';
 import {coat} from './care.js';
 import {fieldDetail} from './trail-detail.js';
 import {growth,herdDetail} from './herd-detail.js';
+import {makeWorker,signal} from './staff.js';
 import {makeCow,makeHuman} from './assets.js';
 import {collie} from './collie.js';
 import {emblemCount} from '../core/muster.js';
@@ -193,6 +194,18 @@ export class Pasture{
     actor.call.scale.setScalar(1+u*7);actor.call.material.opacity=1-u;
    }
   }
+  if(this.hand)this.hand.root.visible=false;
+  if(p.helper&&!p.drive&&!p.fold&&!p.muster){
+   const h=this.hand??=makeWorker(this.assets.rancher,'cole');
+   if(!h.root.parent)this.scene.add(h.root);
+   if(!h.visit||h.visit!==s.day||Math.hypot(h.root.position.x-p.helper.x,h.root.position.z-p.helper.z)>8){
+    h.visit=s.day;h.cycle=null;
+    h.root.position.set(p.helper.x,0,p.helper.z);h.root.rotation.y=p.helper.angle;
+   }
+   h.root.visible=true;pose(h.root,p.helper,false);
+   h.travel(t,dt,heightAt,false,0,true,p.helper.task==='rear'?0:.31);
+   signal(h,t,motion?Math.sin(Math.PI*Math.min(1,(p.time-p.helper.call)/1.18))**2:0);
+  }
   this.dog.root.visible=!p.muster;
   pose(this.dog.root,p.dog);this.dog.update(p.dog,p.riders[p.dog.seat],p.time,dt,emblemCount(s));
   this.tracking(s,dt,pose,t,!this.ready);
@@ -268,6 +281,10 @@ export class Pasture{
   if(lens?.focus){
    const subject=new T.Vector3(0,0,-lens.focus).applyMatrix4(this.camera.matrixWorld);
    clearPortrait(this,portraitCast(this,lens.wild?null:lens.tag),subject);
+  }
+  if(this.hand?.root.visible&&close&&!lens){
+   const who=this.riders[seat].root.position;
+   clearHandler(this,this.hand,who.clone().add(new T.Vector3(0,1.26,0)));
   }
   this.land.track(this.camera,close,lens,my.x,heightAt(my.x,my.z),my.z,saddleHeight(p,my.horse));
   fieldDetail(this);

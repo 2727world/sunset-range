@@ -1,4 +1,4 @@
-import {plantFeet,stepCycle,walkFeet} from './feet.js';
+import {plantFeet,stepCycle,stridePose,walkFeet} from './feet.js';
 import * as T from 'three';
 import {fixtures} from '../core/barn.js';
 import {mitts} from './workhands.js';
@@ -193,11 +193,19 @@ export function barnAct(m,u,h,r,p,t,dt,initial,beds){
   turn?.307:bundle?.175*(1-ease(t*1.545)):fresh?.087+.294*press:cart.push?.124:0;
  const knee=forked?.38*dip:turn?.23:fresh?.362*press:bundle?.12*press:0;
  h.mitts??=mitts(h);h.mitts.reset();
- h.update(m.t,u.speed/2.95,p?.53:0,false,true,p?.61:0);
- posture(h,u,bend,knee,swing,cart.move);
- if(knee>.001||p){h.cycle=null;plantFeet(h,null,.106)}
- else{
-  stepCycle(h,dt);
+ if(knee>.001||p){
+  h.cycle=null;h.update(m.t,0,.53,false,true,.61);
+  posture(h,u,bend,knee,swing,cart.move);plantFeet(h,null,.106);
+ }else{
+  // Resolve gait from actual displacement before solving the tool grips.
+  h.root.position.set(u.x,0,u.z);h.root.rotation.y=u.angle;
+  const g=stepCycle(h,dt);
+  h.update(m.t,g.power,0,false,true,0,g.swing);
+  stridePose(h);
+  if(bend){
+   h.rig.Rancher.rotation.x+=bend;
+   h.rig.Rancher.position.z-=.897*sin(bend);
+  }
   walkFeet(h,null);
  }
  h.rig.Face.rotation.y*=.52;

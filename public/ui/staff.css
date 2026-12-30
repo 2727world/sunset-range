@@ -1,0 +1,82 @@
+.scrim.staff-desk{padding:0;background:linear-gradient(90deg,#22130619,transparent 26%,#140d0652 85%);backdrop-filter:none;align-items:stretch}
+#hud:has(+ #overlay .staff-desk){visibility:hidden}
+.interview{flex:1;min-width:0;display:flex;align-items:center;position:relative}
+#applicantStage{width:100%;height:100%}
+.hand-caption{position:absolute;bottom:7%;left:9%;border-left:4px solid #ffbc62;padding:10px 35px 10px 17px;background:linear-gradient(90deg,#261811dc 60%,#26181100);font-size:clamp(1rem,2vw,1.6rem);text-shadow:0 2px 7px #0008}
+.hand-caption small{font:12px/1.6 var(--mono);color:#ffd698;letter-spacing:.11em}
+.staff-desk .sheet{width:min(49vw,508px);border:0;border-radius:0;box-shadow:-11px 0 62px #25170658;animation:none}
+.staff-desk .sheet>header{padding:var(--top) var(--right) 16px 22px;background:#19453b;color:var(--cream)}
+.staff-desk .sheet>header .ic,.staff-desk .sheet>header small{color:#ffcd86}
+.staff-desk .sheet-body{flex:1;padding:0 var(--right) 14px 22px}
+.hand-list,.shift-modes{display:flex;gap:8px}
+.hand-list{padding:17px 0 15px;border-bottom:1px dashed var(--line);margin-bottom:15px}
+.hand-list button{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 6px;color:var(--dye);border:1px solid #d6be96;border-radius:9px;background:#faeacf;line-height:1.31}
+.hand-list button[aria-pressed=true]{background:var(--dye);color:var(--paper);border-color:var(--dye)}
+.hand-list button[aria-pressed=true] small{color:#fff0cc}
+.hand-list button:hover{outline:1px solid var(--dye)}
+.hand-list small{font-size:.79rem}
+.hand-intro,.hand-skills,.shift-amount,.job-detail,.work-note b{display:flex;align-items:center;gap:6px}
+.hand-intro,.hand-skills,.shift-amount{justify-content:space-between}
+.hand-intro strong{font-size:1.58rem;color:var(--dye);margin-right:10px}
+.hand-intro .btn{color:var(--teal)}
+.hand-quote{background:#fffbef;border-radius:2px 12px 12px 12px;border:1px solid #e1cfac;padding:12px 16px;margin:10px 0 14px;line-height:1.77}
+.hand-skills,.shift-amount{font-size:.9rem}
+.hand-skills span{color:var(--dye)}
+.hand-skills .ic{margin:0 5px 3px 0;fill:currentColor}
+.hand-xp{border-radius:4px;overflow:hidden;background:#e7d6b4;margin:6px 0 20px}
+.hand-xp i{display:block;height:5px;background:var(--dye)}
+.job-detail{color:var(--teal);font-weight:bold}
+.shift-modes{margin:10px 0}
+.shift-modes .btn{flex:1;padding:9px 3px;gap:4px;font-size:.91rem}
+.staff-desk .terms{font-size:.89rem}
+.work-note,.hand-today{background:#ede1bf;color:#493722;border-radius:9px;padding:11px 14px;margin-top:12px;font-size:.9rem;line-height:1.55}
+.work-note{background:#dfe8c8;color:var(--teal)}
+.work-note small{margin-top:4px;color:#475238}
+.shift-amount{padding:14px 0 4px}
+.shift-hint{color:#715d44}
+.staff-desk .sheet>footer{padding:14px var(--right) var(--bottom) 22px}
+.staff-desk .sheet>footer .btn{min-height:44px;padding:8px 4px}
+#staffBadge:not(:empty){font:13px var(--mono);color:#ecd298}
+.ranch-tools .btn+.btn{border-left:1px solid #f6e8cc45;border-radius:0 6px 6px 0}
+@media(orientation:portrait),(max-width:650px) and (min-height:485px){
+ .staff-desk.scrim{flex-direction:column}
+ .staff-desk .sheet{width:100%;height:clamp(62%,590px,73%);box-shadow:0 -8px 30px #2615094a;border-radius:15px 15px 0 0}
+ .staff-desk .sheet>header{padding:6px var(--right) 6px var(--left)}
+ .staff-desk .sheet>header .overline,.hand-caption{display:none}
+ .staff-desk .sheet h2{font-size:1.16rem}
+ .staff-desk .sheet>header>.ic{width:23px}
+ .staff-desk .sheet-body{padding:0 var(--right) 10px var(--left)}
+ .hand-list{padding:9px 0;gap:5px;margin-bottom:5px}
+ .hand-list button{padding:6px 3px;gap:6px}
+ .hand-intro strong{font-size:1.27rem}
+ .hand-quote,.work-note,.hand-today{padding:8px 10px;line-height:1.5;margin:6px 0}
+ .hand-xp{margin:4px 0 9px}
+ .shift-modes{margin:6px 0;gap:5px}
+ .shift-modes .btn{font-size:.86rem}
+ .shift-amount{padding-top:5px}
+ .staff-desk .sheet>footer{padding:8px var(--right) var(--bottom) var(--left);gap:5px}
+ .staff-desk .sheet>footer .btn{font-size:.88rem}
+}
+@media(orientation:landscape) and (max-height:550px){
+ .staff-desk .sheet{width:clamp(355px,54vw,490px)}
+ .staff-desk .sheet>header,.staff-desk .sheet>footer{padding:4px var(--right) 5px 12px}
+ .staff-desk .sheet-body{padding:0 var(--right) 10px 12px}
+ .staff-desk .sheet>footer .btn{min-height:37px;font-size:12px}
+ .hand-list{padding:7px 0;margin-bottom:6px;gap:4px}
+ .hand-list button{padding:7px 2px;gap:6px}
+ .hand-list button div{display:flex;gap:5px;align-items:center}
+ .hand-list .ic{width:15px}
+ .hand-intro strong{font-size:1.15rem}
+ .hand-quote{padding:7px 10px;margin:4px 0 8px;line-height:1.5}
+ .hand-xp{margin-bottom:9px}
+ .shift-modes{margin:5px 0}
+ .hand-caption{bottom:4%;font-size:14px}
+ .hand-caption small{font-size:10px}
+}
+.soda-help{display:flex;align-items:center;gap:6px;background:#dce9d3;color:#18483e;padding:6px 9px;border-radius:7px;margin:8px 0;font-size:.84rem;text-align:left}
+.soda-help span{flex:1}
+.soda-help .btn{color:#174938;border-color:#6c9985;background:#f9f6dc;min-height:29px}
+.staff-drink{padding:12px;font-size:.94rem;border-radius:8px;background:#e1ecd8;color:#15473f}
+.staff-drink p{font-size:.89rem;color:#435541;line-height:1.55}
+.soda-track{border-radius:7px;background:#bfcdad;overflow:hidden;margin:12px 0}
+.soda-track i{display:block;height:6px;width:0;background:#327054;transition:width .12s linear}

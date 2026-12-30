@@ -155,11 +155,12 @@ export function receiveTeam(app,v,code){
   if(s.today.drive&&!prev.game.today.drive){app.audio.fx('chime');app.toast(s.log[0].text)}
   if(s.today.penned&&!prev.game.today.penned){app.audio.fx('chime');app.toast(s.log[0].text)}
  }
- if(change&&['team','orders','talk'].includes(app.overlay))app.redraw(true);
+ if(change&&['team','orders','talk','staff'].includes(app.overlay))app.redraw(true);
  if(change)showCrew(v);
  if(app.scene==='counter'){
   const u=app.station;
-  if(stationSignature(prev.game.k,u)!==stationSignature(s.k,u))app.drawCounter();
+  if(stationSignature(prev.game.k,u)!==stationSignature(s.k,u)||
+   prev.game.today.hands?.pip?.manual!==s.today.hands?.pip?.manual)app.drawCounter();
  }else if(app.scene==='field'&&change&&farmChanged(prev.game,s)){
   if(!s.herd.some(c=>c.id===app.ranch.cow))app.ranch.cow=s.herd[0].id;
   if(app.ranch.land)notifyLand(app,prev.game.farm,s.farm);

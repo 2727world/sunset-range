@@ -89,7 +89,7 @@ function nextBarn(s,v){
  const nurse=v.mode!=='beds',beds=v.mode!=='nursery';
  if(nurse){
   const calf=s.feedStock>=1&&milkCalf(s);
-  if(calf)return {op:'milk',tag:calf.id,x:-4.03,z:.71};
+  if(calf)return {op:'milk',tag:calf.id,x:-4.91,z:1.46};
  }
  const r=barnReport(s);
  if(nurse&&r.thirst)return s.waterTank?fixtures.fillTrough:fixtures.pumpWell;
@@ -98,7 +98,7 @@ function nextBarn(s,v){
  return barnTargets(s).filter(t=>t.op===r.next).sort((a,b)=>distance(a)-distance(b))[0];
 }
 function barnGoal(t,v){
- const dest=t.op==='milk'?{x:-3.64,z:.74}:workSpot(t,v);
+ const dest=t.op==='milk'?{x:-4.08,z:1.46}:workSpot(t,v);
  const total=({fork:3.6,tipCart:3.4,takeStraw:2.4,bedStall:2.93,milk:5.8,fillTrough:3.55,pumpWell:2.84})[t.op];
  const angle=t.op==='milk'?-Math.PI/2:t.i==null?Math.PI:Math.atan2(t.x-dest.x,t.z-dest.z);
  const g={op:t.op,...dest,angle,total,left:total};
@@ -125,6 +125,13 @@ function chores(s,v,minutes){
   if(!v.goal){
    const t=nextBarn(s,v);if(!t)break;
    v.goal=barnGoal(t,v);
+  }
+  // If the player finished this exact chore first, put away the old
+  // tool immediately. Never treat another stall as the same job.
+  const goal=v.goal;
+  if(goal.op==='milk'?milkCalf(s)?.id!==goal.tag||s.feedStock<1:
+     !barnTargets(s).some(q=>q.op===goal.op&&q.i===goal.i)){
+   delete v.goal;continue;
   }
   const g=v.goal,dx=g.x-v.x,dz=g.z-v.z,d=Math.hypot(dx,dz);
   if(d>.001){
@@ -242,7 +249,10 @@ export function staffLine(s,id){
  if(v.paused)return '已暂停 · 随时可以复工';
  if(id==='luz'){
   const next=v.goal||nextBarn(s,v);
-  if(next)return (v.goal&&v.goal.left===v.goal.total?'走去':'正在')+worked[next.op];
+  if(next){
+   const label={milk:'喂奶',fillTrough:'给牛放水',pumpWell:'压井泵',fork:'铲垫料',tipCart:'倒堆肥',takeStraw:'抱草',bedStall:'铺草'};
+   return (v.goal&&v.goal.left===v.goal.total?'去':'正在')+label[next.op];
+  }
   return v.mode!=='beds'&&milkCalf(s)&&!s.feedStock?'代乳料不足 · 先补货':'留栏工作完成';
  }
  if(id==='cole'){

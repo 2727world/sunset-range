@@ -155,6 +155,7 @@ export function trailScreen(s,net,close){
   <div class="trail-pins">
    <button hidden type="button" id="sighting" class="pin" data-c="lens">${ico('PawPrint',16)}<b id="sightingText"></b></button>${loc.map(([id,point])=>`<button class="pin" id="trPin-${id}" data-c="way/${id}">${ico(stations[id],15)}${point.title}</button>`).join('')}
   ${p.herd.map(v=>`<button type="button" id="trOx${v.id}" data-c="stayCow/${v.id}" class="trail-cow" title="点一下停留或跟随，长按呼唤它"><b></b><i></i></button>`).join('')}
+  <span id="trHand" style="--tone:#b4edd2" hidden></span>
   ${p.riders.map((r,i)=>r?`<span id="trLeader${i}" style="--tone:${colors[i]}">${i===seat?'我':esc(net?.players[i]?.name||'领队')}</span>`:'').join('')}</div>
   ${countryKit()}${trailTasks()}
   <div class="trail-dock">
@@ -336,6 +337,12 @@ export function trailFrame(s,stage,net,close,app){
   const label=el('trLeader'+i);if(!label)return;
   label.hidden=!v||i===me&&close||!place(label,v.x,mounted(v)?2.91:2.08,v.z,23);
  });
+ const h=p.helper,hand=el('trHand');
+ hand.hidden=!h||!stage.hand?.root.visible||!place(hand,h.x,2.18,h.z,47);
+ if(!hand.hidden){
+  const state=s.today.hands.cole.paused?'歇工':h.task==='bring'?'接牛':h.task==='calm'?'巡群':'收尾';
+  set('trHand','科尔 · '+state);
+ }
  for(const v of [...p.herd].sort((a,b)=>Number(b.missed)-Number(a.missed))){
   const label=el('trOx'+v.id),cow=stage.cows.get(v.id);
   if(!label||!cow)continue;

@@ -59,7 +59,7 @@ export function ordersPanel(app){
    ${places}
    <ol>${steps}</ol>
    <div class="next-note ${job.blocked?'warning':''}">${ico(job.done?'CheckCircle2':job.blocked?'Info':'Route',20)}<div><b>${job.done?job.label:job.blocked?'暂时不能做':'现在做什么'}</b><p>${esc(job.detail)}</p></div></div>
-  </section></div>`,{cls:'work-orders',icon:'ClipboardList',foot:b('guideToggle',hide,'Eye','clear')+track+go});
+  </section></div>`,{cls:'work-orders',icon:'ClipboardList',side:b('staff/cole','雇工','Users','slim'),foot:b('guideToggle',hide,'Eye','clear')+track+go});
 }
 function perform(app,job){
  const [,act]=buttonFor(app,job);

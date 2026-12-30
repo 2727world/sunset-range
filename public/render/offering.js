@@ -4,7 +4,7 @@ import {glove} from './gloves.js';
 import {clamp,roll} from '../core/catalog.js';
 import {box,cable,disc,lathe,mat,node,oval,rim} from './food.js';
 
-function nursingBottle(parent){
+export function nursingBottle(parent){
  const grip=node(parent);
  const shell=node(grip);
  const pearl=new T.MeshPhysicalMaterial({color:0xfff6de,roughness:.25,transparent:true,opacity:.26,depthWrite:false});

@@ -1,3 +1,4 @@
+import {interview} from './staff.js';
 import {LunchTable} from './takeaway.js';
 import {atEnd,custom,returning,nextDrop} from '../core/freight.js';
 import {locals} from '../core/community.js';
@@ -104,6 +105,7 @@ export class Stage{
   try{this.film.render(w.scene,w.camera,{bloom:.058,off:this.prefs.quality!=='high'})}
   finally{w.truck.visible=true}
  }
+ interview(s,id,dt){interview(this,s,id,dt)}
  ranch(s,dt,motion,panel,cowId,land,net,offer,preview){
   this.lastTarget='world';
   const w=this.world,cam=w.camera;

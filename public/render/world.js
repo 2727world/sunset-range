@@ -9,6 +9,7 @@ import {yardBarn} from './shed.js';
 import {atBarn} from '../core/barn.js';
 import {homestead} from './homestead.js';
 import {appearance} from '../core/wardrobe.js';
+import {localHands} from './staff.js';
 import {swingDoor} from '../core/entrance.js';
 import {chase,floorAt as height} from '../core/sight.js';
 import {specialBoard} from './special.js';
@@ -458,6 +459,7 @@ export class Range {
     c.update(t,v.pace,v.graze,v.look);
     if(v.look)c.rig.Head.rotation.y=v.glance+.023*Math.sin(t*1.79+id);
    }
+   localHands(this,s,dt,animate?t:0);
    this.register(s);
    const arrivals=visitors(this,s,dt,animate);
    const near=s.state==='open'?arrivals:this.driving?[]:[pos,...this.partners.values()];
@@ -506,7 +508,13 @@ export class Range {
     const center=pos.clone();center.y+=this.driving?1.55:1.26;
     const t=this.driving?null:this.truckBody(),length=this.driving?(cam.aspect<.72?8.151:6.7):3.31;
     const desired=clamp(this.pitch-.155,-1.26,1.02);
-    const view=chase(center,rot,desired,length,t,this.bodies,this.doorAngle,this.partners,this.autoLift,dt);
+    let cast=this.partners;
+    if(this.workers)for(const [id,h] of Object.entries(this.workers)){
+     if(!h.root.visible||h.root.position.distanceToSquared(center)>121)continue;
+     if(cast===this.partners)cast=new Map(cast);
+     cast.set(id,h.root.position);
+    }
+    const view=chase(center,rot,desired,length,t,this.bodies,this.doorAngle,cast,this.autoLift,dt);
     this.autoLift=desired-view.tilt;
     const tilt=view.tilt,cos=Math.cos(tilt);
     let range=view.range;
