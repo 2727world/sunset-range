@@ -7,6 +7,7 @@ import {grazingNote,grazingLine} from '../core/lease.js';
 import {highland,farFromHome,nextGrazing} from '../core/country.js';
 import {stockCount} from '../core/droving.js';
 import {runButton,raceHud,runKeys,runClick} from './barrels.js';
+import {porchGreeting} from './talk.js';
 import {trailTasks,updateTasks} from './tasks.js';
 import {trailHint} from './journal.js';
 import {recenter,showCenter} from './passage.js';
@@ -298,7 +299,7 @@ export function trailFrame(s,stage,net,close,app){
  const good=stage.goodDrive;
  const field=countryFrame(app,s,stage,me,net,closed,r);
  updateTasks(app,stage,r);
- set('trAdvice',field||hint||(!driving&&good?.until>p.time?good.name+' 进了花甸 · 信任 +9，心情 +8':(net?'我带 '+mine.total+' 头　·　':'')+msg));
+ set('trAdvice',porchGreeting(app,r)||field||hint||(!driving&&good?.until>p.time?good.name+' 进了花甸 · 信任 +9，心情 +8':(net?'我带 '+mine.total+' 头　·　':'')+msg));
  set('waitLabel',r.rest?'跟上':'停队');
  const group=el('groupLabel');
  if(group){

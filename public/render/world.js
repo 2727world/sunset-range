@@ -441,7 +441,7 @@ export class Range {
    if(s.today.route&&this.driving)this.routeEvent=haulStep(s,truck.position.x,truck.position.z,truck.rotation.y,this.speed,dt,travel,impact);
    if(this.routeEvent==='homebound'&&s.today.route){this.resumeHaul(s.today.route);this.routeEvent='homebound'}
    this.colours(s,animate?t:0);
-   this.town(s,animate?t:0,dt,pos,this.quality==='low',this.partners);
+   this.keepers=this.town(s,animate?t:0,dt,pos,this.quality==='low',this.partners);
    this.highway.update(pos.x,t,s.minute);
    this.traffic(s.today.route,animate?t:0);
    this.haul.update(s.today.route,animate?t:0,dt);

@@ -35,6 +35,7 @@ export function settings(prefs){
   title('画质','可随时调整')+tabs({low:'省电',medium:'均衡',high:'精细'},prefs.quality,'quality')+
   tip(({low:'降低分辨率和远景植被密度，关闭实时阴影和泛光，适合低功耗设备。',medium:'保留太阳光阴影，降低分辨率，关闭全屏泛光。',high:'开启动态阴影、接触阴影、色调映射和高光泛光。'})[prefs.quality],'Camera')+
   row('环境与操作音效','牧场风雨、脚步、引擎、煎肉和餐铃',b('sound',prefs.sound?'已开启':'已关闭',prefs.sound?'Volume2':'VolumeX',prefs.sound?'selected':''))+
+  row('人物语音','优先用本机普通话语音，始终显示字幕。关闭音效也会静音。',b('voice',prefs.voice?'已开启':'已关闭',prefs.voice?'Volume2':'VolumeX',prefs.voice?'selected':''))+
   row('界面动效','关闭后缩短相机过渡',b('motion',prefs.motion?'标准':'减少','',''))+
   row('移动控制','摇杆左右转身，镜头跟随人物',b('control',prefs.touch==='auto'?'自动':prefs.touch==='on'?'常显':'隐藏','Joystick'))+
   field('视角灵敏度　<span id="senseNum">'+prefs.sensitivity.toFixed(1)+'</span> ×','<input type="range" aria-label="视角灵敏度" id="sensitivity" min="0.4" max="2" step="0.1" value="'+prefs.sensitivity+'">')+

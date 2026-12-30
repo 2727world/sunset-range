@@ -198,8 +198,9 @@ export class Stage{
    const v=locals[preview],portrait=innerWidth<720&&innerHeight>innerWidth,ratio=Math.min(innerWidth*.465,421)/innerWidth;
    const frame=portrait?0:Math.atan(.62*ratio*this.aspect);
    if(v){
-    cam.position.set(v.x+.184,1.887,portrait?36.83:37.38);
-    cam.rotation.set(portrait?-.401:-.107,Math.PI-frame-.093,0,'YXZ');
+    const guest=w.keepers?.[preview];
+    cam.position.set((guest?.x??v.x)+.184,1.887,(guest?.z??39.31)-(portrait?2.48:1.93));
+    cam.rotation.set(portrait?-.349:-.107,Math.PI-frame-.093,0,'YXZ');
     focus=2.15;
    }else{
     cam.position.set(4.49,3.31,26.328);
@@ -317,7 +318,7 @@ export class Stage{
   if(this.lastTarget!=='pasture'){this.meadow.ready=false;this.meadow.pan=this.meadow.tilt=0}
   this.lastTarget='pasture';
   const m=this.meadow;
-  m.track=track;m.controlYaw=controlYaw;
+  m.track=track;m.controlYaw=controlYaw;m.chat=this.chat;
   m.land.grass(this.density);m.land.foliage(this.detail);
   m.step(s,dt,this.aspect,seat,close,this.prefs.motion,lens,aim);
   this.renderer.toneMappingExposure=.98;

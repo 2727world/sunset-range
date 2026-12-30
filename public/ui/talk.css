@@ -1,0 +1,37 @@
+.chat-panel .sheet{width:min(480px,100%)}
+.chat-panel .sheet>header{background:#1d463f;color:#ffedc6}
+.chat-panel .sheet>header .ic,.chat-panel .sheet .overline{color:#ffc471}
+.chat-panel .sheet>header .clear{color:#ffefcb}
+.chat-panel .sheet>header h2{font-size:1.27rem}
+.chat-panel .talk-name{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.talk-name b{font-size:1.28rem;color:var(--teal)}
+.talk-name span{color:#75563a;flex:1;font-size:.9rem}
+.talk-bubble{background:#fffbef;border-radius:0 16px 16px 16px;border:1px solid #e0cfa7;padding:13px 16px}
+.talk-bubble p{color:#38291f;font-size:1.04rem}
+.talk-options{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:18px}
+.talk-options .reply{font-size:.89rem;justify-content:flex-start;padding:9px 8px;gap:6px;text-align:left}
+.talk-options .reply:hover{background:#eadab6}
+.talk-options .reply .ic{color:#93592a}
+.chat-panel.in-person{justify-content:flex-end;background:linear-gradient(90deg,#151c1400 55%,#20160582);backdrop-filter:none;padding:var(--top) var(--right) var(--bottom) 0}
+.chat-panel.in-person .sheet{width:min(46.5vw,421px)}
+#hud:has(+ #overlay .chat-panel.in-person){visibility:hidden}
+.chat-panel .sheet>footer .prime{flex:1.6}
+.arrival [data-c=repeatVoice]{margin:3px 0 8px}
+@media(orientation:portrait){
+ .chat-panel.in-person{align-items:flex-end;background:linear-gradient(0deg,#1a180faf,transparent 70%);padding:var(--top) 0 0}
+ .chat-panel.in-person .sheet{width:100%;max-height:60%;border-radius:19px 19px 0 0}
+ .chat-panel.in-person .sheet>footer{padding-bottom:var(--bottom)}
+ .chat-panel .sheet>header{padding:9px 13px}
+ .chat-panel .sheet>header h2{font-size:16px}
+ .chat-panel .talk-name{margin-bottom:6px}
+ .talk-options{margin-top:12px}
+ .talk-options .reply{padding:8px 6px;font-size:12px}
+}
+@media(max-height:530px){
+ .chat-panel .overline{display:none}
+ .chat-panel .sheet-body,.chat-panel .sheet>header{padding:7px 11px}
+ .chat-panel .talk-name{margin-bottom:3px}
+ .talk-options{margin-top:9px}
+ .talk-bubble{padding:8px 11px}
+ .talk-options .reply{font-size:12px;min-height:32px;padding:6px}
+}

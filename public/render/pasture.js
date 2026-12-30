@@ -249,6 +249,22 @@ export class Pasture{
   if(p.fold)this.nightKit??=nightKit(this);
   this.nightKit?.(p,t,dt);
   this.frame(p,my,aspect,seat,close,lens,dt,motion,aim);
+  const talk=this.chat&&s.minute<1380&&whichPorch(my);
+  if(talk&&talk.owner===this.chat){
+   // The porch is an actual scene socket. Frame the keeper in the free
+   // space beside the dialogue without altering the stored riding camera.
+   const cam=this.camera,a=talk.yaw,u=Math.sin(a),v=Math.cos(a),vertical=aspect<1;
+   const beside=aspect*Math.min(.465,421/innerWidth);
+   const d=vertical?2.48:1.72,x=.791,z=2.731;
+   const over=vertical?0:d*beside*Math.tan(44*pi/360);
+   const where=(j,k,h)=>new T.Vector3(talk.x+j*v+k*u,talk.level+.323+h,talk.z+k*v-j*u);
+   cam.position.copy(where(x-.16,z+d,1.63));
+   cam.fov=vertical?52:44;
+   cam.lookAt(where(x+over,z,vertical?.915:1.401));
+   cam.updateProjectionMatrix();cam.updateMatrixWorld();
+   this.riders[seat].root.visible=false;
+   if(this.horses[seat])this.horses[seat].root.visible=false;
+  }
   if(lens?.focus){
    const subject=new T.Vector3(0,0,-lens.focus).applyMatrix4(this.camera.matrixWorld);
    clearPortrait(this,portraitCast(this,lens.wild?null:lens.tag),subject);

@@ -1,3 +1,4 @@
+import {speakingPose} from '../voice.js';
 import * as T from 'three';
 import {outposts,nearPorch} from '../core/outposts.js';
 import {people,roll,clamp} from '../core/catalog.js';
@@ -255,6 +256,7 @@ export function farmsteads(scene,asset,U,include){
    const yaw=Math.atan2(dx*Math.cos(t.yaw)-dz*Math.sin(t.yaw)-.791,dx*Math.sin(t.yaw)+dz*Math.cos(t.yaw)-2.731);
    h.root.rotation.y+=(t.yaw+clamp(yaw,-.786,.786)-h.root.rotation.y)*(motion?1-Math.exp(-dt*5.4):1);
    h.travel(time+t.z,dt,()=>t.level+.323,false,0,true,0);
+   speakingPose(h,t.owner,motion?time:0);
    if(!welcome){p.at=null;continue}
    p.at??=time;
    const rig=h.rig,hi=clamp(1-(time-p.at-1.16)*.91,0,1);

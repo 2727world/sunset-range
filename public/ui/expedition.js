@@ -104,7 +104,8 @@ function outsideActions(app,r,m,out,fast,at,drive,net){
    text=owner+' · '+post.line;
    push('postNote/'+post.id,'收下便签','Send','hot');
   }else text=owner+' · 带牛来这儿吃草，或帮我收牛、修风车。我有道菜想请你做。';
-  push('routeTo/'+post.id,'回到牛群','Footprints',primary?'clear':'hot');
+  if(!primary)push('talk/'+post.owner,'和'+owner+'聊聊','UserRound','hot');
+  push('routeTo/'+post.id,'回到牛群','Footprints','clear');
   push('atlas','牧区图','MapPinned');
   push('returnGate','回木门','Fence');
   return {text,buttons,primary};

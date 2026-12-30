@@ -33,6 +33,8 @@ import {read,write,readSave,resumeSave,validSave,MAX_BYTES} from './core/save.js
 import {validCode} from './core/coop.js';
 import {sendPose,crewNames,receiveTeam} from './ui/team.js';
 import {platform} from '#platform';
+import {Voices,speakVisible} from './voice.js';
+import {visitPanel,voiceCommand,voiceOps} from './ui/talk.js';
 import {Sound} from './audio.js';
 import {home,guide,loading,pause,settings,accountBox} from './ui/home.js';
 import {fieldScreen,updateField,mapPanel,updateGoal,brushScreen} from './ui/field.js';
@@ -48,7 +50,7 @@ import {bindInput} from './input.js';
 const $=id=>document.getElementById(id);
 const gesture=()=>new Promise(ok=>requestAnimationFrame(ok));
 const compact=()=>matchMedia('(pointer:coarse)').matches||innerWidth<=760;
-const defaults={quality:compact()?'medium':'high',sensitivity:1,sound:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,touch:'auto'};
+const defaults={quality:compact()?'medium':'high',sensitivity:1,sound:true,voice:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,touch:'auto'};
 const defaultName=()=>['牛仔','小厨','牧场主','店长'][Math.floor(Math.random()*4)]+String(Math.floor(10+Math.random()*90));
 function note(err,alt='暂时无法连接，请稍后重试'){
  const m=String(err?.message||'');
@@ -60,7 +62,7 @@ class RangeApp{
   this.path=[];this.ranch=ranchState();this.station=kitchenState();
   this.keys=new Set();this.stick={x:0,y:0};this.motionTime=0;
   this.crewName=read('nickname')||defaultName();this.net=null;this.matchKey=0;this.history=read('crewHistory',[]);
-  this.platform=platform();this.audio=new Sound(this.prefs.sound);
+  this.platform=platform();this.audio=new Sound(this.prefs.sound);this.voices=new Voices(this.audio);
   this.closeTrail=true;this.lens=null;this.track=null;this.stage=null;this.savedText='';this.time=performance.now();this.nextUI=0;this.nextSave=0;
   const local=resumeSave(read('slot'));
   if(validSave(local))this.s=local;
@@ -102,7 +104,7 @@ class RangeApp{
   if(!this.overlay)return;
   this.path.pop();this.redraw();this.time=performance.now();
  }
- clearModal(){this.path=[];$('hud').inert=false;$('overlay').replaceChildren();this.time=performance.now()}
+ clearModal(){this.voices.stop();this.path=[];$('hud').inert=false;$('overlay').replaceChildren();this.time=performance.now()}
  confirm(title,message,then,cta='确认'){
   this.question={title,message,then,cta};this.open('confirm');
  }
@@ -110,6 +112,7 @@ class RangeApp{
   const target=$('overlay'),which=this.overlay;
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
+  if(which==='talk')html=visitPanel(this);
   if(which==='orders')html=ordersPanel(this);
   if(which==='atlas')html=ledgerMap(this);
   if(which==='pump')html=waterPanel(this);
@@ -133,6 +136,7 @@ class RangeApp{
   }
   if(which==='fatal')html=dialog(this.fatalTitle,this.retryWorld?'SUNSET RANGE':'WEBGL 2',tip(esc(this.fatalText),'AlertTriangle'),{cls:'medium',dismiss:null,foot:b('main','返回菜单')+(this.retryWorld?b('retryWorld','继续加载','RefreshCcw','prime'):b('reload','重新载入','RefreshCcw','prime'))});
   target.innerHTML=html;$('hud').inert=!!which;
+  speakVisible(this);
   const next=target.querySelector('.sheet-body');
   if(next)next.scrollTop=scroll;
   if(which==='ranch'){
@@ -258,7 +262,7 @@ class RangeApp{
     firstStation(s,this.station);this.drawCounter(false);
   }else if(s.review||s.awaitGuest){
     this.scene='guest';this.showStage(true);
-    this.world.travel('cook');hud.innerHTML=s.review?review(s,this.net):meet(s);
+    this.world.travel('cook');hud.innerHTML=s.review?review(s,this.net):meet(s);speakVisible(this);
   }else{
     this.scene='field';this.showStage(true);
     hud.innerHTML=fieldScreen(s,this.world,this.prefs,this.net);
@@ -306,7 +310,7 @@ class RangeApp{
     if(rested||!trip)this.restedTrip=trip;
     if(rested||now>this.nextSave){this.nextSave=now+12000;this.store(true)}
    }
-   const still=this.overlay&&!['ranch'].includes(this.overlay);
+   const still=this.overlay&&!['ranch','talk'].includes(this.overlay);
    if(still&&this.mode==='play'){
      this.audio.muteAmbience();
      if(!this.redrawStage)return;
@@ -347,6 +351,7 @@ class RangeApp{
     if(now>=this.nextUI)musterFrame(this);
    }else if(this.scene==='pasture'){
     if(moving&&!this.lens)trailKeys(this,move,now,dt);
+    this.stage.chat=this.overlay==='talk'?this.chat.id:null;
     this.stage.pasture(s,Math.min(.14,dt*rate),this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track,this.holding&&this.closeTrail?this.trailAim:null);
     if(this.lens){if(now>=this.nextUI)lensFrame(this);expose(this)}
     else if(s.outing.fold||s.outing.drive||!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail,this);
@@ -362,7 +367,7 @@ class RangeApp{
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
     else if(this.overlay==='ranch'&&this.ranch.page==='cold')this.stage.chill(s,this.ranch,dt);
     else{
-       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.page==='regulars'?this.ranch.mantel:this.ranch.page==='town'?this.ranch.local:this.ranch.mail);
+       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'||this.overlay==='talk'&&this.path.includes('ranch')&&this.ranch.page==='town'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.page==='regulars'?this.ranch.mantel:this.ranch.page==='town'?this.ranch.local:this.ranch.mail);
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');
      }
     if(s.today.route){
@@ -704,8 +709,9 @@ class RangeApp{
    return this.confirm(host?'解散协作牧场？':'离开协作牧场？',host?'所有伙伴都会退出，未结算的进度将丢失。单人存档不受影响。':'其他伙伴仍可继续。离开后本场不能再次加入。',()=>this.home(),host?'解散房间':'离开');
   }
   if(this.mode==='net'&&op==='account')return this.open('team');
+  if(voiceOps.has(op))return voiceCommand(this,op,id);
   if(op==='accept'){
-    this.s.awaitGuest=false;this.station=kitchenState();this.draw();this.store(true);return;
+    this.voices.stop();this.s.awaitGuest=false;this.station=kitchenState();this.draw();this.store(true);return;
   }
   if(op==='guide'||op==='manual'){
    this.chapter=op==='manual'?id:this.scene==='counter'?'grill':this.scene==='pasture'?
@@ -717,7 +723,7 @@ class RangeApp{
   if(op==='settings'||op==='account')return this.open(op);
   if(op==='sound'||op==='quality'||op==='motion'||op==='control'){
    const p=this.prefs;
-   if(op==='sound'){p.sound=!p.sound;this.audio.enable(p.sound)}
+   if(op==='sound'){p.sound=!p.sound;this.audio.enable(p.sound);if(!p.sound)this.voices.stop()}
    if(op==='quality'){p.quality=id;this.stage?.quality();this.redrawStage=true}
    if(op==='motion')p.motion=!p.motion;
    if(op==='control')p.touch=({auto:'on',on:'off',off:'auto'})[p.touch];

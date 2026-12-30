@@ -122,9 +122,9 @@ export function updateField(s,world,markers=true){
   const c=cow.c;
   items.push({x:v.x,y:v.y,d,id,text:esc(c.name),ok:c.fed&&c.water>=90,sub:breeds[c.breed].name});
  }
- if(world.person.z>16){
+ if(world.person.z>16&&s.minute<1340){
   for(const id of addresses){
-   const v=locals[id],x=v.x,z=street.keeper,d=Math.hypot(world.person.x-x,world.person.z-z);
+   const v=world.keepers?.[id]||locals[id],x=v.x,z=v.z??street.keeper,d=Math.hypot(world.person.x-x,world.person.z-z);
    if(d>21)continue;
    const p=world.label(x,2.805,z-1.66);
    if(!p||p.x<.076||p.x>.924||p.y<.1||p.y>.8)continue;

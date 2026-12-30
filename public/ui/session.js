@@ -45,7 +45,7 @@ export function meet(s) {
     <div class="overline">GUEST № ${String(t.id+1).padStart(2,'0')}　/　${String(s.today.orders).padStart(2,'0')}</div>
     <h2>${g.name} <small>${g.job} · ${traits[g.trait]}${returning?' · 回访':''}</small></h2>
     <div class="from-mainstreet">${ico('MapPin',14)} 来自对街 · ${locals[t.person].shop}</div>
-    <p>“${esc(greeting)}”</p>${t.letter?brief(t):''}
+    <p data-speaker="${t.person}">“${esc(greeting)}”</p>${b('repeatVoice','再听一遍','Volume2','tiny clear')}${t.letter?brief(t):''}
     ${t.surprise?'':kv(esc(t.lotName)+' · '+t.lot,styles[t.style].name+' × '+t.patties)}
     <div class="order-list">${ingredientList(t).map(n=>'<span>'+esc(n)+'</span>').join('')}</div>
     </div><footer><strong>${money(t.price)}</strong>${b('accept','接单下厨','ChefHat','prime')}</footer>
