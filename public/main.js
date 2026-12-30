@@ -593,7 +593,7 @@ class RangeApp{
   if(['droving','hayNet','searchCalf','soothe','showDam','reunite'].includes(a.op)){
    this.audio.fx(a.op);this.store(true);return;
   }
-  if(a.op==='lead')return;
+  if(a.op==='lead'||a.op==='makeWay')return;
   if(a.op==='observe'||a.op==='barrel'){this.store(true);return}
   if(['unlatch','greet','stroke','picnic','enjoy','cutCow','saddle','roam','fetch','throwDisc','picture'].includes(a.op)){
    if(a.op!=='picture')this.audio.fx(a.op);this.store(true);return;
@@ -764,6 +764,14 @@ class RangeApp{
   if(op==='track'&&this.scene==='pasture')return trackAnimal(this,id);
   if(op==='unframe'&&this.overlay==='photos'){
    takeDown(id);this.redraw(true);return;
+  }
+  if(op==='makeWay'&&!this.overlay){
+   if(this.scene==='field'&&!this.world.driving&&!this.ranch.land){
+    this.world.laneUntil=this.world.clock+3.4;
+   }else if(this.scene==='pasture'&&!this.lens){
+    this.do({op:'makeWay'});
+   }else return;
+   this.audio.fx('whistle');return;
   }
   if(op==='photos')return this.open('photos');
   if(this.scene==='utility')return utilityClick(this,op);

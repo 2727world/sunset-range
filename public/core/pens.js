@@ -33,7 +33,7 @@ export function resetPen(cows,reshuffle){
  for(let i=0;i<cows.length;i++){
   const c=cows[i],[x,z,angle]=c.home;
   c.body=bodies[i]=cowBody(x,z,angle,c.size);
-  c.roam=null;c.stride=0;c.turn=0;
+  c.roam=null;c.stride=0;c.turn=0;c.makeRoomUntil=0;
  }
  return bodies;
 }
@@ -48,23 +48,25 @@ function aim(c,time){
 // A calm, well-known cow takes a few curious steps towards the player.
 // Other animals sniff, chew and amble in their own small patch. Turning
 // and stepping are separate attempts, so a blocked hoof can still pivot.
-export function penStep(c,time,dt,person,truck,bodies,partners){
+export function penStep(c,time,dt,person,truck,bodies,partners,lane){
  const body=c.body,k=c.size,head=Math.atan2(body.sn,body.cs);
  const dx=person.x-body.x,dz=person.z-body.z,d=Math.hypot(dx,dz);
  const look=d<2.93*k+.65;
  if(!c.roam||time>c.roam.next)c.roam=aim(c,time);
- const q=c.roam,active=c.c.health>35,curious=active&&!c.crowded&&c.c.trust>=52&&look&&d<3.88;
+ const q=c.roam,active=c.c.health>35;
+ const wait=time<(c.makeRoomUntil||0);
+ const curious=active&&!wait&&!c.crowded&&c.c.trust>=52&&look&&d<3.88;
  const pause=time<q.restUntil;
  const x=look?dx:q.x-body.x,z=look?dz:q.z-body.z;
  const target=look||!pause?Math.atan2(x,z):head;
  const delta=wrapAngle(target-head);
- const turn=active?clamp(delta,-dt*.823,dt*.823):0;
+ const turn=active&&!wait?clamp(delta,-dt*.823,dt*.823):0;
  const dist=look?d-k*1.83-.574:Math.hypot(x,z)-.123;
- const walk=active&&dist>0&&(!look&&!pause||curious)&&Math.abs(delta)<.768;
+ const walk=active&&!wait&&dist>0&&(!look&&!pause||curious)&&Math.abs(delta)<.768;
  const length=walk?Math.min(dist,dt*(curious?.61:c.crowded?.156:.428)):0;
  const interior=c.c.field?[-33.02,-23.01]:[-21.13,-10.72];
- const check=(a,step)=>{
-  const v=cowBody(body.x+Math.sin(a)*step,body.z+Math.cos(a)*step,a,k);
+ const check=(a,step,side=0)=>{
+  const v=cowBody(body.x+Math.sin(a)*step+Math.cos(a)*side,body.z+Math.cos(a)*step-Math.sin(a)*side,a,k);
   if(v.x<interior[0]||v.x>interior[1]||v.z< -4.954||v.z>6.365||
      hitsCow(v,person.x,person.z,walkerRadius+.013))return false;
   if(partners?.size)for(const p of partners.values())if(hitsCow(v,p.x,p.z,walkerRadius))return false;
@@ -73,7 +75,35 @@ export function penStep(c,time,dt,person,truck,bodies,partners){
   return true;
  };
  let walked=0;
- if(dt>0&&(length>0||Math.abs(turn)>.0005)){
+ // A curious nose used to pin a walker between two other animals. The
+ // handler asks for a strip through the herd, not a larger circular force
+ // that just packs the first cow against the fence. Keep testing the
+ // actual seven-part body and the other animals on every little footfall.
+ if(lane&&dt>0&&d<4.4&&(lane.step||lane.hold)){
+  const f=lane.x,g=lane.z;
+  const along=-dx*f-dz*g,across=-dx*g+dz*f;
+  const width=.52+k*(.69+Math.abs(body.sn*g-body.cs*f)*1.12);
+  const edge=lane.hold?.34:0;
+  if(along>-.41-k*.89&&along<1.42+k*1.49+edge&&Math.abs(across)<width+edge){
+   const lr=Math.abs(across)>.025?Math.sign(across):c.c.id%2?1:-1;
+   const outX=-dx/(d||1),outZ=-dz/(d||1);
+   const n=Math.min(dt,.095)*(lane.hold?1.81:1.43);
+   const slip=(x,z)=>{
+    const span=Math.hypot(x,z);
+    if(span<.01)return false;
+    const step=n/span;
+    return check(head,(x*body.sn+z*body.cs)*step,(x*body.cs-z*body.sn)*step);
+   };
+   // Back first when hemmed in, step sideways when a shoulder is free.
+   const sideX=g*lr,sideZ=-f*lr;
+   const weight=Math.abs(across)<.81&&d<2.25*k?1.37:.27;
+   if(slip(sideX+outX*weight,sideZ+outZ*weight)||
+      slip(sideX,sideZ)||slip(outX,outZ)||slip(outX*1.27-sideX,outZ*1.27-sideZ)||
+      Math.abs(across)<.31&&slip(-sideX,-sideZ))walked=n;
+   c.makeRoomUntil=time+1.23;
+  }
+ }
+ if(!walked&&dt>0&&(length>0||Math.abs(turn)>.0005)&&!(time<c.makeRoomUntil)){
   if(check(head+turn,length))walked=length;
   else if(length>0&&check(head,length))walked=length;
   else if(Math.abs(turn)>.0005&&check(head+turn,0))walked=0;

@@ -387,7 +387,7 @@ export class Range {
  step(s,dt,move={},animate=true){
    this.clock+=dt;const t=this.clock;
    const running=move.run&&s.fatigue<88&&s.hunger>10;
-   let walk=0,travel=0,impact=false;const pos=this.person,truck=this.truck;
+   let walk=0,travel=0,impact=false,lane;const pos=this.person,truck=this.truck;
    this.gallery(s);this.syncHerd(s);
    let vehicle=this.truckBody();
    if(!driveable(vehicle,this.bodies)){
@@ -424,6 +424,10 @@ export class Range {
     this.yaw=aim.angle;this.player.root.rotation.y=wrapAngle(PI+aim.angle);
     const rate=(running?5.72:3.21)*(s.hunger<18?.75:1)*dt;
     const dx=aim.x*rate,dz=aim.z*rate;
+    const mag=Math.hypot(aim.x,aim.z);
+    if(this.bodies.length&&(mag>.05||this.laneUntil>t)){
+     lane={step:mag>.05,hold:this.laneUntil>t,x:mag?aim.x/mag:-Math.sin(this.yaw),z:mag?aim.z/mag:-Math.cos(this.yaw)};
+    }
     const start=safePoint(pos.x,pos.z,vehicle,this.bodies);
     const ox=pos.x=start.x,oz=pos.z=start.z;
     if(dx||dz)walkStep(pos,dx,dz,vehicle,this.bodies,this.doorAngle);
@@ -447,7 +451,7 @@ export class Range {
    else this.player.cycle=null;
    this.rotor.rotation.z+=dt*(s.weather==='wind'?1.48:.42);
    for(const [id,c] of this.cows){
-    const v=penStep(c,t,dt,pos,vehicle,this.bodies,this.partners);
+    const v=penStep(c,t,dt,pos,vehicle,this.bodies,this.partners,lane);
     c.ox.position.set(v.x,.008,v.z);c.ox.rotation.y=v.angle;
     c.update(t,v.pace,v.graze,v.look);
     if(v.look)c.rig.Head.rotation.y=v.glance+.023*Math.sin(t*1.79+id);

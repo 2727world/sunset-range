@@ -27,7 +27,7 @@ export {near,grounds};
 export const westEast=['east','west'];
 export const availableCow=c=>c.age>=3&&c.health>=45&&!c.vet;
 export const forage=grazeNeed;
-export const trailWords=new Set(['turnout','postNote','escort','nightPen','muster','windmill',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
+export const trailWords=new Set(['turnout','makeWay','postNote','escort','nightPen','muster','windmill',...rescueOps,'droving','hayNet','greet','stroke','picnic','enjoy','saddle','cutCow','unlatch','lead','whistle','waitHerd','roam','fetch','throwDisc','roundUp','splitHerd','stayCow','stable','abandonTrail','picture','observe','barrel']);
 export const activeTrail=s=>s?.state==='ranch'&&!!s.outing;
 const TAU=Math.PI*2;
 const dogAt=(rider,seat)=>({x:rider.x-1.53,z:rider.z+.43,angle:Math.PI,seat,tag:0,speed:0,at:-10,bark:-10});
@@ -210,6 +210,11 @@ export function trailCommand(s,a,seat=0,seats=[0]){
  if(looking&&['postNote','cutCow','droving','hayNet','whistle','roundUp','roam','waitHerd'].includes(a.op))return '先交还小牛，或结束搜寻';
  const mine=p.herd.filter(v=>v.leader===seat);
  switch(a.op){
+  case 'makeWay':
+   if(rider.cut||boarding(rider)||rider.horse?.mode==='call')return '先等站稳或结束分牛';
+   if(rider.spaceUntil>p.time)return '正在让路，朝空隙往前走';
+   rider.spaceUntil=p.time+3.4;
+   return '';
   case 'postNote':return collectNote(s,rider,a.id);
   case 'windmill':return fixWater(s,p,rider,a);
   case 'droving':return travelTo(p,rider,seat,a);
@@ -668,7 +673,7 @@ export function validOuting(s){
  return s.state==='ranch'&&(!s.today.pasture||!old&&(p.walk||!s.today.pasture.full))&&!s.today.route&&finite(p,['time','called'])&&p.time>=0&&
   Array.isArray(p.used)&&p.used.length===2&&p.used.every(n=>Number.isFinite(n)&&n>=0)&&
   Array.isArray(p.riders)&&p.riders.length===4&&!!p.riders[0]&&p.riders.every((v,i)=>v===null||
-    within(v)&&countryCheck(v,p)&&validRace(s,p,v,i)&&validCut(s,p,v,i)&&validHorse(v.horse,p,v)&&(v.heading==null||Number.isFinite(v.heading)&&Math.abs(v.heading)<=Math.PI)&&finite(v,['tx','tz','call','pace'])&&pos(v.tx,v.tz)&&(old||typeof v.free==='boolean'))&&
+    within(v)&&(v.spaceUntil==null||Number.isFinite(v.spaceUntil)&&v.spaceUntil>=0&&v.spaceUntil<=p.time+3.41)&&countryCheck(v,p)&&validRace(s,p,v,i)&&validCut(s,p,v,i)&&validHorse(v.horse,p,v)&&(v.heading==null||Number.isFinite(v.heading)&&Math.abs(v.heading)<=Math.PI)&&finite(v,['tx','tz','call','pace'])&&pos(v.tx,v.tz)&&(old||typeof v.free==='boolean'))&&
   Array.isArray(p.herd)&&p.herd.length>0&&p.herd.length<=16&&new Set(p.herd.map(c=>c.id)).size===p.herd.length&&
   (old||p.v===2&&typeof p.walk==='boolean'&&(p.opened===null||Number.isFinite(p.opened)&&p.opened<=p.time)&&
    within(p.dog)&&validDisc(p.dog,p.time)&&seat(p.dog.seat)&&finite(p.dog,['at','bark'])&&(!p.dog.tag||p.herd.some(v=>v.id===p.dog.tag)))&&

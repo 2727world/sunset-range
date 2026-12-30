@@ -115,6 +115,41 @@ function separate(p,a,b){
  }
  return muzzle(p,a,b,x,z)||muzzle(p,b,a,-x,-z);
 }
+// Ease a path through a bunch *before* solid-body contact. Give way
+// perpendicular to the direction of travel instead of pushing a cow
+// endlessly in front of the rider. This never changes an ear tag, owner,
+// ration or the instruction to stay. Another team's parked cow stays put.
+function leaveLane(p,b,hands,dt){
+ const v=b.v;
+ let best=0,x=0,z=0;
+ for(const h of hands){
+  if(h.kind!=='human'&&!(h.kind==='horse'&&h.riding)||h.locked)continue;
+  const r=h.owner;
+  if(r.race||r.picnic||r.hello||r.cut||p.fold||p.drive||p.muster?.hands[p.riders.indexOf(r)])continue;
+  const call=r.spaceUntil>p.time;
+  if(!call&&(r.heading==null||Math.hypot(r.tx-r.x,r.tz-r.z)<.115))continue;
+  if(v.parked&&(!call||p.riders[v.leader]!==r))continue;
+  const u=v.x-r.x,w=v.z-r.z,d2=u*u+w*w;
+  if(d2>23||(r.z-mouth)*(v.z-mouth)<0&&(gateLift(p)<.9||Math.abs(v.x)>hinge))continue;
+  const forward=r.heading==null||Math.sin(r.angle)*(r.tx-r.x)+Math.cos(r.angle)*(r.tz-r.z)>=-.02?1:-1;
+  const along=forward*(h.u*u+h.w*w),side=h.w*u-h.u*w;
+  if(along< -1.22||along>2.52+h.shaft+(call?.88:0))continue;
+  const width=h.radius+b.radius+Math.abs(h.u*b.w-h.w*b.u)*b.shaft+(call?.81:.48);
+  if(Math.abs(side)>width)continue;
+  const weight=(call?1.94:1.62)*Math.min(1,(width-Math.abs(side))*2.2)*Math.min(1,(along+1.22)*1.6);
+  if(weight<=best)continue;
+  const sign=Math.abs(side)>.03?Math.sign(side):(v.id%2?1:-1);
+  best=weight;x=h.w*sign;z=-h.u*sign;
+ }
+ if(best){
+  const amount=Math.min(.095,dt*best);
+  const goal=constrain(p,v,v.x+x*amount,v.z+z*amount,.62,b.front,b.back);
+  if(Math.hypot(goal.x-v.x,goal.z-v.z)<amount+.027){
+   v.x=goal.x;v.z=goal.z;
+   b.locked=false;
+  }
+ }
+}
 export function spaceHerd(p,animals,hands,dt){
  for(const b of hands){
   align(b);
@@ -127,6 +162,7 @@ export function spaceHerd(p,animals,hands,dt){
   align(b);
   const v=b.v,rider=p.riders[v.leader];
   b.locked=!!v.parked;
+  if(!b.driven&&dt>0)leaveLane(p,b,hands,dt);
   b.mass=rider.hello?.tag===v.id?57:v.waiting?16:rider.cut?.tag===v.id?9:1;
   if(!b.locked&&(Math.abs(v.z-mouth)<2.94||v.z<-29||v.z>30||v.x<-35))project(p,b,v.x,v.z);
  }

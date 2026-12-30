@@ -140,7 +140,7 @@ export function trailScreen(s,net,close){
   <div class="trail-status glass"><div class="trail-day">${ico('Fence',22)}<span>${trip} <b id="trTime"></b></span></div>
    <div id="trCounts">${[p.walk?'同行':'饱腹','饮足','入栏'].map((label,i)=>'<span>'+label+' <b id="trNum'+i+'"></b></span>').join('')}</div>
   </div>
-  <div class="trail-tools">${host?b('abandonTrail','收队','DoorOpen','glass') : ''}
+  ${passage()}<div class="trail-tools">${host?b('abandonTrail','收队','DoorOpen','glass') : ''}
   ${b('journal','山谷手记','NotebookPen','glass',false,'山谷手记 · N')+ib('trailView','Map','切换跟随与全景 · V','glass')+ib('guide','BookOpen','放牧说明 · H','glass')+
    (net?ib('team','Users','协作与分工','glass'):ib('pause','Menu','暂停','glass'))}</div>
   <button hidden id="pressJob" data-c="lens" class="glass">${ico('Camera',22)}<span><strong id="pressTitle"></strong><small id="pressHelp"></small></span></button>
@@ -221,6 +221,7 @@ function suggest(s,seat){
  if(all.inside<all.total)return ['whistle',r.inside<r.total?'吹哨叫回牛群，也可派麦粒去接最远的一头':'等队友把剩余的牛带回来'];
  return ['','选个目的地，或吹哨后往门外走'];
 }
+import {passage,crowdHint} from './passage.js';
 export function trailFrame(s,stage,net,close,app){
  const p=s.outing,me=net?.seat||0,all=herdReport(s),r=p.riders[me];
  if(p.drive)return escortFrame(app,stage,me);
@@ -230,6 +231,7 @@ export function trailFrame(s,stage,net,close,app){
   app.resetKeys();app.draw();app.toast('已经接近牧地，继续带队去吃草');return;
  }
  if(!r||!el('trTime'))return;
+ crowdHint(!r.hello&&!r.race&&!r.picnic&&!r.cut&&!['up','down','call'].includes(r.horse?.mode)&&r,p.herd,r.spaceUntil>p.time);
  set('trTime',clock(s.minute));
  if(ridgeFrame(s,r,el)||petFrame(s,r,me,stage,el))return;
  const closed=p.opened==null,story=assignment(s);
