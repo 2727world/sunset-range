@@ -289,7 +289,7 @@ test('walking and backing up: real soles clear the porch, door mat, hillside and
  const T=await import('three');
  const {heightAt}=await import('../public/core/range.js');
  const {floorAt}=await import('../public/core/sight.js');
- const {stepCycle,walkFeet}=await import('../public/render/feet.js');
+ const {stepCycle,walkFeet,stridePose}=await import('../public/render/feet.js');
  const {ox:root,rig:parts}=await rig('rancher');
  const h={root,rig:parts},q=new T.Vector3(),dt=1/60;
  const soles=['BootL','BootR'].map(key=>{
@@ -312,7 +312,9 @@ test('walking and backing up: real soles clear the porch, door mat, hillside and
     const d=(i-48)*pace*dt,X=x+d*Math.sin(angle),Z=z+d*Math.cos(angle);
     root.position.set(X,floor(X,Z),Z);
     const g=stepCycle(h,dt);
-    parts.Rancher.rotation.set(0,.061*g.swing,.019*g.swing);
+    parts.Face.rotation.set(0,0,0);
+    parts.HandL.rotation.set(0,0,0);parts.HandR.rotation.set(0,0,0);
+    stridePose(h);
     parts.Rancher.scale.y=1+.0016*Math.sin(i*.04);
     walkFeet(h,floor,floor===floorAt);
     root.updateMatrixWorld();
@@ -411,5 +413,37 @@ test('the stirrup follows the actual tread from both flanks and the free leg cle
     }
    }
   }
+ }
+});
+
+test('walking, strafing, turning and sprinting: a planted boot stays still, elbows bend and stops settle one step at a time',async()=>{
+ const {ox:root,rig:parts}=await rig('rancher');
+ const {stepCycle,walkFeet,stridePose}=await import('../public/render/feet.js');
+ const {Vector3}=await import('three');
+ for(const [forward,side,turn] of [[1.44,0,0],[-2.14,0,0],[0,-2.56,0],[0,0,2.6],[5.72,0,0]]){
+  const h={root,rig:parts};
+  root.position.set(0,0,0);root.rotation.set(0,0,0);
+  let pin,last,height=0,hits=0;
+  for(let i=0;i<220;i++){
+   if(i<173){
+    root.position.x+=side/60;root.position.z+=forward/60;root.rotation.y+=turn/60;
+   }
+   for(const id of ['HandL','HandR','Face'])parts[id].rotation.set(0,0,0);
+   const g=stepCycle(h,1/60);stridePose(h);walkFeet(h,()=>0);
+   const pt=parts.BootL.getWorldPosition(new Vector3());
+   height=Math.max(height,pt.y);
+   if(i>37&&i<173&&g.phase>.055&&g.phase<g.support*.62){
+    if(pin){
+     hits++;assert(Math.hypot(pin.x-pt.x,pin.z-pt.z)<.0002);
+    }
+    pin=pt;
+   }else pin=null;
+   const hip=parts.ThighL.getWorldPosition(new Vector3());
+   if(last&&i>4)assert(Math.abs(last-hip.y)<.045,'pelvis popped at '+[forward,side,i]);
+   if(i===146&&forward>4)assert(parts.ElbowL.rotation.x<-.98);
+   last=hip.y;
+   if(i>211)assert(Math.abs(pt.z-root.position.z)<.107&&pt.y<.129);
+  }
+  assert(hits>3);assert(height>.163);
  }
 });
