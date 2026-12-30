@@ -1,3 +1,7 @@
+import {makeWorker} from './staff.js';
+import {nursingBottle} from './offering.js';
+import {mitts} from './workhands.js';
+import {staffLine} from '../core/staff.js';
 import {appearance} from '../core/wardrobe.js';
 import * as T from 'three';
 import {makeHuman,makeCow} from './assets.js';
@@ -93,6 +97,14 @@ export class Barn{
   const group=drinkingNow(s);
   const wait=!initial&&!serving&&this.cows.some(c=>c?.sip>this.t);
   const guests=stallHerd(s,initial?[]:this.occupants||[],wait?[]:group,slots.length);
+  const bottle=s.today.hands?.luz?.goal;
+  if(bottle?.op==='milk'){
+   // Use the nursing stall closest to the milk crate. Preserve the
+   // displaced cow in its original row whenever the calf was visible.
+   const at=guests.findIndex(c=>c?.id===bottle.tag);
+   if(at>=0)[guests[0],guests[at]]=[guests[at],guests[0]];
+   else guests[0]=s.herd.find(c=>c.id===bottle.tag);
+  }
   this.occupants=guests.map(c=>c?.id);
   for(let i=0;i<slots.length;i++){
    const c=guests[i];let cow=this.cows[i];
@@ -113,7 +125,9 @@ export class Barn{
    cow.duck=(cow.duck||0)+(Number(interest)-(cow.duck||0))*k;
    cow.drink=(cow.drink||0)+(Number(drink)-(cow.drink||0))*k;
    cow.update(t,0,interest);
-   const {angle,forward}=stallContact(cow,cow.drink),rig=cow.rig;
+   const nursing=bottle?.op==='milk'&&c.id===bottle.tag,rig=cow.rig;
+   if(nursing){cow.duck=1;cow.drink=.29}
+   const {angle,forward}=stallContact(cow,cow.drink);
    const bow=mix(.054+.048*Math.sin(t*1.51+i),angle,cow.duck)+.009*Math.sin(t*5.61+i);
    const turn=Math.asin(clamp((cow.drink-.29)*.562/forward,-.59,.59));
    // The shoulder turns in the bay, while the rear hooves stay by the divider.
@@ -136,7 +150,8 @@ export class Barn{
  // Only one trolley carries the shared inventory. A second simultaneous
  // scoop uses a separate empty tray till the host confirms both patches.
  colleagues(s,u,net,dt,initial){
-  const visible=net?barnTargets(s):[],seat=net?.seat||0;
+  const v=s.today.hands?.luz;
+  const visible=net||v?barnTargets(s):[],seat=net?.seat||0;
   const others=[],positions=[u];
   for(let i=0;i<4;i++){
    if(i===seat)continue;
@@ -157,6 +172,24 @@ export class Barn{
    h.blend=p?mix(h.blend||0,pose[6],Math.min(1,dt*23)):0;
    others.push({h,i,p,t:h.blend,a:{...h.at,...spot},name:person.name});
   }
+  if(v){
+   const h=this.nurse??=makeWorker(this.assets.rancher,'luz');
+   if(!h.root.parent)this.scene.add(h.root);
+   const g=v.goal,busy=!v.paused&&g&&g.left<g.total;
+   const spot=roomForHelper(v,positions);
+   const here=busy&&spot.x===v.x&&spot.z===v.z;
+   const p=here?visible.find(q=>q.op===g.op&&q.i===g.i):null;
+   const t=busy?1-g.left/g.total:0;
+   const k=initial||!h.at||here?1:1-Math.exp(-dt*17);
+   const angle=!initial&&h.at&&!p?followAngle(h.at.angle,v.angle,dt,10):v.angle;
+   h.at={x:mix(h.at?.x??spot.x,spot.x,k),z:mix(h.at?.z??spot.z,spot.z,k),angle,speed:0,motion:u.motion};
+   const a={...h.at,...roomForHelper(h.at,positions)};
+   others.push({h,a,p,t,i:4,nursing:here&&g.op==='milk',name:'露西 · '+staffLine(s,'luz')});
+  }else if(this.nurse){
+   const h=this.nurse;h.root.visible=false;h.at=null;
+   if(h.tools)h.tools.group.visible=false;
+  }
+  if(this.bottle)this.bottle.grip.visible=false;
   return others;
  }
  coworker(worker,r,dt,initial,beds,cart){
@@ -179,7 +212,19 @@ export class Barn{
    if(h.tools)h.tools.group.visible=false;
    h.root.position.set(a.x,0,a.z);h.root.rotation.y=a.angle;
    h.mitts?.reset();h.rig.Rancher.rotation.x=h.rig.Rancher.position.z=0;
-   h.travel(this.t,dt,null);
+   h.travel(this.t,dt,null,false,worker.nursing?.78:0,true,worker.nursing?.88:0);
+   if(worker.nursing&&this.cows[0]){
+    const bottle=this.bottle??=nursingBottle(this.scene);
+    const nozzle=bottle.grip,head=this.cows[0].rig.Head;
+    nozzle.visible=true;
+    head.localToWorld(nozzle.position.set(0,-.218,.78));
+    nozzle.rotation.set(0,0,pi/2+.59);
+    bottle.set(1-t);
+    h.mitts??=mitts(h);
+    h.rig.Rancher.rotation.x+=.541;h.rig.Rancher.position.z=-.46;
+    h.mitts.grip('L',nozzle,0,-.29,-.079,'y');
+    h.mitts.grip('R',nozzle,0,-.18,.079,'y');
+   }
   }
  }
  step(s,u,net,dt,aspect,motion,initial){

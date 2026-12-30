@@ -21,8 +21,14 @@ export function portraitCast(stage,tag,subject){
  for(const [id,cow] of stage.cows)if(id!==tag)body(list,cow.ox,oxen);
  for(const h of stage.horses)body(list,h?.root,horse);
  for(const actor of stage.riders)if(actor!==subject)body(list,actor?.root,person);
+ body(list,stage.hand?.root,person);
  body(list,stage.dog.root,hound);
  return list;
+}
+export function clearHandler(stage,actor,target){
+ if(!actor?.root.visible)return;
+ const cast=[];body(cast,actor.root,person);
+ clearPortrait(stage,cast,target);
 }
 const delta=new T.Vector3(),d=new T.Vector3();
 function obstacles(list,target,cam,mask){

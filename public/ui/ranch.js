@@ -1,3 +1,5 @@
+import {beforeService} from '../core/staff.js';
+import {staffLink,crewReport} from './staff.js';
 import {fieldLine,signature,feeding} from '../core/grassfed.js';
 import {mantel,mantelInput,shelfLink,closingStory,expected} from './neighbors.js';
 import {nature,paired,keepsake,petPlaces} from '../core/friend.js';
@@ -185,7 +187,7 @@ function dinner(s,net,u){
   (s.day===1&&!s.totals.formed?row('冰柜中有两批自养肉','可直接开门，也可以从分切开始亲手做一盘。',jump('prep','去制饼','Beef')):'')+
   (s.prep?row('半成品还在制饼台','可继续操作，保鲜 '+s.prep.lot.fresh+' 天。',jump('prep','继续','Scale')):'')+
   (s.today.letter?'':convoy(s,u,net))+
-  title('今晚排班',plan.demand+' 桌客流 · 计划 '+plan.orders+' 桌')+
+  staffLink(s,'pip')+title('今晚排班',plan.demand+' 桌客流 · 计划 '+plan.orders+' 桌')+
   (net?.seat?'<p class="caption">由房主调整接待上限。</p>':
    bar(...[[0,'正常营业'],[1,s.today.group||s.today.letter?'只做预订':'只接一桌'],[3,'最多三桌'],[5,'最多五桌']].map(([n,label])=>
     b('limit/'+n,label,'','slim '+((s.today.limit||0)===n?'selected':'')))))+
@@ -216,14 +218,14 @@ export function panel(s,u,net){
  let content;
  switch(k){
   case 'farm':content=notebook(s);break;
-  case 'herd':content=cattlePanel(s,u);break;
+  case 'herd':content=cattlePanel(s,u)+staffLink(s,'cole');break;
   case 'water':content=nums(metric('水罐',s.waterTank+' / 24'),metric('气温',weatherTable[s.weather].temp+'°C'),metric('需水量','×'+weatherTable[s.weather].water))+
     b('enterBarn/pumpWell','进牛舍 · 压井泵','Droplets','prime full')+
     tip('风车井接到牛舍，手压一次打 4 份水。拧开水槽阀门，每头喝 1 份。也可带牛群去溪边，或安装浮球饮水槽。','Droplets')+
     bar(b('enterBarn/fillTrough','去水槽 · 缺水 '+barnReport(s).thirst+' 头','Waves','prime'),jump('herd','查看牛群','Fence'));break;
   case 'barn':content=nums(metric('料仓',s.feedStock+' 份'),metric('牛舍清洁',Math.round(s.barn)),metric('栏位',s.herd.length+' / '+capacity(s)))+
     b('enterBarn',s.today.bedding&&!s.today.mucked?'回牛舍继续整理':'进入牛舍 · 亲手打扫','Shovel','prime full')+
-    tip('铲走旧垫料 → 运到堆肥口 → 抱草、铺回原位。进度随时保存。','Warehouse')+feederSwitch(s,net)+job('hay',s)+row('自收干草 '+s.farm.hay+' 份','清扫牛舍可获得 2 袋堆肥，现有 '+s.farm.compost+' 袋。',jump('farm','去农场','Tractor'))+title('围场草量')+stats(stat('东坡牧草',s.grass[0]),stat('西坡苜蓿',s.grass[1]))+
+    staffLink(s,'luz')+tip('铲走旧垫料 → 运到堆肥口 → 抱草、铺回原位。进度随时保存。','Warehouse')+feederSwitch(s,net)+job('hay',s)+row('自收干草 '+s.farm.hay+' 份','清扫牛舍可获得 2 袋堆肥，现有 '+s.farm.compost+' 袋。',jump('farm','去农场','Tractor'))+title('围场草量')+stats(stat('东坡牧草',s.grass[0]),stat('西坡苜蓿',s.grass[1]))+
     tip('手喂用自收干草和料仓存粮。只有亲自放牧才消耗草坡上的鲜草，已吃饱的牛只散步、饮水。山谷里还有七片远牧地，草少可以直接转场。','Leaf')+
     bar(jump('herd','管理牛群','Fence'),b('market/buy','购买小牛','Plus'));break;
   case 'house':content=nums(metric('体力',Math.round(100-s.fatigue)),metric('饱腹',Math.round(s.hunger)),metric('现金',money(s.money)))+
@@ -232,14 +234,14 @@ export function panel(s,u,net){
     b('sleep',net?.seat?'请房主结束今天':'睡到明天','BedDouble','prime full',!!net?.seat);break;
   case 'gas':content=net?tip('大家可以一起码放货物和固定绑带。自驾长途送货可在单人牧场体验。','Truck')+job('job',s)+job('gas',s):nums(metric('余油',one(s.fuel)+' L'),metric('今日里程',s.today.km.toFixed(2)+' km'))+mealLink(s)+job('gas',s)+(s.today.load?tip('装车委托进行中。清空货斗可改接自驾单。','Truck'):freightBoard(s,u))+job('job',s)+
     tip('可步行到皮卡旁按 E 上车。W / S 加减速，A / D 转向，空格制动，V 切换视角。','Truck')+b('go/truck','前往皮卡','Truck','prime full');break;
-  case 'office':content=book(s,u,net);break;
+  case 'office':content=b('staff','雇工与排班','Users','full')+book(s,u,net);break;
   case 'road':content=market(s,u);break;
   case 'cold':content=storage(s,u);break;
   case 'prep':content=grinder(s,u);break;
   case 'start':content=dinner(s,net,u)+bar(b('photos','餐厅照片墙','Camera','slim'));break;
   case 'cook':content=(net?'':tip('试煎消耗真实库存，品尝后回到白天。正式营业可以按顾客小票制作。','ChefHat'))+dinner(s,net,u);break;
   case 'sink':content=nums(metric('台面卫生',Math.round(s.hygiene)),metric('脏餐具',s.dishes),metric('设备状态',Math.round(s.condition)))+
-    job('wash',s)+job('repair',s)+tip('低卫生和过多脏餐具会阻止开业。铁板失修后蓄热能力下降。')+bar(jump('start','准备营业','Sunset'),b('market/upgrade','升级设备','Hammer'));break;
+    job('wash',s)+staffLink(s,'pip')+job('repair',s)+tip('低卫生和过多脏餐具会阻止开业。铁板失修后蓄热能力下降。')+bar(jump('start','准备营业','Sunset'),b('market/upgrade','升级设备','Hammer'));break;
  }
  const destination=k==='start'||k==='cook'?(s.minute>=1380?jump('house','回屋休息','BedDouble'):volume(s)?
     net?.seat?b('call/10','提醒房主开店','Send','prime'):b('open',s.minute<1020?'到傍晚营业':'开门营业','Store','prime'):jump('prep','先备牛肉','Beef')):
@@ -260,7 +262,7 @@ export function report(s,net){
 
  const avg=r.scores.length?Math.round(sum(r.scores)/r.scores.length):0;
  return dialog((net?'协作牧场 · ':'')+'第 '+r.day+' 天 · '+(s.failed?'停业清算':r.auto?'托管结束':'打烊结账'),'DAILY REPORT · SUNSET RANGE',
-  risk(s)+statsReport(r,s,avg)+overnight+closingStory(s)+(net?contributions(net):'')+title('餐厅')+
+  risk(s)+statsReport(r,s,avg)+overnight+closingStory(s)+crewReport(r)+(net?contributions(net):'')+title('餐厅')+
   kv('堂食成交 / 接单',r.good+' / '+r.scores.length+' 桌')+(r.outside?kv('外送餐费 / 配送费',money(r.outside.earned)+' / '+money(r.outside.fee)):'')+kv('自养肉汉堡',r.house+' 份')+
   kv('餐费与小费',money(r.income)+'　含小费 '+money(r.tips))+closing(s)+
   (r.pasture?kv(camp?'驻牧 · '+camp.title:r.pasture.full?'全群归栏':'牧场小结','鲜草 '+(r.pasture.fresh??r.pasture.ate)+' 头 · 饮足 '+r.pasture.drank+'/'+r.pasture.count):'')+
@@ -414,8 +416,8 @@ export function ranchCommand(app,op,id){
   case 'limit':case 'price':case 'advance':return yes({op,value:Number(id)});
   case 'sleep':return app.confirm('结束今天的经营','今天不再开门营业，直接结算到明天。'+lastCall(s),()=>yes({op}));
   case 'open':{
-   const warning=lastCall(s);
-   if(warning)return app.confirm('现在就营业吗？',warning+'开店后今天不能再回围场。',()=>yes({op}),'继续营业');
+   const preview=beforeService(s),warning=lastCall(preview);
+   if(warning)return app.confirm('现在就营业吗？',(preview!==s?'算上露西开店前的护理，':'')+warning+'开店后今天不能再回围场。',()=>yes({op}),'继续营业');
    return yes({op});
   }
   case 'startHaul':return yes({op,id:id||undefined});

@@ -1,0 +1,8 @@
+.lane-call{position:absolute;right:var(--gap,16px);top:47%;min-height:42px;display:flex;align-items:center;gap:7px;padding:9px 13px;border-radius:24px;color:#ffdfa3;pointer-events:auto;z-index:6;font-weight:700}
+.lane-call.helping{color:#bcf7c5;background:#133d36e8}
+@media(max-width:710px),(max-height:525px){
+ .lane-call{right:11px;font-size:12px;padding:8px 11px;gap:5px}
+ .lane-call kbd{display:none}
+}
+
+.center-view{position:absolute;z-index:6;pointer-events:auto;right:var(--right,16px);top:calc(47% - 50px);display:flex;align-items:center;gap:5px;min-height:40px;padding:6px 12px;color:#fff5dc;border-radius:22px;font-size:13px;font-weight:700}

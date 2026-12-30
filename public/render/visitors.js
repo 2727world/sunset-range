@@ -1,3 +1,4 @@
+import {speakingPose} from '../voice.js';
 import * as T from 'three';
 import {people,clamp} from '../core/catalog.js';
 import {approach,lineUp,diningRoom,toBooth,crossingTime,walkOver} from '../core/diner.js';
@@ -119,6 +120,7 @@ export function visitors(w,s,dt,animate){
   if(h.kind==='till'){
    const v=approach(h.first,age);place(h,v);
    atCounter(h,{...v,dt,snap},stamp,s,animate);
+   speakingPose(h,h.id,stamp);
   }else if(h.kind==='queue'){
    const v=lineUp(h.first,age);place(h,v);
    h.travel(stamp,snap?0:dt,floorAt,true);

@@ -22,11 +22,11 @@ const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>roomAlphabet[n%roomAlphabet.length]).join('');
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
-const hostOnly=new Set(['recallCamp','invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set(['recallCamp','visit','wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+const hostOnly=new Set(['staff','recallCamp','invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
+const ranchOps=new Set(['staff','recallCamp','visit','wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
  'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
-const kitchenOps=new Set([...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
+const kitchenOps=new Set(['useCup',...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
 export const continuous=a=>a?.op==='pose'||a?.op==='lead'&&a.move===true;
 const tally=()=>({trail:0,care:0,grill:0,sides:0,plated:0});
 const crew=m=>m.players.flatMap((p,i)=>p?[i]:[]);
@@ -90,6 +90,7 @@ function scope(s){
 }
 function guard(s,a){
  const k=s?.k,op=a.op;
+ if(op==='staff'||op==='useCup')return [s.money,s.today.handRev,s.today.hands?.pip?.serial].join('/');
  if(!k){
   if(!s)return '';
   if(op==='muster'||op==='lead'&&a.id==='pressure'){
@@ -248,7 +249,7 @@ export function command(m,i,raw){
  }
  if(op==='pour'&&s.k?.cup?.running&&m.tap!==i)return '队友正在接这杯饮料';
  if(op==='binCup'&&s.k?.cup?.running)return '先松开手柄';
- const startTime=s.k?.time,prior=s.state;
+ const startTime=s.k?.time,prior=s.state,staff=s.today.handRev;
  const escorts=op==='escort'&&s.outing?.drive?.phase==='arrived'&&s.outing.drive.crew;
  const helpers=op==='muster'&&a.task==='close'&&!s.today.penned&&s.outing?.muster?.hands;
  const err=action(s,a,i,crew(m));if(err)return err;
@@ -272,7 +273,7 @@ export function command(m,i,raw){
  addWork(p,a);
  if(s.state==='report'&&prior!=='report')dayEnd(m);
  touch(m);
- if(op==='open'||op==='next')m.barrier=m.revision;
+ if(op==='open'||op==='next'||staff!==s.today.handRev)m.barrier=m.revision;
  return '';
 }
 export function advance(m,seconds){
@@ -283,7 +284,7 @@ export function advance(m,seconds){
   seconds=Math.max(0,-m.countdown);start(m);
  }
  if(m.phase!=='playing'||m.game.review||m.game.state==='report')return;
- const s=m.game,was=scope(s);
+ const s=m.game,was=scope(s),staff=s.today.handRev;
  // Record a feed and a drink once, for the player leading at that moment.
  // Gathering, trading animals and returning cannot re-earn a completed task.
  const herd=s.outing?.herd,done=v=>Number(v.ate)+Number(v.drank);
@@ -301,7 +302,11 @@ export function advance(m,seconds){
  if(herd&&s.today.barrels?.n!==runs)for(const [j,r] of s.outing.riders.entries()){
   if(r?.race?.mode==='finish'&&!finishes[j])m.players[j].work.trail++;
  }
- if(was!==scope(s)||hands!==resting()||s.today.barrels?.n!==runs)touch(m);else m.seq++;
+ if(staff!==s.today.handRev){
+  // A worker completed an action against shared inventory. Commit its
+  // effects together with the pose, XP, and any changes to the ticket.
+  touch(m);m.barrier=m.revision;
+ }else if(was!==scope(s)||hands!==resting()||s.today.barrels?.n!==runs)touch(m);else m.seq++;
 }
 export function view(m,i){
  const {seq,revision,phase,players,game,result,call,tap}=m;

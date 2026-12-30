@@ -175,6 +175,31 @@ export function dismount(t,cows=[]){
  }
  return null;
 }
+// Slide a boot along the rounded shoulder that stopped it. Testing only X
+// then Z leaves a straight-ahead input with no way around a muzzle, even
+// when there is a wide gap beside it. Never steer through walls or pickups.
+function shoulder(pos,dx,dz,cows,clear){
+ const len=Math.hypot(dx,dz);
+ if(!len)return false;
+ const x=pos.x+dx,z=pos.z+dz;
+ let nx=0,nz=0,deepest=0;
+ for(const c of cows){
+  if(!hitsCow(c,x,z,walkerRadius))continue;
+  for(const [offset,radius] of profile){
+   const u=x-c.x-offset*c.scale*c.sn,v=z-c.z-offset*c.scale*c.cs;
+   const d=Math.hypot(u,v),depth=walkerRadius+radius*c.scale-d;
+   if(depth>deepest&&d>.001){nx=u/d;nz=v/d;deepest=depth}
+  }
+ }
+ if(!deepest)return false;
+ const sign=dx*nz-dz*nx>=0?1:-1;
+ for(const side of [sign,-sign]){
+  if(side!==sign&&Math.abs(dx*nz-dz*nx)>.18*len)break;
+  const u=(nz*side+.118*nx)*len*.84,v=(-nx*side+.118*nz)*len*.84;
+  if(clear(pos.x+u,pos.z+v)){pos.x+=u;pos.z+=v;return true}
+ }
+ return false;
+}
 export function walkStep(pos,dx,dz,t,cows,door){
  const clear=(x,z)=>free(x,z,t,cows)&&(door==null||!doorContact(x,z,walkerRadius,door));
  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.085));
@@ -182,6 +207,7 @@ export function walkStep(pos,dx,dz,t,cows,door){
  for(let i=0;i<n;i++){
   const sx=dx+(door==null?0:aisleDrift(pos.x,pos.z,dx,dz));
   if(clear(pos.x+sx,pos.z+dz)){pos.x+=sx;pos.z+=dz}
+  else if(cows?.length&&shoulder(pos,sx,dz,cows,clear))continue;
   else if(sx&&clear(pos.x+sx,pos.z))pos.x+=sx;
   else if(dz&&clear(pos.x,pos.z+dz))pos.z+=dz;
   else break;

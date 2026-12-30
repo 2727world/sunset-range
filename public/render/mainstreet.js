@@ -1,3 +1,4 @@
+import {speakingPose} from '../voice.js';
 import * as T from 'three';
 import {pennant} from './pennant.js';
 import {carpentry} from './carpentry.js';
@@ -435,7 +436,7 @@ function lights(parent){
 // Background bodies use one instanced silhouette set for the whole street.
 function shopkeepers(parent,asset){
  const roster=Object.keys(people);
- const figures=[],coats=[0x394d63,0x3c7985,0x8e512c,0x7c3730,0x785037,0x456843,0x365470,0x7d3432];
+ const faces={},figures=[],coats=[0x394d63,0x3c7985,0x8e512c,0x7c3730,0x785037,0x456843,0x365470,0x7d3432];
  const count=addresses.length*5;
  const small=new T.InstancedMesh(new T.IcosahedronGeometry(.5,1),new T.MeshLambertMaterial(),count);
  small.frustumCulled=false;parent.add(small);
@@ -454,6 +455,7 @@ function shopkeepers(parent,asset){
   let n=0;
   for(const a of visitors){
    const {x,z,id,index,i}=a;
+   faces[id]=null;
    const met=goodNeighbor(s,id),distance=Math.hypot(person.x-x,person.z-z);
    a.award.lit.visible=a.award.block.visible=met;
    const away=!day&&(!market||s.today.line?.includes(id))||day&&s.minute>=1340;
@@ -485,10 +487,12 @@ function shopkeepers(parent,asset){
    }
    if(!h.root.visible)h.cycle=null;
    h.root.visible=true;h.root.position.set(u,street.deck+.021,z0);
+   faces[id]=h.root.position;
    const yaw=near?pi-Math.atan2(person.x-u,z0-person.z):pi-clamp(moving,-1,1)*1.456;
    h.root.rotation.y+=(yaw-h.root.rotation.y)*(1-Math.exp(-dt*7.2));
    h.travel(t+i,dt,()=>street.deck+.021,false,0,true,near?0:.468);
    const r=h.rig;
+   speakingPose(h,id,t);
    if(near){
     const wave=.5+.5*Math.cos(8.6*t),hi=Math.max(0,1-(t-(a.seen??t))/1.31);
     if(!a.seen)a.seen=t;
@@ -506,6 +510,7 @@ function shopkeepers(parent,asset){
   }
   small.count=n;small.visible=!!n;small.instanceMatrix.needsUpdate=true;
   if(small.instanceColor)small.instanceColor.needsUpdate=true;
+  return faces;
  };
 }
 function footTraffic(parent,asset){
@@ -551,7 +556,9 @@ export function mainStreet(scene,asset){
   const dusk=clamp((s.minute-934)/177,0,1);
   for(const flag of flags)flag(s,t);
   paint.light(dusk);lamps(dusk,streetFair(s));
-  smoke(t,dusk,s.weather==='wind');residents(s,t,dt,person,low);
+  smoke(t,dusk,s.weather==='wind');
+  const faces=residents(s,t,dt,person,low);
   walk(s,t,dt,person,low,partners);
+  return faces;
  };
 }

@@ -150,7 +150,7 @@ export function forecastFees(s,orders=0){
  const bills=charges(s,false,orders);
  return title('今晚预计账单',money(billTotal(bills)))+
   '<div class="parts costs">'+Object.entries(bills).map(([k,v])=>'<span>'+billNames[k]+' <b>'+money(v)+'</b></span>').join('')+'</div>'+
-  '<p class="caption">开店后按预计桌数排班，$8 清洁费加每桌 $7，提前打烊照付。另计实收餐费的 8% 税费与支付成本，小费免计。</p>';
+  '<p class="caption">'+(s.today.hands?.pip&&!s.today.hands.pip.paused?'佩姬当班，已付 $18。外包费降至每桌 $5，不再收 $8 清洁费。':'开店后按预计桌数排班，$8 清洁费加每桌 $7，提前打烊照付。')+'另计实收餐费的 8% 税费与支付成本，小费免计。</p>';
 }
 export function risk(s,actions=false){
  const bill=billTotal(charges(s)),balance=s.money-bill,limit=availableCredit(s);
@@ -183,7 +183,8 @@ export function closing(s){
   kv('餐厅毛利',cash(r.margin),r.margin<0?'negative':'positive')+
   title('经营盈余',cash(r.profit))+
   kv('分销与转售毛利',cash((f.trade||0)-(r.tradeCost||0)))+
-  kv('委托收入与维护等',money((f.freight||0)+(f.upkeep||0)))+
+  kv('委托收入与维护等',money((f.freight||0)+(f.upkeep||0)+(f.range||0)+(f.press||0)))+
+  (f.wages?kv('当日雇工 · 已付',money(f.wages)):'')+
   kv('库存过期与熟成损耗',cash(-r.spoilage))+
   kv('每日账单',money(-r.fees))+
   '<div class="parts costs">'+Object.entries(r.bills).filter(([,v])=>v).map(([k,v])=>'<span>'+billNames[k]+' <b>'+money(v)+'</b></span>').join('')+'</div>'+

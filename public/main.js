@@ -1,3 +1,4 @@
+import {staffCommand,staffOps,staffPanel} from './ui/staff.js';
 import {doorstep} from './core/takeaway.js';
 import {callsBoard,mealSlip,callCommand,doorstepScreen,passMeal,handoverFrame} from './ui/takeaway.js';
 import {cleaningOps} from './core/utility.js';
@@ -18,6 +19,7 @@ import {openCrossing} from './core/crossing.js';
 import {atBay,legacy,distance} from './core/route.js';
 import {ledgerMap} from './ui/atlas.js';
 import {waterPanel} from './ui/pump.js';
+import {ordersPanel,taskOps,taskCommand} from './ui/tasks.js';
 import {travelRate} from './ui/expedition.js';
 import {herding} from './core/muster.js';
 import {musterScreen,musterFrame,dogKeys,callDog} from './ui/muster.js';
@@ -32,6 +34,8 @@ import {read,write,readSave,resumeSave,validSave,MAX_BYTES} from './core/save.js
 import {validCode} from './core/coop.js';
 import {sendPose,crewNames,receiveTeam} from './ui/team.js';
 import {platform} from '#platform';
+import {Voices,speakVisible} from './voice.js';
+import {directory,visitPanel,voiceCommand,voiceOps} from './ui/talk.js';
 import {Sound} from './audio.js';
 import {home,guide,loading,pause,settings,accountBox} from './ui/home.js';
 import {fieldScreen,updateField,mapPanel,updateGoal,brushScreen} from './ui/field.js';
@@ -47,7 +51,7 @@ import {bindInput} from './input.js';
 const $=id=>document.getElementById(id);
 const gesture=()=>new Promise(ok=>requestAnimationFrame(ok));
 const compact=()=>matchMedia('(pointer:coarse)').matches||innerWidth<=760;
-const defaults={quality:compact()?'medium':'high',sensitivity:1,sound:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,touch:'auto'};
+const defaults={quality:compact()?'medium':'high',sensitivity:1,sound:true,voice:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,touch:'auto'};
 const defaultName=()=>['牛仔','小厨','牧场主','店长'][Math.floor(Math.random()*4)]+String(Math.floor(10+Math.random()*90));
 function note(err,alt='暂时无法连接，请稍后重试'){
  const m=String(err?.message||'');
@@ -59,7 +63,7 @@ class RangeApp{
   this.path=[];this.ranch=ranchState();this.station=kitchenState();
   this.keys=new Set();this.stick={x:0,y:0};this.motionTime=0;
   this.crewName=read('nickname')||defaultName();this.net=null;this.matchKey=0;this.history=read('crewHistory',[]);
-  this.platform=platform();this.audio=new Sound(this.prefs.sound);
+  this.platform=platform();this.audio=new Sound(this.prefs.sound);this.voices=new Voices(this.audio);
   this.closeTrail=true;this.lens=null;this.track=null;this.stage=null;this.savedText='';this.time=performance.now();this.nextUI=0;this.nextSave=0;
   const local=resumeSave(read('slot'));
   if(validSave(local))this.s=local;
@@ -101,7 +105,7 @@ class RangeApp{
   if(!this.overlay)return;
   this.path.pop();this.redraw();this.time=performance.now();
  }
- clearModal(){this.path=[];$('hud').inert=false;$('overlay').replaceChildren();this.time=performance.now()}
+ clearModal(){this.voices.stop();this.path=[];$('hud').inert=false;$('overlay').replaceChildren();this.time=performance.now()}
  confirm(title,message,then,cta='确认'){
   this.question={title,message,then,cta};this.open('confirm');
  }
@@ -109,6 +113,10 @@ class RangeApp{
   const target=$('overlay'),which=this.overlay;
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
+  if(which==='staff')html=staffPanel(this);
+  if(which==='contacts')html=directory(this);
+  if(which==='talk')html=visitPanel(this);
+  if(which==='orders')html=ordersPanel(this);
   if(which==='atlas')html=ledgerMap(this);
   if(which==='pump')html=waterPanel(this);
   if(which==='course')html=entries(this.game);
@@ -131,6 +139,7 @@ class RangeApp{
   }
   if(which==='fatal')html=dialog(this.fatalTitle,this.retryWorld?'SUNSET RANGE':'WEBGL 2',tip(esc(this.fatalText),'AlertTriangle'),{cls:'medium',dismiss:null,foot:b('main','返回菜单')+(this.retryWorld?b('retryWorld','继续加载','RefreshCcw','prime'):b('reload','重新载入','RefreshCcw','prime'))});
   target.innerHTML=html;$('hud').inert=!!which;
+  speakVisible(this);
   const next=target.querySelector('.sheet-body');
   if(next)next.scrollTop=scroll;
   if(which==='ranch'){
@@ -191,7 +200,9 @@ class RangeApp{
   try{
    await this.ensureStage(false,!fresh&&!!this.s?.outing);
    this.world.care.close();
-   if(fresh||!this.s)this.s=createSave();
+   if(fresh||!this.s){
+    this.s=createSave();this.guided=null;write('ranchGuide',null);
+   }
    this.clothingNews=null;this.ranch=ranchState();this.station=kitchenState();this.net=null;
    this.lens=null;this.track=null;this.shed=null;this.yard=null;this.utility=null;this.mode='play';this.nextSave=performance.now()+9000;
    this.world.team(null,0,false);this.world.view=read('view',1)===3?3:1;
@@ -256,7 +267,7 @@ class RangeApp{
     firstStation(s,this.station);this.drawCounter(false);
   }else if(s.review||s.awaitGuest){
     this.scene='guest';this.showStage(true);
-    this.world.travel('cook');hud.innerHTML=s.review?review(s,this.net):meet(s);
+    this.world.travel('cook');hud.innerHTML=s.review?review(s,this.net):meet(s);speakVisible(this);
   }else{
     this.scene='field';this.showStage(true);
     hud.innerHTML=fieldScreen(s,this.world,this.prefs,this.net);
@@ -291,11 +302,20 @@ class RangeApp{
    const hands=Math.min(.25,raw);
    const rate=this.scene==='pasture'?travelRate(this):1;
    if(this.mode==='play'&&!this.paused&&this.scene!=='brush'&&this.scene!=='feed'&&this.scene!=='door'){
-    const prior=!!s.review;tick(s,Math.min(raw*rate,rate>1?.57:.35));
+    const prior=!!s.review,cup=s.k?.cup?.serial,staff=s.today.handRev,drinks=s.today.hands?.pip?.work.drink;
+    tick(s,Math.min(raw*rate,rate>1?.57:.35));
     if(this.scene==='counter'&&!s.k){
      this.stage.bench.reset();this.world.travel('cook');this.draw();this.store(true);this.toast(s.log[0].text,true);return;
     }
     if(!prior&&s.review){this.store(true);this.draw();return}
+    if(staff!==s.today.handRev){
+     const ready=drinks!==s.today.hands?.pip?.work.drink;
+     if(this.scene==='counter'&&s.k&&(ready||cup!==s.k.cup?.serial))this.drawCounter();
+     if(ready){
+      this.audio.fx('bell');this.toast('佩姬 · 饮料已上托盘');
+     }
+     this.storeWork(ready||s.today.mucked&&!s.outing);
+    }
     // The gate and the camp become available on a simulation tick, between
     // player inputs. Persist that moment once, even on a long automatic ride.
     const trip=s.outing;
@@ -304,7 +324,11 @@ class RangeApp{
     if(rested||!trip)this.restedTrip=trip;
     if(rested||now>this.nextSave){this.nextSave=now+12000;this.store(true)}
    }
-   const still=this.overlay&&!['ranch'].includes(this.overlay);
+   if(this.overlay==='staff'){
+    if(this.net)sendPose(this,{},now);
+    this.stage.interview(s,this.recruit.id,dt);return;
+   }
+   const still=this.overlay&&!['ranch','talk'].includes(this.overlay);
    if(still&&this.mode==='play'){
      this.audio.muteAmbience();
      if(!this.redrawStage)return;
@@ -345,7 +369,8 @@ class RangeApp{
     if(now>=this.nextUI)musterFrame(this);
    }else if(this.scene==='pasture'){
     if(moving&&!this.lens)trailKeys(this,move,now,dt);
-    this.stage.pasture(s,Math.min(.14,dt*rate),this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track);
+    this.stage.chat=this.overlay==='talk'?this.chat.id:null;
+    this.stage.pasture(s,Math.min(.14,dt*rate),this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track,this.holding&&this.closeTrail?this.trailAim:null);
     if(this.lens){if(now>=this.nextUI)lensFrame(this);expose(this)}
     else if(s.outing.fold||s.outing.drive||!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail,this);
    }else if(this.scene==='counter'){
@@ -360,7 +385,7 @@ class RangeApp{
     if(this.overlay==='ranch'&&this.ranch.page==='prep')this.stage.prepare(s,this.ranch,dt);
     else if(this.overlay==='ranch'&&this.ranch.page==='cold')this.stage.chill(s,this.ranch,dt);
     else{
-       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.page==='regulars'?this.ranch.mantel:this.ranch.page==='town'?this.ranch.local:this.ranch.mail);
+       this.stage.ranch(s,dt,land?{}:move,this.overlay==='ranch'||this.overlay==='talk'&&this.path.includes('ranch')&&this.ranch.page==='town'?this.ranch.page:'',this.ranch.cow,land,this.net,this.offer,this.ranch.page==='wardrobe'?this.ranch.fitting:this.ranch.page==='regulars'?this.ranch.mantel:this.ranch.page==='town'?this.ranch.local:this.ranch.mail);
       if(world.bell&&s.state==='ranch')this.audio.fx('chime');
      }
     if(s.today.route){
@@ -396,7 +421,12 @@ class RangeApp{
    if(this.net)sendPose(this,move,now);
    this.redrawStage=false;
    if(now>=this.nextUI)this.nextUI=now+59;
-   if(!still)this.audio.frame(s,world,dt,moving&&(this.scene==='shed'?this.shed.speed:this.scene==='field'?world.walk:s.outing?.riders[this.net?.seat||0]?.speed)?(move.run?2:1):0,this.ranch.land,this.net?.seat||0);
+   if(!still){
+    const seat=this.net?.seat||0;
+    const actor=this.scene==='shed'?this.stage.barn?.people[seat]:this.scene==='field'?world.player:
+     this.scene==='pasture'&&!this.lens?this.stage.meadow?.riders[seat]:null;
+    this.audio.frame(s,world,dt,moving&&rate===1&&actor?.cycle,this.ranch.land,seat,this.scene==='shed');
+   }
   }catch(e){this.problem(e)}
  }
  tune(dt){
@@ -499,7 +529,7 @@ class RangeApp{
   this.go(key,true);
  }
  toggleView(){
-  const w=this.world;w.view=w.view===1?3:1;write('view',w.view);
+  const w=this.world;w.switchView();write('view',w.view);
   set('pov',w.view===1?'第一人称':'第三人称');
  }
  do(a,success=''){
@@ -530,6 +560,9 @@ class RangeApp{
   const former=fieldOps.has(a.op)?structuredClone(s.farm):null;
   const err=action(s,a);
   if(err){this.toast(err,true);return}
+  if(a.op==='staff'){
+   this.audio.fx(a.task==='hire'?'bell':'click');this.store(true);this.redraw(true);return;
+  }
   if(a.op==='cow'&&a.task==='offer'){this.store(true);return}
   if(cleaningOps.has(a.op)){
     this.audio.fx(a.op);this.storeWork(a.op==='rinseRack'||a.op==='torque');return;
@@ -593,7 +626,7 @@ class RangeApp{
   if(['droving','hayNet','searchCalf','soothe','showDam','reunite'].includes(a.op)){
    this.audio.fx(a.op);this.store(true);return;
   }
-  if(a.op==='lead')return;
+  if(a.op==='lead'||a.op==='makeWay')return;
   if(a.op==='observe'||a.op==='barrel'){this.store(true);return}
   if(['unlatch','greet','stroke','picnic','enjoy','cutCow','saddle','roam','fetch','throwDisc','picture'].includes(a.op)){
    if(a.op!=='picture')this.audio.fx(a.op);this.store(true);return;
@@ -702,8 +735,9 @@ class RangeApp{
    return this.confirm(host?'解散协作牧场？':'离开协作牧场？',host?'所有伙伴都会退出，未结算的进度将丢失。单人存档不受影响。':'其他伙伴仍可继续。离开后本场不能再次加入。',()=>this.home(),host?'解散房间':'离开');
   }
   if(this.mode==='net'&&op==='account')return this.open('team');
+  if(voiceOps.has(op))return voiceCommand(this,op,id);
   if(op==='accept'){
-    this.s.awaitGuest=false;this.station=kitchenState();this.draw();this.store(true);return;
+    this.voices.stop();this.s.awaitGuest=false;this.station=kitchenState();this.draw();this.store(true);return;
   }
   if(op==='guide'||op==='manual'){
    this.chapter=op==='manual'?id:this.scene==='counter'?'grill':this.scene==='pasture'?
@@ -715,7 +749,7 @@ class RangeApp{
   if(op==='settings'||op==='account')return this.open(op);
   if(op==='sound'||op==='quality'||op==='motion'||op==='control'){
    const p=this.prefs;
-   if(op==='sound'){p.sound=!p.sound;this.audio.enable(p.sound)}
+   if(op==='sound'){p.sound=!p.sound;this.audio.enable(p.sound);if(!p.sound)this.voices.stop()}
    if(op==='quality'){p.quality=id;this.stage?.quality();this.redrawStage=true}
    if(op==='motion')p.motion=!p.motion;
    if(op==='control')p.touch=({auto:'on',on:'off',off:'auto'})[p.touch];
@@ -765,6 +799,17 @@ class RangeApp{
   if(op==='unframe'&&this.overlay==='photos'){
    takeDown(id);this.redraw(true);return;
   }
+  if(op==='makeWay'&&!this.overlay){
+   if(this.scene==='field'&&!this.world.driving&&!this.ranch.land){
+    this.world.laneUntil=this.world.clock+3.4;
+   }else if(this.scene==='pasture'&&!this.lens){
+    this.do({op:'makeWay'});
+   }else return;
+   this.audio.fx('whistle');return;
+  }
+  if(staffOps.has(op))return staffCommand(this,op,id);
+  if(op==='useCup'&&this.scene==='counter')return this.do({op},'这桌的饮料交给你了');
+  if(taskOps.has(op))return taskCommand(this,op,id);
   if(op==='photos')return this.open('photos');
   if(this.scene==='utility')return utilityClick(this,op);
   if(op==='chore'&&['wash','repair'].includes(id)&&this.overlay==='ranch')return openUtility(this,id);
@@ -807,6 +852,7 @@ class RangeApp{
   if(op==='map'){this.clearModal();this.open('map');return}
   if(this.scene==='field'&&this.ranch.land&&op!=='go')return landAction(this,op,id);
   if(op==='interact')return this.interact();
+  if(op==='centerView')return this.world.recenter();
   if(op==='view')return this.toggleView();
   if(op==='brake'){this.world.handbrake();return}
   if(op==='mantel'&&this.scene==='guest'&&this.game.review)return mantelInput(this,id);

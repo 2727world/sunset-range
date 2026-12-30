@@ -5,9 +5,10 @@ import {canFold,penField} from '../core/nightpen.js';
 import {yardAt,wages} from '../core/muster.js';
 import {grazingNote,progressAt} from '../core/lease.js';
 import {grassAt,highland,highlands,farFromHome,nextGrazing} from '../core/country.js';
-import {stockCount} from '../core/droving.js';
+import {stockCount,driveField,visiting} from '../core/droving.js';
 import {lostNotice,searchGuide,calmState,rescuePay} from '../core/stray.js';
 import {running,pumpReach,manifold} from '../core/irrigation.js';
+import {seekAction} from '../core/trailguide.js';
 import {herdReport} from '../core/pasture.js';
 import {people} from '../core/catalog.js';
 import {tourDefault} from './atlas.js';
@@ -57,28 +58,6 @@ function showMap(p,r,v){
  const o=el('calfDots');
  o.innerHTML=q?['dam','calf'].map((id,i)=>'<circle r="'+(i?1.87:2.23)+'" stroke="#fff4c6" stroke-width=".67" cx="'+q[id].x+'" cy="'+q[id].z+'"/>').join(''):'';
 }
-function seekAction(s,r,q){
- const p=s.outing,note=lostNotice(s),d=dist(r,q.calf);
- if(q.mode==='trail'){
-  const gap=dist(p.dog,r);
-  return {
-   line:(gap>14?'麦粒停下等你了，靠近它':'循着草里的蹄印，别跑过麦粒')+' · '+q.step+' / 7',
-   op:'trailTarget',title:'按住跟麦粒',symbol:'Dog',v:p.dog,
-   who:'麦粒 · '+distance(gap)
-  };
- }
- if(q.mode==='calm'){
-  const {ready,scared,slow}=calmState(p);
-  const line=scared?note.name+'吓了一跳，先站住，别追':d>8.5?'慢慢靠近，别冲到小牛面前':!slow?'站稳再唤，让它看看你':!ready?'等它的耳朵动一下，再轻唤一声':q.heard?'它听见你了，再叫一声':'距离刚好，叫它的名字';
-  const far=d>8.5;
-  return {op:far?'trailTarget':'soothe',title:far?'放慢靠近':'轻唤'+note.name+' '+q.heard+'/2',
-   symbol:far?'Footprints':'Volume2',lock:!far&&!ready,line,v:q.calf,who:note.name+' · '+distance(d)};
- }
- const home=dist(q.dam,q.calf)<4.85&&dist(r,q.dam)<10.5,wait=d>14&&!home;
- return {line:home?'母牛过来闻它了，可以把小牛交回去了':wait?'小牛落在后面，先回头接它':'慢慢带路，离开 17 米小牛就会停下来等你',
-  op:home?'reunite':wait?'trailTarget':'showDam',title:home?'交还 · $'+rescuePay:wait?'回头接它':'带往母牛身边',symbol:home?'HeartPulse':'Footprints',
-  v:wait?q.calf:q.dam,who:(wait?note.name:'母牛')+' · '+distance(wait?d:dist(r,q.dam))};
-}
 function highlight(stage,v,title){
  const pin=el('trailTarget');
  pin.hidden=true;
@@ -108,10 +87,10 @@ function outsideActions(app,r,m,out,fast,at,drive,net){
  if(away){
   const at=r.horse?.route||{x:r.tx,z:r.tz};
   const dest=home?'木门':drive.title+(dist(at,station(drive))<12?' · '+station(drive).name:dist(at,drive.wind)<6?' · 风车':dist(at,drive.pool)<6?' · 水塘':'');
-  text='正在前往'+dest+' · 还有 '+distance(routeLeft(r));
+  text=visiting(r.drove)?'去'+station(drive).name+'问路 · 牛群跟队，暂不吃草':'正在前往'+dest+' · 还有 '+distance(routeLeft(r));
   if(fast)push('hurry',app.hurry?'恢复常速':'快行 ×6',app.hurry?'Pause':'Play','hot');
   if(!fast&&r.horse?.mode==='call')text='牧马正在过来，坐上马就出发';
-  if(!seat&&drive&&!canEscort(s,drive))push('guardTo/'+drive.id,'亲自赶场','Footprints');
+  if(!seat&&drive&&!visiting(r.drove)&&!canEscort(s,drive))push('guardTo/'+drive.id,'亲自赶场','Footprints');
   push('atlas','换牧地','MapPinned');
   if(!home)push('returnGate','回木门','Fence');
   return {text,buttons,primary};
@@ -125,7 +104,8 @@ function outsideActions(app,r,m,out,fast,at,drive,net){
    text=owner+' · '+post.line;
    push('postNote/'+post.id,'收下便签','Send','hot');
   }else text=owner+' · 带牛来这儿吃草，或帮我收牛、修风车。我有道菜想请你做。';
-  push('routeTo/'+post.id,'回到牛群','Footprints',primary?'clear':'hot');
+  if(!primary)push('talk/'+post.owner,'和'+owner+'聊聊','UserRound','hot');
+  push('routeTo/'+post.id,visiting(r.drove)&&m.need?'在这里放牧':'回到牛群','Footprints','clear');
   push('atlas','牧区图','MapPinned');
   push('returnGate','回木门','Fence');
   return {text,buttons,primary};
@@ -196,7 +176,7 @@ export function countryFrame(app,s,stage,seat,net,closed,me){
  const screen=el('tripBar').closest('.trail-screen');
  screen.classList.toggle('travelling',far);screen.classList.toggle('seeking',!!seeking);
  const bar=el('tripBar');bar.hidden=!far;
- const active=grassAt(me),drive=highland(me.drove);
+ const active=grassAt(me),drive=driveField(me.drove);
  const kit=far?outsideActions(app,me,m,remote,canHurry(app),active,drive,net):null;
  const barHtml=kit?.buttons.join('')||'';
  if(bar.markup!==barHtml){bar.innerHTML=barHtml;bar.markup=barHtml}
@@ -232,7 +212,7 @@ export function countryFrame(app,s,stage,seat,net,closed,me){
   return '两坡缺草，点牧区图带队去'+other.title+'。自由放养的牛也会自己去找草。';
  }
 }
-const ops=new Set(['postNote','porch','guardTo','campAt','penStart','atlas','parcel','routeTo','returnGate','rideMill','ridePool','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
+const ops=new Set(['postNote','porch','visitPost','guardTo','campAt','penStart','atlas','parcel','routeTo','returnGate','rideMill','ridePool','pumpBox','hurry','searchCalf','trailTarget','soothe','showDam','reunite','hayNet','pipe','openPump','hintPipe']);
 export const expeditionOp=op=>ops.has(op);
 export function expeditionClick(app,op,id){
  const s=app.game,p=s.outing,r=p.riders[app.net?.seat||0];
@@ -269,10 +249,10 @@ export function expeditionClick(app,op,id){
   app.pointJoint=false;app.pumping=id;return app.open('pump');
  }
  app.holding=false;app.windup=null;app.track=null;app.trailAim=null;app.hurry=false;centerTrail(app);
- if(op==='porch'||op==='routeTo'||op==='rideMill'||op==='ridePool'||op==='returnGate'){
+ if(op==='visitPost'||op==='porch'||op==='routeTo'||op==='rideMill'||op==='ridePool'||op==='returnGate'){
   if(op==='returnGate')id='home';
   if(p.opened==null&&id==='home')return;
-  return app.do({op:p.opened==null?'unlatch':'droving',id,task:op==='porch'?'porch':op==='rideMill'?'pump':op==='ridePool'?'pool':'grass'});
+  return app.do({op:p.opened==null?'unlatch':'droving',id,task:op==='visitPost'?'visit':op==='porch'?'porch':op==='rideMill'?'pump':op==='ridePool'?'pool':'grass'});
  }
  if(op==='trailTarget'){
   if(!p.seek||p.seek.mode==='home')return;

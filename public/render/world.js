@@ -9,11 +9,13 @@ import {yardBarn} from './shed.js';
 import {atBarn} from '../core/barn.js';
 import {homestead} from './homestead.js';
 import {appearance} from '../core/wardrobe.js';
+import {stepCycle} from './feet.js';
+import {localHands} from './staff.js';
 import {swingDoor} from '../core/entrance.js';
 import {chase,floorAt as height} from '../core/sight.js';
 import {specialBoard} from './special.js';
-import {clearView,safePoint,courtyard,dismount,pickup,driveable,driveStep,walkStep,restartTruck} from '../core/navigation.js';
-import {penSlot,resetPen,penStep} from '../core/pens.js';
+import {clearView,safePoint,courtyard,dismount,pickup,driveable,driveStep,restartTruck} from '../core/navigation.js';
+import {penSlot,resetPen,penStep,penWalk} from '../core/pens.js';
 export {grazingSpot} from '../core/pens.js';
 export {blocked} from '../core/navigation.js';
 import {growth} from './herd-detail.js';
@@ -212,6 +214,7 @@ export class Range {
  place({x,z},yaw,pitch){
   this.driving=false;this.speed=0;this.lookTime=0;
   this.yaw=wrapAngle(yaw);this.pitch=pitch;
+  this.passage={};this.laneUntil=0;this.player.cycle=null;
   this.person.set(x,height(x,z),z);
   this.player.root.rotation.y=PI+this.yaw;
   this.positionCamera(0);
@@ -387,7 +390,7 @@ export class Range {
  step(s,dt,move={},animate=true){
    this.clock+=dt;const t=this.clock;
    const running=move.run&&s.fatigue<88&&s.hunger>10;
-   let walk=0,travel=0,impact=false;const pos=this.person,truck=this.truck;
+   let walk=0,travel=0,impact=false,lane;const pos=this.person,truck=this.truck;
    this.gallery(s);this.syncHerd(s);
    let vehicle=this.truckBody();
    if(!driveable(vehicle,this.bodies)){
@@ -396,8 +399,10 @@ export class Range {
     vehicle=this.truckBody();
    }
    this.lookTime=Math.max(0,this.lookTime-dt);
-   if(move.tilt)this.pitch=clamp(this.pitch+move.tilt*dt*1.25,-1.36,1.08);
-   if(move.center){this.pitch=-.09;this.lookTime=0}
+   if(move.tilt){this.pitch=clamp(this.pitch+move.tilt*dt*1.25,-1.36,1.08);this.lookTime=.84}
+   this.relevel=!this.lookTime&&Math.abs(move.forward)>.14&&(Math.abs(this.pitch)>.55||this.relevel&&Math.abs(this.pitch+.09)>.01);
+   if(this.relevel)this.pitch+=(-.09-this.pitch)*(1-Math.exp(-dt*5.8));
+   if(move.center){this.pitch=this.driving?-.17:-.09;this.lookTime=0;if(this.driving)this.yaw=wrapAngle(vehicle.angle+PI)}
    if(this.driving){
     if(!move.forward)this.parkBrake=false;
     const route=s.today.route,locked=this.parkBrake||route&&loading(route);
@@ -424,9 +429,14 @@ export class Range {
     this.yaw=aim.angle;this.player.root.rotation.y=wrapAngle(PI+aim.angle);
     const rate=(running?5.72:3.21)*(s.hunger<18?.75:1)*dt;
     const dx=aim.x*rate,dz=aim.z*rate;
+    const mag=Math.hypot(aim.x,aim.z);
+    if(this.bodies.length&&(mag>.05||this.laneUntil>t)){
+     lane={step:mag>.05,hold:this.laneUntil>t,x:mag?aim.x/mag:-Math.sin(this.yaw),z:mag?aim.z/mag:-Math.cos(this.yaw)};
+    }
     const start=safePoint(pos.x,pos.z,vehicle,this.bodies);
     const ox=pos.x=start.x,oz=pos.z=start.z;
-    if(dx||dz)walkStep(pos,dx,dz,vehicle,this.bodies,this.doorAngle);
+    const stuck=penWalk(pos,dx,dz,dt,vehicle,this.bodies,this.doorAngle,this.passage??={});
+    if(stuck&&lane&&!lane.hold){lane.hold=true;this.laneUntil=t+1.38}
     pos.y=height(pos.x,pos.z);
     const stride=rate?Math.hypot(pos.x-ox,pos.z-oz)/rate:0;
     walk=stride*(running?1.37:.9);
@@ -435,7 +445,7 @@ export class Range {
    if(s.today.route&&this.driving)this.routeEvent=haulStep(s,truck.position.x,truck.position.z,truck.rotation.y,this.speed,dt,travel,impact);
    if(this.routeEvent==='homebound'&&s.today.route){this.resumeHaul(s.today.route);this.routeEvent='homebound'}
    this.colours(s,animate?t:0);
-   this.town(s,animate?t:0,dt,pos,this.quality==='low',this.partners);
+   this.keepers=this.town(s,animate?t:0,dt,pos,this.quality==='low',this.partners);
    this.highway.update(pos.x,t,s.minute);
    this.traffic(s.today.route,animate?t:0);
    this.haul.update(s.today.route,animate?t:0,dt);
@@ -444,14 +454,20 @@ export class Range {
    this.player.dress(Math.abs(pos.x)>7.32||Math.abs(pos.z)>5.52);
    this.walk=walk;
    if(this.player.root.visible)this.player.travel(t,dt,height,true,move.act||0);
-   else this.player.cycle=null;
+   else if(!this.driving){
+    // Keep timing while the player mesh is hidden, without solving its
+    // joints. V can return to the same stride in the shoulder camera.
+    const cycle=stepCycle(this.player,dt);
+    cycle.shoes=null;cycle.plants.length=0;cycle.stop=null;
+   }else this.player.cycle=null;
    this.rotor.rotation.z+=dt*(s.weather==='wind'?1.48:.42);
    for(const [id,c] of this.cows){
-    const v=penStep(c,t,dt,pos,vehicle,this.bodies,this.partners);
+    const v=penStep(c,t,dt,pos,vehicle,this.bodies,this.partners,lane);
     c.ox.position.set(v.x,.008,v.z);c.ox.rotation.y=v.angle;
     c.update(t,v.pace,v.graze,v.look);
     if(v.look)c.rig.Head.rotation.y=v.glance+.023*Math.sin(t*1.79+id);
    }
+   localHands(this,s,dt,animate?t:0);
    this.register(s);
    const arrivals=visitors(this,s,dt,animate);
    const near=s.state==='open'?arrivals:this.driving?[]:[pos,...this.partners.values()];
@@ -461,21 +477,34 @@ export class Range {
    this.doors[0].rotation.y=-this.doorAngle;
    this.doors[1].rotation.y=this.doorAngle;
    this.doors[2].rotation.x=Math.sin(t*13)*this.doorAngle*.28;
-   this.positionCamera(animate?walk:0,animate?dt:0);
+   this.positionCamera(animate,dt);
    this.light(s.minute,s.weather,t);
    this.home(s,animate?t:0,this.camera.position);
    this.yardBarn(s,animate?t:0,this.camera.position);
    this.troughs(s,animate?t:0,this.camera.position);
    this.bales(this.camera.position,this.quality==='low');
  }
- positionCamera(walk,dt=0){
+ recenter(){
+   this.pitch=this.driving?-.17:-.09;this.lookTime=0;
+   if(this.driving)this.yaw=wrapAngle(this.truck.rotation.y+PI);
+   this.positionCamera(0);
+ }
+ switchView(){
+   this.view=this.view===1?3:1;
+   if(this.driving)this.recenter();
+   else this.positionCamera(0);
+ }
+ positionCamera(animate,dt=0){
+   // Warps, changing seats and V invalidate the old boom and any lift.
+   if(!dt){this.autoLift=0;this.tight=false;this.clearTime=0;this.relevel=false}
+   this.player.root.visible=!this.driving&&this.view===3;
    const pos=this.person,cam=this.camera;
-   const rot=this.cameraYaw=dt&&this.view===3?followAngle(this.cameraYaw,this.yaw,dt,17):this.yaw;
+   const rot=this.cameraYaw=dt&&animate&&this.view===3?followAngle(this.cameraYaw,this.yaw,dt,17):this.yaw;
    const forward=new T.Vector3(-Math.sin(rot),0,-Math.cos(rot));
    cam.rotation.set(this.pitch,rot,0,'YXZ');
    const first=()=>{
     cam.position.copy(pos);
-    cam.position.y+=this.driving?1.771:1.629+.024*walk*Math.sin(this.clock*12);
+    cam.position.y+=this.driving?1.771:1.629+(animate&&dt?this.player.cycle?.bob||0:0);
     if(this.driving){
       const a=this.truck.rotation.y;
       cam.position.x+=-.41*Math.cos(a)-.063*Math.sin(a);
@@ -487,7 +516,13 @@ export class Range {
     const center=pos.clone();center.y+=this.driving?1.55:1.26;
     const t=this.driving?null:this.truckBody(),length=this.driving?(cam.aspect<.72?8.151:6.7):3.31;
     const desired=clamp(this.pitch-.155,-1.26,1.02);
-    const view=chase(center,rot,desired,length,t,this.bodies,this.doorAngle,this.partners,this.autoLift,dt);
+    let cast=this.partners;
+    if(this.workers)for(const [id,h] of Object.entries(this.workers)){
+     if(!h.root.visible||h.root.position.distanceToSquared(center)>121)continue;
+     if(cast===this.partners)cast=new Map(cast);
+     cast.set(id,h.root.position);
+    }
+    const view=chase(center,rot,desired,length,t,this.bodies,this.doorAngle,cast,this.autoLift,dt);
     this.autoLift=desired-view.tilt;
     const tilt=view.tilt,cos=Math.cos(tilt);
     let range=view.range;
@@ -495,7 +530,15 @@ export class Range {
     // retain the player's true pitch when we switch to eyes/cab clearance.
     this.arm=dt&&range>this.arm?this.arm+(range-this.arm)*(1-Math.exp(-dt*9)):range;
     range=this.arm;
-    if(range*cos<(this.driving?2.98:.85)){
+    // A passing shoulder must not flicker between eyes and chase. Only
+    // release the close view when the full head has been clear for a beat.
+    const span=range*cos,min=this.driving?2.98:.83;
+    if(span<min){this.tight=true;this.clearTime=0}
+    else if(this.tight){
+     this.clearTime=span>=min+(this.driving?.43:.18)?this.clearTime+dt:0;
+     if(this.clearTime>=.116)this.tight=false;
+    }
+    if(this.tight){
       first();this.player.root.visible=false;
     }else{
       cam.position.copy(center).addScaledVector(forward,-range*cos);

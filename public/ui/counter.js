@@ -13,7 +13,7 @@ import {depot} from '../core/freight.js';
 import {cheeseStatus,itemCount} from '../core/kitchen.js';
 import {ico,button as b,iconBtn as ib,esc,set,dialog,tip,kv,metric,starRow,money,opt,tabs,duration} from './kit.js';
 import {isDrink,hotSides} from '../core/sides.js';
-import {sideBoard,sideFrame,bayActions,chooseBay,shortcutBay} from './sidebench.js';
+import {serverSlip,serverFrame,sideBoard,sideFrame,bayActions,chooseBay,shortcutBay} from './sidebench.js';
 const entries=Object.entries;
 const bar=(...a)=>'<div class="bar">'+a.join('')+'</div>';
 const tabsOf={bun:'面包',veg:'夹层',cheese:'芝士',sauce:'酱料',side:'配餐'};
@@ -79,6 +79,7 @@ function receipt(s,u,v){
    <small>${state}</small>${balance(source,t.style)}</button>`}
   ${fillings.length?'<div class="slip-section"><b>汉堡</b><span>'+(t.cheese?'点配料添加':'不加芝士')+'</span></div><div class="want">'+fillings.map(request).join('')+'</div>':''}
   ${sides.length?'<div class="slip-section"><b>配餐</b><span>已上托盘 '+(sides.length-v.sides.length)+' / '+sides.length+'</span></div><div class="want sides-want">'+sides.map(request).join('')+'</div>':''}
+  ${serverSlip(s)}
   <div class="check-foot">${b('auditSlip','核对 <b>'+v.done+' / '+v.total+'</b>','ClipboardCheck','clear tiny')}
   ${b('refuse','谢绝','','clear tiny')}</div>
  </div>`;
@@ -230,6 +231,7 @@ export function review(s,net){
 export function counterFrame(s,bench,net){
  if(!s.k)return;
  if(document.querySelector('.bay'))return sideFrame(s,net);
+ serverFrame(s);
  if(s.ticket)set('waited',s.takeaway?'余 '+duration(s.ticket.patience-s.k.time):duration(s.k.time-s.ticket.time));
  set('dinnerTime',clock(s.minute));
  const probe=displayProbe(s.k),el=document.getElementById('probeDisplay');

@@ -13,6 +13,8 @@ export function centerTrail(app,level=true){
  const camera=app.stage?.meadow;
  if(!camera)return;
  camera.pan=0;
+ if(camera.faceForward)camera.faceForward=false;
+ if(camera.lookHold)camera.lookHold=0;
  if(level)camera.tilt=0;
 }
 const albumKey='ridge-album';

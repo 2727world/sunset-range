@@ -1,3 +1,5 @@
+import {handlesDrinks,pendingDrink,heldCup,staffAt,staffLine} from '../core/staff.js';
+import {cupLevel} from '../core/sides.js';
 import {labels,clock} from '../core/catalog.js';
 import {drinks,isDrink,cuts,iceNames,sizes,saltNames,hotSides,sideText} from '../core/sides.js';
 import {button as b,iconBtn as ib,ico,tabs,set,duration} from './kit.js';
@@ -64,8 +66,34 @@ function fryer(s,u){
       b('takeSide','装盘','HandPlatter','prime',!f.turns||f.down)))+
   '<p class="bay-hint">'+(!f?'选切法，点原料或篮子装篮。左侧旋钮可调油温，细薯比厚薯上色快。':!f.turns?'点下锅或向下拖动篮子。自己观察薯条和油泡。':f.down?'抖一抖把食材分开。观察颜色，向上拖篮子或点提篮。':'抖篮沥油，点盐罐调味，点左下纸盒装盘。一次薄盐，两次海盐。')+'</p>';
 }
+export function serverSlip(s){
+ const v=staffAt(s,'pip');
+ if(!v||v.paused||s.state!=='open')return '';
+ const id=pendingDrink(s);
+ return '<div class="soda-help">'+ico('CupSoda',16)+'<span id="handStatus">佩姬 · '+staffLine(s,'pip')+'</span>'+
+  (id?b('useCup','我来接','','tiny'):'')+'</div>';
+}
+export function serverFrame(s){
+ if(!staffAt(s,'pip'))return;
+ set('handStatus','佩姬 · '+staffLine(s,'pip'));
+ const fill=document.getElementById('serverPour');
+ if(fill)fill.style.width=heldCup(s)?Math.min(100,100*cupLevel(s.k.cup))+'%':'0';
+ if(handlesDrinks(s)&&pendingDrink(s)&&!heldCup(s)){
+  const left=4-s.k.time+s.ticket.time;
+  set('serverStart',left>0?'读单中 · '+Math.ceil(left)+' 秒':staffLine(s,'pip'));
+ }
+}
 function dispenser(s,u){
  const k=s.k,c=k.cup,id=c?.type||u.flavour;
+ const order=pendingDrink(s);
+ if(order){
+  const desc=sideText(s.ticket,order),held=heldCup(s);
+  return line('佩姬当班',held?'<b id="glassStatus"></b>':'<b id="serverStart">准备中</b>')+
+   '<div class="staff-drink"><b>'+desc+'</b><div class="soda-track"><i id="serverPour"></i></div>'+
+   '<p>她会按单取杯、加冰，等泡沫退下后补满封杯。你可以回煎台继续做汉堡。</p></div>'+
+   b('useCup','我来接这桌饮料','Hand','full')+
+   '<p class="bay-hint">接手后保留杯中进度，这一桌不再自动接饮料。</p>';
+ }
  return line(!c?'01　选口味和杯型':'02　加冰、接饮料','<b id="glassStatus"></b>')+
  (!c?'<div class="soda-choices">'+Object.entries(drinks).map(([key,d])=>b('flavour/'+key,
    '<i style="background:#'+d.mark.toString(16).padStart(6,'0')+'"></i>'+d.name,'',id===key?'selected':'')).join('')+'</div>'+
@@ -98,12 +126,14 @@ export function sideBoard(s,u,net){
   <aside class="bay-controls scroll" data-scroll="bay">
    <div class="bay-slip"><div><b>${ticket?'№ '+String(ticket.id+1).padStart(2,'0')+'　配餐单':'自由试做'}</b><span id="waited"></span></div>
     ${state||'<span>'+(ticket?'本桌没有另点配餐':'配餐用料从库存扣除')+'</span>'}</div>
+   ${fry||!pendingDrink(s)?serverSlip(s):''}
    <div class="bay-form">${fry?fryer(s,u):dispenser(s,u)}</div>
    <div class="bay-ready">${line('配餐托盘',k.sides.length+' / 5')}${plated||'<small>做好后放到托盘，回煎台一起出餐。</small>'}</div>
   </aside>
  </section>`;
 }
 export function sideFrame(s,net){
+ serverFrame(s);
  const k=s.k,c=k.cup;
  if(s.ticket)set('waited','已等 '+duration(k.time-s.ticket.time));
  set('dinnerTime',clock(s.minute));

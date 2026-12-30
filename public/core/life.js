@@ -1,3 +1,4 @@
+import {manage,staffClock,staffAt,applicants,drinkWork,handlesDrinks,manualCup,releaseCup,endCup,heldCup} from './staff.js';
 import {takeCall,boxMeal,handMeal,cookMeal,openBox,cancelMeal,completedMeals,outsideLine} from './takeaway.js';
 import {lostNotice,rescuePay} from './stray.js';
 import {locals,callOn,friends,streetFair} from './community.js';
@@ -107,7 +108,7 @@ export function shiftEstimate(s,plan=servicePlan(s)){
  const regular=plan.orders-Number(!!group);
  if(!plan.orders)return null;
  const bills=charges(s,false,plan.orders);
- const costs=billTotal(bills)-bills.settlement+s.today.items;
+ const costs=billTotal(bills)-bills.settlement+s.today.items-(s.today.flows?.wages||0);
  const reserved=group?.price||0;
  const direct=group?.cost||0;
  const estimate=(receipts,items)=>cents(receipts-Math.ceil(receipts*.08)-costs-items);
@@ -130,11 +131,12 @@ export function shiftEstimate(s,plan=servicePlan(s)){
  const minimum=Math.max(0,Math.ceil((receipts-reserved)/regular));
  return {regular,net,minimum,price,per,grams,style,id:lot.id};
 }
-export function work(s,mins,effort=1) {
+export function work(s,mins,effort=1,serving=0) {
  if(!Number.isFinite(mins)||mins<0)return;
  const spent=Math.min(1440-s.minute,mins);
  s.hunger=clamp(s.hunger-spent*(.036+.016*effort));
  s.fatigue=clamp(s.fatigue+spent*(.031+.027*effort)*(s.hunger<20?1.55:1));
+ if(s.today?.hands)staffClock(s,spent,serving);
  s.minute+=spent;
 }
 export function drive(s,dist) {
@@ -218,6 +220,12 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    const cash=s.money,err=endHaul(s);
    if(!err){work(s,custom(r)?backHome(r)?5:21:35,1.1);log(s,(backHome(r)?'返程到镇':'亲自送货')+'，收到 $'+Math.round(s.money-cash))}
    return err;
+ }
+ if(a.op==='staff'){
+   const err=manage(s,a,seat);if(err)return err;
+   const name=applicants[a.id],v=staffAt(s,a.id);
+   log(s,name.name+' · '+(a.task==='hire'?'上岗，已付 $'+name.wage:a.task==='rest'?'歇一会儿':a.task==='resume'?'已复工':name.modes[v.mode]));
+   return '';
  }
  if(s.outing||trailWords.has(a.op)){
    const walk=s.outing?.walk,previous=walk?s.today.ramble:s.today.pasture;
@@ -485,6 +493,7 @@ export function settle(s,r){
    recordDish(s,t,r,meat);
  }
  r.margin=cents(r.earned-cost);
+ endCup(s);
  s.review=r;s.ticket=null;
  s.today.scores.push(r.score);s.today.income+=r.earned;s.today.tips+=r.tip;
  s.dishes+=1;s.hygiene=clamp(s.hygiene-4);s.condition=clamp(s.condition-1.5);
@@ -545,6 +554,9 @@ export function finishService(s){
  const k=s.k;
  s.today.items=cents(s.today.items+k.spent);s.today.used=(s.today.used||0)+(k.used||0);s.today.waste+=k.waste+sum(k.pans.map(p=>p?.g||0))+sum(k.stack.map(x=>x.g||0));
  s.hygiene=clamp(s.hygiene-k.grease*.09);
+ // Close out the last rack, including the last guest's plate. Do not
+ // run a second shift when leaving a practice or takeaway session.
+ if(s.state==='open'&&staffAt(s,'pip'))staffClock(s,16);
  s.k=null;s.ticket=null;s.review=null;s.served=null;
  if(s.state==='tasting'||s.state==='takeaway'){s.state='ranch';return}
  endDay(s,false);
@@ -651,7 +663,11 @@ export function action(s,a,seat=0,seats=[0]) {
  if(s.review)return '请先阅读客人的反馈';
  if(a.op==='deliver')return serve(s);
  if(a.op==='refuse'&&s.ticket){abandonTicket(s);return ''}
- return operate(s,a);
+ if(a.op==='useCup')return releaseCup(s);
+ if(heldCup(s)&&['slideCup','ice','pour','cap','binCup'].includes(a.op))return '佩姬正在接这杯，点「我来接」可接手';
+ const err=operate(s,a);
+ if(!err)manualCup(s,a);
+ return err;
 }
 export function tick(s,dt) {
  if(!Number.isFinite(dt)||dt<=0)return;
@@ -661,7 +677,18 @@ export function tick(s,dt) {
   return;
  }
  if(!s.k||s.review)return;
- heatStep(s.k,dt);work(s,dt*.73,1.12);
+ let serving=0;
+ if(handlesDrinks(s)){
+  // Substeps let the worker respond to the same liquid and foam
+  // simulation even across a long frame. The griddle runs only once.
+  for(let left=dt;left>1e-7;left-=.05){
+   const step=Math.min(.05,left);
+   // A worker at the dispenser cannot wash at the sink simultaneously.
+   if(heldCup(s))serving+=step;
+   heatStep(s.k,step);drinkWork(s);
+  }
+ }else heatStep(s.k,dt);
+ work(s,dt*.73,1.12,serving*.73);
  if(s.ticket&&(s.k.time-s.ticket.time>s.ticket.patience||s.minute>=1440)){
   if(s.state==='takeaway')endLunch(s,true);else abandonTicket(s);
  }

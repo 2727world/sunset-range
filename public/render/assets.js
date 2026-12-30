@@ -1,5 +1,5 @@
 import {registerTrailModel} from './trail-detail.js';
-import {stepCycle,walkFeet} from './feet.js';
+import {stepCycle,walkFeet,stridePose} from './feet.js';
 import {cowBell} from './bell.js';
 import {sameClothes,threads} from '../core/wardrobe.js';
 import {sew} from './embroidery.js';
@@ -424,7 +424,7 @@ export function makeHuman(asset,index,player=false){
   travel(t,dt,ground,stepped=false,act=0,happy=true,lookDown=0){
    const g=stepCycle(this,dt);
    this.update(t,g.power,act,false,happy,lookDown,g.swing);
-   walkFeet(this,ground,stepped);
+   stridePose(this,act);walkFeet(this,ground,stepped);
   },
   update(t,speed=0,act=0,sitting=false,happy=true,lookDown=0,swing){
    if(sitting)this.cycle=null;

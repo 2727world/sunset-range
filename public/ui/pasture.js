@@ -7,7 +7,10 @@ import {grazingNote,grazingLine} from '../core/lease.js';
 import {highland,farFromHome,nextGrazing} from '../core/country.js';
 import {stockCount} from '../core/droving.js';
 import {runButton,raceHud,runKeys,runClick} from './barrels.js';
+import {porchGreeting} from './talk.js';
+import {trailTasks,updateTasks} from './tasks.js';
 import {trailHint} from './journal.js';
+import {recenter,showCenter} from './passage.js';
 import {centerTrail} from './lens.js';
 import {petControls,petControlsStep,petFrame,callCow} from './greet.js';
 import {breakControls,ridgeFrame} from './picnic.js';
@@ -86,6 +89,7 @@ export function herdPlan(s){
   ${desk.map(([name,sub,ok,cta],i)=>`<div class="h-step ${i===step?'next':''} ${ok?'done':''}">
    <i>${ok?ico('Check',15):i+1}</i><div><b>${name}</b><small>${sub}</small></div>${cta}</div>`+
    (i===0?`<div class="h-trip">${summary}
+    ${b('orders','今日牧务 · 找人和带路','ClipboardList','tiny work-plan')}
     ${offer&&(!walk||offer.done)?'<br><b class="offer-note">'+grazingLine(offer)+'</b>':''}
     ${ramble?'<br>散步 '+ramble.distance+' 米 · '+ramble.bonds+' 头结伴同行。':''}
     ${out?'<br>'+(s.today.picture?'报社已付 $'+s.today.picture.pay:'报社约拍「'+photo.title+'」 · $12–22'):''}
@@ -137,21 +141,23 @@ export function trailScreen(s,net,close){
   b('waitHerd','<span id="waitLabel">停队</span>','Hand','glass wait-herd')+
   (net?b('roundUp','<span id="groupLabel">集群</span>','Users','glass'):'')+(host?b('stable','清点归栏','CheckCheck','prime'):'');
  return `<section class="trail-screen">
+  ${recenter()}
   <div class="trail-status glass"><div class="trail-day">${ico('Fence',22)}<span>${trip} <b id="trTime"></b></span></div>
    <div id="trCounts">${[p.walk?'同行':'饱腹','饮足','入栏'].map((label,i)=>'<span>'+label+' <b id="trNum'+i+'"></b></span>').join('')}</div>
   </div>
-  <div class="trail-tools">${host?b('abandonTrail','收队','DoorOpen','glass') : ''}
+  ${passage()}<div class="trail-tools">${host?b('abandonTrail','收队','DoorOpen','glass') : ''}
   ${b('journal','山谷手记','NotebookPen','glass',false,'山谷手记 · N')+ib('trailView','Map','切换跟随与全景 · V','glass')+ib('guide','BookOpen','放牧说明 · H','glass')+
    (net?ib('team','Users','协作与分工','glass'):ib('pause','Menu','暂停','glass'))}</div>
-  <button hidden id="pressJob" data-c="lens" class="glass">${ico('Camera',22)}<span><strong id="pressTitle"></strong><small id="pressHelp"></small></span></button>
+  <button aria-label="报社约拍 · P" hidden id="pressJob" data-c="lens" class="glass">${ico('Camera',22)}<span><strong id="pressTitle"></strong><small id="pressHelp"></small></span></button>
   ${petControls()}${toyButton()}${compass(p)}
   <button data-c="cutCow" hidden id="sortHerd" class="glass">${ico('Footprints',21)}<span><b id="sortLabel"></b><small id="sortHint"></small></span></button>
   <div id="flowerGoal" class="glass" hidden></div><span id="hoofTarget" hidden>站到这里</span>
   <div class="trail-pins">
    <button hidden type="button" id="sighting" class="pin" data-c="lens">${ico('PawPrint',16)}<b id="sightingText"></b></button>${loc.map(([id,point])=>`<button class="pin" id="trPin-${id}" data-c="way/${id}">${ico(stations[id],15)}${point.title}</button>`).join('')}
   ${p.herd.map(v=>`<button type="button" id="trOx${v.id}" data-c="stayCow/${v.id}" class="trail-cow" title="点一下停留或跟随，长按呼唤它"><b></b><i></i></button>`).join('')}
+  <span id="trHand" style="--tone:#b4edd2" hidden></span>
   ${p.riders.map((r,i)=>r?`<span id="trLeader${i}" style="--tone:${colors[i]}">${i===seat?'我':esc(net?.players[i]?.name||'领队')}</span>`:'').join('')}</div>
-  ${countryKit()}
+  ${countryKit()}${trailTasks()}
   <div class="trail-dock">
    ${breakControls()}
    <div id="trAdvice" class="glass" role="status"></div>
@@ -221,6 +227,7 @@ function suggest(s,seat){
  if(all.inside<all.total)return ['whistle',r.inside<r.total?'吹哨叫回牛群，也可派麦粒去接最远的一头':'等队友把剩余的牛带回来'];
  return ['','选个目的地，或吹哨后往门外走'];
 }
+import {passage,crowdHint} from './passage.js';
 export function trailFrame(s,stage,net,close,app){
  const p=s.outing,me=net?.seat||0,all=herdReport(s),r=p.riders[me];
  if(p.drive)return escortFrame(app,stage,me);
@@ -230,7 +237,9 @@ export function trailFrame(s,stage,net,close,app){
   app.resetKeys();app.draw();app.toast('已经接近牧地，继续带队去吃草');return;
  }
  if(!r||!el('trTime'))return;
+ crowdHint(!r.hello&&!r.race&&!r.picnic&&!r.cut&&!['up','down','call'].includes(r.horse?.mode)&&r,p.herd,r.spaceUntil>p.time);
  set('trTime',clock(s.minute));
+ showCenter(close&&!r.cut&&!r.picnic&&!r.hello&&Math.abs(stage.pan||0)+Math.abs(stage.tilt||0)>.09);
  if(ridgeFrame(s,r,el)||petFrame(s,r,me,stage,el))return;
  const closed=p.opened==null,story=assignment(s);
  el('trailControl').hidden=closed;el('openRange').hidden=!closed;
@@ -238,6 +247,7 @@ export function trailFrame(s,stage,net,close,app){
  set('pressTitle',s.today.picture?'已登报 +$'+s.today.picture.pay:'报社约拍 · '+story.title);
  set('pressHelp',s.today.picture?'P 拍照留念':story.hint+' · P');
  const hint=trailHint(s,stage,r);
+ el('pressJob').classList.toggle('tracking',!!hint);
  const horse=r.horse,mode=horse?.mode;
  const driving=cutInfo(p,r),cut=el('sortHerd');
  const wanted=driving?.v||(mounted(r)&&nearby(s,me));
@@ -290,7 +300,8 @@ export function trailFrame(s,stage,net,close,app){
  const [key,msg]=suggest(s,me),mine=herdReport(s,me);
  const good=stage.goodDrive;
  const field=countryFrame(app,s,stage,me,net,closed,r);
- set('trAdvice',field||hint||(!driving&&good?.until>p.time?good.name+' 进了花甸 · 信任 +9，心情 +8':(net?'我带 '+mine.total+' 头　·　':'')+msg));
+ const advice=updateTasks(app,stage,r);
+ set('trAdvice',porchGreeting(app,r)||hint||(!mine.lost&&advice)||field||(!driving&&good?.until>p.time?good.name+' 进了花甸 · 信任 +9，心情 +8':(net?'我带 '+mine.total+' 头　·　':'')+msg));
  set('waitLabel',r.rest?'跟上':'停队');
  const group=el('groupLabel');
  if(group){
@@ -327,6 +338,12 @@ export function trailFrame(s,stage,net,close,app){
   const label=el('trLeader'+i);if(!label)return;
   label.hidden=!v||i===me&&close||!place(label,v.x,mounted(v)?2.91:2.08,v.z,23);
  });
+ const h=p.helper,hand=el('trHand');
+ hand.hidden=!h||!stage.hand?.root.visible||!place(hand,h.x,2.18,h.z,47);
+ if(!hand.hidden){
+  const state=s.today.hands.cole.paused?'歇工':h.task==='bring'?'接牛':h.task==='calm'?'巡群':'收尾';
+  set('trHand','科尔 · '+state);
+ }
  for(const v of [...p.herd].sort((a,b)=>Number(b.missed)-Number(a.missed))){
   const label=el('trOx'+v.id),cow=stage.cows.get(v.id);
   if(!label||!cow)continue;
@@ -363,7 +380,7 @@ export function trailKeys(app,move,now,dt){
   const a=steer(app.holding&&app.trailAim!=null?app.trailAim:r.angle-Math.PI,{...move,side:0},dt);
   app.trailAim=a.angle;
   if(app.holding&&app.nextLead>now)return;
-  app.holding=true;app.nextLead=now+92;
+  app.holding=true;app.nextLead=now+(app.net?74:30);
   const inc=mounted(r)?move.run?2.18:1.25:move.run?1.65:.93;
   app.do({op:'lead',move:true,value:a.angle,...safeTarget(app.game.outing,r.x+a.x*inc,r.z+a.z*inc),run:!!move.run});
   return;
@@ -412,7 +429,13 @@ export function trailClick(app,op,id){
   if(s.outing.riders[v.leader].rest)return app.toast('队伍停下了，先点「跟上」再单独留牛');
   return app.do({op,tag});
  }
+ if(op==='centerView'){
+  centerTrail(app);app.stage.meadow.faceForward=true;return;
+ }
  if(op==='trailView'){
+  const r=s.outing.riders[app.net?.seat||0];
+  if(app.holding&&r)app.do({op:'lead',x:r.x,z:r.z,value:app.closeTrail&&!r.cut?app.trailAim:null});
+  app.holding=false;
   app.closeTrail=!app.closeTrail;app.trailAim=null;centerTrail(app);
   app.toast(app.closeTrail?'近景跟拍 · 左右转身，上下前后走':'牧场全景 · 按地图方向移动');return;
  }

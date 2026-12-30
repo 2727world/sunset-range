@@ -71,7 +71,8 @@ function reply(s,id){
   g&&s.day%2===0?'一早就看见你在围场忙了。今天有空来家里，给你留了点东西。':v.hello;
  const why=s.today.shared?'今天已收下'+people[s.today.shared].name+'的回礼':g?'来，给你留的':!tally?'先帮一次忙，再招待我吃饭':'还差一顿晚饭，等我来店里';
  return `<div class="at-home" style="--paint:${color(id)}"><strong>${people[id].name}</strong><span>${people[id].job} · 住在${v.home}</span></div>
-  <p class="street-quote">“${esc(hello)}”</p>
+  <p class="street-quote" data-speaker="${id}">“${esc(hello)}”</p>
+  <div class="bar">${b('talk/'+id,'和'+people[id].name+'聊聊','Coffee','slim')+b('repeatVoice','重听','Volume2','slim')}</div>
   ${todayWork(s,id)}
   ${title('街坊往来','帮忙 '+tally+' 天　·　来店 '+visits+' 次')}
   ${row(v.gift,why,g&&!s.today.shared?b('favor/'+id,'收下','HandHeart','slim'):'','HandHeart')}`;

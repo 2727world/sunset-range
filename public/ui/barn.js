@@ -30,7 +30,7 @@ export function enterBarn(app,target,walked=false){
 export function barnScreen(app){
  return `<div class="shed-ui">
   <div id="shedPins"></div>
-  <div id="shedPeers">${[0,1,2,3].map(i=>`<span id="shedMate${i}" hidden></span>`).join('')}</div>
+  <div id="shedPeers">${[0,1,2,3,4].map(i=>`<span id="shedMate${i}" hidden></span>`).join('')}</div>
   <div class="shed-top">
    <div class="shed-log"><div class="shed-brand">${ico('Warehouse',20)} 牛舍 <span id="shedTime"></span></div>
     <strong id="shedTask"></strong><span id="shedStock"></span><div><i id="shedClean"></i></div></div>
@@ -208,7 +208,7 @@ export function barnFrame(app){
  $('shedHold').classList.toggle('ready',!!near&&u.aligned);
  $('shedHold').hidden=next==='done'&&!near&&!u.goal;
  $('shedFill').style.transform='scaleX('+u.progress+')';
- for(let i=0;app.net&&i<4;i++){
+ for(let i=app.net?0:4;i<5;i++){
   const other=m.others?.find(q=>q.i===i),el=$('shedMate'+i);
   el.hidden=!other;if(!other)continue;
   const at=m.place(other.h.root.position.x,2.17,other.h.root.position.z);
@@ -216,7 +216,7 @@ export function barnFrame(app){
   el.style.left=at.x*100+'%';el.style.top=at.y*100+'%';
   el.style.setProperty('--working',other.t*100+'%');
   el.dataset.job=other.p?.op||'';
-  set(el.id,other.name+(other.p?' · '+jobs[other.p.op][1]:''));
+  set(el.id,other.name+(i!==4&&other.p?' · '+jobs[other.p.op][1]:''));
  }
  const stamp=visible.map(key).join('/');
  if(u.signature!==stamp){

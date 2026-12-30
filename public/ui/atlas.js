@@ -10,7 +10,7 @@ import {herdReport} from '../core/pasture.js';
 import {grazingNote,progressAt} from '../core/lease.js';
 import {lostNotice,rescuePay} from '../core/stray.js';
 import {running,pumpReach} from '../core/irrigation.js';
-import {stockCount} from '../core/droving.js';
+import {stockCount,driveField} from '../core/droving.js';
 import {people,weatherTable,clock} from '../core/catalog.js';
 import {button as b,dialog,ico,weatherIcons} from './kit.js';
 
@@ -77,7 +77,7 @@ export function miniCountry(){
 }
 export function tourDefault(s,seat){
  const r=s.outing.riders[seat];
- return highland(r.drove)||grassAt(r)||highland(grazingNote(s)?.id)||highlands[0];
+ return driveField(r.drove)||grassAt(r)||highland(grazingNote(s)?.id)||highlands[0];
 }
 export function ledgerMap(app){
  const s=app.game,p=s.outing,seat=app.net?.seat||0,r=p.riders[seat],today=grazingNote(s);

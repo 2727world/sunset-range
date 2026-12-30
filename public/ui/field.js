@@ -1,3 +1,4 @@
+import {applicants,coverage} from '../core/staff.js';
 import {neighborAt,street} from '../core/street.js';
 import {addresses,locals,goodNeighbor} from '../core/community.js';
 import {grazingNote} from '../core/lease.js';
@@ -32,24 +33,26 @@ export function agenda(s){
  const visit=neighborsList.find(id=>readyToVisit(s,id));
  const invite=visit?people[visit].name+'想回店里，看看今晚的桌次':null;
  if(s.minute>=1020&&volume(s)&&s.hygiene>=20&&s.dishes<=11&&s.condition>=10)return ['start','餐厅营业时间',invite||'今晚的菜单已经可以开门'];
- const infant=s.herd.find(c=>c.age<3&&!c.fed);
+ const assigned=coverage(s);
+ const infant=s.herd.find(c=>c.age<3&&!c.fed&&!assigned.milk.includes(c));
+ if(infant&&!infant.manger&&assigned.milk.length>=s.feedStock)return ['barn','补充代乳料','还有幼犊等着吃奶，料仓不够了'];
  if(infant)return ['herd','给牛犊喂奶','#'+infant.id+' '+infant.name+' 在栏里等你喂代乳料'];
  const resume=resumeAdvice(s);
  if(resume)return ['herd','继续放牧',resume];
  const hungry=s.herd.filter(c=>availableCow(c)&&!c.fed);
  if(!s.today.pasture&&s.minute<=1230&&hungry.length){
   const g=grazingNote(s),f=highland(g?.id);
-  if(f&&s.range[f.field-2].left>=g.min*6.2&&hungry.length>=g.min)return ['herd','去'+f.title+'放牧',people[g.who].name+'请你带牛控草 · 赚 $'+g.pay];
+  if(f&&s.range[f.field-2].left>=g.min*6.2&&hungry.length>=g.min)return ['herd','去'+f.title+'放牧',people[g.who].name+'请你带牛控草 · 赚 $'+g.pay,'orders/lease'];
   if(bestGrazing(s,{x:0,z:0},6.2)||hungry.some(c=>forage(c)<=Math.max(...s.grass)))return ['herd','开门放牧','让 '+hungry.length+' 头牛自己找草和水 · 选一片草场'];
  }
- if(fed<n)return ['herd','给牛群喂食',fed+' / '+n+'　今天已喂食'];
- if(watered<n&&!s.waterTank)return ['water','去风车井打水','水罐已空'];
- if(watered<n)return ['water','给牛群补水','进牛舍拧开水槽 · 还有 '+(n-watered)+' 头缺水'];
+ if(fed+assigned.milk.length<n)return ['herd','给牛群喂食',fed+' / '+n+'　今天已喂食'];
+ if(!assigned.water&&watered<n&&!s.waterTank)return ['water','去风车井打水','水罐已空'];
+ if(!assigned.water&&watered<n)return ['water','给牛群补水','进牛舍拧开水槽 · 还有 '+(n-watered)+' 头缺水'];
  if(s.minute<1020&&s.today.pasture&&!s.today.invited&&!s.today.shared&&s.today.contacts?.length)return ['town','去七号街串门','隔街的'+people[s.today.contacts[0].id].name+'想道谢 · 可约邻居来吃饭'];
  const care=homeHerd(s).find(needsCare);
  if(care)return ['herd','归栏护理',care.name+(care.health<60&&!care.vet?' 健康偏低，预约兽医':' 被毛较脏，去刷毛')];
- if(s.barn<78)return ['barn','进牛舍换垫草','铲运、堆肥、铺草 · 清洁度 '+Math.round(s.barn)+'%'];
- if(s.hygiene<32||s.dishes>9||s.condition<12)return ['sink','整理厨房','用海绵刷洗、开水冲净，刮掉铁板焦垢'];
+ if(!assigned.beds&&s.barn<78)return ['barn','进牛舍换垫草','铲运、堆肥、铺草 · 清洁度 '+Math.round(s.barn)+'%'];
+ if(!assigned.wash&&(s.hygiene<32||s.dishes>9)||s.condition<12)return ['sink','整理厨房','用海绵刷洗、开水冲净，刮掉铁板焦垢'];
  if(s.prep)return ['prep','制饼台还有半成品',s.prep.lot.name+' · 剩 '+s.prep.lot.grams+' g'];
  const {ripe,ready,packed,dry}=fieldSummary(s);
  if(s.minute<1020&&(ripe||packed||ready||dry)&&!s.today.bales&&!s.today.picked)
@@ -61,15 +64,16 @@ export function agenda(s){
 // joystick and held keys alive by only updating this button's contents.
 export function updateGoal(s){
  const button=document.querySelector('.field-screen .goal');if(!button)return;
- const [place,name,desc]=agenda(s),cmd='go/'+place;
+ const [place,name,desc,cmd='go/'+place]=agenda(s);
  if(button.dataset.c!==cmd){
   button.dataset.c=cmd;button.firstElementChild.innerHTML=ico(locations[place][1],20);
  }
  set('goalTitle',name);set('goalDetail',desc);
 }
+import {passage,crowdHint,recenter,showCenter} from './passage.js';
 export function fieldScreen(s,world,prefs,net){
  const w=weatherTable[s.weather],date=dateOf(s.day);
- const [place,objective,desc]=agenda(s);
+ const [place,objective,desc,cmd='go/'+place]=agenda(s);
  return `<section class="field-screen ${s.today.route?'on-route':''}">
   <div class="skyline">
    <div class="clockbox glass"><div class="sunclock">${ico(weatherIcons[s.weather],25)}<b id="time">${clock(s.minute)}</b></div><i></i><div><b>第 ${s.day} 天 · ${date.season}</b><small>${w.name}　${w.temp}°C</small></div></div>
@@ -77,9 +81,9 @@ export function fieldScreen(s,world,prefs,net){
     ${ib('guide','BookOpen','经营手册 · H','glass help')}${net?teamButton(net):ib('pause','Menu','暂停 · Esc','glass')}</div>
   </div>
   <div id="crewBar">${net?teamStrip(net):''}</div><div id="partnerTags"></div>
-  <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
-  ${s.today.route?dashboard(s.today.route):''}
-  <div id="markers"></div><div id="reticle"></div><div id="context"></div>
+  <button class="goal glass" data-c="${cmd}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
+  ${s.today.route?dashboard(s.today.route):'<div class="ranch-tools glass">'+b('orders','牧务 <kbd>J</kbd>','ClipboardList','clear')+b('staff','雇人 <kbd>K</kbd><span id="staffBadge"></span>','Users','clear')+'</div>'}
+  ${passage()}${recenter()}<div id="markers"></div><div id="reticle"></div><div id="context"></div>
   <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}${b('rescue','脱困','','tiny clear')}</div>
   <div class="field-bottom">
     <button class="needs glass" data-c="go/house"><span>${ico('Utensils',17)} <b title="饱腹" id="hunger"></b></span><span>${ico('HeartPulse',17)} <b title="体力" id="energy"></b></span><span>${ico('Droplets',17)} <b title="卫生" id="clean"></b></span></button>
@@ -89,15 +93,21 @@ export function fieldScreen(s,world,prefs,net){
     ${b('view','<span id="pov">'+(world.view===1?'第一人称':'第三人称')+'</span> <kbd>V</kbd>','Camera','glass switch-view')}
   </div>
   <div id="stick" aria-label="移动摇杆"><i></i></div>
-  <div id="introHint" class="glass"><span class="key-help"><kbd>W S</kbd> 前后　<kbd>A D</kbd> 转身跟拍　<kbd>E</kbd> 交互</span><span class="pad-help">摇杆上下走动，左右转身 · 镜头自动跟随</span></div>
+  <div id="introHint" class="glass"><span class="key-help"><kbd>W S</kbd> 前后　<kbd>A D</kbd> 转身　<kbd>E</kbd> 交互　<kbd>J</kbd> 牧务　<kbd>K</kbd> 雇人</span><span class="pad-help">摇杆上下走动，左右转身 · 点「牧务」选目标</span></div>
  </section>`;
 }
 export function updateField(s,world,markers=true){
+ set('staffBadge',Object.keys(s.today.hands||{}).length||'');
  set('time',clock(s.minute));set('cash',money(s.money));set('rep',Math.round(s.rep));
  set('hunger',Math.round(s.hunger));set('energy',Math.round(100-s.fatigue));set('clean',Math.round(s.hygiene));
  set('pov',world.view===1?'第一人称':'第三人称');
  const box=document.getElementById('context');if(!box)return;
  const driving=world.driving;
+ box.classList.toggle('beside',!driving&&!s.today.route&&world.view===3);
+ const dot=document.getElementById('reticle');
+ if(dot)dot.hidden=driving||world.view===3;
+ showCenter(Math.abs(world.pitch)>.54||driving&&world.lookTime>0);
+ crowdHint(!driving&&!s.today.route&&world.person,world.bodies,world.laneUntil>world.clock);
  const dash=document.getElementById('driving');dash.hidden=!driving;
  if(driving){set('fuel',s.fuel.toFixed(1));set('speed',Math.round(Math.abs(world.speed)*3.6))}
  const near=world.near(),c=s.herd.find(c=>'cow'+c.id===near);
@@ -119,9 +129,17 @@ export function updateField(s,world,markers=true){
   const c=cow.c;
   items.push({x:v.x,y:v.y,d,id,text:esc(c.name),ok:c.fed&&c.water>=90,sub:breeds[c.breed].name});
  }
- if(world.person.z>16){
+ for(const [id,h] of Object.entries(world.workers||{})){
+  if(!h.root.visible)continue;
+  const pos=h.root.position,d=world.person.distanceTo(pos);
+  if(d>8.8)continue;
+  const pt=world.label(pos.x,pos.y+2.08,pos.z);
+  if(!pt||pt.x<.085||pt.x>.92||pt.y<.14||pt.y>.76)continue;
+  items.push({id,x:pt.x,y:pt.y,d,worker:true,text:applicants[id].name,ok:false});
+ }
+ if(world.person.z>16&&s.minute<1340){
   for(const id of addresses){
-   const v=locals[id],x=v.x,z=street.keeper,d=Math.hypot(world.person.x-x,world.person.z-z);
+   const v=world.keepers?.[id]||locals[id],x=v.x,z=v.z??street.keeper,d=Math.hypot(world.person.x-x,world.person.z-z);
    if(d>21)continue;
    const p=world.label(x,2.805,z-1.66);
    if(!p||p.x<.076||p.x>.924||p.y<.1||p.y>.8)continue;
@@ -134,9 +152,9 @@ export function updateField(s,world,markers=true){
   if(placed.some(p=>Math.abs(x-p.x)*innerWidth<110&&Math.abs(y-p.y)*innerHeight<50))continue;
   if(innerWidth<650&&x<.48&&y<.32)continue;
   let el=document.getElementById('tag'+id);
-  if(!el){el=document.createElement('button');el.id='tag'+id;el.className='animal-tag';el.dataset.c=(it.person?'doorstep/':'cowSelect/')+id;layer.append(el)}
+  if(!el){el=document.createElement('button');el.id='tag'+id;el.className='animal-tag';el.dataset.c=(it.worker?'staff/':it.person?'doorstep/':'cowSelect/')+id;layer.append(el)}
   if(el.dataset.name!==it.text+it.ok){
-   el.dataset.name=it.text+it.ok;el.innerHTML=(it.person?'<b>'+locals[id].shop+'</b> ':'<b>#'+id+'</b> ')+it.text+(it.ok?' '+ico('Check',13):'');
+   el.dataset.name=it.text+it.ok;el.innerHTML=(it.worker?'<b>'+applicants[id].job+'</b> ':it.person?'<b>'+locals[id].shop+'</b> ':'<b>#'+id+'</b> ')+it.text+(it.ok?' '+ico('Check',13):'');
   }
   el.style.left=x*100+'%';el.style.top=y*100+'%';seen.add(el);placed.push(it);
  }
@@ -175,7 +193,7 @@ export function mapPanel(s,world,net){
  const event=currentEvent(s);
  return dialog('暮野牧场地图','SUNSET RANGE · ROUTE 07',`
  <div class="map-flex"><div>${chart(world)}<div class="legend"><i></i> ${onRoad('你的位置',world.person.x)}　　${ico('Truck',16)} ${onRoad('皮卡',world.truck.position.x)}</div></div><div class="map-links">
- ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}${b('rescue','脱困 <kbd>U</kbd>','Map','')}</div></div>
+ ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}${b('orders','今日牧务','ClipboardList')+b('staff','雇工与排班','Users')}${b('rescue','脱困 <kbd>U</kbd>','Map','')}</div></div>
  ${!net&&!s.today.outside&&s.minute<930?b('calls','外送来电 · 3 位街坊在镇外等午餐','PhoneCall','hot full'):''}
  ${tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunrise')}`,{cls:'atlas'});
 }

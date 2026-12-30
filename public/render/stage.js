@@ -1,3 +1,4 @@
+import {interview} from './staff.js';
 import {LunchTable} from './takeaway.js';
 import {atEnd,custom,returning,nextDrop} from '../core/freight.js';
 import {locals} from '../core/community.js';
@@ -104,6 +105,7 @@ export class Stage{
   try{this.film.render(w.scene,w.camera,{bloom:.058,off:this.prefs.quality!=='high'})}
   finally{w.truck.visible=true}
  }
+ interview(s,id,dt){interview(this,s,id,dt)}
  ranch(s,dt,motion,panel,cowId,land,net,offer,preview){
   this.lastTarget='world';
   const w=this.world,cam=w.camera;
@@ -198,8 +200,9 @@ export class Stage{
    const v=locals[preview],portrait=innerWidth<720&&innerHeight>innerWidth,ratio=Math.min(innerWidth*.465,421)/innerWidth;
    const frame=portrait?0:Math.atan(.62*ratio*this.aspect);
    if(v){
-    cam.position.set(v.x+.184,1.887,portrait?36.83:37.38);
-    cam.rotation.set(portrait?-.401:-.107,Math.PI-frame-.093,0,'YXZ');
+    const guest=w.keepers?.[preview];
+    cam.position.set((guest?.x??v.x)+.184,1.887,(guest?.z??39.31)-(portrait?2.48:1.93));
+    cam.rotation.set(portrait?-.349:-.107,Math.PI-frame-.093,0,'YXZ');
     focus=2.15;
    }else{
     cam.position.set(4.49,3.31,26.328);
@@ -312,12 +315,12 @@ export class Stage{
   this.lastTarget='muster';this.renderer.toneMappingExposure=.956;
   this.film.render(yard.scene,yard.camera,{bloom:.083,off:this.prefs.quality!=='high'});
  }
- pasture(s,dt,seat,close,lens,aim,track){
+ pasture(s,dt,seat,close,lens,aim,track,controlYaw){
   this.meadow??=new Pasture(this.world.assets,this.env);
   if(this.lastTarget!=='pasture'){this.meadow.ready=false;this.meadow.pan=this.meadow.tilt=0}
   this.lastTarget='pasture';
   const m=this.meadow;
-  m.track=track;
+  m.track=track;m.controlYaw=controlYaw;m.chat=this.chat;
   m.land.grass(this.density);m.land.foliage(this.detail);
   m.step(s,dt,this.aspect,seat,close,this.prefs.motion,lens,aim);
   this.renderer.toneMappingExposure=.98;

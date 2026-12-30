@@ -33,6 +33,12 @@
 .animal-tag .ic{color:#94dea6}
 #reticle{position:absolute;left:50%;top:50%;width:5px;height:5px;background:#fff8e5;border-radius:50%;box-shadow:0 0 0 1px #38221166,0 0 3px #120b0a;transform:translate(-50%,-50%)}
 #context{position:absolute;bottom:23%;left:50%;transform:translateX(-50%);white-space:nowrap}
+/* Keep the centre clear for a third-person walk cycle. */
+@media(min-width:601px) and (min-height:511px){
+ #context.beside{left:calc(50% + clamp(59px,10vh,156px));transform:none}
+ #context.beside .action{max-width:calc(50vw - clamp(59px,10vh,156px) - 14px);white-space:normal}
+ #context.beside kbd{flex:none}
+}
 #context .action{border-color:#ffe7bb98;border-radius:9px;padding:8px 19px 8px 9px;background:#1d221ded;font-weight:bold;letter-spacing:.036em}
 #context kbd{color:#2e241a;font-size:16px;background:#f4b260;opacity:1;border:1px solid #ffe09a;min-width:29px;height:29px;display:grid;place-items:center;text-shadow:none}
 .field-bottom{bottom:var(--bottom);gap:9px}
