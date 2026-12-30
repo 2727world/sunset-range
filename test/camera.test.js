@@ -67,15 +67,50 @@ test('a passing cow does not repeatedly flip over the shoulder view, and V reset
  const cow=cowBody(-16,2.27,Math.PI/2,1);
  for(let i=0;i<48;i++){
   w.bodies=i%3?[cow]:[];
-  w.positionCamera(0,1/60);
+  w.positionCamera(i<24,1/60);
   if(i)assert.ok(!w.player.root.visible);
  }
  w.bodies=[];
  for(let i=0;i<30;i++)w.positionCamera(0,1/60);
  assert.ok(w.player.root.visible);
  w.switchView();assert.equal(w.view,1);assert.ok(!w.player.root.visible);
+ w.player.cycle={bob:.019};
+ w.positionCamera(true,1/60);const high=w.camera.position.y;
+ w.positionCamera(false,1/60);
+ assert.ok(Math.abs(high-w.camera.position.y-.019)<1e-5);
  w.yaw=-2.8;w.arm=.19;
  w.switchView();assert.equal(w.cameraYaw,w.yaw);assert.ok(w.player.root.visible);assert.ok(w.arm>2);
  w.driving=true;w.truck={rotation:{y:2.62}};
  w.switchView();assert.ok(Math.abs(w.cameraYaw-wrapAngle(2.62+Math.PI))<.001);
+});
+
+test('heel strikes drive footsteps and head motion equally at 20, 60 and 144 fps without extra taps when blocked',async()=>{
+ const {stepCycle}=await import('../public/render/feet.js');
+ const {Sound}=await import('../public/audio.js');
+ for(const fps of [20,60,144]){
+  const root=new T.Group(),actor={root},sound=new Sound(true);
+  sound.ctx={};sound.cool=100;
+  const events=[],hits=[],s={state:'ranch'},world={person:root.position};
+  sound.burst=(...args)=>events.push(args);
+  const dt=1/fps;
+  stepCycle(actor,dt);
+  for(let i=0;i<fps*5;i++){
+   if(i<fps*4)root.position.z+=3.21*dt;
+   const g=stepCycle(actor,dt),n=events.length;
+   sound.frame(s,world,dt,g,null);
+   assert.ok(Math.abs(g.bob)<.021);
+   if(g.contact){
+    assert.ok(i<fps*4);assert.notEqual(hits.at(-1),g.contact);
+    hits.push(g.contact);
+    assert.equal(events.length-n,3);
+   }else assert.equal(events.length,n);
+  }
+  assert.ok(hits.length>=12&&hits.length<=14);
+  assert.ok(Math.abs(actor.cycle.bob)<1e-6);
+  root.position.x+=35;
+  const warp=stepCycle(actor,dt);
+  assert.equal(warp.contact,null);assert.equal(warp.bob,0);
+  assert.ok(events.some(([pitch])=>pitch>4000),'outdoor boot');
+  assert.ok(events.some(([pitch])=>pitch>400&&pitch<500),'indoor boot');
+ }
 });

@@ -9,6 +9,7 @@ import {yardBarn} from './shed.js';
 import {atBarn} from '../core/barn.js';
 import {homestead} from './homestead.js';
 import {appearance} from '../core/wardrobe.js';
+import {stepCycle} from './feet.js';
 import {localHands} from './staff.js';
 import {swingDoor} from '../core/entrance.js';
 import {chase,floorAt as height} from '../core/sight.js';
@@ -451,7 +452,12 @@ export class Range {
    this.player.dress(Math.abs(pos.x)>7.32||Math.abs(pos.z)>5.52);
    this.walk=walk;
    if(this.player.root.visible)this.player.travel(t,dt,height,true,move.act||0);
-   else this.player.cycle=null;
+   else if(!this.driving){
+    // Keep timing while the player mesh is hidden, without solving its
+    // joints. V can return to the same stride in the shoulder camera.
+    const cycle=stepCycle(this.player,dt);
+    cycle.shoes=null;cycle.plants.length=0;cycle.stop=null;
+   }else this.player.cycle=null;
    this.rotor.rotation.z+=dt*(s.weather==='wind'?1.48:.42);
    for(const [id,c] of this.cows){
     const v=penStep(c,t,dt,pos,vehicle,this.bodies,this.partners,lane);
@@ -469,7 +475,7 @@ export class Range {
    this.doors[0].rotation.y=-this.doorAngle;
    this.doors[1].rotation.y=this.doorAngle;
    this.doors[2].rotation.x=Math.sin(t*13)*this.doorAngle*.28;
-   this.positionCamera(animate?walk:0,animate?dt:0);
+   this.positionCamera(animate,dt);
    this.light(s.minute,s.weather,t);
    this.home(s,animate?t:0,this.camera.position);
    this.yardBarn(s,animate?t:0,this.camera.position);
@@ -486,17 +492,17 @@ export class Range {
    if(this.driving)this.recenter();
    else this.positionCamera(0);
  }
- positionCamera(walk,dt=0){
+ positionCamera(animate,dt=0){
    // Warps, changing seats and V invalidate the old boom and any lift.
    if(!dt){this.autoLift=0;this.tight=false;this.clearTime=0;this.relevel=false}
    this.player.root.visible=!this.driving&&this.view===3;
    const pos=this.person,cam=this.camera;
-   const rot=this.cameraYaw=dt&&this.view===3?followAngle(this.cameraYaw,this.yaw,dt,17):this.yaw;
+   const rot=this.cameraYaw=dt&&animate&&this.view===3?followAngle(this.cameraYaw,this.yaw,dt,17):this.yaw;
    const forward=new T.Vector3(-Math.sin(rot),0,-Math.cos(rot));
    cam.rotation.set(this.pitch,rot,0,'YXZ');
    const first=()=>{
     cam.position.copy(pos);
-    cam.position.y+=this.driving?1.771:1.629+.024*walk*Math.sin(this.clock*12);
+    cam.position.y+=this.driving?1.771:1.629+(animate&&dt?this.player.cycle?.bob||0:0);
     if(this.driving){
       const a=this.truck.rotation.y;
       cam.position.x+=-.41*Math.cos(a)-.063*Math.sin(a);

@@ -421,7 +421,12 @@ class RangeApp{
    if(this.net)sendPose(this,move,now);
    this.redrawStage=false;
    if(now>=this.nextUI)this.nextUI=now+59;
-   if(!still)this.audio.frame(s,world,dt,moving&&(this.scene==='shed'?this.shed.speed:this.scene==='field'?world.walk:s.outing?.riders[this.net?.seat||0]?.speed)?(move.run?2:1):0,this.ranch.land,this.net?.seat||0);
+   if(!still){
+    const seat=this.net?.seat||0;
+    const actor=this.scene==='shed'?this.stage.barn?.people[seat]:this.scene==='field'?world.player:
+     this.scene==='pasture'&&!this.lens?this.stage.meadow?.riders[seat]:null;
+    this.audio.frame(s,world,dt,moving&&rate===1&&actor?.cycle,this.ranch.land,seat,this.scene==='shed');
+   }
   }catch(e){this.problem(e)}
  }
  tune(dt){

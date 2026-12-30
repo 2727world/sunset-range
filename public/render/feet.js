@@ -90,7 +90,17 @@ export function stepCycle(actor,dt){
   .71+.67*pivot)+lateral*.142:0;
  g.support=pace?Math.min(.595-.22*run,2*(.304+.018*run-.042*lateral)*hz/pace):.59;
  g.reach=hz?.5*pace*g.support/hz:0;
- g.phase=(g.phase+dt*hz)%1;
+ // Each half cycle begins on heel contact, including when a running
+ // stride would cross phase zero on a low frame rate display.
+ const previous=g.phase;
+ g.phase=(previous+dt*hz)%1;
+ g.contact=(!hop&&(speed>.08||Math.abs(spin)>.64)&&Math.floor(previous*2)!==Math.floor(g.phase*2))?
+  (g.phase<.5?'L':'R'):null;
+ // Only a small fraction of the stride reaches eye height. Reading the
+ // boot phase rather than the clock keeps the horizon still at a wall.
+ const weight=Math.min(1,pace/1.43);
+ const bob=-cos(g.phase*4*PI-.41)*weight*(.011+.009*run);
+ g.bob=hop?0:(g.bob||0)+(bob-(g.bob||0))*(1-Math.exp(-dt*27));
  g.run=run;g.pivot=pivot;
  g.lift=Math.min(1,pace/1.3)*(.047+run*(.079+.082*forward))+.052*pivot;
  g.power=Math.min(1.29,pace/2.6);

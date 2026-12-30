@@ -2,7 +2,7 @@ import {highlands} from './core/country.js';
 import {reaction} from './core/sizzle.js';
 // All sound is synthesized locally, including the wind, grease and vehicle engine.
 export class Sound{
- constructor(enabled){this.enabled=enabled;this.cool=0;this.walk=0;this.moos=4;this.spark=0}
+ constructor(enabled){this.enabled=enabled;this.cool=0;this.moos=4;this.spark=0}
  unlock(){
   if(!this.enabled)return;
   if(!this.ctx){
@@ -207,14 +207,30 @@ export class Sound{
   if(!this.ctx)return;
   for(const loop of [this.wind,this.rain,this.motor,this.hiss,this.fat,this.tap])loop.set(0,.066);
  }
- frame(s,world,dt,moving,land,seat=0){
+ footstep(g,inside,barn,wet){
+  if(!g?.contact)return;
+  const weight=.38+.53*Math.min(1,g.pace/2.42)+.18*g.run;
+  const pitch=g.contact==='L'?1.04:.96;
+  // Heel and toe on boards, a short rustle over straw or wet pasture.
+  this.burst((inside?131:112)*pitch,53,.144,.078*weight,'sine');
+  if(inside){
+   this.burst(452*pitch,183,.14,.235*weight,'noise');
+   this.burst(720*pitch,245,.088,.081*weight,'noise',.069);
+  }else{
+   this.burst((barn?2600:wet?920:1600)*pitch,181,.178,.181*weight,'noise');
+   this.burst((wet&&!barn?3480:4250)*pitch,780,.144,(barn?.164:.093)*weight,'noise',.029);
+  }
+ }
+ frame(s,world,dt,gait,land,seat=0,barn=false){
   if(!this.ctx||!this.enabled)return;
+  const indoors=!barn&&!s.outing&&world&&Math.abs(world.person.x)<7.4&&Math.abs(world.person.z)<5.6;
+  // Contacts last a frame, unlike wind and engine levels.
+  if(s.state==='ranch'&&!world?.driving&&!land)this.footstep(gait,indoors,barn,s.weather==='rain');
   this.cool-=dt;if(this.cool>0)return;
   const elapsed=.07-this.cool;this.cool=.07;
   const c=this.ctx,t=c.currentTime;
   const outside=s.state==='ranch'&&!s.k;
   const rain=s.weather==='rain';
-  const indoors=!s.outing&&world&&Math.abs(world.person.x)<7.4&&Math.abs(world.person.z)<5.6;
   const wind=outside?(s.weather==='wind'?.129:.065)*(indoors?.32:1):0;
   this.wind.set(wind*(1+.33*Math.sin(t*.618)));
   this.wind.filter.frequency.setTargetAtTime(311+86*Math.cos(t*.81),t,.12);
@@ -229,11 +245,6 @@ export class Sound{
   if(outside&&!driving){
    this.moos-=elapsed;
    if(this.moos<0&&(s.outing||world?.person.x< -9)){this.fx('cow');this.moos=13+Math.random()*26}
-   this.walk-=elapsed;
-   if(moving&&this.walk<=0&&!['ride','up','down'].includes(s.outing?.riders[seat]?.horse?.mode)){
-    this.burst(indoors?285:1560,139,.21,.215,'noise');
-    this.burst(113,53,.14,.092,'sine');this.walk=moving>1?.259:.372;
-   }
   }
   if(s.outing){
    const p=s.outing,r=p.riders[seat]||p.riders[0];
