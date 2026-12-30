@@ -73,7 +73,9 @@
  #guideAct{width:100%;padding:6px;min-height:32px}
  #guideOpen kbd{display:none}
  .trail-screen #pressJob{top:calc(var(--top) + 171px);padding:0;width:41px;height:41px;justify-content:center}
- .trail-screen #pressJob span{display:none}
+ .trail-screen #pressJob:not(.tracking) span,.trail-screen #pressJob.tracking small{display:none}
+ .trail-screen #pressJob.tracking{top:calc(var(--top) + 87px);right:calc(var(--right) + 58px);width:auto;max-width:calc(100% - 190px);padding:5px 8px}
+ .trail-screen #pressJob.tracking ~ :is(#toy,#sortHerd):not(.working){top:calc(var(--top) + 136px);right:var(--right);max-width:calc(100% - 147px)}
  .trail-screen #toy,.trail-screen #sortHerd:not(.working){top:calc(var(--top) + 171px);right:calc(var(--right) + 47px);min-height:41px;max-width:calc(100% - 198px)}
  .trail-screen #sortHerd.working{top:calc(var(--top) + 153px)}
  .guide-strip.folded{top:calc(var(--top) + 86px)}
@@ -113,4 +115,28 @@
  .task-grid section{padding:13px}
  .task-grid ol{gap:5px;margin:9px 0}
  .next-note{padding:8px}
+}
+.task-grid nav .directory-entry{border-color:#b99a69;background:#f9e9c7;color:#673e29}
+.radio-list .sheet{width:min(810px,100%)}
+.radio-list .sheet-body{padding:14px 18px}
+.radio-list .tip{margin-top:0}
+.radio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.radio-entry{padding:12px 14px;border:1px solid #dec8a1;border-left:4px solid var(--dye);border-radius:9px;background:#fff9e9}
+.radio-entry>div,.radio-entry>footer,.radio-entry p{display:flex;align-items:center;gap:8px}
+.radio-entry b{font-size:1.07rem;color:var(--dye)}
+.radio-entry p{margin:5px 0 1px;font-size:.91rem}
+.radio-entry>small{color:#8b5b37}
+.radio-entry em{margin-left:auto;font-size:12px;font-style:normal;color:var(--teal);background:#dbe8d4;padding:2px 6px;border-radius:5px}
+.radio-entry>footer{margin-top:8px}
+.radio-entry>footer .btn{flex:1;font-size:.85rem;padding:6px 3px;min-height:35px}
+.radio-list .sheet>footer .btn{max-width:250px}
+@media(max-width:650px){
+ .radio-grid{grid-template-columns:1fr}
+ .radio-list .sheet-body{padding:10px}
+ .radio-entry{padding:10px 12px}
+ .work-orders .sheet>header{padding:9px 11px;gap:8px}
+ .work-orders .sheet>header small{font-size:10px;letter-spacing:.05em}
+}
+@media(max-width:375px){
+ .work-orders .sheet>header>.ic{display:none}
 }

@@ -1,7 +1,7 @@
 import {guideKinds,localJobs,jobInfo,firstField,suggestedJob} from '../core/trailguide.js';
 import {people} from '../core/catalog.js';
 import {highland,highlands} from '../core/country.js';
-import {outposts,nearPorch} from '../core/outposts.js';
+import {outposts,nearPorch,porchPoint} from '../core/outposts.js';
 import {dist} from '../core/range.js';
 import {read,write} from '../core/save.js';
 import {canHurry} from './expedition.js';
@@ -9,7 +9,7 @@ import {dialog,button as b,esc,ico,set} from './kit.js';
 
 const el=id=>document.getElementById(id);
 const slot=app=>app.net?.seat||0;
-const token=app=>[app.game.seed,app.game.day,app.net?.code||'solo',slot(app)].join('.');
+const token=app=>[app.game.seed,app.game.day,app.net?app.code:'solo',slot(app),app.game.run||0].join('.');
 const valid=key=>guideKinds.includes(key)||key==='off';
 function choice(app){
  const stamp=token(app);
@@ -26,6 +26,21 @@ function select(app,key,field){
 function current(app){
  const s=app.game,seat=slot(app),p=s.outing,pick=choice(app),r=p?.riders[seat];
  if(p?.seek?.seat===seat&&p.seek.mode!=='home')return jobInfo(s,'calf',null,seat);
+ // A radio request to meet the actual owner temporarily takes
+ // precedence over a grazing site. Manual steering cancels the detour.
+ if(r&&pick.meet){
+  const post=outposts.find(q=>q.owner===pick.meet);
+  const end=r.horse?.route||{x:r.tx,z:r.tz},target=post&&porchPoint(post,seat);
+  const reached=post&&nearPorch(post,r);
+  const collected=reached&&pick.noteBeforeVisit!==s.today.porch&&s.today.porch===post.id;
+  if(post&&s.minute<1380&&!collected&&(reached||r.drove===post.id&&dist(end,target)<1.1)){
+   const name=people[post.owner].name;
+   return {meeting:true,who:post.owner,target,tag:post.name,where:post.name,title:'去找'+name,
+    steps:['去'+post.name,'到了，点「交谈」开口问问'],i:reached?1:0,act:reached?'talk/'+post.owner:'porch/'+post.id,
+    label:reached?'交谈':'继续带路',routing:!reached&&dist(r,target)>4,detail:post.name};
+  }
+  if(!app.net||performance.now()>(app.visitWait||0))delete pick.meet;
+ }
  if(pick.key==='off')return;
  const key=pick.key||suggestedJob(s,seat);
  return jobInfo(s,key,pick.key?pick.field:r?.drove,seat);
@@ -47,13 +62,14 @@ export function ordersPanel(app){
  const title=job.who?people[job.who].name+' · '+(job.key==='letter'?outposts[where.field-2].name:job.where):job.where;
  const cards=list.map(v=>'<button type="button" class="'+(v===job?'chosen':'')+'" aria-pressed="'+(v===job)+'" data-c="selectJob/'+v.key+'">'+
   ico(v.done?'CheckCircle2':v.icon,21)+'<span><b>'+esc(v.title)+'</b><small>'+esc(v.done?v.label:v.blocked?'查看条件':v.reward)+'</small></span></button>').join('');
+ const find='<button type="button" class="directory-entry" data-c="contacts">'+ico('PhoneCall',20)+'<span><b>找人</b><small>8 位街坊</small></span></button>';
  const places=local?'<div class="field-picker">'+highlands.map(f=>b('boardField/'+f.id,f.title,'',f.id===field?'tiny selected':'tiny clear')).join('')+'</div>':'';
  const steps=job.steps.map((s,i)=>'<li class="'+(job.done||i<job.i?'checked':i===job.i?'now':'')+'"><i>'+(job.done||i<job.i?ico('Check',15):i+1)+'</i>'+esc(s)+'</li>').join('');
  const hide=pick.key==='off'?'恢复指引':'隐藏指引';
  const track=job.done?'':b('pinJob',active?'继续追踪':'只标位置','MapPin','');
  const go=job.done?b('back','知道了','Check','prime'):act?b('startJob',esc(label),job.icon,'prime'):'';
  return dialog('今日牧务','牧场电台　 /　 第 '+s.day+' 天',`
-  <div class="task-grid"><nav>${cards}</nav><section>
+  <div class="task-grid"><nav>${cards}${find}</nav><section>
    <div class="task-title"><strong>${ico(job.icon,23)}${esc(job.title)}</strong><b>${esc(job.tally||job.reward)}</b></div>
    <div class="task-owner"><span>${esc(title)}　${distance(r,job)}</span>${job.who?b('talk/'+job.who,'问问'+people[job.who].name,'PhoneCall','slim'):''}</div>
    ${places}
@@ -75,6 +91,19 @@ function perform(app,job){
  }
  return app.click(act);
 }
+export function meetOwner(app,id,field,topic){
+ const pick=choice(app);
+ pick.meet=id;pick.topic=topic;pick.noteBeforeVisit=app.game.today.porch;app.visitWait=performance.now()+1800;
+ app.clearModal();return app.click('porch/'+field);
+}
+// Resume the pinned job after meeting its owner. The place of work
+// and the address on the radio are often in different valleys.
+export function metOwner(app,id){
+ const pick=choice(app),r=app.game.outing?.riders[slot(app)];
+ if(pick.meet!==id||!r||!outposts.some(q=>q.owner===id&&nearPorch(q,r)))return;
+ delete pick.meet;
+ return pick.topic;
+}
 export function openBoard(app,key,field){
  const job=current(app);
  app.boardKey=guideKinds.includes(key)?key:job?.key||suggestedJob(app.game,slot(app));
@@ -88,7 +117,7 @@ export function taskCommand(app,op,id){
  if(op==='guideStep'){
   const job=current(app);
   if(!job?.act||job.done||job.blocked)return openBoard(app);
-  if(!choice(app).key)select(app,job.key,job.field);
+  if(!job.meeting&&!choice(app).key)select(app,job.key,job.field);
   return perform(app,job);
  }
  if(app.overlay!=='orders')return;
@@ -96,7 +125,7 @@ export function taskCommand(app,op,id){
  if(op==='boardField'&&highland(id)){app.boardField=id;return app.redraw(true)}
  const job=jobInfo(app.game,app.boardKey,app.boardField,slot(app));
  if(op==='guideToggle'&&choice(app).key!=='off'){select(app,'off');app.clearModal();return}
- if(!job.done)select(app,job.key,job.field);
+ if(!job.done){app.track=null;select(app,job.key,job.field)}
  else select(app,undefined);
  if(op==='startJob')return perform(app,job);
  app.clearModal();
@@ -142,7 +171,7 @@ function hostMark(stage,r,s,close){
 }
 export function updateTasks(app,stage,r){
  const strip=el('guideStrip');if(!strip)return;
- const job=current(app),short=el('guideOpen'),btn=el('guideAct');
+ const job=app.track?null:current(app),short=el('guideOpen'),btn=el('guideAct');
  const seek=app.game.outing.seek?.mode;
  strip.classList.toggle('folded',!job||!!r.cut);
  short.lastElementChild.hidden=btn.hidden=!job||!!r.cut;
@@ -158,5 +187,5 @@ export function updateTasks(app,stage,r){
   strip.classList.toggle('done',!!job.done);
  }
  mark(stage,r,r.cut?null:job,app.closeTrail,seek&&seek!=='home');
- hostMark(stage,r,app.game,app.closeTrail&&!r.cut&&(!seek||seek==='home'));
+ hostMark(stage,r,app.game,app.closeTrail&&!app.track&&!r.cut&&(!seek||seek==='home'));
 }

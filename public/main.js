@@ -35,7 +35,7 @@ import {validCode} from './core/coop.js';
 import {sendPose,crewNames,receiveTeam} from './ui/team.js';
 import {platform} from '#platform';
 import {Voices,speakVisible} from './voice.js';
-import {visitPanel,voiceCommand,voiceOps} from './ui/talk.js';
+import {directory,visitPanel,voiceCommand,voiceOps} from './ui/talk.js';
 import {Sound} from './audio.js';
 import {home,guide,loading,pause,settings,accountBox} from './ui/home.js';
 import {fieldScreen,updateField,mapPanel,updateGoal,brushScreen} from './ui/field.js';
@@ -114,6 +114,7 @@ class RangeApp{
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
   if(which==='staff')html=staffPanel(this);
+  if(which==='contacts')html=directory(this);
   if(which==='talk')html=visitPanel(this);
   if(which==='orders')html=ordersPanel(this);
   if(which==='atlas')html=ledgerMap(this);
@@ -199,7 +200,9 @@ class RangeApp{
   try{
    await this.ensureStage(false,!fresh&&!!this.s?.outing);
    this.world.care.close();
-   if(fresh||!this.s)this.s=createSave();
+   if(fresh||!this.s){
+    this.s=createSave();this.guided=null;write('ranchGuide',null);
+   }
    this.clothingNews=null;this.ranch=ranchState();this.station=kitchenState();this.net=null;
    this.lens=null;this.track=null;this.shed=null;this.yard=null;this.utility=null;this.mode='play';this.nextSave=performance.now()+9000;
    this.world.team(null,0,false);this.world.view=read('view',1)===3?3:1;

@@ -247,6 +247,7 @@ export function trailFrame(s,stage,net,close,app){
  set('pressTitle',s.today.picture?'已登报 +$'+s.today.picture.pay:'报社约拍 · '+story.title);
  set('pressHelp',s.today.picture?'P 拍照留念':story.hint+' · P');
  const hint=trailHint(s,stage,r);
+ el('pressJob').classList.toggle('tracking',!!hint);
  const horse=r.horse,mode=horse?.mode;
  const driving=cutInfo(p,r),cut=el('sortHerd');
  const wanted=driving?.v||(mounted(r)&&nearby(s,me));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createSave,action} from '../public/core/life.js';
-import {talkLines,topicFor} from '../public/core/dialogue.js';
+import {talkLines,topicFor,contacts} from '../public/core/dialogue.js';
 import {communityWork,addresses} from '../public/core/community.js';
 import {outposts,porchPoint} from '../public/core/outposts.js';
 import {highland} from '../public/core/country.js';
@@ -11,7 +11,10 @@ test('radio explains who needs the work, a porch note needs an in-person visit a
  const s=createSave(18);
  assert.equal(topicFor(s,'tom'),'calf');
  assert.equal(topicFor(s,'jo'),'lease');
- assert.match(talkLines(s,'tom','work').line,/白杨湾/);
+ const reply=talkLines(s,'tom','work').line;
+ assert.match(reply,/榛子.*白杨湾.*白鼻梁.*麦粒/);
+ assert.doesNotMatch(reply,/汤姆/);
+ assert.match(talkLines(s,'jo','work').line,/3 头牛.*白杨湾.*归栏.*夜栏/);
  for(const id of addresses){
   const topics=['tip','life','where','dinner'].map(topic=>talkLines(s,id,topic).line);
   assert.equal(new Set(topics).size,topics.length);
@@ -64,4 +67,28 @@ test('use only a local Mandarin voice, deduplicate redraws and cancel on mute or
  }finally{
   if(old)globalThis.SpeechSynthesisUtterance=old;else delete globalThis.SpeechSynthesisUtterance;
  }
+});
+
+test('directory separates a lost animal from its owner and only routes to real destinations during visiting hours',()=>{
+ const s=createSave(48);
+ const rows=()=>contacts(s,'calf','willow');
+ assert.equal(rows().length,8);
+ assert.equal(rows()[0].id,'tom');
+ assert.match(rows()[0].message,/白杨湾/);
+ assert.match(rows()[0].place,/七号街/);
+ assert(rows().every(q=>q.canVisit));
+ assert.equal(action(s,{op:'turnout'}),'');
+ let list=rows();
+ assert.equal(list.filter(q=>q.canVisit).length,7);
+ assert.ok(!list.find(q=>q.id==='sam').canVisit);
+ assert.match(list[0].place,/燕麦谷仓/);
+ assert.equal(list[0].field,'oats');
+ for(const post of outposts){
+  Object.assign(s.outing.riders[0],porchPoint(post));
+  list=rows();
+  assert.equal(list.filter(q=>q.close).length,1);
+  assert.equal(list.find(q=>q.close).id,post.owner);
+ }
+ s.minute=1381;
+ assert(rows().every(q=>!q.canVisit));
 });

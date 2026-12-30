@@ -19,6 +19,10 @@ body{color:var(--cream);background:#1d1b17;user-select:none;-webkit-user-select:
 #game{position:relative;isolation:isolate}
 #cover,#stage,#hud,#overlay{position:absolute;inset:0}
 #hud,#overlay{pointer-events:none}
+/* Keep all floating markers below modal sheets, even if a marker has
+   its own z-index to sit above the touch joystick during gameplay. */
+#hud[inert]{isolation:isolate}
+#hud[inert] .trail-screen :is(.guide-strip,.guide-mark,#postMark){visibility:hidden}
 #hud button,#hud input,#hud select,#hud a,#overlay>*{pointer-events:auto}
 #view{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #stage:active #view{cursor:grabbing}

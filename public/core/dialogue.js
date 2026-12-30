@@ -1,10 +1,11 @@
 import {people} from './catalog.js';
-import {locals,goodNeighbor,crowd} from './community.js';
+import {locals,addresses,goodNeighbor,crowd} from './community.js';
 import {highlands,highland} from './country.js';
-import {nearPorch,station,inviteReady} from './outposts.js';
+import {nearPorch,station,inviteReady,porchPoint} from './outposts.js';
 import {patrons} from './letters.js';
 import {grazingNote} from './lease.js';
 import {lostNotice} from './stray.js';
+import {dist} from './range.js';
 import {jobInfo} from './trailguide.js';
 
 const chatter={
@@ -23,6 +24,25 @@ export function topicFor(s,id){
  if(n.who===id&&!s.today.reunited)return 'calf';
  if(g?.who===id&&!g.done)return 'lease';
  return resident(id)?'wind':null;
+}
+// The owner of a lost animal can live a long way from the place it
+// was last seen. Give a name, a real address and a separate work site.
+export function contacts(s,key,field,seat=0){
+ const p=s.outing,r=p?.riders[seat],job=jobInfo(s,key,field,seat);
+ const busy=p&&((p.seek&&p.seek.mode!=='home'&&p.seek.seat===seat)||r.race||r.cut||r.picnic||r.hello);
+ return addresses.map(id=>{
+  const data=people[id],f=resident(id),post=f&&station(f);
+  const close=!!(r&&post&&nearPorch(post,r));
+  const open=p?s.minute<1380:s.minute<1340;
+  const distance=r&&post?Math.round(dist(r,porchPoint(post,seat))):null;
+  const place=p?(post?f.title+' · '+post.name:'七号街 · '+locals[id].shop):'七号街 · '+locals[id].shop;
+  const location=!open?'已打烊':close?'就在眼前':p&&!f?'回镇再找':busy?'先结束互动':r?'带路 '+distance+' 米':'去店门口';
+  const goal=job.who===id;
+  const task=goal?job:topicFor(s,id)==='calf'?jobInfo(s,'calf',null,seat):null;
+  const message=task?.key==='calf'&&!task.done?'小牛走失在'+highland(task.field).title:goal?'当前牧务 · '+job.title:'';
+  return {id,name:data.name,job:data.job,shop:locals[id].shop,place,location,field:f?.id,close,goal,message,
+   canVisit:!!(open&&(!p||post&&!busy)),task:task?.key};
+ }).sort((a,b)=>Number(b.goal)-Number(a.goal)||Number(b.close)-Number(a.close));
 }
 export function salutation(s,id,here){
  const n=lostNotice(s),f=resident(id),job=crowd(s).find(q=>q.id===id);
@@ -61,10 +81,20 @@ export function talkLines(s,id,topic,seat=0,town=false,key=topicFor(s,id)){
  if(topic==='life')line=chatter[id][0];
  if(topic==='where')line=f?'在镇上就去七号街的'+locals[id].shop+'。出牧时来'+f.title+'的'+post.name+'，我在门廊等你。':'过马路来七号驿馆，门口就能见到我。';
  if(topic==='work'&&task){
-  const why=task.done||task.blocked||task.i>0?'':({
-   calf:'它胆小，等它停下再唤。',lease:'帮我把草压低些，免得入夏起火。',pen:'麦粒喜欢干这活儿。',wind:'草根底下都干了。',letter:'我有道想吃的菜。',camp:'今天留在山上也行。'
-  })[key]||'';
-  line=why+task.detail;
+  line=task.detail;
+  if(!task.blocked&&!task.done&&!task.i){
+   const n=lostNotice(s),g=grazingNote(s);
+   if(key==='calf'&&!s.outing?.seek){
+    line='我家的'+n.name+'在'+task.where+'走散了。它'+n.hint+'。'+
+     (task.act==='searchCalf'?'你到地方了，叫麦粒闻闻蹄印。':'带麦粒去草地上找，找到后送回它妈妈身边。');
+   }
+   if(key==='lease'&&task.act&&g)line='不用专程来找我。带 '+g.min+' 头牛到'+task.where+'吃饱，记得让全群喝足水。归栏或搭好夜栏，我就把 $'+g.pay+' 给你。';
+   if(key==='pen')line='我在'+task.where+'给你留了收牛栏。让麦粒绕到牛后头，你站在侧面看着门，别惊了它们。';
+   if(key==='wind')line=task.act==='pumpBox'?'就是这儿。打开水箱，把水接到两个喷头，最后再开阀。':'我这边的草根都干了。去'+task.where+'找风车，走到塔底就能打开分水箱。';
+   if(key==='letter')line='等你帮我放过牛、收过牛或修好风车，就来'+post.name+'拿便签吧。回店在「食客来信」里给我留座。';
+  }
+  if(key==='calf'&&task.done)line='我看见'+lostNotice(s).name+'跟在妈妈后头了。工钱收到了吧？替我摸摸麦粒！';
+  if(key==='lease'&&task.done)line='草压下去了，工钱也结清了。下回我还找你。';
  }
  return {id,name:people[id].name,job:people[id].job,field:f?.id,here,atStreet,place,line,task:job,
   note:here&&!s.today.porch&&inviteReady(s,f)&&s.outing.opened!=null,

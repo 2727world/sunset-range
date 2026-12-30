@@ -155,7 +155,7 @@ export function receiveTeam(app,v,code){
   if(s.today.drive&&!prev.game.today.drive){app.audio.fx('chime');app.toast(s.log[0].text)}
   if(s.today.penned&&!prev.game.today.penned){app.audio.fx('chime');app.toast(s.log[0].text)}
  }
- if(change&&['team','orders','talk','staff'].includes(app.overlay))app.redraw(true);
+ if(change&&['team','orders','contacts','talk','staff'].includes(app.overlay))app.redraw(true);
  if(change)showCrew(v);
  if(app.scene==='counter'){
   const u=app.station;

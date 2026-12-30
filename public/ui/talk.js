@@ -1,11 +1,25 @@
 import {people} from '../core/catalog.js';
-import {topicFor,salutation,talkLines} from '../core/dialogue.js';
+import {topicFor,salutation,talkLines,contacts} from '../core/dialogue.js';
 import {locals} from '../core/community.js';
 import {whichPorch} from '../core/outposts.js';
-import {openBoard} from './tasks.js';
+import {openBoard,meetOwner,metOwner} from './tasks.js';
 import {speakVisible} from '../voice.js';
-import {dialog,button as b,esc} from './kit.js';
+import {dialog,button as b,esc,ico,tip} from './kit.js';
 
+const entries=app=>contacts(app.game,app.boardKey,app.boardField,app.net?.seat||0);
+export function directory(app){
+ const list=entries(app);
+ const cards=list.map(v=>{
+  const paint=locals[v.id].color.toString(16).padStart(6,'0');
+  const button=v.close?'talk/'+v.id:'visitOwner/'+v.id;
+  return '<article class="radio-entry" style="--dye:#'+paint+'"><div><b>'+v.name+'</b><small>'+v.job+'</small>'+
+   (v.goal?'<em>当前联系人</em>':'')+'</div><p>'+ico('MapPin',15)+esc(v.place)+'</p><small>'+
+   esc(v.message||(app.game.outing?'镇上 · '+v.shop:locals[v.id].home))+'</small><footer>'+
+   b('radio/'+v.id,'通话','PhoneCall','slim')+b(button,esc(v.close?'当面聊聊':v.location),v.close?'Hand':'Route',v.goal?'prime slim':'slim',!v.canVisit)+'</footer></article>';
+ }).join('');
+ return dialog('找人','山谷通讯录　/　8 位街坊',tip('点「通话」问任务，点「带路」去见本人。找小牛要去走失地，点「返回牧务」查看路线。','Info')+
+ '<div class="radio-grid">'+cards+'</div>',{cls:'radio-list',icon:'PhoneCall',foot:b('back','返回牧务','ArrowLeft')});
+}
 const lines=app=>{
  const u=app.chat;
  const town=app.path.includes('ranch')&&app.ranch.page==='town'&&app.ranch.local===u.id;
@@ -17,10 +31,11 @@ export function visitPanel(app){
  const work=v.task;
  const contact=v.here||v.atStreet;
  const voice=app.prefs.sound&&app.prefs.voice;
- const next=v.note?b('receiveNote/'+v.field,'收下便签','Send','prime'):
+ const next=v.note&&!(u.topic==='work'&&work&&!work.done&&work.key!=='letter')?b('receiveNote/'+v.field,'收下便签','Send','prime'):
   v.invite&&u.topic==='dinner'?b('askDinner/'+v.id,'约好今晚来吃饭','Utensils','prime'):
-  work&&!work.done&&u.topic!=='where'?b('seeJob/'+work.key,'查看'+work.title,'Route','prime'):
-  v.field&&app.game.outing&&!v.here&&(!app.game.outing.seek||app.game.outing.seek.mode==='home')?b('goMeet/'+v.field,'带路去牧站','MapPin','prime'):'';
+  work&&!work.done&&u.topic!=='where'?b('seeJob/'+work.key,'看路线 · '+work.where,'Route','prime'):
+  u.topic==='where'&&!app.game.outing&&!v.atStreet&&app.game.minute<1340?b('visitOwner/'+v.id,'去七号街找'+v.name,'MapPin','prime'):
+  v.field&&app.game.minute<1380&&app.game.outing&&!v.here&&(!app.game.outing.seek||app.game.outing.seek.mode==='home')?b('goMeet/'+v.field,'带路去牧站','MapPin','prime'):'';
  const copy=`<div class="talk-name"><b>${esc(v.name)}</b><span>${esc(v.job)}</span>${b('repeatVoice',voice?'重听':'语音关',voice?'Volume2':'VolumeX','tiny clear')}</div>
   <div class="talk-bubble"><p lang="zh-CN" aria-live="polite" data-speaker="${v.id}">${esc(v.line)}</p></div>
   <div class="talk-options">
@@ -32,7 +47,7 @@ export function visitPanel(app){
  return dialog(v.place,contact?'当面交谈':'山谷频道　 /　 连线中',copy,{cls:'chat-panel'+(contact?' in-person':''),icon:contact?'UserRound':'PhoneCall',
   foot:b('back',contact?'回头见':'挂断',contact?'Hand':'PhoneCall')+next});
 }
-export const voiceOps=new Set(['talk','ask','receiveNote','askDinner','seeJob','goMeet','repeatVoice','voice']);
+export const voiceOps=new Set(['contacts','radio','visitOwner','talk','ask','receiveNote','askDinner','seeJob','goMeet','repeatVoice','voice']);
 export function voiceCommand(app,op,id){
  if(op==='voice'||op==='repeatVoice'){
   const p=app.prefs;
@@ -41,10 +56,25 @@ export function voiceCommand(app,op,id){
   return speakVisible(app,true);
  }
  if(!app.live||app.game.state!=='ranch')return;
+ if(op==='contacts'&&app.overlay==='orders')return app.open('contacts');
+ if(op==='radio'&&app.overlay==='contacts'){
+  const v=entries(app).find(q=>q.id===id);if(!v)return;
+  app.chat={id,key:v.task||topicFor(app.game,id),topic:v.goal?'work':'hello'};
+  return app.open('talk');
+ }
+ if(op==='visitOwner'&&['talk','contacts'].includes(app.overlay)){
+  if(!app.game.outing&&Object.hasOwn(locals,id)&&app.game.minute<1340){
+   app.clearModal();return app.click('doorstep/'+id);
+  }
+  const v=entries(app).find(q=>q.id===id);
+  if(v?.canVisit&&v.field)return meetOwner(app,id,v.field,v.task);
+  return;
+ }
  if(op==='talk'){
   if(!Object.hasOwn(locals,id))return;
-  const radio=app.overlay==='orders',key=radio?app.boardKey:topicFor(app.game,id);
-  app.chat={id,key,topic:radio?'work':'hello'};
+  const radio=app.overlay==='orders',requested=metOwner(app,id);
+  const key=radio?app.boardKey:requested||topicFor(app.game,id);
+  app.chat={id,key,topic:radio||requested?'work':'hello'};
   return app.open('talk');
  }
  if(app.overlay!=='talk')return;
@@ -59,9 +89,9 @@ export function voiceCommand(app,op,id){
  }else if(op==='askDinner'&&v.invite&&v.id===id){
   app.do({op:'visit',task:'invite',id},'约好了 · 在餐厅菜单确认今晚桌次');
  }else if(op==='goMeet'&&id===v.field&&app.game.outing){
-  app.clearModal();app.click('porch/'+id);
+  meetOwner(app,v.id,id,app.chat.key);
  }else if(op==='seeJob'&&v.task?.key===id){
-  app.path.pop();openBoard(app,id,v.task.field);
+  app.path.pop();if(app.overlay==='contacts')app.path.pop();openBoard(app,id,v.task.field);
  }
 }
 export function porchGreeting(app,r){
