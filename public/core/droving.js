@@ -5,12 +5,19 @@ import {tend} from './herd.js';
 const boarding=r=>['up','down'].includes(r.horse?.mode);
 import {roll,clamp} from './catalog.js';
 
+// A visit is a detour, not a request to turn the herd out at the
+// caller's home. Encode it in the existing saved / replicated route.
+// Deliberately choosing a field or stopping the drive replaces it.
+export const visiting=route=>typeof route==='string'&&route.startsWith('visit:')?highland(route.slice(6)):undefined;
+export const driveField=route=>visiting(route)||highland(route);
+
 export const grazeNeed=c=>c.fed?0:c.age<6?3.3:6.2;
 export function travelTo(p,r,seat,a){
  if(p.opened==null)return '拉开门闩，再选放牧路线';
  const f=highland(a.id);
  const approach=f&&a.task==='pump'?{x:f.wind.x+Math.sign(f.pool.x-f.wind.x)*3.96,z:f.wind.z}:null;
- const porch=f&&a.task==='porch'?porchPoint(station(f),seat):null;
+ const visit=f&&a.task==='visit';
+ const porch=f&&(visit||a.task==='porch')?porchPoint(station(f),seat):null;
  const goal=porch|| (a.id==='home'?waypoint(p,seat,'gate'):f&&(approach|| (a.task==='pool'?f.pool:f)));
  if(!goal)return '没有找到这条牧道';
  const waiting=boarding(r)||r.horse?.mode==='call';
@@ -21,7 +28,7 @@ export function travelTo(p,r,seat,a){
  const offset=porch?0:team?17.46:approach?1.18:f?1.53:0;
  const x=goal.x+offset*Math.cos(ang),z=goal.z+offset*Math.sin(ang);
  delete r.cut;delete r.hay;delete r.camp;
- Object.assign(r,{drove:a.id,free:false,rest:false,heading:null,pace:0,call:p.time});
+ Object.assign(r,{drove:visit?'visit:'+f.id:a.id,free:false,rest:false,heading:null,pace:0,call:p.time});
  if(waiting)r.horse.route={x,z};
  else {r.tx=x;r.tz=z}
  for(const v of p.herd)if(v.leader===seat){v.parked=v.missed=v.waiting=false}
@@ -58,6 +65,16 @@ export function releaseTarget(s,v,c){
 export function countryTarget(s,p,r,v,c,site,a,i){
  if(!v.visited)return;
  const free=!!site;
+ const stop=!free&&visiting(r.drove);
+ if(stop){
+  // Wait on the meadow side of the porch. Keep both the path to the
+  // speaker and the spot where the player turns round clear.
+  const t=station(stop);
+  if(dist(r,t)>22)return;
+  const u=Math.sin(t.yaw),w=Math.cos(t.yaw);
+  const ahead=16+(i%3)*3.18,side=(i-(p.herd.length-1)/2)*Math.min(2.96,25/p.herd.length);
+  return {x:t.x+u*ahead+w*side,z:t.z+w*ahead-u*side};
+ }
  const f=free?highland(site):highland(r.drove);
  if(!f||!free&&dist(r,f)>f.r-.5&&dist(r,f.wind)>12.5&&dist(r,f.pool)>10&&dist(r,station(f))>24)return;
  const {pool}=f;
@@ -108,7 +125,7 @@ export function eatHay(s,p,r,v,c,dt){
  s.today.fed++;p.hayFed=(p.hayFed||0)+1;
  return true;
 }
-export const countryCheck=(v,p)=>(v.camp===undefined||!!highland(v.camp))&&(v.drove===undefined||v.drove==='home'||!!highland(v.drove))&&
+export const countryCheck=(v,p)=>(v.camp===undefined||!!highland(v.camp))&&(v.drove===undefined||v.drove==='home'||!!driveField(v.drove))&&
  (v.hay===undefined||!p.walk&&Number.isFinite(v.hay?.x)&&Number.isFinite(v.hay.z)&&
    v.hay.x>=-381&&v.hay.x<=24&&v.hay.z>=-353&&v.hay.z<=14);
 export const plotNumber=j=>Number.isInteger(j)&&j>=-2&&j<highlands.length+2;

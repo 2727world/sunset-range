@@ -17,7 +17,7 @@ export function directory(app){
    esc(v.message||(app.game.outing?'镇上 · '+v.shop:locals[v.id].home))+'</small><footer>'+
    b('radio/'+v.id,'通话','PhoneCall','slim')+b(button,esc(v.close?'当面聊聊':v.location),v.close?'Hand':'Route',v.goal?'prime slim':'slim',!v.canVisit)+'</footer></article>';
  }).join('');
- return dialog('找人','山谷通讯录　/　8 位街坊',tip('点「通话」问任务，点「带路」去见本人。找小牛要去走失地，点「返回牧务」查看路线。','Info')+
+ return dialog('找人','山谷通讯录　/　8 位街坊',tip('点「通话」问任务，点「带路」去见本人。走访时牛群跟队不吃草。找小牛请去走失地。','Info')+
  '<div class="radio-grid">'+cards+'</div>',{cls:'radio-list',icon:'PhoneCall',foot:b('back','返回牧务','ArrowLeft')});
 }
 const lines=app=>{

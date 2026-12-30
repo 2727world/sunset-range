@@ -1,4 +1,5 @@
 import {guideKinds,localJobs,jobInfo,firstField,suggestedJob} from '../core/trailguide.js';
+import {driveField} from '../core/droving.js';
 import {people} from '../core/catalog.js';
 import {highland,highlands} from '../core/country.js';
 import {outposts,nearPorch,porchPoint} from '../core/outposts.js';
@@ -33,13 +34,13 @@ function current(app){
   const end=r.horse?.route||{x:r.tx,z:r.tz},target=post&&porchPoint(post,seat);
   const reached=post&&nearPorch(post,r);
   const collected=reached&&pick.noteBeforeVisit!==s.today.porch&&s.today.porch===post.id;
-  if(post&&s.minute<1380&&!collected&&(reached||r.drove===post.id&&dist(end,target)<1.1)){
+  if(post&&s.minute<1380&&!collected&&(reached||driveField(r.drove)?.id===post.id&&dist(end,target)<1.1)){
    const name=people[post.owner].name;
    return {meeting:true,who:post.owner,target,tag:post.name,where:post.name,title:'去找'+name,
-    steps:['去'+post.name,'到了，点「交谈」开口问问'],i:reached?1:0,act:reached?'talk/'+post.owner:'porch/'+post.id,
+    steps:['去'+post.name+'，牛群跟队不吃草','到了，点「交谈」开口问问'],i:reached?1:0,act:reached?'talk/'+post.owner:'visitPost/'+post.id,
     label:reached?'交谈':'继续带路',routing:!reached&&dist(r,target)>4,detail:post.name};
   }
-  if(!app.net||performance.now()>(app.visitWait||0))delete pick.meet;
+  if(!app.net||performance.now()>(app.visitWait||0))endVisit(app,pick);
  }
  if(pick.key==='off')return;
  const key=pick.key||suggestedJob(s,seat);
@@ -91,18 +92,25 @@ function perform(app,job){
  }
  return app.click(act);
 }
+function endVisit(app,pick){
+ delete pick.meet;delete pick.noteBeforeVisit;delete pick.topic;
+ if(!app.net)write('ranchGuide',pick);
+}
 export function meetOwner(app,id,field,topic){
  const pick=choice(app);
  pick.meet=id;pick.topic=topic;pick.noteBeforeVisit=app.game.today.porch;app.visitWait=performance.now()+1800;
- app.clearModal();return app.click('porch/'+field);
+ if(!pick.key)pick.key=topic||suggestedJob(app.game,slot(app));
+ if(!app.net)write('ranchGuide',pick);
+ app.clearModal();return app.click('visitPost/'+field);
 }
 // Resume the pinned job after meeting its owner. The place of work
 // and the address on the radio are often in different valleys.
 export function metOwner(app,id){
  const pick=choice(app),r=app.game.outing?.riders[slot(app)];
  if(pick.meet!==id||!r||!outposts.some(q=>q.owner===id&&nearPorch(q,r)))return;
- delete pick.meet;
- return pick.topic;
+ const topic=pick.topic;
+ endVisit(app,pick);
+ return topic;
 }
 export function openBoard(app,key,field){
  const job=current(app);
@@ -205,7 +213,8 @@ export function updateTasks(app,stage,r){
  el('openRange').classList.toggle('guided',!!primary);
  hostMark(stage,r,app.game,app.closeTrail&&!app.track&&!r.cut&&(!seek||seek==='home'));
  const person=el('postMark');
- const meeting=job?.act?.startsWith('porch/')&&!person.hidden&&person.dataset.c===job.act;
+ if(!person.hidden&&job?.meeting&&job.act.startsWith('visitPost/')&&person.dataset.c===job.act.replace('visitPost/','porch/'))person.dataset.c=job.act;
+ const meeting=!person.hidden&&person.dataset.c===job?.act;
  mark(stage,r,r.cut||meeting?null:job,app.closeTrail,seek&&seek!=='home');
  return advice;
 }

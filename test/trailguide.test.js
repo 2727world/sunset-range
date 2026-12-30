@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {action,createSave,tick} from '../public/core/life.js';
 import {guideKinds,jobInfo,suggestedJob} from '../public/core/trailguide.js';
 import {highlands} from '../public/core/country.js';
-import {station,porchPoint} from '../public/core/outposts.js';
+import {station,porchPoint,nearPorch} from '../public/core/outposts.js';
 import {validSave,readSave} from '../public/core/save.js';
 
 function play(s,op,props={}){
@@ -95,4 +95,34 @@ test('a teammate cannot close the count or pull a searching dog into a second qu
  for(const v of s.outing.herd)Object.assign(v,{z:26,visited:true});
  assert.equal(jobInfo(s,'home').act,'stable');
  assert.equal(jobInfo(s,'home',null,1).blocked,true);
+});
+
+test('a radio detour keeps the grass allowance for the job, even after reloading en route to any of the seven porches',()=>{
+ for(const [i,f] of highlands.entries()){
+  let s=createSave(48);
+  const before=s.range.map(v=>v.left),cash=s.money;
+  play(s,'turnout');
+  if(i%2){play(s,'saddle');tick(s,4)}
+  play(s,'unlatch',{id:f.id,task:'visit'});
+  tick(s,9);
+  s=readSave(JSON.stringify(s));assert.ok(s);
+  for(let j=0;j<275&&!nearPorch(station(f),s.outing.riders[0]);j++)tick(s,1);
+  tick(s,18);
+  assert.ok(nearPorch(station(f),s.outing.riders[0]),f.id);
+  assert.ok(s.outing.herd.every(v=>!v.ate&&!v.munch),f.id);
+  assert.deepEqual(s.range.map(v=>v.left),before);
+  assert.equal(s.money,cash);
+  assert.equal(jobInfo(s,'lease').act,'routeTo/willow');
+  assert.ok(validSave(s));
+  const bad=structuredClone(s);bad.outing.riders[0].drove='visit:nowhere';
+  assert.equal(validSave(bad),false);
+  play(s,'droving',{id:'willow',task:'grass'});
+  for(let j=0;j<250&&!s.outing.herd.every(v=>v.ate&&v.drank);j++)tick(s,1);
+  assert.ok(s.outing.herd.every(v=>v.ate&&v.drank&&v.field===2),f.id);
+  play(s,'droving',{id:'home'});tick(s,75);
+  play(s,'stable');
+  assert.equal(s.today.grazing.done,true);
+  assert.equal(s.money,cash+22);
+  assert.ok(validSave(s));
+ }
 });

@@ -390,6 +390,7 @@ function graze(s,p,v,c,dt){
  if(pastureUnits(s,j)<amount||!amount)return;
  // Earmark a parcel during a deliberate drive. A rest at a junction does
  // not consume the very pasture the rancher decided to leave fallow.
+ // A radio visit has no matching grazing field until the player picks one.
  if(rider.drove&&rider.drove!=='home'&&byField(j)?.id!==rider.drove&&!v.parked)return;
  v.munch=true;
  v.graze=Math.min(1,v.graze+dt/((j?(nature(c).kind==='clover'?5.1:6.3):4.95)*(c.age<6?.84:1)*(c.water<30?1.42:1)));

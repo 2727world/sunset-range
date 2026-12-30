@@ -254,9 +254,11 @@ async function workDay({p,cmd,press,tap,slot,shot,resume}){
  assert.match(await p.locator('.radio-entry').first().innerText(),/燕麦谷仓/);
  await shot('directory');
  await tap('visitOwner/tom','hurry');
+ await p.waitForFunction(()=>JSON.parse(localStorage.getItem('sunset.v1.slot')).outing.riders[0].drove==='visit:oats');
  await p.locator('#guideAct').filter({hasText:'交谈'}).waitFor({timeout:96000});
  await p.locator('#guideAct.shortcut').waitFor();await press('e');
  assert.match(await p.locator('.chat-panel h2').innerText(),/燕麦谷仓/);await shot('found-tom');
+ assert((await slot()).outing.herd.every(v=>!v.ate));
  assert.match(await p.locator('.talk-bubble').innerText(),/白杨湾/);
  await tap('back');
  await p.locator('#guideAct').filter({hasText:'白杨湾'}).waitFor();
@@ -276,6 +278,8 @@ async function workDay({p,cmd,press,tap,slot,shot,resume}){
  await p.locator('.ranch-panel').waitFor();
  const home=await slot();
  assert.equal(home.today.reunited,'willow');assert.equal(home.today.flows.wages,-44);
+ assert.equal(home.today.grazing.done,true);assert.equal(home.today.pasture.cropped[0],21.9);
+ assert.equal(home.money,540-44+36+22);
  assert.equal(home.today.hands.cole.work.calm,4);assert.equal(home.barn,100);
  await tap('closePanel','go/start','open');
  if(await cmd('confirmed').isVisible())await tap('confirmed');
