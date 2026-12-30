@@ -46,7 +46,47 @@ try{
  await B.page.fill('#roomCode',code);await B.click('join');
  await B.page.locator('.match-code').waitFor();
  await both(u=>u.click('ready'));
- if(process.argv.includes('--country')){
+ if(process.argv.includes('--staff')){
+  await both(({page})=>page.locator('.field-screen').waitFor());
+  await both(u=>u.click('staff'));
+  assert(await B.cmd('signHand').isDisabled());
+  for(const id of ['luz','cole','pip']){
+   await both(u=>u.click('meetHand/'+id));
+   await A.click('signHand');await A.click('confirmed');
+   await both(u=>u.cmd('restHand').waitFor());
+   assert(await B.cmd('restHand').isDisabled());
+  }
+  await A.click('restHand');await B.cmd('resumeHand').waitFor();
+  await A.click('resumeHand');await B.cmd('restHand').waitFor();
+  await both((_,i)=>snap(i,'Pay'+i));
+  await both(u=>u.click('back'));
+  await both(u=>u.page.locator('#cash').filter({hasText:'$496'}).waitFor());
+  await A.click('orders');await A.click('selectJob/calf');await A.click('startJob');
+  await both(u=>u.cmd('unlatch').waitFor());
+  await both(u=>u.page.keyboard.press('k'));
+  await A.click('assign/rear');
+  await B.page.locator('.shift-modes .selected').filter({hasText:'专守队尾'}).waitFor();
+  await both(u=>u.click('back'));
+  await A.click('abandonTrail');
+  await both(u=>u.page.locator('.ranch-panel').waitFor());
+  await A.click('closePanel');await A.click('go/start');await A.click('open');
+  if(await A.cmd('confirmed').isVisible())await A.click('confirmed');
+  await both(u=>u.cmd('bay/drink').waitFor());await both(u=>u.click('bay/drink'));
+  await both(u=>u.page.locator('#serverPour').waitFor());
+  // Ice alone already passes 8%. Take over a partially filled drink,
+  // then verify that only the player holding the lever can keep pouring.
+  await A.page.waitForFunction(()=>Number.parseFloat(document.querySelector('#serverPour')?.style.width)>47);
+  await B.click('useCup');
+  await both(u=>u.cmd('topUp').waitFor());
+  await B.page.keyboard.down('Space');
+  await A.page.locator('#glassStatus').filter({hasText:'队友'}).waitFor();
+  await B.page.keyboard.up('Space');
+  await both(u=>u.page.locator('[data-c=cap]:enabled').waitFor());
+  await B.click('cap');await both(u=>u.cmd('removePortion/0').waitFor());
+  await both((_,i)=>snap(i,'SharedSoda'+i));
+  assert.deepEqual(errors,[]);
+  console.log('Shared staff, room-host payroll, synchronized orders and a touch-player takeover');
+ }else if(process.argv.includes('--country')){
   await both(({page})=>page.locator('.field-screen').waitFor());
   await A.click('map');await A.click('go/herd');await A.click('turnout');
   await both(({cmd})=>cmd('unlatch').waitFor());

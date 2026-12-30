@@ -27,6 +27,8 @@
     "test:country:ride": "node test/open-country.js --ride",
     "test:country:camp": "node test/open-country.js --camp",
     "test:country:lunch": "node test/open-country.js --lunch",
+    "test:jobs": "node test/open-country.js --jobs",
+    "test:jobs:team": "node test/valley-team.js --staff",
     "test:country:team": "node test/valley-team.js --country",
     "test:valley:team": "node test/valley-team.js",
     "test:regulars": "node test/regulars.js"

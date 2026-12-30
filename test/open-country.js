@@ -216,13 +216,73 @@ async function lunch({p,cmd,press,tap,slot,shot,resume}){
  assert.equal((await slot()).ticket.id,0);
  console.log('Lunch: two stock choices, melt, pack, deliver, reload, drag to serve, open for dinner');
 }
+// A day with an actual UI hire. Follow the work, not the rancher's
+// home address, and verify the same workers after a full page reload.
+async function workDay({p,cmd,press,tap,slot,shot,resume}){
+ await tap('staff','signHand','back');
+ assert.equal((await slot()).money,540);
+ await tap('signHand','confirmed','assign/beds','restHand','resumeHand','assign/care');
+ for(const id of ['cole','pip'])await tap('meetHand/'+id,'signHand','confirmed');
+ assert.equal((await slot()).money,496);await shot('hired');
+ await tap('meetHand/luz','followHand');
+ await p.locator('#shedMate4').filter({hasText:'露西'}).waitFor();await shot('nurse');
+ await tap('shedExit','closePanel');
+ await press('j');await tap('selectJob/calf','contacts');
+ assert.equal(await p.locator('.radio-entry').count(),8);
+ await tap('radio/tom','ask/where','visitOwner/tom');
+ await p.locator('.street-panel').filter({hasText:'谷仓合作社'}).waitFor();
+ await tap('closePanel','orders','selectJob/calf','talk/tom');
+ assert.match(await p.locator('.talk-bubble').innerText(),/白杨湾/);
+ await tap('seeJob/calf','startJob');await cmd('guideStep').waitFor();
+ await tap('orders','contacts');
+ assert.equal(await p.locator('#guideStrip').isVisible(),false);
+ assert.match(await p.locator('.radio-entry').first().innerText(),/燕麦谷仓/);
+ await shot('directory');
+ await tap('visitOwner/tom','hurry');
+ await p.locator('#guideAct').filter({hasText:'交谈'}).waitFor({timeout:96000});
+ await tap('guideStep');
+ assert.match(await p.locator('.chat-panel h2').innerText(),/燕麦谷仓/);await shot('found-tom');
+ assert.match(await p.locator('.talk-bubble').innerText(),/白杨湾/);
+ await tap('back');
+ await p.locator('#guideAct').filter({hasText:'白杨湾'}).waitFor();
+ await tap('guideStep','hurry');
+ await cmd('searchCalf').waitFor({timeout:88000});
+ await press('k');await tap('assign/rear','back');
+ const first=await slot();assert.equal(first.today.hands.cole.mode,'rear');assert(first.outing.helper);
+ await p.goto(server.url+'/licenses.txt');await resume();
+ assert.match(await p.locator('#guideName').innerText(),/寻找/);
+ assert.equal((await slot()).today.hands.cole.mode,'rear');
+ await tap('guideStep');await p.locator('#tripBar [data-c=trailTarget]').waitFor();
+ await p.keyboard.down('e');await cmd('soothe').waitFor();await p.keyboard.up('e');
+ await tap('soothe');
+ await p.locator('#tripBar [data-c=soothe]:enabled').filter({hasText:'1/2'}).waitFor();
+ await tap('soothe','showDam','reunite','returnGate','hurry','stable');
+ await p.locator('.ranch-panel').waitFor();
+ const home=await slot();
+ assert.equal(home.today.reunited,'willow');assert.equal(home.today.flows.wages,-44);
+ assert.equal(home.today.hands.cole.work.calm,4);assert.equal(home.barn,100);
+ await tap('closePanel','go/start','open');
+ if(await cmd('confirmed').isVisible())await tap('confirmed');
+ await tap('accept','bay/drink');
+ await p.locator('#serverPour').waitFor();await shot('fountain');
+ await cmd('removePortion/0').waitFor();
+ const done=await slot();assert.equal(done.today.hands.pip.work.drink,1);
+ assert.equal(done.stock.cola,7);assert.equal(done.k.sides[0].type,'cola');
+ await tap('bay/grill','end','confirmed');
+ const summary=(await slot()).summary;
+ assert.equal(summary.flows.wages,-44);
+ assert.equal(Object.keys(summary.hands).length,3);
+ await shot('payroll');
+ console.log('All three workers, contacts, leading route, mid-trip reload, lost calf, automatic drink and payroll');
+}
 try{
  browser=await chromium.launch({channel:'chromium',args});
- if(process.argv.includes('--ride'))await game(createSave(42),ride);
+ if(process.argv.includes('--jobs'))await game(createSave(48),workDay,true);
+ else if(process.argv.includes('--ride'))await game(createSave(42),ride);
  else if(process.argv.includes('--camp'))await game(createSave(),night);
  else if(process.argv.includes('--lunch'))await game(createSave(),lunch);
  else if(!process.env.ROAD_ONLY)await game(createSave(),trail,true);
- if(!process.argv.some(v=>['--camp','--lunch','--ride'].includes(v))&&!process.env.TRAIL_ONLY){
+ if(!process.argv.some(v=>['--camp','--lunch','--ride','--jobs'].includes(v))&&!process.env.TRAIL_ONLY){
   const s=createSave();
   assert.equal(action(s,{op:'sleep'}),'');assert.equal(action(s,{op:'morning'}),'');
   await game(s,county);
