@@ -18,6 +18,7 @@ import {openCrossing} from './core/crossing.js';
 import {atBay,legacy,distance} from './core/route.js';
 import {ledgerMap} from './ui/atlas.js';
 import {waterPanel} from './ui/pump.js';
+import {ordersPanel,taskOps,taskCommand} from './ui/tasks.js';
 import {travelRate} from './ui/expedition.js';
 import {herding} from './core/muster.js';
 import {musterScreen,musterFrame,dogKeys,callDog} from './ui/muster.js';
@@ -109,6 +110,7 @@ class RangeApp{
   const target=$('overlay'),which=this.overlay;
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
+  if(which==='orders')html=ordersPanel(this);
   if(which==='atlas')html=ledgerMap(this);
   if(which==='pump')html=waterPanel(this);
   if(which==='course')html=entries(this.game);
@@ -773,6 +775,7 @@ class RangeApp{
    }else return;
    this.audio.fx('whistle');return;
   }
+  if(taskOps.has(op))return taskCommand(this,op,id);
   if(op==='photos')return this.open('photos');
   if(this.scene==='utility')return utilityClick(this,op);
   if(op==='chore'&&['wash','repair'].includes(id)&&this.overlay==='ranch')return openUtility(this,id);

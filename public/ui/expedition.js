@@ -8,6 +8,7 @@ import {grassAt,highland,highlands,farFromHome,nextGrazing} from '../core/countr
 import {stockCount} from '../core/droving.js';
 import {lostNotice,searchGuide,calmState,rescuePay} from '../core/stray.js';
 import {running,pumpReach,manifold} from '../core/irrigation.js';
+import {seekAction} from '../core/trailguide.js';
 import {herdReport} from '../core/pasture.js';
 import {people} from '../core/catalog.js';
 import {tourDefault} from './atlas.js';
@@ -56,28 +57,6 @@ function showMap(p,r,v){
  a.setAttribute('d',target?'M'+r.x+' '+r.z+'L'+target.x+' '+target.z:'');
  const o=el('calfDots');
  o.innerHTML=q?['dam','calf'].map((id,i)=>'<circle r="'+(i?1.87:2.23)+'" stroke="#fff4c6" stroke-width=".67" cx="'+q[id].x+'" cy="'+q[id].z+'"/>').join(''):'';
-}
-function seekAction(s,r,q){
- const p=s.outing,note=lostNotice(s),d=dist(r,q.calf);
- if(q.mode==='trail'){
-  const gap=dist(p.dog,r);
-  return {
-   line:(gap>14?'麦粒停下等你了，靠近它':'循着草里的蹄印，别跑过麦粒')+' · '+q.step+' / 7',
-   op:'trailTarget',title:'按住跟麦粒',symbol:'Dog',v:p.dog,
-   who:'麦粒 · '+distance(gap)
-  };
- }
- if(q.mode==='calm'){
-  const {ready,scared,slow}=calmState(p);
-  const line=scared?note.name+'吓了一跳，先站住，别追':d>8.5?'慢慢靠近，别冲到小牛面前':!slow?'站稳再唤，让它看看你':!ready?'等它的耳朵动一下，再轻唤一声':q.heard?'它听见你了，再叫一声':'距离刚好，叫它的名字';
-  const far=d>8.5;
-  return {op:far?'trailTarget':'soothe',title:far?'放慢靠近':'轻唤'+note.name+' '+q.heard+'/2',
-   symbol:far?'Footprints':'Volume2',lock:!far&&!ready,line,v:q.calf,who:note.name+' · '+distance(d)};
- }
- const home=dist(q.dam,q.calf)<4.85&&dist(r,q.dam)<10.5,wait=d>14&&!home;
- return {line:home?'母牛过来闻它了，可以把小牛交回去了':wait?'小牛落在后面，先回头接它':'慢慢带路，离开 17 米小牛就会停下来等你',
-  op:home?'reunite':wait?'trailTarget':'showDam',title:home?'交还 · $'+rescuePay:wait?'回头接它':'带往母牛身边',symbol:home?'HeartPulse':'Footprints',
-  v:wait?q.calf:q.dam,who:(wait?note.name:'母牛')+' · '+distance(wait?d:dist(r,q.dam))};
 }
 function highlight(stage,v,title){
  const pin=el('trailTarget');

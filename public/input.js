@@ -15,9 +15,9 @@ import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const dispatchKeys={Digit1:'wayTag/1',Digit2:'wayTag/2',Digit3:'wayTag/3',KeyC:'compressor',KeyG:'pilot'};
-const fieldKeys={KeyZ:'makeWay',KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
+const fieldKeys={KeyJ:'orders',KeyZ:'makeWay',KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
 import {startFollow,endFollow} from './ui/expedition.js';
-const trailCodes={Home:'centerView',KeyZ:'makeWay',KeyM:'atlas',KeyL:'course',KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
+const trailCodes={KeyJ:'orders',Home:'centerView',KeyZ:'makeWay',KeyM:'atlas',KeyL:'course',KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
 const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFire',KeyP:'press',KeyL:'lid',KeyT:'probe',KeyR:'lift',
  KeyS:'season/salt',KeyB:'season/black',KeyQ:'inspect',KeyV:'burger',KeyZ:'undo',KeyC:'close',Enter:'deliver',KeyH:'guide'};
 const isField=el=>['INPUT','SELECT','TEXTAREA'].includes(el?.tagName);
@@ -81,7 +81,7 @@ export function bindInput(app){
  document.addEventListener('pointerdown',e=>{
   if(e.button||!active()||app.scene!=='pasture')return;
   app.ignoreTrailTap=0;
-  if(tracker||!e.target.closest('[data-c="trailTarget"]'))return;
+  if(tracker||!e.target.closest('[data-c="trailTarget"],#guideAct[data-hold="yes"]'))return;
   startFollow(app,e.pointerId);
   if(app.followPrint?.key!==e.pointerId)return;
   tracker={id:e.pointerId,x:e.clientX,y:e.clientY};
@@ -100,7 +100,7 @@ export function bindInput(app){
   if(!target||target.disabled||!root.contains(target))return;
   if(app.overlay&&!target.closest('#overlay'))return;
   const cmd=target.dataset.c;
-  if((cmd==='trailTarget'||cmd==='soothe')&&e.detail&&performance.now()<app.ignoreTrailTap)return;
+  if((cmd==='trailTarget'||cmd==='soothe'||cmd==='guideStep')&&e.detail&&performance.now()<app.ignoreTrailTap)return;
   if(cmd!=='sound')app.audio.fx('click');
   dispatch(cmd);
  });

@@ -79,7 +79,7 @@ export function fieldScreen(s,world,prefs,net){
   </div>
   <div id="crewBar">${net?teamStrip(net):''}</div><div id="partnerTags"></div>
   <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
-  ${s.today.route?dashboard(s.today.route):''}
+  ${s.today.route?dashboard(s.today.route):'<div class="ranch-tools glass">'+b('orders','牧务 <kbd>J</kbd>','ClipboardList','clear')+'</div>'}
   ${passage()}${recenter()}<div id="markers"></div><div id="reticle"></div><div id="context"></div>
   <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}${b('rescue','脱困','','tiny clear')}</div>
   <div class="field-bottom">
@@ -178,7 +178,7 @@ export function mapPanel(s,world,net){
  const event=currentEvent(s);
  return dialog('暮野牧场地图','SUNSET RANGE · ROUTE 07',`
  <div class="map-flex"><div>${chart(world)}<div class="legend"><i></i> ${onRoad('你的位置',world.person.x)}　　${ico('Truck',16)} ${onRoad('皮卡',world.truck.position.x)}</div></div><div class="map-links">
- ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}${b('rescue','脱困 <kbd>U</kbd>','Map','')}</div></div>
+ ${Object.keys(locations).map(id=>go(id,'',locations[id][2])).join('')}${b('orders','今日牧务','ClipboardList')}${b('rescue','脱困 <kbd>U</kbd>','Map','')}</div></div>
  ${!net&&!s.today.outside&&s.minute<930?b('calls','外送来电 · 3 位街坊在镇外等午餐','PhoneCall','hot full'):''}
  ${tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunrise')}`,{cls:'atlas'});
 }
