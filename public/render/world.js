@@ -14,8 +14,8 @@ import {localHands} from './staff.js';
 import {swingDoor} from '../core/entrance.js';
 import {chase,floorAt as height} from '../core/sight.js';
 import {specialBoard} from './special.js';
-import {clearView,safePoint,courtyard,dismount,pickup,driveable,driveStep,walkStep,restartTruck} from '../core/navigation.js';
-import {penSlot,resetPen,penStep} from '../core/pens.js';
+import {clearView,safePoint,courtyard,dismount,pickup,driveable,driveStep,restartTruck} from '../core/navigation.js';
+import {penSlot,resetPen,penStep,penWalk} from '../core/pens.js';
 export {grazingSpot} from '../core/pens.js';
 export {blocked} from '../core/navigation.js';
 import {growth} from './herd-detail.js';
@@ -214,6 +214,7 @@ export class Range {
  place({x,z},yaw,pitch){
   this.driving=false;this.speed=0;this.lookTime=0;
   this.yaw=wrapAngle(yaw);this.pitch=pitch;
+  this.passage={};this.laneUntil=0;this.player.cycle=null;
   this.person.set(x,height(x,z),z);
   this.player.root.rotation.y=PI+this.yaw;
   this.positionCamera(0);
@@ -434,7 +435,8 @@ export class Range {
     }
     const start=safePoint(pos.x,pos.z,vehicle,this.bodies);
     const ox=pos.x=start.x,oz=pos.z=start.z;
-    if(dx||dz)walkStep(pos,dx,dz,vehicle,this.bodies,this.doorAngle);
+    const stuck=penWalk(pos,dx,dz,dt,vehicle,this.bodies,this.doorAngle,this.passage??={});
+    if(stuck&&lane&&!lane.hold){lane.hold=true;this.laneUntil=t+1.38}
     pos.y=height(pos.x,pos.z);
     const stride=rate?Math.hypot(pos.x-ox,pos.z-oz)/rate:0;
     walk=stride*(running?1.37:.9);

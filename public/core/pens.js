@@ -1,8 +1,60 @@
-import {cowBody,cowFits,hitsCow,walkerRadius} from './navigation.js';
+import {free,walkStep,cowBody,cowFits,hitsCow,walkerRadius} from './navigation.js';
 import {clamp,roll} from './catalog.js';
 import {wrapAngle} from './steering.js';
 
 const {PI}=Math;
+// Ease around a stationary flank in a packed pen. Only engage after
+// sustained forward input has failed. Never reverse the walker's input,
+// move a stationary player, or skip a collision check.
+function gapBeside(pos,x,z,truck,bodies,side){
+ let best=null,score=.156;
+ for(const hand of [1,-1])for(let j=1;j<=6;j++){
+  const a=j*PI/12*hand,c=Math.cos(a),s=Math.sin(a);
+  const u=x*c+z*s,v=z*c-x*s;
+  let d=.08;
+  while(d<1.28&&free(pos.x+u*d,pos.z+v*d,truck,bodies))d+=.08;
+  const value=(d-.08)*(.49+.51*c)+(hand===side?.082:0);
+  if(value>score){best={u,v,x,z,hand,left:.3};score=value}
+ }
+ return best;
+}
+export function penWalk(p,dx,dz,dt,truck,bodies,door,state){
+ const d=Math.hypot(dx,dz);
+ if(d<=.0001){state.slow=state.side=0;state.gap=null;return false}
+ const a=p.x,b=p.z,x=dx/d,z=dz/d;
+ let gap=state.gap,blockedByCow=false;
+ if(gap&&(gap.left<=0||x*gap.x+z*gap.z<.948||x*gap.u+z*gap.v<-.001))gap=state.gap=null;
+ if(!gap&&state.slow>.21){
+  state.slow=0;
+  if(free(a+x*.29,b+z*.29,truck)&&bodies.some(v=>hitsCow(v,a+x*.19,b+z*.19,walkerRadius+.22))){
+   blockedByCow=true;
+   gap=state.gap=gapBeside(p,x,z,truck,bodies,state.side);
+   if(gap)state.side=gap.hand;
+  }
+ }
+ if(gap){
+  walkStep(p,gap.u*d,gap.v*d,truck,bodies,door);
+  gap.left-=dt;
+  if(Math.hypot(p.x-a,p.z-b)<d*.23)gap.left=0;
+ }else{
+  walkStep(p,dx,dz,truck,bodies,door);
+  const forward=(p.x-a)*x+(p.z-b)*z;
+  state.slow=Math.max(0,(state.slow||0)+dt*(1-2.8*forward/d));
+  if(!state.slow)state.side=0;
+ }
+ // In a full pen a delay can wedge both shoulders into the next row.
+ // Signal before stepping into a gap if two or more cattle flank it.
+ if(!blockedByCow&&bodies.length>8){
+  let near=0,ahead=false;
+  for(const v of bodies)if((v.x-a)**2+(v.z-b)**2<10.56){
+   near++;
+   if(!ahead)ahead=hitsCow(v,a+x*.64,b+z*.64,walkerRadius+.23);
+   if(near>=2&&ahead)return true;
+  }
+ }
+ return blockedByCow;
+}
+
 const full=[
  [[-20.63,.14,PI],[-18.79,.18,PI],[-16.97,.17,PI],[-15.18,.19,PI],[-13.34,.145,PI],[-11.37,.16,PI],
   [-20.71,3.46,0],[-18.93,3.51,0],[-17.19,3.39,0],[-15.38,3.35,0],[-13.55,3.36,0],[-11.54,3.47,0],
@@ -83,23 +135,30 @@ export function penStep(c,time,dt,person,truck,bodies,partners,lane){
   const f=lane.x,g=lane.z;
   const along=-dx*f-dz*g,across=-dx*g+dz*f;
   const width=.52+k*(.69+Math.abs(body.sn*g-body.cs*f)*1.12);
-  const edge=lane.hold?.34:0;
-  if(along>-.41-k*.89&&along<1.42+k*1.49+edge&&Math.abs(across)<width+edge){
+  const edge=lane.hold?.85:0;
+  if(along>-.41-k*.89&&along<1.42+k*1.49+Math.min(.34,edge)&&Math.abs(across)<width+edge){
    const lr=Math.abs(across)>.025?Math.sign(across):c.c.id%2?1:-1;
    const outX=-dx/(d||1),outZ=-dz/(d||1);
    const n=Math.min(dt,.095)*(lane.hold?1.81:1.43);
+   // Turn a shoulder into the corridor before sidestepping.
+   const angle=wrapAngle(Math.atan2(f,g)-head);
+   const yaw=Math.abs(angle)<PI/2?angle:wrapAngle(angle+PI);
+   const facing=head+clamp(yaw,-dt*1.06,dt*1.06);
    const slip=(x,z)=>{
     const span=Math.hypot(x,z);
     if(span<.01)return false;
     const step=n/span;
-    return check(head,(x*body.sn+z*body.cs)*step,(x*body.cs-z*body.sn)*step);
+    const sideStep=a=>check(a,(x*Math.sin(a)+z*Math.cos(a))*step,(x*Math.cos(a)-z*Math.sin(a))*step);
+    return lane.hold&&sideStep(facing)||sideStep(head)||lane.hold&&sideStep(head-clamp(yaw,-dt*.88,dt*.88));
    };
    // Back first when hemmed in, step sideways when a shoulder is free.
    const sideX=g*lr,sideZ=-f*lr;
    const weight=Math.abs(across)<.81&&d<2.25*k?1.37:.27;
    if(slip(sideX+outX*weight,sideZ+outZ*weight)||
       slip(sideX,sideZ)||slip(outX,outZ)||slip(outX*1.27-sideX,outZ*1.27-sideZ)||
-      Math.abs(across)<.31&&slip(-sideX,-sideZ))walked=n;
+      Math.abs(across)<.31&&slip(-sideX,-sideZ)||
+      lane.hold&&(slip(sideX-f,sideZ-g)||slip(sideX+f,sideZ+g)))walked=n;
+   if(!walked&&lane.hold&&!check(facing,0)&&Math.abs(yaw)>.07)check(head-clamp(yaw,-dt*.78,dt*.78),0);
    c.makeRoomUntil=time+1.23;
   }
  }
