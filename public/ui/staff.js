@@ -86,7 +86,8 @@ export function staffPanel(app){
 export const staffOps=new Set(['staff','meetHand','assign','signHand','restHand','resumeHand','followHand']);
 export function staffCommand(app,op,arg){
  const s=app.game;
- if(!app.live||s?.state!=='ranch'||s.today.route||app.lens||app.ranch.land||!['field','pasture','shed'].includes(app.scene))return;
+ if(!app.live||s?.state!=='ranch'||app.lens||app.ranch.land||!['field','pasture','shed'].includes(app.scene))return;
+ if(s.today.route)return app.toast('先完成这趟送货，再安排工作');
  if(op==='staff'){
   if(app.scene==='field'&&app.world.driving)return app.toast('先下车再安排今天的工作');
   pick(app,ids.includes(arg)?arg:app.scene==='pasture'?'cole':app.scene==='shed'?'luz':shifts(s)[0]||'luz');

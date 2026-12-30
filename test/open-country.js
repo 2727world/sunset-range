@@ -147,6 +147,11 @@ async function county({p,cmd,press,tap,slot,shot,resume}){
  assert.equal(await cmd('dropPoint/stone').getAttribute('aria-pressed'),'false');
  await p.locator('.dispatch-map').scrollIntoViewIfNeeded();await shot('waybill');
  await tap('startHaul/clay.chapel');
+ for(const key of ['j','k']){
+  await press(key);
+  await p.locator('#toast').filter({hasText:/完成这趟送货/}).waitFor();
+  assert.equal(await p.locator('.work-orders,.staff-desk').count(),0);
+ }
  await press('e');await p.locator('#cargo').filter({hasText:'平稳奖'}).waitFor();
  await press('g');assert.equal((await slot()).today.route.manual,true);await press('g');
  const move=async selector=>{
@@ -219,6 +224,16 @@ async function lunch({p,cmd,press,tap,slot,shot,resume}){
 // A day with an actual UI hire. Follow the work, not the rancher's
 // home address, and verify the same workers after a full page reload.
 async function workDay({p,cmd,press,tap,slot,shot,resume}){
+ await tap('orders/lease');
+ assert.equal(await cmd('selectJob/lease').getAttribute('aria-pressed'),'true');
+ assert.match(await p.locator('.next-note').innerText(),/白杨湾/);
+ await tap('back','pause','guide');
+ await p.locator('.manual-guide .tabs [data-c="manual/staff"]').tap();
+ assert.match(await p.locator('.manual-guide .prose').innerText(),/专守队尾/);
+ await tap('back','back','view');
+ await p.locator('#reticle').waitFor({state:'hidden'});
+ await tap('view');
+ await p.locator('#reticle').waitFor();
  await tap('staff','signHand','back');
  assert.equal((await slot()).money,540);
  await tap('signHand','confirmed','assign/beds','restHand','resumeHand','assign/care');

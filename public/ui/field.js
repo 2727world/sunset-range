@@ -42,7 +42,7 @@ export function agenda(s){
  const hungry=s.herd.filter(c=>availableCow(c)&&!c.fed);
  if(!s.today.pasture&&s.minute<=1230&&hungry.length){
   const g=grazingNote(s),f=highland(g?.id);
-  if(f&&s.range[f.field-2].left>=g.min*6.2&&hungry.length>=g.min)return ['herd','去'+f.title+'放牧',people[g.who].name+'请你带牛控草 · 赚 $'+g.pay];
+  if(f&&s.range[f.field-2].left>=g.min*6.2&&hungry.length>=g.min)return ['herd','去'+f.title+'放牧',people[g.who].name+'请你带牛控草 · 赚 $'+g.pay,'orders/lease'];
   if(bestGrazing(s,{x:0,z:0},6.2)||hungry.some(c=>forage(c)<=Math.max(...s.grass)))return ['herd','开门放牧','让 '+hungry.length+' 头牛自己找草和水 · 选一片草场'];
  }
  if(fed+assigned.milk.length<n)return ['herd','给牛群喂食',fed+' / '+n+'　今天已喂食'];
@@ -64,7 +64,7 @@ export function agenda(s){
 // joystick and held keys alive by only updating this button's contents.
 export function updateGoal(s){
  const button=document.querySelector('.field-screen .goal');if(!button)return;
- const [place,name,desc]=agenda(s),cmd='go/'+place;
+ const [place,name,desc,cmd='go/'+place]=agenda(s);
  if(button.dataset.c!==cmd){
   button.dataset.c=cmd;button.firstElementChild.innerHTML=ico(locations[place][1],20);
  }
@@ -73,7 +73,7 @@ export function updateGoal(s){
 import {passage,crowdHint,recenter,showCenter} from './passage.js';
 export function fieldScreen(s,world,prefs,net){
  const w=weatherTable[s.weather],date=dateOf(s.day);
- const [place,objective,desc]=agenda(s);
+ const [place,objective,desc,cmd='go/'+place]=agenda(s);
  return `<section class="field-screen ${s.today.route?'on-route':''}">
   <div class="skyline">
    <div class="clockbox glass"><div class="sunclock">${ico(weatherIcons[s.weather],25)}<b id="time">${clock(s.minute)}</b></div><i></i><div><b>第 ${s.day} 天 · ${date.season}</b><small>${w.name}　${w.temp}°C</small></div></div>
@@ -81,7 +81,7 @@ export function fieldScreen(s,world,prefs,net){
     ${ib('guide','BookOpen','经营手册 · H','glass help')}${net?teamButton(net):ib('pause','Menu','暂停 · Esc','glass')}</div>
   </div>
   <div id="crewBar">${net?teamStrip(net):''}</div><div id="partnerTags"></div>
-  <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
+  <button class="goal glass" data-c="${cmd}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
   ${s.today.route?dashboard(s.today.route):'<div class="ranch-tools glass">'+b('orders','牧务 <kbd>J</kbd>','ClipboardList','clear')+b('staff','雇人 <kbd>K</kbd><span id="staffBadge"></span>','Users','clear')+'</div>'}
   ${passage()}${recenter()}<div id="markers"></div><div id="reticle"></div><div id="context"></div>
   <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}${b('rescue','脱困','','tiny clear')}</div>
@@ -93,7 +93,7 @@ export function fieldScreen(s,world,prefs,net){
     ${b('view','<span id="pov">'+(world.view===1?'第一人称':'第三人称')+'</span> <kbd>V</kbd>','Camera','glass switch-view')}
   </div>
   <div id="stick" aria-label="移动摇杆"><i></i></div>
-  <div id="introHint" class="glass"><span class="key-help"><kbd>W S</kbd> 前后　<kbd>A D</kbd> 转身跟拍　<kbd>E</kbd> 交互</span><span class="pad-help">摇杆上下走动，左右转身 · 镜头自动跟随</span></div>
+  <div id="introHint" class="glass"><span class="key-help"><kbd>W S</kbd> 前后　<kbd>A D</kbd> 转身　<kbd>E</kbd> 交互　<kbd>J</kbd> 牧务　<kbd>K</kbd> 雇人</span><span class="pad-help">摇杆上下走动，左右转身 · 点「牧务」选目标</span></div>
  </section>`;
 }
 export function updateField(s,world,markers=true){
@@ -103,6 +103,9 @@ export function updateField(s,world,markers=true){
  set('pov',world.view===1?'第一人称':'第三人称');
  const box=document.getElementById('context');if(!box)return;
  const driving=world.driving;
+ box.classList.toggle('beside',!driving&&!s.today.route&&world.view===3);
+ const dot=document.getElementById('reticle');
+ if(dot)dot.hidden=driving||world.view===3;
  showCenter(Math.abs(world.pitch)>.54||driving&&world.lookTime>0);
  crowdHint(!driving&&!s.today.route&&world.person,world.bodies,world.laneUntil>world.clock);
  const dash=document.getElementById('driving');dash.hidden=!driving;

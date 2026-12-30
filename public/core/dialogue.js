@@ -85,7 +85,7 @@ export function talkLines(s,id,topic,seat=0,town=false,key=topicFor(s,id)){
   if(!task.blocked&&!task.done&&!task.i){
    const n=lostNotice(s),g=grazingNote(s);
    if(key==='calf'&&!s.outing?.seek){
-    line='我家的'+n.name+'在'+task.where+'走散了。它'+n.hint+'。'+
+    line='我家的'+n.name+'在'+task.where+'走散了。记住这几个特征，'+n.hint+'。'+
      (task.act==='searchCalf'?'你到地方了，叫麦粒闻闻蹄印。':'带麦粒去草地上找，找到后送回它妈妈身边。');
    }
    if(key==='lease'&&task.act&&g)line='不用专程来找我。带 '+g.min+' 头牛到'+task.where+'吃饱，记得让全群喝足水。归栏或搭好夜栏，我就把 $'+g.pay+' 给你。';

@@ -113,6 +113,11 @@ export function openBoard(app,key,field){
 export const taskOps=new Set(['orders','selectJob','boardField','guideToggle','startJob','pinJob','guideStep']);
 export function taskCommand(app,op,id){
  if(!['field','pasture'].includes(app.scene)||app.game?.state!=='ranch')return;
+ if(app.scene==='field'){
+  if(app.game.today.route)return app.toast('先完成这趟送货，再安排出牧');
+  if(app.world.driving)return app.toast('请先停车，按 E 下车后再安排出牧');
+  if(app.ranch.land)return;
+ }
  if(op==='orders')return openBoard(app,id);
  if(op==='guideStep'){
   const job=current(app);
