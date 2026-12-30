@@ -12,3 +12,10 @@ export function crowdHint(point,herd,active){
   el.classList.toggle('helping',!!active);
  }
 }
+
+export const recenter=()=>'<button type="button" class="center-view glass" hidden data-c="centerView" id="centerView" title="镜头回正 · Home">'+
+ ico('Focus',19)+'回正</button>';
+export function showCenter(show){
+ const el=document.getElementById('centerView');
+ if(el)el.hidden=!show;
+}

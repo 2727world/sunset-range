@@ -67,7 +67,7 @@ export function updateGoal(s){
  }
  set('goalTitle',name);set('goalDetail',desc);
 }
-import {passage,crowdHint} from './passage.js';
+import {passage,crowdHint,recenter,showCenter} from './passage.js';
 export function fieldScreen(s,world,prefs,net){
  const w=weatherTable[s.weather],date=dateOf(s.day);
  const [place,objective,desc]=agenda(s);
@@ -80,7 +80,7 @@ export function fieldScreen(s,world,prefs,net){
   <div id="crewBar">${net?teamStrip(net):''}</div><div id="partnerTags"></div>
   <button class="goal glass" data-c="go/${place}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
   ${s.today.route?dashboard(s.today.route):''}
-  ${passage()}<div id="markers"></div><div id="reticle"></div><div id="context"></div>
+  ${passage()}${recenter()}<div id="markers"></div><div id="reticle"></div><div id="context"></div>
   <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}${b('rescue','脱困','','tiny clear')}</div>
   <div class="field-bottom">
     <button class="needs glass" data-c="go/house"><span>${ico('Utensils',17)} <b title="饱腹" id="hunger"></b></span><span>${ico('HeartPulse',17)} <b title="体力" id="energy"></b></span><span>${ico('Droplets',17)} <b title="卫生" id="clean"></b></span></button>
@@ -99,6 +99,7 @@ export function updateField(s,world,markers=true){
  set('pov',world.view===1?'第一人称':'第三人称');
  const box=document.getElementById('context');if(!box)return;
  const driving=world.driving;
+ showCenter(Math.abs(world.pitch)>.54||driving&&world.lookTime>0);
  crowdHint(!driving&&!s.today.route&&world.person,world.bodies,world.laneUntil>world.clock);
  const dash=document.getElementById('driving');dash.hidden=!driving;
  if(driving){set('fuel',s.fuel.toFixed(1));set('speed',Math.round(Math.abs(world.speed)*3.6))}

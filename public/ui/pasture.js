@@ -8,6 +8,7 @@ import {highland,farFromHome,nextGrazing} from '../core/country.js';
 import {stockCount} from '../core/droving.js';
 import {runButton,raceHud,runKeys,runClick} from './barrels.js';
 import {trailHint} from './journal.js';
+import {recenter,showCenter} from './passage.js';
 import {centerTrail} from './lens.js';
 import {petControls,petControlsStep,petFrame,callCow} from './greet.js';
 import {breakControls,ridgeFrame} from './picnic.js';
@@ -137,6 +138,7 @@ export function trailScreen(s,net,close){
   b('waitHerd','<span id="waitLabel">停队</span>','Hand','glass wait-herd')+
   (net?b('roundUp','<span id="groupLabel">集群</span>','Users','glass'):'')+(host?b('stable','清点归栏','CheckCheck','prime'):'');
  return `<section class="trail-screen">
+  ${recenter()}
   <div class="trail-status glass"><div class="trail-day">${ico('Fence',22)}<span>${trip} <b id="trTime"></b></span></div>
    <div id="trCounts">${[p.walk?'同行':'饱腹','饮足','入栏'].map((label,i)=>'<span>'+label+' <b id="trNum'+i+'"></b></span>').join('')}</div>
   </div>
@@ -233,6 +235,7 @@ export function trailFrame(s,stage,net,close,app){
  if(!r||!el('trTime'))return;
  crowdHint(!r.hello&&!r.race&&!r.picnic&&!r.cut&&!['up','down','call'].includes(r.horse?.mode)&&r,p.herd,r.spaceUntil>p.time);
  set('trTime',clock(s.minute));
+ showCenter(close&&!r.cut&&!r.picnic&&!r.hello&&Math.abs(stage.pan||0)+Math.abs(stage.tilt||0)>.09);
  if(ridgeFrame(s,r,el)||petFrame(s,r,me,stage,el))return;
  const closed=p.opened==null,story=assignment(s);
  el('trailControl').hidden=closed;el('openRange').hidden=!closed;
@@ -365,7 +368,7 @@ export function trailKeys(app,move,now,dt){
   const a=steer(app.holding&&app.trailAim!=null?app.trailAim:r.angle-Math.PI,{...move,side:0},dt);
   app.trailAim=a.angle;
   if(app.holding&&app.nextLead>now)return;
-  app.holding=true;app.nextLead=now+92;
+  app.holding=true;app.nextLead=now+(app.net?74:30);
   const inc=mounted(r)?move.run?2.18:1.25:move.run?1.65:.93;
   app.do({op:'lead',move:true,value:a.angle,...safeTarget(app.game.outing,r.x+a.x*inc,r.z+a.z*inc),run:!!move.run});
   return;
@@ -414,7 +417,13 @@ export function trailClick(app,op,id){
   if(s.outing.riders[v.leader].rest)return app.toast('队伍停下了，先点「跟上」再单独留牛');
   return app.do({op,tag});
  }
+ if(op==='centerView'){
+  centerTrail(app);app.stage.meadow.faceForward=true;return;
+ }
  if(op==='trailView'){
+  const r=s.outing.riders[app.net?.seat||0];
+  if(app.holding&&r)app.do({op:'lead',x:r.x,z:r.z,value:app.closeTrail&&!r.cut?app.trailAim:null});
+  app.holding=false;
   app.closeTrail=!app.closeTrail;app.trailAim=null;centerTrail(app);
   app.toast(app.closeTrail?'近景跟拍 · 左右转身，上下前后走':'牧场全景 · 按地图方向移动');return;
  }

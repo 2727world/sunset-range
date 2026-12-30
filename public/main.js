@@ -345,7 +345,7 @@ class RangeApp{
     if(now>=this.nextUI)musterFrame(this);
    }else if(this.scene==='pasture'){
     if(moving&&!this.lens)trailKeys(this,move,now,dt);
-    this.stage.pasture(s,Math.min(.14,dt*rate),this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track);
+    this.stage.pasture(s,Math.min(.14,dt*rate),this.net?.seat||0,this.closeTrail,this.lens,this.lens?null:updateToy(this,now),this.track,this.holding&&this.closeTrail?this.trailAim:null);
     if(this.lens){if(now>=this.nextUI)lensFrame(this);expose(this)}
     else if(s.outing.fold||s.outing.drive||!barrelFrame(this)&&now>=this.nextUI)trailFrame(s,this.stage.meadow,this.net,this.closeTrail,this);
    }else if(this.scene==='counter'){
@@ -499,7 +499,7 @@ class RangeApp{
   this.go(key,true);
  }
  toggleView(){
-  const w=this.world;w.view=w.view===1?3:1;write('view',w.view);
+  const w=this.world;w.switchView();write('view',w.view);
   set('pov',w.view===1?'第一人称':'第三人称');
  }
  do(a,success=''){
@@ -815,6 +815,7 @@ class RangeApp{
   if(op==='map'){this.clearModal();this.open('map');return}
   if(this.scene==='field'&&this.ranch.land&&op!=='go')return landAction(this,op,id);
   if(op==='interact')return this.interact();
+  if(op==='centerView')return this.world.recenter();
   if(op==='view')return this.toggleView();
   if(op==='brake'){this.world.handbrake();return}
   if(op==='mantel'&&this.scene==='guest'&&this.game.review)return mantelInput(this,id);

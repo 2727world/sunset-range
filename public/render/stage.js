@@ -312,12 +312,12 @@ export class Stage{
   this.lastTarget='muster';this.renderer.toneMappingExposure=.956;
   this.film.render(yard.scene,yard.camera,{bloom:.083,off:this.prefs.quality!=='high'});
  }
- pasture(s,dt,seat,close,lens,aim,track){
+ pasture(s,dt,seat,close,lens,aim,track,controlYaw){
   this.meadow??=new Pasture(this.world.assets,this.env);
   if(this.lastTarget!=='pasture'){this.meadow.ready=false;this.meadow.pan=this.meadow.tilt=0}
   this.lastTarget='pasture';
   const m=this.meadow;
-  m.track=track;
+  m.track=track;m.controlYaw=controlYaw;
   m.land.grass(this.density);m.land.foliage(this.detail);
   m.step(s,dt,this.aspect,seat,close,this.prefs.motion,lens,aim);
   this.renderer.toneMappingExposure=.98;

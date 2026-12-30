@@ -396,8 +396,10 @@ export class Range {
     vehicle=this.truckBody();
    }
    this.lookTime=Math.max(0,this.lookTime-dt);
-   if(move.tilt)this.pitch=clamp(this.pitch+move.tilt*dt*1.25,-1.36,1.08);
-   if(move.center){this.pitch=-.09;this.lookTime=0}
+   if(move.tilt){this.pitch=clamp(this.pitch+move.tilt*dt*1.25,-1.36,1.08);this.lookTime=.84}
+   this.relevel=!this.lookTime&&Math.abs(move.forward)>.14&&(Math.abs(this.pitch)>.55||this.relevel&&Math.abs(this.pitch+.09)>.01);
+   if(this.relevel)this.pitch+=(-.09-this.pitch)*(1-Math.exp(-dt*5.8));
+   if(move.center){this.pitch=this.driving?-.17:-.09;this.lookTime=0;if(this.driving)this.yaw=wrapAngle(vehicle.angle+PI)}
    if(this.driving){
     if(!move.forward)this.parkBrake=false;
     const route=s.today.route,locked=this.parkBrake||route&&loading(route);
@@ -472,7 +474,20 @@ export class Range {
    this.troughs(s,animate?t:0,this.camera.position);
    this.bales(this.camera.position,this.quality==='low');
  }
+ recenter(){
+   this.pitch=this.driving?-.17:-.09;this.lookTime=0;
+   if(this.driving)this.yaw=wrapAngle(this.truck.rotation.y+PI);
+   this.positionCamera(0);
+ }
+ switchView(){
+   this.view=this.view===1?3:1;
+   if(this.driving)this.recenter();
+   else this.positionCamera(0);
+ }
  positionCamera(walk,dt=0){
+   // Warps, changing seats and V invalidate the old boom and any lift.
+   if(!dt){this.autoLift=0;this.tight=false;this.clearTime=0;this.relevel=false}
+   this.player.root.visible=!this.driving&&this.view===3;
    const pos=this.person,cam=this.camera;
    const rot=this.cameraYaw=dt&&this.view===3?followAngle(this.cameraYaw,this.yaw,dt,17):this.yaw;
    const forward=new T.Vector3(-Math.sin(rot),0,-Math.cos(rot));
@@ -499,7 +514,15 @@ export class Range {
     // retain the player's true pitch when we switch to eyes/cab clearance.
     this.arm=dt&&range>this.arm?this.arm+(range-this.arm)*(1-Math.exp(-dt*9)):range;
     range=this.arm;
-    if(range*cos<(this.driving?2.98:.85)){
+    // A passing shoulder must not flicker between eyes and chase. Only
+    // release the close view when the full head has been clear for a beat.
+    const span=range*cos,min=this.driving?2.98:.83;
+    if(span<min){this.tight=true;this.clearTime=0}
+    else if(this.tight){
+     this.clearTime=span>=min+(this.driving?.43:.18)?this.clearTime+dt:0;
+     if(this.clearTime>=.116)this.tight=false;
+    }
+    if(this.tight){
       first();this.player.root.visible=false;
     }else{
       cam.position.copy(center).addScaledVector(forward,-range*cos);

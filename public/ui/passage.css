@@ -4,3 +4,5 @@
  .lane-call{right:11px;font-size:12px;padding:8px 11px;gap:5px}
  .lane-call kbd{display:none}
 }
+
+.center-view{position:absolute;z-index:6;pointer-events:auto;right:var(--right,16px);top:calc(47% - 50px);display:flex;align-items:center;gap:5px;min-height:40px;padding:6px 12px;color:#fff5dc;border-radius:22px;font-size:13px;font-weight:700}
