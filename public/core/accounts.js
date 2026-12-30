@@ -36,7 +36,7 @@ export function charges(s,auto=false,orders=s.today.orders){
   lease:12,herd:Math.ceil(s.herd.length*.85),
   power:6-(s.owns.solar?4:0),vault:Math.ceil(frozen/32000),
   service:orders?4+Math.ceil(orders*.8):0,
-  shift:orders?(s.today.hands?.pip?orders*5:8+orders*7):0,settlement:Math.ceil(Math.max(0,s.today.income-s.today.tips)*.08),
+  shift:orders?(s.today.hands?.pip&&!s.today.hands.pip.paused?orders*5:8+orders*7):0,settlement:Math.ceil(Math.max(0,s.today.income-s.today.tips)*.08),
   interest:Math.ceil(s.debt*.015),keeper:auto?16:0
  };
 }

@@ -1,3 +1,4 @@
+import {beforeService} from '../core/staff.js';
 import {staffLink,crewReport} from './staff.js';
 import {fieldLine,signature,feeding} from '../core/grassfed.js';
 import {mantel,mantelInput,shelfLink,closingStory,expected} from './neighbors.js';
@@ -415,8 +416,8 @@ export function ranchCommand(app,op,id){
   case 'limit':case 'price':case 'advance':return yes({op,value:Number(id)});
   case 'sleep':return app.confirm('结束今天的经营','今天不再开门营业，直接结算到明天。'+lastCall(s),()=>yes({op}));
   case 'open':{
-   const warning=lastCall(s);
-   if(warning)return app.confirm('现在就营业吗？',warning+'开店后今天不能再回围场。',()=>yes({op}),'继续营业');
+   const preview=beforeService(s),warning=lastCall(preview);
+   if(warning)return app.confirm('现在就营业吗？',(preview!==s?'算上露西开店前的护理，':'')+warning+'开店后今天不能再回围场。',()=>yes({op}),'继续营业');
    return yes({op});
   }
   case 'startHaul':return yes({op,id:id||undefined});

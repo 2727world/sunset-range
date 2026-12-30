@@ -150,7 +150,7 @@ export function forecastFees(s,orders=0){
  const bills=charges(s,false,orders);
  return title('今晚预计账单',money(billTotal(bills)))+
   '<div class="parts costs">'+Object.entries(bills).map(([k,v])=>'<span>'+billNames[k]+' <b>'+money(v)+'</b></span>').join('')+'</div>'+
-  '<p class="caption">'+(s.today.hands?.pip?'佩姬当班，已付 $18。外包费降至每桌 $5，不再收 $8 清洁费。':'开店后按预计桌数排班，$8 清洁费加每桌 $7，提前打烊照付。')+'另计实收餐费的 8% 税费与支付成本，小费免计。</p>';
+  '<p class="caption">'+(s.today.hands?.pip&&!s.today.hands.pip.paused?'佩姬当班，已付 $18。外包费降至每桌 $5，不再收 $8 清洁费。':'开店后按预计桌数排班，$8 清洁费加每桌 $7，提前打烊照付。')+'另计实收餐费的 8% 税费与支付成本，小费免计。</p>';
 }
 export function risk(s,actions=false){
  const bill=billTotal(charges(s)),balance=s.money-bill,limit=availableCredit(s);

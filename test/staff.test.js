@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {action,createSave,tick,work,shiftEstimate} from '../public/core/life.js';
 import {validSave,readSave} from '../public/core/save.js';
-import {staffLine,skill,recordOf,pendingDrink} from '../public/core/staff.js';
+import {agenda} from '../public/ui/field.js';
+import {staffLine,skill,recordOf,pendingDrink,coverage,beforeService} from '../public/core/staff.js';
 import {charges} from '../public/core/accounts.js';
 import {barnReport,barnTargets,workSpot} from '../public/core/barn.js';
 import {cupLevel,sideTaste,drinks} from '../public/core/sides.js';
@@ -42,6 +43,43 @@ test('a day contract costs cash once, survives reassignment and rest, expires wi
  assert.equal(skill(next,'luz'),2);staff(next,'luz');
  assert.equal(next.money,balance-14);
  assert.equal(recordOf(next,'luz').days,2);
+});
+
+test('a break at opening forfeits the contractor discount without refunding the signed wage',()=>{
+ const s=createSave(42),balance=s.money;
+ staff(s,'pip');staff(s,'pip','rest');
+ assert.equal(charges(s,false,3).shift,29);
+ assert.equal(s.money,balance-18);
+ play(s,'open');assert.deepEqual(s.ticket.sides,[]);
+ const n=s.today.orders;
+ play(s,'end');assert.equal(s.summary.flows.wages,-18);
+ assert.equal(s.summary.bills.shift,8+7*n);
+ assert.equal(s.summary.hands.pip.paused,true);assert.ok(validSave(s));
+});
+
+test('the agenda accounts for delegated care and the opening estimate really matches unpaused work',()=>{
+ const s=createSave(33);s.herd[3].age=2;
+ const calf=s.herd[3],other=s.herd[2];
+ assert.match(agenda(s)[1],/喂奶/);
+ staff(s,'luz');
+ assert.deepEqual(coverage(s).milk,[calf]);
+ assert.match(agenda(s)[1],/放牧/);
+ other.age=2;s.feedStock=1;
+ assert.equal(coverage(s).milk.length,1);assert.match(agenda(s)[1],/代乳料/);
+ other.age=8;staff(s,'luz','rest');
+ assert.equal(beforeService(s),s);assert.match(agenda(s)[1],/喂奶/);
+ staff(s,'luz','resume');staff(s,'luz','mode','beds');
+ assert.match(agenda(s)[1],/喂奶/);
+ staff(s,'luz','mode','care');
+ s.minute=1019;
+ assert.equal(beforeService(s).herd[3].fed,false);
+ s.minute=900;
+ const unchanged=structuredClone(s),est=beforeService(s);
+ assert.deepEqual(s,unchanged);assert.equal(est.herd[3].fed,true);
+ play(s,'open');
+ assert.deepEqual(est.today.hands.luz,s.today.hands.luz);
+ assert.equal(est.feedStock,s.feedStock);assert.equal(est.waterTank,s.waterTank);
+ assert.equal(est.barn,s.barn);
 });
 
 test('no paid shift from a visitor, invalid role, bad contract, negative balance, late sign-on or the trail',()=>{
@@ -111,6 +149,23 @@ test('washing costs no invented inventory, handles multiple racks and closes out
  play(s,'open');assert.deepEqual(s.ticket.sides,[]);
  play(s,'end');assert.equal(s.summary.hands.pip.work.wash,15);
  assert.equal(s.dishes,0);assert.ok(validSave(s));
+});
+
+test('one pair of hands cannot scrub a rack while holding a drink, even across a long kitchen tick',()=>{
+ const s=createSave();staff(s,'pip');play(s,'open');s.dishes=4;s.hygiene=71;
+ tick(s,4.2);
+ const before=s.today.hands.pip.wash,bits=s.today.washing?.bits;
+ assert.ok(s.k.cup);assert.ok(before>0);
+ tick(s,1.6);
+ assert.equal(s.today.hands.pip.wash,before);
+ assert.equal(s.today.washing?.bits,bits);
+ const copy=structuredClone(s);
+ for(let i=0;i<200;i++)tick(copy,.05);
+ tick(s,10);
+ assert.equal(s.today.hands.pip.work.drink,1);
+ assert.deepEqual(s.today.hands.pip.work,copy.today.hands.pip.work);
+ assert.ok(Math.abs(copy.today.hands.pip.wash-s.today.hands.pip.wash)<.01);
+ tick(s,30);assert.equal(s.dishes,0);assert.equal(s.today.hands.pip.work.wash,4);
 });
 
 test('all nozzles, sizes and ice settings use one actual portion, survive closing mid-pour and pass the ordinary taste test',()=>{

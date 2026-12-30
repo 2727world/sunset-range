@@ -1,4 +1,4 @@
-import {applicants} from '../core/staff.js';
+import {applicants,coverage} from '../core/staff.js';
 import {neighborAt,street} from '../core/street.js';
 import {addresses,locals,goodNeighbor} from '../core/community.js';
 import {grazingNote} from '../core/lease.js';
@@ -33,7 +33,9 @@ export function agenda(s){
  const visit=neighborsList.find(id=>readyToVisit(s,id));
  const invite=visit?people[visit].name+'想回店里，看看今晚的桌次':null;
  if(s.minute>=1020&&volume(s)&&s.hygiene>=20&&s.dishes<=11&&s.condition>=10)return ['start','餐厅营业时间',invite||'今晚的菜单已经可以开门'];
- const infant=s.herd.find(c=>c.age<3&&!c.fed);
+ const assigned=coverage(s);
+ const infant=s.herd.find(c=>c.age<3&&!c.fed&&!assigned.milk.includes(c));
+ if(infant&&!infant.manger&&assigned.milk.length>=s.feedStock)return ['barn','补充代乳料','还有幼犊等着吃奶，料仓不够了'];
  if(infant)return ['herd','给牛犊喂奶','#'+infant.id+' '+infant.name+' 在栏里等你喂代乳料'];
  const resume=resumeAdvice(s);
  if(resume)return ['herd','继续放牧',resume];
@@ -43,14 +45,14 @@ export function agenda(s){
   if(f&&s.range[f.field-2].left>=g.min*6.2&&hungry.length>=g.min)return ['herd','去'+f.title+'放牧',people[g.who].name+'请你带牛控草 · 赚 $'+g.pay];
   if(bestGrazing(s,{x:0,z:0},6.2)||hungry.some(c=>forage(c)<=Math.max(...s.grass)))return ['herd','开门放牧','让 '+hungry.length+' 头牛自己找草和水 · 选一片草场'];
  }
- if(fed<n)return ['herd','给牛群喂食',fed+' / '+n+'　今天已喂食'];
- if(watered<n&&!s.waterTank)return ['water','去风车井打水','水罐已空'];
- if(watered<n)return ['water','给牛群补水','进牛舍拧开水槽 · 还有 '+(n-watered)+' 头缺水'];
+ if(fed+assigned.milk.length<n)return ['herd','给牛群喂食',fed+' / '+n+'　今天已喂食'];
+ if(!assigned.water&&watered<n&&!s.waterTank)return ['water','去风车井打水','水罐已空'];
+ if(!assigned.water&&watered<n)return ['water','给牛群补水','进牛舍拧开水槽 · 还有 '+(n-watered)+' 头缺水'];
  if(s.minute<1020&&s.today.pasture&&!s.today.invited&&!s.today.shared&&s.today.contacts?.length)return ['town','去七号街串门','隔街的'+people[s.today.contacts[0].id].name+'想道谢 · 可约邻居来吃饭'];
  const care=homeHerd(s).find(needsCare);
  if(care)return ['herd','归栏护理',care.name+(care.health<60&&!care.vet?' 健康偏低，预约兽医':' 被毛较脏，去刷毛')];
- if(s.barn<78)return ['barn','进牛舍换垫草','铲运、堆肥、铺草 · 清洁度 '+Math.round(s.barn)+'%'];
- if(s.hygiene<32||s.dishes>9||s.condition<12)return ['sink','整理厨房','用海绵刷洗、开水冲净，刮掉铁板焦垢'];
+ if(!assigned.beds&&s.barn<78)return ['barn','进牛舍换垫草','铲运、堆肥、铺草 · 清洁度 '+Math.round(s.barn)+'%'];
+ if(!assigned.wash&&(s.hygiene<32||s.dishes>9)||s.condition<12)return ['sink','整理厨房','用海绵刷洗、开水冲净，刮掉铁板焦垢'];
  if(s.prep)return ['prep','制饼台还有半成品',s.prep.lot.name+' · 剩 '+s.prep.lot.grams+' g'];
  const {ripe,ready,packed,dry}=fieldSummary(s);
  if(s.minute<1020&&(ripe||packed||ready||dry)&&!s.today.bales&&!s.today.picked)

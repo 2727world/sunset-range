@@ -131,12 +131,12 @@ export function shiftEstimate(s,plan=servicePlan(s)){
  const minimum=Math.max(0,Math.ceil((receipts-reserved)/regular));
  return {regular,net,minimum,price,per,grams,style,id:lot.id};
 }
-export function work(s,mins,effort=1) {
+export function work(s,mins,effort=1,serving=0) {
  if(!Number.isFinite(mins)||mins<0)return;
  const spent=Math.min(1440-s.minute,mins);
  s.hunger=clamp(s.hunger-spent*(.036+.016*effort));
  s.fatigue=clamp(s.fatigue+spent*(.031+.027*effort)*(s.hunger<20?1.55:1));
- if(s.today?.hands)staffClock(s,spent);
+ if(s.today?.hands)staffClock(s,spent,serving);
  s.minute+=spent;
 }
 export function drive(s,dist) {
@@ -677,14 +677,18 @@ export function tick(s,dt) {
   return;
  }
  if(!s.k||s.review)return;
+ let serving=0;
  if(handlesDrinks(s)){
   // Substeps let the worker respond to the same liquid and foam
   // simulation even across a long frame. The griddle runs only once.
   for(let left=dt;left>1e-7;left-=.05){
-   heatStep(s.k,Math.min(.05,left));drinkWork(s);
+   const step=Math.min(.05,left);
+   // A worker at the dispenser cannot wash at the sink simultaneously.
+   if(heldCup(s))serving+=step;
+   heatStep(s.k,step);drinkWork(s);
   }
  }else heatStep(s.k,dt);
- work(s,dt*.73,1.12);
+ work(s,dt*.73,1.12,serving*.73);
  if(s.ticket&&(s.k.time-s.ticket.time>s.ticket.patience||s.minute>=1440)){
   if(s.state==='takeaway')endLunch(s,true);else abandonTicket(s);
  }

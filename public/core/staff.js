@@ -20,7 +20,7 @@ export const applicants={
  pip:{name:'佩姬',job:'餐厅帮工',place:'餐厅水槽和饮料机',icon:'CupSoda',wage:18,color:'#785273',model:7,
   modes:{service:'洗碗和饮料',wash:'只洗餐具',drinks:'只接饮料'},
   bio:'你守好铁板。我来刷盘子，客人点的饮料就按小票接。你先拿的杯子我绝不抢。',
-  terms:'开饮料台会向普通首桌推荐一杯。接单 4 秒后动手，按杯耗库存。有她当班可省 $8 外包费，每桌再省 $2。'}
+  terms:'开饮料台会向普通首桌推荐一杯。接单 4 秒后动手，按杯耗库存。有她上岗可省 $8 外包费，每桌再省 $2。'}
 };
 export const ids=Object.keys(applicants);
 export const worked={milk:'喂奶',fillTrough:'饮足',pumpWell:'打水',fork:'铲垫料',tipCart:'倒肥',takeStraw:'取草',bedStall:'铺草',calm:'安抚',bring:'追回',wash:'洗盘',board:'洗台面',drink:'封杯'};
@@ -85,6 +85,22 @@ export function manage(s,a,seat){
 // A helper takes the same physical trip and submits the same guarded
 // barn action as a human. Re-resolve targets before spending any material.
 const milkCalf=s=>homeHerd(s).find(c=>c.age<3&&!c.fed&&!c.manger&&!s.outing?.herd.some(v=>v.id===c.id));
+// Use the same assignment for the reminder on the HUD and for the work.
+// A bottle already in the player's hands stays their responsibility.
+export function coverage(s){
+ const luz=staffAt(s,'luz'),pip=staffAt(s,'pip');
+ const water=!!active(luz)&&luz.mode!=='beds';
+ const milk=water?homeHerd(s).filter(c=>c.age<3&&!c.fed&&!c.manger).slice(0,s.feedStock):[];
+ return {milk,water,beds:!!active(luz)&&luz.mode!=='nursery',wash:!!active(pip)&&pip.mode!=='drinks'};
+}
+// Opening before 17:00 advances the ranch clock. Preview the same
+// actions without spending the real milk or changing the saved shift.
+export function beforeService(s){
+ if(s.minute>=1020||!active(staffAt(s,'luz')))return s;
+ const preview=structuredClone(s);
+ chores(preview,preview.today.hands.luz,1020-s.minute);
+ return preview;
+}
 function nextBarn(s,v){
  const nurse=v.mode!=='beds',beds=v.mode!=='nursery';
  if(nurse){
@@ -163,11 +179,11 @@ function washDishes(s,v,minutes){
   else handChange(s);
  }
 }
-export function staffClock(s,minutes){
+export function staffClock(s,minutes,serving=0){
  const h=s.today?.hands;
  if(!h||minutes<=0)return;
  if(active(h.luz)&&s.state==='ranch')chores(s,h.luz,minutes);
- if(active(h.pip)&&(s.state==='ranch'||s.state==='open'))washDishes(s,h.pip,minutes);
+ if(active(h.pip)&&(s.state==='ranch'||s.state==='open'))washDishes(s,h.pip,minutes-serving);
 }
 
 export const handlesDrinks=s=>{
@@ -262,7 +278,6 @@ export function staffLine(s,id){
   return q.task==='bring'?'接掉队的 '+(c?.name||'牛'):q.task==='calm'?'巡看 '+(c?.name||'牛'):'守在队尾';
  }
  if(heldCup(s))return '在接'+labels[s.k.cup.type]+' · '+Math.round(cupLevel(s.k.cup)*100)+'%';
- if(v.mode!=='drinks'&&(s.dishes||s.hygiene<100))return s.dishes?'正在刷洗餐具':'正在擦拭台面';
  if(handlesDrinks(s)&&s.ticket.sides.some(isDrink)){
   if(v.order===s.ticket.id&&v.manual)return '这桌由你接饮料';
   const wanted=pendingDrink(s);
@@ -270,6 +285,7 @@ export function staffLine(s,id){
   if(!s.stock[wanted])return labels[wanted]+'售罄';
   return s.k.sides.length>=5?'配餐托盘已满':'准备接'+labels[wanted];
  }
+ if(v.mode!=='drinks'&&(s.dishes||s.hygiene<100))return s.dishes?'正在刷洗餐具':'正在擦拭台面';
  return v.mode==='wash'?'台面和餐具都干净了':'等候饮料单';
 }
 
