@@ -17,6 +17,10 @@
 #guideOpen b,#guideBody{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 #guideBody{color:#d5e3cd;font-size:12px}
 #guideAct{color:#352615;padding:9px 13px;flex:none;font-weight:bold;background:#ffd083;border-radius:7px;white-space:nowrap}
+#openRange.guided kbd{display:none}
+@media(min-width:711px) and (min-height:501px){
+ html:not(.touch) #guideAct.shortcut::before{content:"E";margin-right:6px;display:inline-block;box-shadow:0 1px 0 #854d2a5c;border:1px solid #71451469;border-radius:4px;padding:0 5px;font:700 13px/18px var(--mono)}
+}
 #guideAct:disabled{background:#496556;color:#e2eecf;opacity:1}
 #guideAct:enabled:hover{background:#ffebaf}
 .guide-strip.done #guideAct{background:#b7e6ba}

@@ -173,6 +173,11 @@ export function updateTasks(app,stage,r){
  const strip=el('guideStrip');if(!strip)return;
  const job=app.track?null:current(app),short=el('guideOpen'),btn=el('guideAct');
  const seek=app.game.outing.seek?.mode;
+ const pick=choice(app);
+ // Recommendations never steal E. Once the rider explicitly pins a
+ // job, the highlighted action and keyboard must mean the same thing.
+ const pinned=job&&!r.cut&&!job.done&&!job.blocked&&(job.meeting||pick.key===job.key);
+ let primary='',advice='';
  strip.classList.toggle('folded',!job||!!r.cut);
  short.lastElementChild.hidden=btn.hidden=!job||!!r.cut;
  if(job&&!r.cut){
@@ -182,10 +187,20 @@ export function updateTasks(app,stage,r){
     (job.routing?(job.tag||job.where)+' '+distance(r,job):job.steps[job.i]));
   set('guideAct',job.done||job.blocked?'看牧务':name);
   btn.dataset.hold=act==='trailTarget'?'yes':'no';
+  if(pinned){
+   if(act)primary=act==='trailTarget'?'trailTarget':'guideStep';
+   if(!job.routing&&!job.meeting&&(!seek||seek==='home'))advice=job.detail;
+  }
   btn.title=job.detail;
   btn.disabled=!job.blocked&&!job.done&&!act;
   strip.classList.toggle('done',!!job.done);
  }
- mark(stage,r,r.cut?null:job,app.closeTrail,seek&&seek!=='home');
+ if(primary)app.pasturePrimary=primary;
+ btn.classList.toggle('shortcut',!!primary);
+ el('openRange').classList.toggle('guided',!!primary);
  hostMark(stage,r,app.game,app.closeTrail&&!app.track&&!r.cut&&(!seek||seek==='home'));
+ const person=el('postMark');
+ const meeting=job?.act?.startsWith('porch/')&&!person.hidden&&person.dataset.c===job.act;
+ mark(stage,r,r.cut||meeting?null:job,app.closeTrail,seek&&seek!=='home');
+ return advice;
 }

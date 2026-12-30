@@ -300,8 +300,8 @@ export function trailFrame(s,stage,net,close,app){
  const [key,msg]=suggest(s,me),mine=herdReport(s,me);
  const good=stage.goodDrive;
  const field=countryFrame(app,s,stage,me,net,closed,r);
- updateTasks(app,stage,r);
- set('trAdvice',porchGreeting(app,r)||field||hint||(!driving&&good?.until>p.time?good.name+' 进了花甸 · 信任 +9，心情 +8':(net?'我带 '+mine.total+' 头　·　':'')+msg));
+ const advice=updateTasks(app,stage,r);
+ set('trAdvice',porchGreeting(app,r)||hint||(!mine.lost&&advice)||field||(!driving&&good?.until>p.time?good.name+' 进了花甸 · 信任 +9，心情 +8':(net?'我带 '+mine.total+' 头　·　':'')+msg));
  set('waitLabel',r.rest?'跟上':'停队');
  const group=el('groupLabel');
  if(group){

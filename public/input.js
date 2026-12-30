@@ -175,7 +175,7 @@ export function bindInput(app){
     else if(rider?.race)cmd=({KeyV:'trailView',KeyL:'barrel/stop',KeyH:'guide',KeyE:rider.race.mode==='finish'?'reRun':''})[e.code];
     else if(rider?.hello)cmd=({KeyC:'greet',KeyE:'greet',KeyH:'guide'})[e.code];
     else if(rider?.picnic)cmd=({Space:'enjoy/sip',KeyF:'enjoy/bite',KeyE:'picnic',KeyH:'guide'})[e.code];
-    else cmd=e.code==='KeyE'?(app.game.outing.opened==null?'unlatch':app.pasturePrimary?? (canSit(rider)?'picnic':'stable')):trailCodes[e.code];
+    else cmd=e.code==='KeyE'?(app.pasturePrimary??(app.game.outing.opened==null?'unlatch':canSit(rider)?'picnic':'stable')):trailCodes[e.code];
    }
   }
   if(app.scene==='counter'&&e.shiftKey&&/^Digit[123]$/.test(e.code)){
