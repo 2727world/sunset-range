@@ -1,3 +1,4 @@
+import {validRadio} from './radio.js';
 import {validMeals} from './takeaway.js';
 import {validOrigins} from './grassfed.js';
 import {tableGuest,mealExtra} from './outposts.js';
@@ -140,7 +141,7 @@ export function validSave(s){
   if(r&&(!validRoute(r)||s.state!=='ranch'||s.today.job&&!custom(r))||!validDispatchBook(s))return false;
   const fare=s?.today?.freight;
   if(fare&&(!record(fare)||typeof fare.east!=='boolean'||!numbers(fare,['pay','prompt','base','smooth','metres','seconds','litres'])))return false;
-  return isSave(s)&&validStaff(s)&&validMeals(s,validTicket,validDish)&&validOrigins(s)&&validRange(s)&&validCommunity(s)&&(s.today.porch===undefined||!!tableGuest(s))&&validLease(s)&&validClothes(s)&&business(s)&&validOuting(s)&&validPicnic(s)&&farmValid(s)&&validBedding(s)&&validUtility(s)&&validYard(s)&&validDisc({stats:s.today?.dogPlay},0)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
+  return isSave(s)&&validRadio(s)&&validStaff(s)&&validMeals(s,validTicket,validDish)&&validOrigins(s)&&validRange(s)&&validCommunity(s)&&(s.today.porch===undefined||!!tableGuest(s))&&validLease(s)&&validClothes(s)&&business(s)&&validOuting(s)&&validPicnic(s)&&farmValid(s)&&validBedding(s)&&validUtility(s)&&validYard(s)&&validDisc({stats:s.today?.dogPlay},0)&&scalarTree(s)&&num(s.seed)&&has(weatherTable,s.weather)&&num(s.rep,0,100)&&
    ['fuel','condition','hygiene','dishes','hunger','fatigue','debt','price','barn','waterTank','feedStock','serial','nextTag'].every(k=>num(s[k]))&&
    nums(s.grass,2)&&list(s.log,32)&&s.log.every(logEntry)&&list(s.reviews,24)&&s.reviews.every(review)&&
    list(s.records,35)&&s.records.every(r=>numbers(r,['day','good','balance','rep','cash']))&&

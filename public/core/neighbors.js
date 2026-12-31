@@ -101,7 +101,7 @@ export function featuredGuest(s){
  if(s.day===2||s.day%4===0&&s.regulars.ben?.house)return 'ben';
 }
 export function guestLine(s,n){
- const first=s.today.letter?.id||(s.today.group?'ray':null),line=[];
+ const first=s.today.letter?.id||(s.today.group?'ray':s.today.radio?.id),line=[];
  const add=id=>{if(id&&!line.includes(id))line.push(id)};
  add(first);add(featuredGuest(s));add(s.today.invited);
  const wait=id=>promiseOf(s,id)?.ready||s.day;
@@ -127,6 +127,6 @@ export function validLine(d){
  if(d.line===undefined)return true;
  const a=d.line;
  return Array.isArray(a)&&a.length===d.orders&&a.every(id=>neighborsList.includes(id))&&
-  (!d.group||a[0]==='ray')&&(!d.letter||a[0]===d.letter.id)&&
+  (!d.radio||a[0]===d.radio.id)&&(!d.group||a[0]==='ray')&&(!d.letter||a[0]===d.letter.id)&&
   new Set(a.slice(0,8)).size===Math.min(8,a.length)&&a.every((id,i)=>i<8||i-a.indexOf(id)>=6&&id!==a[i-1]);
 }

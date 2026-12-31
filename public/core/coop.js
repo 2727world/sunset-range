@@ -22,8 +22,8 @@ const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>roomAlphabet[n%roomAlphabet.length]).join('');
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
-const hostOnly=new Set(['staff','recallCamp','invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set(['staff','recallCamp','visit','wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+const hostOnly=new Set(['air','nameTape','staff','recallCamp','invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
+const ranchOps=new Set(['air','nameTape','staff','recallCamp','visit','wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
  'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set(['useCup',...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
@@ -63,7 +63,7 @@ function start(m){
  touch(m);
 }
 function teamOrder(s){
- const t=s.ticket;if(!t||t.surprise)return;
+ const t=s.ticket;if(!t||t.surprise&&!t.air)return;
  // Start with a complete combo, so even the first table can use all four stations.
  const choice=(list,offset)=>list.map((_,j)=>list[(offset+j)%list.length]).find(id=>s.stock[id]>0);
  const before=t.sides.length;
@@ -90,6 +90,8 @@ function scope(s){
 }
 function guard(s,a){
  const k=s?.k,op=a.op;
+ if(op==='nameTape')return s.tapes?.[a.id]?.title||'';
+ if(op==='air')return [s.today.radio?.id,s.today.radio?.rerun,s.today.letter?.id,s.today.group?.n].join('/');
  if(op==='staff'||op==='useCup')return [s.money,s.today.handRev,s.today.hands?.pip?.serial].join('/');
  if(!k){
   if(!s)return '';
@@ -181,6 +183,7 @@ export function intent(v,a){
  return {...a,at:scope(v.game),guard:guard(v.game,clean)};
 }
 function permitted(s,a){
+ if(a.op==='nameTape'&&(s.state==='report'||s.review))return true;
  if(s.state==='report')return a.op===(s.failed?'restart':'morning');
  if(s.state==='ranch')return ranchOps.has(a.op)&&!(a.op==='chore'&&a.id==='long');
  return s.state==='open'&&kitchenOps.has(a.op)&&(!s.review||['next','end'].includes(a.op));
