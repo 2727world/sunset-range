@@ -136,7 +136,7 @@ export function cabinetDrag(app){
   const d=e.clientX-drag.x;drag=null;
   if(Math.abs(d)<5){
    if(!v.near){
-    const id=app.world.shelf.pick(e.clientX,e.clientY);
+    const id=app.world.shelf.pick(e.clientX,e.clientY,el.getBoundingClientRect());
     if(id){v.id=id;v.angle=angle(id)}
    }
    return mantelInput(app,'zoom');

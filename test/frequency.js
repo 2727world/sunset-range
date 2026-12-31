@@ -83,6 +83,12 @@ async function solo(){
  assert.equal(await p.evaluate(()=>window.cues.length),11);
  await go('voice','back','start');await cmd('orders').waitFor();
  await p.locator('#radioNotice [data-c=night]').click();
+ await cmd('reserveAir').waitFor();
+ await p.keyboard.press('t');
+ await cmd('orders').waitFor();
+ await p.keyboard.press('r');
+ assert.equal(await cmd('reserveAir').isVisible(),false,'right strafe must not open the receiver');
+ await p.keyboard.press('t');
  await go('reserveAir','airMap','visitSound/road','recordNow');
  await p.locator('.record-ui.recording').waitFor();
  await p.keyboard.press('Escape');

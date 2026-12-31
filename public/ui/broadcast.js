@@ -28,7 +28,7 @@ export function frontStation(s){
   '<i>'+ico('Radio',23)+'</i><span><small>FM '+station(id)+'　/　七号夜台</small><b>'+people[id].name+' · '+(book?'今晚的预订':stories[id].title)+'</b></span>'+ico('ChevronRight',18)+'</button>';
 }
 export function stationButton(s){
- return b('night','<span>夜台</span> <kbd>R</kbd>','Radio','clear station-open'+(s.today.radio?' booked':''),false,'七号夜台 · '+(seatName(s)||'听一段来电，留一张桌子'));
+ return b('night','<span>夜台</span> <kbd>T</kbd>','Radio','clear station-open'+(s.today.radio?' booked':''),false,'七号夜台 · '+(seatName(s)||'听一段来电，留一张桌子'));
 }
 export function radioLink(s){
  const id=s.today.radio?.id;
