@@ -1,3 +1,4 @@
+import {stationButton} from './broadcast.js';
 import {applicants,coverage} from '../core/staff.js';
 import {neighborAt,street} from '../core/street.js';
 import {addresses,locals,goodNeighbor} from '../core/community.js';
@@ -82,7 +83,7 @@ export function fieldScreen(s,world,prefs,net){
   </div>
   <div id="crewBar">${net?teamStrip(net):''}</div><div id="partnerTags"></div>
   <button class="goal glass" data-c="${cmd}"><span class="target">${ico(locations[place][1],20)}</span><span><b id="goalTitle">${esc(objective)}</b><small id="goalDetail">${esc(desc)}</small></span>${ico('ChevronRight',17)}</button>
-  ${s.today.route?dashboard(s.today.route):'<div class="ranch-tools glass">'+b('orders','牧务 <kbd>J</kbd>','ClipboardList','clear')+b('staff','雇人 <kbd>K</kbd><span id="staffBadge"></span>','Users','clear')+'</div>'}
+  ${s.today.route?dashboard(s.today.route):'<div class="ranch-tools glass">'+stationButton(s)+b('orders','牧务 <kbd>J</kbd>','ClipboardList','clear')+b('staff','雇人 <kbd>K</kbd><span id="staffBadge"></span>','Users','clear')+'</div>'}
   ${passage()}${recenter()}<div id="markers"></div><div id="reticle"></div><div id="context"></div>
   <div class="driver glass" id="driving" hidden>${ico('Truck',21)}<b id="speed"></b> km/h　${ico('Fuel',18)} <b id="fuel"></b> L${b('brake','制动','','tiny hot')}${b('rescue','脱困','','tiny clear')}</div>
   <div class="field-bottom">

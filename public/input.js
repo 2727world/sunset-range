@@ -1,3 +1,4 @@
+import {tuneRange} from './ui/broadcast.js';
 import {pushPlate} from './ui/takeaway.js';
 import {escortKeys} from './ui/escort.js';
 import {penPoint} from './ui/muster.js';
@@ -15,7 +16,7 @@ import {offerInput,releaseOffer} from './ui/offering.js';
 import {benchClick} from './ui/counter.js';
 import {clamp} from './core/catalog.js';
 const dispatchKeys={Digit1:'wayTag/1',Digit2:'wayTag/2',Digit3:'wayTag/3',KeyC:'compressor',KeyG:'pilot'};
-const fieldKeys={Home:'centerView',KeyJ:'orders',KeyK:'staff',KeyZ:'makeWay',KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
+const fieldKeys={KeyR:'night',Home:'centerView',KeyJ:'orders',KeyK:'staff',KeyZ:'makeWay',KeyE:'interact',KeyV:'view',KeyM:'map',KeyH:'guide',KeyU:'rescue'};
 import {startFollow,endFollow} from './ui/expedition.js';
 const trailCodes={KeyJ:'orders',KeyK:'staff',Home:'centerView',KeyZ:'makeWay',KeyM:'atlas',KeyL:'course',KeyN:'journal',KeyC:'greet',KeyB:'cutCow',KeyX:'saddle',Digit1:'way/west',Digit2:'way/east',Digit3:'way/spring',Digit4:'way/gate',Digit5:'way/shade',KeyF:'roam',KeyR:'fetch',KeyP:'lens',Space:'whistle',KeyV:'trailView',KeyE:'stable',KeyH:'guide',KeyQ:'waitHerd'};
 const kitchenKeys={Digit1:'slot/0',Digit2:'slot/1',Digit3:'slot/2',KeyF:'quickFire',KeyP:'press',KeyL:'lid',KeyT:'probe',KeyR:'lift',
@@ -104,11 +105,17 @@ export function bindInput(app){
   if(cmd!=='sound')app.audio.fx('click');
   dispatch(cmd);
  });
+ for(const type of ['input','change'])document.addEventListener(type,e=>{if(e.target.id==='airRange')tuneRange(app,e.target,type==='change')});
  document.addEventListener('input',e=>{if(e.target.type!=='file'&&!e.target.matches('select'))app.input(e.target)});
  document.addEventListener('change',e=>{if(e.target.type==='file'||e.target.matches('select'))app.input(e.target)});
  document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
   if(!e.repeat)wake();
+  if(app.overlay==='night'&&!isField(e.target)){
+   const cmd=e.code==='KeyR'?'back':app.tuner.mode==='dial'?({ArrowLeft:'airJog/-1',ArrowRight:'airJog/1'})[e.code]:
+    app.tuner.mode==='play'&&['ArrowLeft','ArrowRight'].includes(e.code)?'flipTape':null;
+   if(cmd){e.preventDefault();if(!e.repeat)dispatch(cmd);return}
+  }
   if((e.code==='KeyK'&&app.overlay==='staff')||(e.code==='KeyJ'&&app.overlay==='orders')||e.code==='KeyM'&&app.overlay==='atlas'){e.preventDefault();if(!e.repeat)dispatch('back');return}
   if(e.code==='Escape'){
    e.preventDefault();
@@ -134,6 +141,7 @@ export function bindInput(app){
   }
   if(isField(e.target)){
    if(e.code==='Enter'&&e.target.id==='roomCode')dispatch('join');
+   if(e.code==='Enter'&&e.target.id==='tapeName')dispatch('writeTape');
    return;
   }
   if(!active()){

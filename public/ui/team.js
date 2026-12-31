@@ -1,3 +1,4 @@
+import {announce} from './broadcast.js';
 import {gesture} from '../core/barn.js';
 import {calls} from '../core/coop.js';
 import {notifyLand} from './farm.js';
@@ -155,7 +156,15 @@ export function receiveTeam(app,v,code){
   if(s.today.drive&&!prev.game.today.drive){app.audio.fx('chime');app.toast(s.log[0].text)}
   if(s.today.penned&&!prev.game.today.penned){app.audio.fx('chime');app.toast(s.log[0].text)}
  }
- if(change&&['team','orders','contacts','talk','staff'].includes(app.overlay))app.redraw(true);
+ if(change){
+  const tapes=JSON.stringify(prev.game.tapes)!==JSON.stringify(s.tapes);
+  const booking=JSON.stringify(prev.game.today.radio)!==JSON.stringify(s.today.radio);
+  if(booking&&app.scene==='field'&&!app.ranch.land||tapes&&['guest','report'].includes(app.scene))app.draw();
+  if((tapes||booking||s.today.letter?.id!==prev.game.today.letter?.id||s.today.group?.n!==prev.game.today.group?.n)&&app.overlay==='night')app.redraw(true);
+  if(['team','orders','contacts','talk','staff'].includes(app.overlay))app.redraw(true);
+  if(app.scene==='counter'&&s.today.hands?.pip?.work.drink!==prev.game.today.hands?.pip?.work.drink)announce(app,'pip','done');
+  else if(app.scene==='counter'&&s.today.hands?.pip?.manual&&!prev.game.today.hands?.pip?.manual&&prev.game.today.hands?.pip?.serial)announce(app,'pip','handoff');
+ }
  if(change)showCrew(v);
  if(app.scene==='counter'){
   const u=app.station;

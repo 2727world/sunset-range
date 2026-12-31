@@ -39,6 +39,7 @@ export function settings(prefs,listening){
   row('人物语音','11 位角色的中文配音，字幕常显。关掉音效也会静音。',b('voice',prefs.voice?'已开启':'已关闭',prefs.voice?'Volume2':'VolumeX',prefs.voice?'selected':''))+
   row('山谷里的声音','试听角色原声，选名字就能换人。',b('audition',listening?'收起':'试听','Headphones'))+
   (listening?castPreview(listening,prefs):'')+
+  row('晨间来电','每天早上自动播一位街坊的来电。随时可按 R 主动收听。',b('autoCalls',prefs.calls===false?'已关闭':'已开启','Radio',prefs.calls===false?'':'selected'))+
   row('界面动效','关闭后缩短相机过渡',b('motion',prefs.motion?'标准':'减少','',''))+
   row('移动控制','摇杆左右转身，镜头跟随人物',b('control',prefs.touch==='auto'?'自动':prefs.touch==='on'?'常显':'隐藏','Joystick'))+
   field('视角灵敏度　<span id="senseNum">'+prefs.sensitivity.toFixed(1)+'</span> ×','<input type="range" aria-label="视角灵敏度" id="sensitivity" min="0.4" max="2" step="0.1" value="'+prefs.sensitivity+'">')+

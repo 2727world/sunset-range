@@ -1,3 +1,4 @@
+import {broadcast,radioFrame,nightPanel,airOps,namePanel,announce} from './ui/broadcast.js';
 import {staffCommand,staffOps,staffPanel} from './ui/staff.js';
 import {doorstep} from './core/takeaway.js';
 import {callsBoard,mealSlip,callCommand,doorstepScreen,passMeal,handoverFrame} from './ui/takeaway.js';
@@ -113,6 +114,8 @@ class RangeApp{
   const target=$('overlay'),which=this.overlay;
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
+  if(which==='night')html=nightPanel(this);
+  if(which==='tapeName')html=namePanel(this);
   if(which==='staff')html=staffPanel(this);
   if(which==='contacts')html=directory(this);
   if(which==='talk')html=visitPanel(this);
@@ -185,7 +188,7 @@ class RangeApp{
  }
  async ensureStage(onlyKitchen=false,needTrail=false){
   const show=(msg,progress)=>{$('hud').innerHTML=loading(msg,progress)};
-  this.mode='loading';this.scene='loading';this.clearModal();
+  this.mode='loading';this.scene='loading';this.clearModal();this.toldOrder=null;this.lastRadioDay=null;this.notice=null;this.dueRadio=null;
   $('stage').hidden=true;$('cover').hidden=false;$('game').className='';
   document.documentElement.classList.remove('kitchen');
   show('准备进入暮野牧场',6);await gesture();
@@ -295,7 +298,9 @@ class RangeApp{
   if(!this.live||!this.stage||document.hidden)return;
   try{
    const s=this.game;
-   if(!s||this.scene==='room'||this.scene==='report')return;
+   if(!s||this.scene==='room')return;
+   radioFrame(this,now);
+   if(this.scene==='report')return;
    fittingNews(this,s,now);
    const dt=Math.min(.08,raw),world=this.world;
    // Rendered poses stay smooth, but tools and feeding advance by elapsed
@@ -313,7 +318,7 @@ class RangeApp{
      const ready=drinks!==s.today.hands?.pip?.work.drink;
      if(this.scene==='counter'&&s.k&&(ready||cup!==s.k.cup?.serial))this.drawCounter();
      if(ready){
-      this.audio.fx('bell');this.toast('佩姬 · 饮料已上托盘');
+      this.audio.fx('bell');announce(this,'pip','done');
      }
      this.storeWork(ready||s.today.mucked&&!s.outing);
     }
@@ -561,6 +566,12 @@ class RangeApp{
   const former=fieldOps.has(a.op)?structuredClone(s.farm):null;
   const err=action(s,a);
   if(err){this.toast(err,true);return}
+  if(a.op==='air'||a.op==='nameTape'){
+   this.audio.fx(a.op==='nameTape'?'tune':'chime');this.store(true);
+   if(!s.k||s.review)this.draw();
+   this.redraw(true);return;
+  }
+  if(a.op==='useCup')announce(this,'pip','handoff');
   if(a.op==='staff'){
    this.audio.fx(a.task==='hire'?'bell':'click');this.store(true);this.redraw(true);return;
   }
@@ -736,6 +747,10 @@ class RangeApp{
    return this.confirm(host?'解散协作牧场？':'离开协作牧场？',host?'所有伙伴都会退出，未结算的进度将丢失。单人存档不受影响。':'其他伙伴仍可继续。离开后本场不能再次加入。',()=>this.home(),host?'解散房间':'离开');
   }
   if(this.mode==='net'&&op==='account')return this.open('team');
+  if(airOps.has(op))return broadcast(this,op,id);
+  if(op==='autoCalls'){
+    this.prefs.calls=this.prefs.calls===false;this.setPrefs();this.redraw(true);return;
+  }
   if(voiceOps.has(op))return voiceCommand(this,op,id);
   if(op==='accept'){
     this.voices.stop();this.s.awaitGuest=false;this.station=kitchenState();this.draw();this.store(true);return;

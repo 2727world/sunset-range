@@ -46,7 +46,7 @@ export function shelfLink(s){
 export function expected(s,plan){
  const queue=guestLine(s,plan.orders),pending=waiting(s).filter(id=>!queue.includes(id));
  const list=queue.map((id,i)=>{
-  const first=i===0&&(s.today.letter||s.today.group);
+  const first=i===0&&(s.today.letter||s.today.group||s.today.radio);
   const good=readyToVisit(s,id);
   return `<span class="${good?'visiting':''}">${first?ico('Send',13):i+1} ${people[id].name}${good?' · 回访':''}</span>`;
  }).join('');

@@ -75,6 +75,9 @@ export class Sound{
    case 'start_fillTrough':case 'pumpWell':case 'fillTrough':
     play(2530,775,.37,.154,'noise');
     for(let i=0;i<6;i++)play(465+103*i,1099+121*i,.064,.046,'sine',i*.046);break;
+   case 'tune':
+    play(596,185,.085,.09,'triangle');play(3850,745,.15,.13,'noise');
+    play(296,163,.074,.08,'triangle',.114);break;
    case 'chime':
     for(const [f,d] of [[2123,0],[1918,.106],[2500,.245]])play(f,f*.986,.408,.054,'sine',d);
     play(630,170,.326,.113,'noise');break;

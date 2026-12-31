@@ -126,11 +126,12 @@ export function shiftEstimate(s,plan=servicePlan(s)){
  const plate=i=>cents(cents(valueOf(lot,grams))+sum(food.map(id=>cents((s.farm?.produce[id]?.[i]??costOf(id)*100)/100))));
  const per=plate(0);
  const items=direct+sum(Array.from({length:regular},(_,i)=>plate(i)));
- const net=estimate(reserved+price*regular,items);
+ const airPrice=s.today.radio?menuPrice(s,lot,{sides:[]},true)+4:0;
+ const net=estimate(reserved+price*regular+(airPrice?airPrice-price:0),items);
  // An integer menu price, including the same rounded payment fee as closing.
  const receipts=Math.ceil(Math.ceil(cents(costs+items))*100/92);
  const minimum=Math.max(0,Math.ceil((receipts-reserved)/regular));
- return {regular,net,minimum,price,per,grams,style,id:lot.id};
+ return {regular,net,minimum,price,per,grams,style,id:lot.id,...(airPrice?{airPrice}:{})};
 }
 export function work(s,mins,effort=1,serving=0) {
  if(!Number.isFinite(mins)||mins<0)return;
