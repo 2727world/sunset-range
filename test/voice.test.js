@@ -110,3 +110,17 @@ test('workers only report a job they actually finished, and rest and missing fee
  s.outing=null;s.today.pasture={abort:true};assert.equal(herder(),'patrol');
  s.today.pasture.abort=false;assert.equal(herder(),'done');
 });
+
+test('mouth shapes follow the original voice spectrum and close again on a pause',()=>{
+ const shape=(hz,rate)=>{
+  const pcm=new Float32Array(rate);
+  for(let i=0;i<rate*.4;i++)pcm[i]=.17*Math.sin(i*2*Math.PI*hz/rate);
+  return mouthEnvelope({sampleRate:rate,getChannelData:()=>pcm},0,1);
+ };
+ for(const rate of [24000,44100,48000]){
+  const dark=shape(280,rate),bright=shape(2550,rate);
+  assert.ok(dark[14]>.5&&bright[14]>.5);
+  assert.ok(dark.spread[14]<.05&&bright.spread[14]>.94);
+  assert.ok(dark[45]<.01&&bright[45]<.01);
+ }
+});

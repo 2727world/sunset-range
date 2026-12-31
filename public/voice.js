@@ -8,27 +8,35 @@ export const durationOf=(id,key)=>(take(id,key)?.[2]||0)/reelRate;
 export function mouthEnvelope(buffer,offset,duration){
  const pcm=buffer.getChannelData(0),rate=buffer.sampleRate;
  const values=new Float32Array(Math.ceil(duration*frames)+1);
+ const spread=values.spread=new Float32Array(values.length);
  for(let i=0;i<values.length-1;i++){
   const a=Math.round((offset+i/frames)*rate);
   const b=Math.min(pcm.length,Math.round((offset+(i+1)/frames)*rate));
-  let power=0;
-  for(let j=a;j<b;j++)power+=pcm[j]*pcm[j];
+  let power=0,difference=0,prior=pcm[a]||0;
+  for(let j=a;j<b;j++){
+   const x=pcm[j];power+=x*x;difference+=(x-prior)**2;prior=x;
+  }
+  // Rate-independent spectral brightness. Darker sustained vowels round
+  // the lips while brighter sounds spread them. Silence closes the jaw.
+  const brightness=rate*Math.sqrt(difference/Math.max(.000001,power))/(2*Math.PI);
+  spread[i]=.59*(spread[i-1]||0)+.41*Math.min(1,Math.max(0,(brightness-485)/1300));
   const rms=Math.sqrt(power/Math.max(b-a,1));
   const open=Math.min(1,Math.pow(Math.max(0,rms-.008)*5.8,.7));
   values[i]=Math.max(open,(values[i-1]||0)*.6);
  }
  return values;
 }
-export function levelOf(line){
- if(!line?.envelope||line.done)return 0;
+export function levelOf(line,series=line?.envelope){
+ if(!series||line.done)return 0;
  const frame=(line.ctx.currentTime-line.start)*frames;
  const i=Math.floor(frame),f=frame-i;
- return (line.envelope[i]||0)*(1-f)+(line.envelope[i+1]||0)*f;
+ return (series[i]||0)*(1-f)+(series[i+1]||0)*f;
 }
 export function speakingPose(h,id,t){
  const rig=h.rig;
  const syllable=t&&speaking?.id===id?levelOf(speaking):0;
- for(const part of [rig.Smile,rig.Frown]){
+ if(h.talk)h.talk(syllable,syllable&&speaking?.envelope?.spread?levelOf(speaking,speaking.envelope.spread):0);
+ else for(const part of [rig.Smile,rig.Frown]){
   part.scale.y=1+syllable*.84;
   part.scale.x=1-syllable*.068;
  }
