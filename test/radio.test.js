@@ -1,3 +1,4 @@
+import {passing,passOffer,program,fieldTrack} from '../public/core/relay.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,action,tick} from '../public/core/life.js';
@@ -134,4 +135,72 @@ test('a second cook can finish the recipe while bookings and naming stay with th
  assert.ok(run(2,{op:'nameTape',id:'sam0',value:'x'}));
  assert.equal(run(0,{op:'nameTape',id:'sam0',value:'山谷小馆'}),'');
  assert.ok(isView(json(view(m,3))));check(s);
+});
+
+function chain(id='sam',seats=3){
+ const s=createSave(222);
+ s.day=1+Math.floor(stations.indexOf(id)/2);
+ act(s,'air',{id});
+ act(s,'limit',{value:seats});
+ act(s,'open');check(s);
+ return s;
+}
+function touchSide(s,cut){
+ plate(s,dishes[s.ticket.person][cut]);act(s,'deliver');check(s);
+ assert.equal(s.review.air.cut,cut);
+}
+test('the sixteen flavours lead to a matching neighbour, with real invitations overriding the route',()=>{
+ for(const [id,links] of Object.entries(passing))for(const [i,[recipient,tone]] of links.entries()){
+  assert.ok(stories[id].paths[i].notes.includes(tone));
+  assert.ok(stories[recipient].paths.some(q=>q.notes.includes(tone)));
+  const s=chain(id);touchSide(s,i);
+  const pass=passOffer(s);
+  assert.equal(pass?.id,recipient);assert.equal(pass?.via,tone);
+  assert.ok(action(s,{op:'next',id:'relay'},1));
+  act(s,'next',{id:'relay'});check(s);
+  assert.equal(s.ticket.person,recipient);assert.equal(s.ticket.air,true);
+  assert.equal(signal(s).via,tone);
+  assert.equal(s.today.radio.id,id);
+ }
+ const s=createSave(75);
+ act(s,'visit',{task:'invite',id:'ida'});act(s,'air',{id:'sam'});act(s,'open');
+ touchSide(s,0);assert.equal(passOffer(s).id,'ida');
+ act(s,'next',{id:'relay'});check(s);
+});
+test('passing a flavour through three plates yields a best set, unique recordings and no fourth relay',()=>{
+ const s=chain();touchSide(s,0);
+ assert.equal(s.review.air.bonus,17);
+ act(s,'next',{id:'relay'});touchSide(s,1);
+ assert.equal(s.review.air.bridge,4);assert.equal(s.review.air.bonus,21);
+ act(s,'next',{id:'relay'});touchSide(s,0);
+ assert.equal(s.review.air.bridge,8);assert.equal(s.review.air.bonus,25);
+ assert.deepEqual(s.showcase,{day:1,keys:['sam0','ray1','ben0'],reward:63});
+ assert.equal(program(s.today).length,3);assert.ok(!passOffer(s));
+ assert.ok(action(s,{op:'next',id:'relay'}));
+ act(s,'next');check(s);assert.equal(s.state,'report');
+ assert.equal(program(s.summary).length,3);
+ for(const change of [copy=>copy.showcase.reward=100,copy=>copy.showcase.keys[0]='ray1',
+  copy=>copy.summary.relay[1].from='jo',copy=>copy.summary.relay[1].via='toast',
+  copy=>copy.summary.relay[0].result.turn=3,copy=>copy.summary.relay[1].result.bridge=4]){
+  const copy=json(s);change(copy);assert.ok(!validSave(copy));
+ }
+ act(s,'morning');check(s);assert.equal(s.showcase.reward,63);
+});
+test('a missed link can still earn its own story. Ordinary service, no-show and nights with a single table stay available',()=>{
+ const s=chain();touchSide(s,0);act(s,'next',{id:'relay'});
+ touchSide(s,0);assert.equal(s.review.air.bridge,0);assert.ok(!passOffer(s));
+ act(s,'next');check(s);assert.ok(!s.ticket.air);assert.ok(!s.showcase);
+ const regular=chain();touchSide(regular,0);act(regular,'next');check(regular);
+ assert.equal(regular.ticket.person,'jo');assert.ok(!regular.ticket.air);
+ const miss=chain();touchSide(miss,1);act(miss,'next',{id:'relay'});act(miss,'refuse');check(miss);
+ assert.ok(!passOffer(miss));act(miss,'end');check(miss);
+ const short=chain('sam',1);touchSide(short,0);assert.ok(!passOffer(short));
+});
+test('a full night draws once from each different field recording, selected clip first',()=>{
+ const s=createSave(11);
+ const clips={sky:{source:'sky'},barn:{source:'barn'},porch:{source:'porch'}};
+ s.today.samples=clips;s.today.recording=clips.porch;
+ assert.equal(fieldTrack(s,0).source,'porch');
+ assert.equal(fieldTrack(s,1).source,'barn');assert.equal(fieldTrack(s,2).source,'sky');
+ assert.equal(fieldTrack(s,3),undefined);
 });

@@ -1,3 +1,4 @@
+import {atDesk,fieldTrack,finishSide,validRelay,validShowcase} from './relay.js';
 import {stories} from './stories.js';
 import {soundSites,validSamples,sampleBonus} from './soundwalk.js';
 import {roll,pantry,styles,section,labels,has,idName} from './catalog.js';
@@ -53,8 +54,8 @@ export function nameTape(s,a,seat){
 // Replace only the first ordinary ticket. Keep its actual starter lot,
 // time, customer, and (if the soda counter is staffed) the requested cup.
 export function airTicket(s,t,lots){
- const b=s.today.radio;
- if(!b||t.id||t.person!==b.id)return t;
+ const b=atDesk(s.today,t.id);
+ if(!b||t.person!==b.id)return t;
  const recipe=s.tapes?.[tapeKey(b.id,b.rerun)]?.recipe;
  const wish=recipe?.patties[0]||'house';
  const choices=lots.filter(q=>fitsStyle(q,wish)&&
@@ -112,7 +113,7 @@ export function tasting(stack){
  return {tags,bun,meat,excess,layers};
 }
 export function signal(s){
- const b=s.today.radio;
+ const b=atDesk(s.today,s.ticket?.id);
  if(!b||!s.ticket?.air)return;
  const plate=tasting(s.k.stack);
  const paths=stories[b.id].paths.map((v,i)=>{
@@ -121,7 +122,7 @@ export function signal(s){
  });
  const tune=paths.filter(v=>v.hits===2);
  const mixed=tune.length>1,cut=tune.length===1?tune[0].i:null;
- return {...plate,paths,mixed,cut};
+ return {...plate,paths,mixed,cut,via:b.via,carried:!!b.via&&plate.tags.has(b.via)};
 }
 function recipeOf(v){
  return {bun:v.bun,layers:v.layers.slice().sort(),patties:v.meat.map(p=>p.style).sort(),
@@ -139,7 +140,7 @@ function sameRecipe(q,v){
 // Never fake the ordinary rating or take away an honest meal's earnings.
 export function pressTape(s,r){
  const v=signal(s);if(!v)return;
- const {id,rerun}=s.today.radio;
+ const n=s.ticket.id,{id,rerun,via}=atDesk(s.today,n);
  let why='';
  if(!r.accepted)why=r.unsafe?'中心没熟透，安全第一。':'没能送出这桌饭，改天再试。';
  else if(v.excess)why='味道挤在一起了。最多两块肉、四份夹层，夹层别重复。';
@@ -149,24 +150,26 @@ export function pressTape(s,r){
  else if(r.score<minBroadcast)why='味道找对了。再把成品做到 '+minBroadcast+' 分。';
  if(why){
   r.air={id,why,bonus:0};
-  s.today.broadcast={id,bonus:0};
+  finishSide(s,n,{id,bonus:0});
   return;
  }
  const key=tapeKey(id,v.cut),book=s.tapes??={},old=book[key];
  const recipe=recipeOf(v),remake=rerun===v.cut&&old&&sameRecipe(old.recipe,recipe);
  const farm=v.meat.every(x=>x.own)||s.k.stack.some(x=>x.farmCent!=null);
- const sample=s.today.recording;
+ const sample=fieldTrack(s,n);
  const extra=sampleBonus(sample);
- const bonus=8+(!old?6:remake?5:0)+(farm?3:0)+extra;
+ const bridge=v.carried?4*n:0;
+ const bonus=8+(!old?6:remake?5:0)+(farm?3:0)+extra+bridge;
  const record=book[key]={
   day:old?.day??s.day,last:s.day,plays:(old?.plays||0)+1,best:Math.max(r.score,old?.best||0),
   title:old?.title||v.paths[v.cut].title,recipe:old?.recipe??recipe,
   ambience:sample?.done?sample.source:old?.ambience??null
  };
  const note={id,cut:v.cut,bonus,fresh:!old,remake:!!remake,extra,farm};
+ if(n)Object.assign(note,{turn:n+1,via,bridge});
  r.air={...note,title:record.title};
  r.tip+=bonus;r.earned+=bonus;
- s.today.broadcast=note;
+ finishSide(s,n,note);
 }
 function validRecipe(q){
  return !!q&&has(pantry.bun,q.bun)&&Array.isArray(q.patties)&&q.patties.length>=1&&q.patties.length<=2&&q.patties.every(k=>has(styles,k))&&
@@ -184,7 +187,7 @@ export function validRadio(s){
  if(b!==undefined&&(!record(b)||!has(stories,b.id)||s.today.letter||s.today.group||
    !listenerList(s).includes(b.id)||b.rerun!==undefined&&(!int(b.rerun,0,1)||!book?.[tapeKey(b.id,b.rerun)])||
    s.today.line&&s.today.line[0]!==b.id))return false;
- if(s.ticket?.air&&(!b||s.ticket.id!==0||!s.ticket.surprise||s.ticket.person!==b.id||s.state!=='open'))return false;
+ if(s.ticket?.air&&(!b||!s.ticket.surprise||s.ticket.person!==atDesk(s.today,s.ticket.id)?.id||s.state!=='open'))return false;
  if(b&&s.state==='open'&&!s.today.scores.length&&!s.ticket?.air)return false;
  const ok=(n,id)=>{
   if(n===undefined)return true;
@@ -192,10 +195,14 @@ export function validRadio(s){
   if(n.cut===undefined)return n.bonus===0;
   if(!int(n.cut,0,1)||!book?.[tapeKey(n.id,n.cut)])return false;
   if(!['fresh','remake','farm'].every(k=>typeof n[k]==='boolean')||n.fresh&&n.remake||![0,5,8].includes(n.extra))return false;
-  return n.bonus===8+(n.fresh?6:n.remake?5:0)+(n.farm?3:0)+n.extra;
+  if(n.turn!==undefined){
+   if(![2,3].includes(n.turn)||n.remake||!has(flavors,n.via)||![0,(n.turn-1)*4].includes(n.bridge))return false;
+  }else if(n.via!==undefined||n.bridge!==undefined)return false;
+  return n.bonus===8+(n.fresh?6:n.remake?5:0)+(n.farm?3:0)+n.extra+(n.bridge||0);
  };
  const review=r=>ok(r?.air,r?.person)&&(!r?.air||(r.air.cut===undefined?
   typeof r.air.why==='string'&&r.air.why.length<=96:r.accepted&&r.score>=minBroadcast&&r.tip>=r.air.bonus&&
    typeof r.air.title==='string'&&!!r.air.title&&tapeTitle(r.air.title)===r.air.title));
- return review(s.review)&&ok(s.today.broadcast,b?.id)&&ok(s.summary?.broadcast,s.summary?.radio?.id)&&s.reviews.every(review);
+ return review(s.review)&&ok(s.today.broadcast,b?.id)&&ok(s.summary?.broadcast,s.summary?.radio?.id)&&
+  validRelay(s,s.today,ok)&&validRelay(s,s.summary,ok)&&validShowcase(s)&&s.reviews.every(review);
 }
