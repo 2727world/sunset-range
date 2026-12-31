@@ -99,7 +99,10 @@ export function souvenirs(scene){
  });
  let active=0;
  const pointerCam=new T.PerspectiveCamera(),ray=new T.Raycaster();
- function pick(x,y){
+ function pick(x,y,area){
+  // A click may follow zoom-out or resize before the next frame. Use
+  // the live panel bounds, even if the last rendered view was a close-up.
+  camera(pointerCam,{near:false},area);
   ray.setFromCamera({x:2*x/innerWidth-1,y:1-2*y/innerHeight},pointerCam);
   const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),.163-center[2]),new T.Vector3());
   if(!p)return;
@@ -139,7 +142,6 @@ export function souvenirs(scene){
   cam.fov=Math.atan(span/(2*d))*360/Math.PI;
   cam.setViewOffset(cw,ch,cw/2-(area?.x||0)-width/2,ch/2-(area?.y||0)-height/2,cw,ch);
   cam.updateMatrixWorld();
-  if(!near)pointerCam.copy(cam,false);
   return d;
  }
  return {step,camera,pick,wall};

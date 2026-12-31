@@ -1,3 +1,6 @@
+import {passOffer,addPass,program} from './relay.js';
+import {micAction} from './soundwalk.js';
+import {bookAir,airTicket,pressTape,nameTape,tapesOf} from './radio.js';
 import {manage,staffClock,staffAt,applicants,drinkWork,handlesDrinks,manualCup,releaseCup,endCup,heldCup} from './staff.js';
 import {takeCall,boxMeal,handMeal,cookMeal,openBox,cancelMeal,completedMeals,outsideLine} from './takeaway.js';
 import {lostNotice,rescuePay} from './stray.js';
@@ -125,11 +128,12 @@ export function shiftEstimate(s,plan=servicePlan(s)){
  const plate=i=>cents(cents(valueOf(lot,grams))+sum(food.map(id=>cents((s.farm?.produce[id]?.[i]??costOf(id)*100)/100))));
  const per=plate(0);
  const items=direct+sum(Array.from({length:regular},(_,i)=>plate(i)));
- const net=estimate(reserved+price*regular,items);
+ const airPrice=s.today.radio?menuPrice(s,lot,{sides:[]},true)+4:0;
+ const net=estimate(reserved+price*regular+(airPrice?airPrice-price:0),items);
  // An integer menu price, including the same rounded payment fee as closing.
  const receipts=Math.ceil(Math.ceil(cents(costs+items))*100/92);
  const minimum=Math.max(0,Math.ceil((receipts-reserved)/regular));
- return {regular,net,minimum,price,per,grams,style,id:lot.id};
+ return {regular,net,minimum,price,per,grams,style,id:lot.id,...(airPrice?{airPrice}:{})};
 }
 export function work(s,mins,effort=1,serving=0) {
  if(!Number.isFinite(mins)||mins<0)return;
@@ -173,6 +177,8 @@ export const seasonGoal=s=>[
  ['后院菜农','收获 24 份自种蔬菜',s.totals.picked||0,24],
  ['掌心日粮','完成 6 次亲手饲喂',s.totals.handFed||0,6],
  ['小镇名店','让名气达到 85',Math.round(s.rep),85],
+ ['七号夜台','用你设计的汉堡收录第一面故事',tapesOf(s),1],
+ ['另一种滋味','集齐八位听众的十六段故事',tapesOf(s),16],
  ['从头到尾','完成一次专业出栏并收到牛肉',s.record.filter(b=>b.arrival<=s.day).length,1]
 ].map(([name,goal,value,limit])=>({name,goal,value,limit,got:s.badges.includes(name)||value>=limit}));
 function log(s,text){s.log.unshift({day:s.day,time:wholeHour(s),text});s.log=s.log.slice(0,32)}
@@ -220,6 +226,12 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    const cash=s.money,err=endHaul(s);
    if(!err){work(s,custom(r)?backHome(r)?5:21:35,1.1);log(s,(backHome(r)?'返程到镇':'亲自送货')+'，收到 $'+Math.round(s.money-cash))}
    return err;
+ }
+ if(a.op==='soundwalk'&&!s.outing)return micAction(s,a,seat);
+ if(a.op==='air'){
+   const error=bookAir(s,a,seat);
+   if(!error)log(s,a.id==='cancel'?'七号夜台 · 已腾出首桌。':'七号夜台 · 首桌留给'+people[a.id].name+'，用味道选故事。');
+   return error;
  }
  if(a.op==='staff'){
    const err=manage(s,a,seat);if(err)return err;
@@ -307,6 +319,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
   }
   case 'invite':return invite(s,a);
   case 'convoy':
+   if(a.i&&s.today.radio)return '首桌已留给七号夜台，请先取消点播';
    if(a.i&&s.today.letter)return '首桌已留给食客来信，请先取消邀请';
    return reserveGroup(s,a);
   case 'startHaul':return startHaul(s,a.id);
@@ -467,7 +480,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
  }
  return '';
 }
-export function nextGuest(s) {
+export function nextGuest(s,pass) {
   s.review=null;s.served=null;
   if(s.state!=='open')return;
   if(s.today.scores.length>=s.today.orders||s.minute>=1380){finishService(s);return}
@@ -475,14 +488,19 @@ export function nextGuest(s) {
  s.k.atOrder=s.k.spent;
  if(extra&&!n)s.ticket=s.today.group?groupTicket(s):letterTicket(s);
  else{
-  s.ticket=newTicket({...s,lots:readyStock(s)},n-extra);
-  if(s.ticket)s.ticket.id=n;
+  const lots=readyStock(s),today=pass?{...s.today,line:pass.line}:s.today;
+  s.ticket=newTicket({...s,today,lots},n-extra);
+  if(s.ticket){
+   if(pass)addPass(s,pass);
+   s.ticket.id=n;
+   if(s.today.radio)s.ticket=airTicket(s,s.ticket,lots);
+  }
  }
   if(!s.ticket){log(s,'可售原料不足，提前打烊。');finishService(s);return}
  }
 export function settle(s,r){
  const t=s.ticket;
- gradeGroup(s,r);gradeLetter(s,r);
+ gradeGroup(s,r);gradeLetter(s,r);pressTape(s,r);
  const cost=cents(s.k.spent-(s.k.atOrder??0)+(t.group?s.today.group.fee:0));
  r.cost=cost;
  // Keep the actual food on the service counter for this one review.
@@ -506,7 +524,7 @@ export function settle(s,r){
    if(r.own){s.totals.own+=t.group||1;s.today.house+=t.group||1}
    const prev=s.regulars[t.person]??{visits:0,best:0};
    prev.visits++;prev.best=Math.max(r.score,prev.best);
-   if(r.score>=70){
+   if(r.score>=70&&(!t.air||r.air?.cut!=null)){
     const favourite=t.surprise?houseOrder(s.k):remember(t);
     if(favourite){
      prev.last=favourite;
@@ -565,6 +583,7 @@ function endDay(s,auto) {
  // Bank the player's work before automatic supper and nightly herd resets.
  rememberWork(s);
  const logs=[];
+ for(const show of program(s.today))if(show.bonus)logs.push('七号夜台 · '+people[show.id].name+'「'+s.tapes[show.id+show.cut].title+'」· 节目奖励 $'+show.bonus+' 已计入小费。');
  if(s.today.outside)logs.push(outsideLine(s.today.outside));
  const special=letterHistory(s);if(special)logs.push(special);
  if(auto){
@@ -639,6 +658,7 @@ function endLunch(s,timeout=false){
 }
 export function action(s,a,seat=0,seats=[0]) {
  if(!a||typeof a.op!=='string')return '操作缺失';
+ if(a.op==='nameTape'&&(s.state==='report'||s.state==='ranch'&&!s.today.route&&!s.outing||s.review))return nameTape(s,a,seat);
  if(s.state==='report'){
   if(s.failed){
    if(a.op!=='restart')return '牧场已破产，请重新开业';
@@ -659,7 +679,11 @@ export function action(s,a,seat=0,seats=[0]) {
   return cookMeal(s,a);
  }
  if(a.op==='end'){if(s.ticket)abandonTicket(s);finishService(s);return ''}
- if(a.op==='next'&&s.review){nextGuest(s);return ''}
+ if(a.op==='next'&&s.review){
+  const relay=a.id==='relay',pass=relay&&passOffer(s);
+  if(relay&&(!pass||seat!==0))return '这桌暂时不能接力';
+  nextGuest(s,pass);return '';
+ }
  if(s.review)return '请先阅读客人的反馈';
  if(a.op==='deliver')return serve(s);
  if(a.op==='refuse'&&s.ticket){abandonTicket(s);return ''}

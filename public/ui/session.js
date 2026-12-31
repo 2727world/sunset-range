@@ -1,3 +1,6 @@
+import {airWelcome} from './night-order.js';
+import {spoken} from './speech.js';
+import {guestQuote} from '../core/script.js';
 import {meetAtDiner,locals,crowd} from '../core/community.js';
 import {returnVisit} from './neighbors.js';
 import {gradeOf,courseNames,clockRun} from '../core/barrels.js';
@@ -39,15 +42,16 @@ export function meet(s) {
  const t=s.ticket,g=people[t.person];
  const returning=returnVisit(s,t.person);
  const why=meetAtDiner(s,t.person),vouched=crowd(s).some(q=>q.id===t.person)||s.today.invited===t.person;
- const greeting=t.letter?patrons[t.person].line:t.group?'给车队带 '+t.group+' 份，先按小票做一份给我试吃。75 分通过，剩下的由协作厨房照样制作。':t.matchingHouse?'我就等这款招牌！和上次一样，多付四块也值。':returning|| (t.repeat?'上次的口味很合适，今天还是老样子。':vouched&&why||counterTalk(s,t)||why||g.line);
+ const cue=guestQuote(s,t);
+ const greeting=t.air?null:t.letter?patrons[t.person].line:t.group?'给车队带 '+t.group+' 份，先按小票做一份给我试吃。75 分通过，剩下的由协作厨房照样制作。':t.matchingHouse?'我就等这款招牌！和上次一样，多付四块也值。':returning|| (t.repeat?'上次的口味很合适，今天还是老样子。':vouched&&why||counterTalk(s,t)||null);
  return `<aside class="arrival">
    <div class="docket"><div class="docket-body">
     <div class="overline">GUEST № ${String(t.id+1).padStart(2,'0')}　/　${String(s.today.orders).padStart(2,'0')}</div>
     <h2>${g.name} <small>${g.job} · ${traits[g.trait]}${returning?' · 回访':''}</small></h2>
     <div class="from-mainstreet">${ico('MapPin',14)} 来自对街 · ${locals[t.person].shop}</div>
-    <p data-speaker="${t.person}">“${esc(greeting)}”</p>${b('repeatVoice','再听一遍','Volume2','tiny clear')}${t.letter?brief(t):''}
+    <p>“${spoken(t.person,cue)}”</p>${greeting?'<small class="guest-context">'+esc(greeting)+'</small>':''}${b('repeatVoice','再听一遍','Volume2','tiny clear')}${t.air?airWelcome(s):t.letter?brief(t):''}
     ${t.surprise?'':kv(esc(t.lotName)+' · '+t.lot,styles[t.style].name+' × '+t.patties)}
-    <div class="order-list">${ingredientList(t).map(n=>'<span>'+esc(n)+'</span>').join('')}</div>
+    <div class="order-list"> ${ingredientList(t).slice(t.air?1:0).map(n=>'<span>'+esc(n)+'</span>').join('')}</div>
     </div><footer><strong>${money(t.price)}</strong>${b('accept','接单下厨','ChefHat','prime')}</footer>
    </div>
    ${ib('pause','Pause','暂停','glass arrivalPause')}

@@ -64,6 +64,7 @@ export function quoteLetter(s,a){
   if(!saved||!['title','bun','cheese','veg','sauce'].every(k=>a[k]===saved[k]))return {error:'请重新选择已收藏的招牌'};
  }else if(!todaysLetters(s).includes(a.id))return {error:'来信已轮换，请看今天的信箱'};
  if(!validCombo(a))return {error:'请检查招牌名和搭配'};
+ if(s.today.radio)return {error:'首桌已留给七号夜台，请先取消点播'};
  if(s.today.group)return {error:'首桌已留给团餐，请先在菜单取消团餐'};
  const lot=letterLots(s,a.id).find(l=>l.id===a.lot);
  if(!lot)return {error:p.formed?'需要上架两块同批薄脆肉饼，每块 90 g 左右，误差不超过 5 g':

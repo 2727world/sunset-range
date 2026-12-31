@@ -1,3 +1,5 @@
+import {frontStation} from './broadcast.js';
+import {castPreview} from './speech.js';
 import {clock,dateOf,styles} from '../core/catalog.js';
 import {pregnancyNights,serviceFee} from '../core/herd.js';
 import {routeLength,trip} from '../core/highway.js';
@@ -17,6 +19,7 @@ export function home(save,prefs,account) {
     ${b('start','<span>'+start+'</span>'+ico('ArrowRight',23),'','cta new')}
     ${b('coop','多人协作','Users','cta two')}
    </div>
+   ${frontStation(save)}
    <div class="subnav">${b('guide','经营手册','BookOpen','clear')}<em></em>${b('settings','游戏设置','Settings2','clear')}</div>
   </div>
   <div class="signature">${save?'<span>第 '+save.day+' 天　'+clock(save.minute)+'　'+({open:'夜间营业',ranch:'日间牧场',tasting:'厨房试煎',takeaway:'外送备餐',report:'打烊结算'}[save.state])+'</span>':''}</div>
@@ -30,12 +33,15 @@ export function pause(s){
  '<div class="column">'+b('back','继续游戏','Play','prime')+b('guide','经营手册','BookOpen')+b('settings','游戏设置','Settings2')+
  b('account','存档与账号','Save')+b('main','保存并返回主菜单','Home')+'</div>',{cls:'small',foot:'第 '+s.day+' 天 · '+clock(s.minute)+' ﹒ 当前时间已暂停'});
 }
-export function settings(prefs){
+export function settings(prefs,listening){
  return dialog('游戏设置','SETTINGS',
   title('画质','可随时调整')+tabs({low:'省电',medium:'均衡',high:'精细'},prefs.quality,'quality')+
   tip(({low:'降低分辨率和远景植被密度，关闭实时阴影和泛光，适合低功耗设备。',medium:'保留太阳光阴影，降低分辨率，关闭全屏泛光。',high:'开启动态阴影、接触阴影、色调映射和高光泛光。'})[prefs.quality],'Camera')+
   row('环境与操作音效','牧场风雨、脚步、引擎、煎肉和餐铃',b('sound',prefs.sound?'已开启':'已关闭',prefs.sound?'Volume2':'VolumeX',prefs.sound?'selected':''))+
-  row('人物语音','优先用本机普通话语音，始终显示字幕。关闭音效也会静音。',b('voice',prefs.voice?'已开启':'已关闭',prefs.voice?'Volume2':'VolumeX',prefs.voice?'selected':''))+
+  row('人物语音','11 位角色的中文配音，字幕常显。关掉音效也会静音。',b('voice',prefs.voice?'已开启':'已关闭',prefs.voice?'Volume2':'VolumeX',prefs.voice?'selected':''))+
+  row('山谷里的声音','按名字试听。角色音色由 AI 设计和合成。',b('audition',listening?'收起':'试听','Headphones'))+
+  (listening?castPreview(listening,prefs):'')+
+  row('晨间来电','每天早上自动播一位街坊的来电。随时可按 T 主动收听。',b('autoCalls',prefs.calls===false?'已关闭':'已开启','Radio',prefs.calls===false?'':'selected'))+
   row('界面动效','关闭后缩短相机过渡',b('motion',prefs.motion?'标准':'减少','',''))+
   row('移动控制','摇杆左右转身，镜头跟随人物',b('control',prefs.touch==='auto'?'自动':prefs.touch==='on'?'常显':'隐藏','Joystick'))+
   field('视角灵敏度　<span id="senseNum">'+prefs.sensitivity.toFixed(1)+'</span> ×','<input type="range" aria-label="视角灵敏度" id="sensitivity" min="0.4" max="2" step="0.1" value="'+prefs.sensitivity+'">')+
@@ -50,6 +56,7 @@ const guides={
  start:()=>`
   <h3>天亮巡栏，日落开店</h3>
   <p>你接手了四头牛和一家公路餐厅。每天 17:00 开门，23:00 停止接新客。开局已有 2 kg 绞肉，可以直接做第一晚的生意。</p>
+  ${row('七号夜台 · 第一晚就能玩','按 T 听一位街坊的故事，把首桌留给他。用自己做的汉堡选结局，连成三桌还有特别录音。',b('manual/air','怎么收录','','slim'),'Radio')}
   ${row('早上 · 接第一份牧务','大牛先别喂。按 J 选「寻找榛子」，向汤姆问路。点「带队出牧」，再点「开门去白杨湾」。跟着金色路标找蹄印。牛群趁这时吃草饮水，还能顺便完成乔伊的控草委托。',b('manual/trail','怎么放牧','','slim'),'HandHeart')}
   ${row('出门前 · 请个帮手','点「雇人」或按 K。想专心找小牛，可以花 $12 请科尔看队尾。等第 3 天黑莓产犊，能自己喂奶，也能请露西照料。',b('manual/staff','怎么排班','','slim'),'Users')}
   ${row('白天 · 下地或送货','地图上看外送来电，15:30 前接一份热餐。也能到车库挑几站送货，回来顺路捎食材。自驾和外送限单人。',b('manual/haul','怎么送货','','slim'),'Truck')}
@@ -58,6 +65,15 @@ const guides={
   ${row('晚上 · 接单营业','打开餐厅，选主推肉馅、价格和接待上限。也可以先回复一封食客来信，挑战熟客口味。',b('manual/grill','进厨房','','slim'),'Store')}
   ${row('打烊 · 看账单','下锅时记成本，采购时才付钱。打烊看盈余和现金变动，连续两晚用尽周转金仍欠费会破产。','','Receipt')}
   ${row('多人一起经营','用房间码邀请伙伴，2 至 4 人全部准备后出发。共用牧场、库存和收入，个人存档单独保留。房主决定开店、换桌和换日。','','Users')}`,
+ air:()=>`
+  <h3>听客人说，亲手选结局</h3>
+  <p>白天按 T 或点「夜台」，每四天轮完八位街坊。左右键或拖刻度切台，点「听心愿」听两种口味。先留首桌，夜里再开店。第一次玩可以从山姆开始。</p>
+  ${row('一桌，两面','山姆 A 面想吃酸脆的，试试酸黄瓜加生菜。B 面想起家里的甜洋葱，试试焦糖洋葱加美式芝士。点小票上的口味就能看用料。按自己想听的那一面来做。','','ChefHat')}
+  ${row('收录条件','把一至两块熟透的牛肉放进面包，最多加四份不同夹层。煎焦或没熟透都录不了。成品只凑齐一面，达到 65 分即可。出餐后点磁带起菜名、翻面或回听。','','CassetteTape')}
+  ${row('接力到第三桌','选正常营业并备足三桌原料。首桌收录后点「把麦克风递给…」。保留指定味道，再凑齐新客人的任一面。第二桌多收 $4，第三桌多收 $8。可以随时回到普通接单。磁带架能连播成绩最好的一晚。','','Trophy')}
+  ${row('带一段声音回店','白天按 Y 或在夜台点「户外拾音」。鼠标或手指按住亮圈跟随，也可按住空格用方向键瞄准。每段坚持一秒，三段里收好两段即可。做对夜台口味额外 $5，高清 $8。只用游戏内的声音。','','Mic')}
+  ${row('伙伴也能参加','可分头去不同地点拾音。房主选的录音先用，接力时按地点顺序使用其余录音，每段只用一次。房主决定预约、接力和起名，大伙都能帮忙做菜。','','Users')}
+  ${row('听清每一句','设置里可试听十一位街坊和雇工，人物语音、晨间来电可单独关闭。无法加载配音时仍有字幕。','','Headphones')}`,
  staff:()=>`
   <h3>一天的工钱怎么花</h3>
   <p>白天在牧场点「雇人」或按 K。先面试，选分工，再确认余款。签约立刻付一天工钱，改分工不加钱，暂停不退钱。出牧途中只能调整已有班次。每天 20:30 停止招工。</p>
@@ -180,7 +196,7 @@ const guides={
  keys:()=>`
   <div class="guide-keys">
   ${hotkeys('走路与视角',[['前后走 / 转向','W S / A D'],['横移','Q / R'],['跑步','Shift'],['抬头 / 低头','PgUp / PgDn'],['镜头回正','Home'],['切换视角','V']])}
-  ${hotkeys('常用操作',[['交互 / 上下车','E'],['牧务 / 找人','J'],['雇人 / 排班','K'],['请牛让路','Z'],['地图','M'],['脱困','U'],['手册','H'],['分工与伙伴','G'],['返回 / 暂停','Esc']])}
+  ${hotkeys('常用操作',[['交互 / 上下车','E'],['七号夜台 / 户外拾音','T / Y'],['牧务 / 找人','J'],['雇人 / 排班','K'],['请牛让路','Z'],['地图','M'],['脱困','U'],['手册','H'],['分工与伙伴','G'],['返回 / 暂停','Esc']])}
   ${hotkeys('公路送货',[['前进 / 倒车','W / S'],['左转 / 右转','A / D'],['制动','空格'],['装车 / 卸货','E']])}
   ${hotkeys('牧场带队',[['地图选牧地','M'],['就近放养 / 当前操作','E'],['草坡 / 溪边','1 · 2 / 3'],['归栏 / 山脊','4 / 5'],['吹哨 / 停队','空格 / Q'],['自由放养 / 牧犬接牛','F / R'],['全景 / 跟随','V']])}
   ${hotkeys('散步互动',[['骑马 / 分牛','X / B'],['呼唤 / 摸头','C / 空格'],['绒顶 / 额头 / 鼻梁','1 / 2 / 3'],['绕桶 / 手记','L / N'],['飞盘 / 相机','T / P'],['坐下 / 起身','E'],['喝茶 / 吃饭','空格 / F']])}
@@ -190,7 +206,7 @@ const guides={
   ${tip('触屏用摇杆前后走、左右转。镜头跟随转身，拖动可微调。多人协作中打开菜单仍会计时。','Joystick')}`
 };
 export function guide(key='start'){
- const chapters={start:'入门',ranch:'养牛',breed:'繁育',trail:'放牧',staff:'雇人',ramble:'散步',shed:'日常',haul:'车库',prep:'制饼',grill:'厨房',keys:'按键'};
+ const chapters={start:'入门',air:'夜台',ranch:'养牛',breed:'繁育',trail:'放牧',staff:'雇人',ramble:'散步',shed:'日常',haul:'车库',prep:'制饼',grill:'厨房',keys:'按键'};
  return dialog('经营手册','RANGE HANDBOOK',tabs(chapters,key,'manual')+'<div class="prose">'+guides[key]()+'</div>',{cls:'medium manual-guide',icon:'BookOpen',foot:b('back','合上手册','Check','prime full')});
 }
 export function accountBox(platform,save,status){

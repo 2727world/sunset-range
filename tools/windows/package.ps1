@@ -36,7 +36,7 @@ try {
  $site=(Resolve-Path -LiteralPath 'exports/site').Path
  foreach($file in Get-ChildItem -LiteralPath $site -File -Recurse -Force){
   $rel=$file.FullName.Substring($site.Length+1).Replace('\','/')
-  if($rel -notmatch '^(?:index\.html|licenses\.txt|(?:game|piece|look)-[A-Z0-9]{8}\.(?:js|css)|(?:materials|models|fonts|posters)/[-\w.]+\.(?:glb|woff2|webp|svg|txt|png|jpg))$'){throw "Unexpected client file $rel"}
+  if($rel -notmatch '^(?:index\.html|licenses\.txt|voices/[a-z]+-[0-9a-f]{12}\.mp3|(?:game|piece|look)-[A-Z0-9]{8}\.(?:js|css)|(?:materials|models|fonts|posters)/[-\w.]+\.(?:glb|woff2|webp|svg|txt|png|jpg))$'){throw "Unexpected client file $rel"}
   $path=Join-Path $dest "exports/site/$rel"
   [System.IO.Directory]::CreateDirectory((Split-Path -Parent $path))|Out-Null
   Copy-Item -LiteralPath $file.FullName -Destination $path

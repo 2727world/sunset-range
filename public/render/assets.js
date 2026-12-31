@@ -1,3 +1,4 @@
+import {faceMotion} from './voice-face.js';
 import {registerTrailModel} from './trail-detail.js';
 import {stepCycle,walkFeet,stridePose} from './feet.js';
 import {cowBell} from './bell.js';
@@ -420,7 +421,8 @@ export function makeHuman(asset,index,player=false){
  }
  wear({face:i,hat:0,coat:i%4});
  const shadow=blob(root,0,.018,0,1.13,1.13,.73);
- return {root,rig,dress,wear,shadow,dispose(){shadow.geometry.dispose();shadow.material.dispose()},
+ const lips=faceMotion(rig);
+ return {root,rig,dress,wear,shadow,talk:lips.move,dispose(){lips.dispose();shadow.geometry.dispose();shadow.material.dispose()},
   travel(t,dt,ground,stepped=false,act=0,happy=true,lookDown=0){
    const g=stepCycle(this,dt);
    this.update(t,g.power,act,false,happy,lookDown,g.swing);
@@ -432,7 +434,7 @@ export function makeHuman(asset,index,player=false){
    rig.Rancher.position.x=rig.Rancher.position.z=rig.Rancher.rotation.x=0;
    rig.Rancher.rotation.order='XYZ';
    const blink=Math.min(1,1.77*Math.pow(Math.max(0,Math.cos(t*1.6+i*3.7)),219));
-   rig.Smile.visible=happy;rig.Frown.visible=!happy;
+   lips.reset();rig.Smile.visible=happy;rig.Frown.visible=!happy;
    for(const side of ['L','R']){
     const dir=side==='L'?-1:1;
      const gaze=rig['Gaze'+side];

@@ -1,99 +1,155 @@
-// Dialogue is always captioned. Only use voices installed locally. If a
-// device has no Mandarin voice, use a short, nonverbal greeting instead.
-const profiles={
- tom:[.92,.81],jo:[.98,1.13],ben:[1.06,.94],lyn:[1.05,1.09],
- sam:[.88,.87],ida:[.94,1.04],mae:[.96,.98],ray:[1.1,.85],
- luz:[1.06,1.12],cole:[.92,.87],pip:[1,1.02]
-};
+import {reels,reelRate} from './voice-index.js';
+import {quote} from './core/script.js';
+
+const frames=50;
 let speaking=null;
-function face(id,length){
- speaking={id,start:performance.now(),length:1000*length};
+export const take=(id,key)=>Object.hasOwn(reels,id)&&Object.hasOwn(reels[id],key)?reels[id][key]:null;
+export const durationOf=(id,key)=>(take(id,key)?.[2]||0)/reelRate;
+export function mouthEnvelope(buffer,offset,duration){
+ const pcm=buffer.getChannelData(0),rate=buffer.sampleRate;
+ const values=new Float32Array(Math.ceil(duration*frames)+1);
+ const spread=values.spread=new Float32Array(values.length);
+ for(let i=0;i<values.length-1;i++){
+  const a=Math.round((offset+i/frames)*rate);
+  const b=Math.min(pcm.length,Math.round((offset+(i+1)/frames)*rate));
+  let power=0,difference=0,prior=pcm[a]||0;
+  for(let j=a;j<b;j++){
+   const x=pcm[j];power+=x*x;difference+=(x-prior)**2;prior=x;
+  }
+  // Rate-independent spectral brightness. Darker sustained vowels round
+  // the lips while brighter sounds spread them. Silence closes the jaw.
+  const brightness=rate*Math.sqrt(difference/Math.max(.000001,power))/(2*Math.PI);
+  spread[i]=.59*(spread[i-1]||0)+.41*Math.min(1,Math.max(0,(brightness-485)/1300));
+  const rms=Math.sqrt(power/Math.max(b-a,1));
+  const open=Math.min(1,Math.pow(Math.max(0,rms-.008)*5.8,.7));
+  values[i]=Math.max(open,(values[i-1]||0)*.6);
+ }
+ return values;
 }
-// The authored lips are centred on the mouth pivot. Keep the closed
-// shape, and pulse vertically with pauses instead of changing expressions.
+export function levelOf(line,series=line?.envelope){
+ if(!series||line.done)return 0;
+ const frame=(line.ctx.currentTime-line.start)*frames;
+ const i=Math.floor(frame),f=frame-i;
+ return (series[i]||0)*(1-f)+(series[i+1]||0)*f;
+}
 export function speakingPose(h,id,t){
- const rig=h.rig,live=speaking?.id===id;
- const time=live?performance.now()-speaking.start:0;
- const syllable=t&&live&&time>=0&&time<speaking.length?
-  Math.max(0,Math.sin(time*.027)+.23*Math.cos(time*.012))*Math.min(1,(speaking.length-time)/120):0;
- for(const part of [rig.Smile,rig.Frown]){
-  part.scale.y=1+syllable*.61;
-  part.scale.x=1-syllable*.064;
+ const rig=h.rig;
+ const syllable=t&&speaking?.id===id?levelOf(speaking):0;
+ if(h.talk)h.talk(syllable,syllable&&speaking?.envelope?.spread?levelOf(speaking,speaking.envelope.spread):0);
+ else for(const part of [rig.Smile,rig.Frown]){
+  part.scale.y=1+syllable*.84;
+  part.scale.x=1-syllable*.068;
  }
- rig.Face.rotation.x+=syllable*.029;
+ rig.Face.rotation.x+=syllable*.024;
 }
-function localVoice(list,id){
- const chinese=list.filter(v=>v.localService&&/^(zh$|zh[-_](CN|Hans|SG)|cmn)(-|_|$)/i.test(v.lang)&&!/[-_](TW|HK|Hant)/i.test(v.lang));
- const male=['tom','ben','sam','ray','cole'].includes(id);
- const deep=v=>/Kangkang|Yunxi|Yunjian|Male\b|Xiaogang|Li-mu/i.test(v.name)&&!/female/i.test(v.name);
- const preferred=chinese.filter(v=>deep(v)===male);
- const voices=preferred.length?preferred:chinese;
- return voices[Object.keys(profiles).indexOf(id)%voices.length];
-}
-function cue(audio,pitch){
- // Brief voiced vowels: one glottal pulse train through three formant
- // bands. There is no tune, external file or recording.
- if(!audio.enabled||!audio.ctx||audio.ctx.state!=='running')return;
- const c=audio.ctx,gain=c.createGain(),now=c.currentTime;
- const voice=c.createOscillator();voice.type='sawtooth';
- const f=151*pitch*pitch;
- voice.frequency.setValueAtTime(f,now);
- voice.frequency.linearRampToValueAtTime(f*1.19,now+.086);
- voice.frequency.exponentialRampToValueAtTime(f*.88,now+.28);
- gain.gain.setValueAtTime(0,now);
- for(const [t,v] of [[.021,.21],[.1,.025],[.16,.174],[.3,0]])gain.gain.linearRampToValueAtTime(v,now+t);
- gain.connect(audio.bus);
- for(const [a,b] of [[614,330],[1250,1540],[2470,2330]]){
-  const filter=c.createBiquadFilter();filter.type='bandpass';filter.Q.value=6;
-  filter.frequency.setValueAtTime(a*pitch,now);filter.frequency.linearRampToValueAtTime(b*pitch,now+.26);
-  voice.connect(filter).connect(gain);
- }
- voice.start(now);voice.stop(now+.31);
-}
+// Decode only reels we need. The LRU counts decoded PCM bytes, not the
+// much smaller MP3 size. A late response can populate it but never play.
+const budget=36*1024*1024;
 export class Voices{
- constructor(audio){
-  this.audio=audio;
-  this.engine=globalThis.speechSynthesis;
-  // Chrome populates this list asynchronously after the first query.
-  try{this.engine?.getVoices()}catch{this.engine=null}
+ constructor(audio,download=url=>fetch(url)){
+  this.audio=audio;this.download=download;this.cache=new Map();this.loading=new Map();this.bytes=0;
+ }
+ async load(file){
+  const c=this.audio.ctx;
+  if(this.cache.has(file)){
+   const hit=this.cache.get(file);
+   this.cache.delete(file);this.cache.set(file,hit);return hit;
+  }
+  if(this.loading.has(file))return this.loading.get(file);
+  const request=(async()=>{
+   const response=await this.download('./voices/'+file);
+   if(!response.ok)throw Error('Missing reel '+file);
+   const buffer=await c.decodeAudioData(await response.arrayBuffer());
+   this.cache.set(file,buffer);
+   this.bytes+=buffer.length*buffer.numberOfChannels*4;
+   while(this.bytes>budget&&this.cache.size>1){
+    const first=[...this.cache.keys()].find(k=>k!==this.line?.file),b=this.cache.get(first);
+    this.bytes-=b.length*b.numberOfChannels*4;this.cache.delete(first);
+   }
+   return buffer;
+  })();
+  this.loading.set(file,request);
+  try{return await request}finally{this.loading.delete(file)}
+ }
+ warm(id,key,prefs){
+  const cue=take(id,key);
+  if(!cue||!prefs.sound||!prefs.voice||!this.audio.enabled||!this.audio.ctx||globalThis.navigator?.connection?.saveData)return;
+  this.load(cue[0]).catch(()=>{});
  }
  stop(){
-  speaking=null;
-  const old=this.line;
+  const line=this.line;
+  if(!line)return;
   this.line=null;
-  if(old?.utterance)try{this.engine.cancel()}catch{}
+  if(speaking===line)speaking=null;
+  line.done=true;
+  if(line.source){
+   const now=line.ctx.currentTime;
+   line.gain.gain.cancelScheduledValues(now);
+   line.gain.gain.setTargetAtTime(0,now,.008);
+   try{line.source.stop(now+.036)}catch{}
+   this.audio.duck(false);
+  }
+  line.endBed?.();
  }
- say(id,text,prefs,force=false){
-  if(!id||!text||!Object.hasOwn(profiles,id))return;
-  if(!force&&this.line?.id===id&&text===this.line.text)return;
+ async say(id,key,prefs,force=false,channel='room',bed=''){
+  const cue=take(id,key),c=this.audio.ctx;
+  if(!cue||!prefs.sound||!prefs.voice||!this.audio.enabled||!c||globalThis.document?.hidden){
+   this.stop();return;
+  }
+  const old=this.line;
+  if(!force&&old?.id===id&&old.key===key&&old.channel===channel&&old.bed===bed)return;
   this.stop();
-  const line=this.line={id,text};
-  const length=Math.min(12,Math.max(1.4,text.length*.224));
-  face(id,length);
-  if(!prefs.sound||!prefs.voice)return;
-  const [rate,pitch]=profiles[id],engine=this.engine;
-  const short=()=>{
-   if(this.line!==line||line.short)return;
-   line.short=true;
-   cue(this.audio,pitch);
-  };
+  const [file,start,n]=cue;
+  const offset=start/reelRate,duration=n/reelRate;
+  const line=this.line={id,key,file,channel,bed,duration,ctx:c,text:quote(id,key)};
   try{
-   const voice=engine&&localVoice(engine.getVoices(),id);
-   if(!voice||!globalThis.SpeechSynthesisUtterance)return short();
-   const utterance=line.utterance=new SpeechSynthesisUtterance(text.replace(/[“”「」]/g,'').replace(/\$(\d+)/g,'$1 美元').replace(/ · /g,'，'));
-   utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=rate;utterance.pitch=pitch;utterance.volume=.79;
-   utterance.onstart=()=>{if(this.line===line)face(id,length)};
-   utterance.onend=()=>{if(this.line===line)speaking=null};
-   utterance.onerror=short;
-   engine.speak(utterance);
-  }catch{short()}
+   if(c.state==='suspended')c.resume().catch(()=>{});
+   const buffer=await this.load(file);
+   if(line!==this.line)return;
+   if(globalThis.document?.hidden||!this.audio.enabled||!prefs.voice||!prefs.sound){this.stop();return}
+   if(buffer.duration+.01<offset+duration)throw Error('Incomplete reel');
+   const source=line.source=c.createBufferSource(),gain=line.gain=c.createGain();
+   source.buffer=buffer;
+   let stage=source;
+   if(channel==='radio'){
+    const low=c.createBiquadFilter(),high=c.createBiquadFilter();
+    high.type='highpass';high.frequency.value=164;high.Q.value=.62;
+    low.type='lowpass';low.frequency.value=4650;low.Q.value=.65;
+    stage=source.connect(high).connect(low);
+   }
+   stage.connect(gain).connect(this.audio.dialogue);
+   line.envelope=mouthEnvelope(buffer,offset,duration);
+   const startAt=line.start=c.currentTime+(bed?.38:.025);
+   const volume=channel==='radio'?.96:.89;
+   gain.gain.setValueAtTime(0,startAt);
+   gain.gain.linearRampToValueAtTime(volume,startAt+.012);
+   gain.gain.setValueAtTime(volume,startAt+duration-.015);
+   gain.gain.linearRampToValueAtTime(0,startAt+duration);
+   source.onended=()=>{
+    source.disconnect();gain.disconnect();
+    if(line!==this.line)return;
+    if(speaking===line)speaking=null;
+    line.done=true;line.envelope=null;line.source=null;
+    this.audio.duck(false);
+    line.endBed?.();
+   };
+   this.audio.duck(true);
+   if(bed)line.endBed=this.audio.playSample?.(bed,duration+.42);
+   source.start(startAt,offset,duration);
+   speaking=line;
+  }catch{
+   if(line!==this.line)return;
+   this.stop();line.failed=true;line.done=true;this.line=line;
+  }
  }
 }
 export function speakVisible(app,repeat=false){
  const root=document.getElementById(app.overlay?'overlay':'hud');
- const node=root?.querySelector('[data-speaker]');
+ const node=root?.querySelector('[data-speaker][data-cue]');
  if(!node)return app.voices.stop();
- const id=node.dataset.speaker,text=node.textContent.trim();
- app.voices.say(id,text,app.prefs,repeat);
- if(repeat&&app.prefs.sound&&app.prefs.voice&&app.voices.line?.short)app.toast('当前设备没有可用的本地普通话语音，已保留字幕和应答声');
+ const {speaker:id,cue:key,channel,bed}=node.dataset;
+ const task=app.voices.say(id,key,app.prefs,repeat,channel,bed);
+ if(repeat)task.then(()=>{
+  if(app.voices.line?.failed)app.toast('这段录音暂时没载入，字幕仍可看。点重听可重试。');
+ });
 }

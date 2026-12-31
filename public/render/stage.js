@@ -1,3 +1,5 @@
+import {Receiver} from './receiver.js';
+import {FieldDeck} from './soundwalk.js';
 import {interview} from './staff.js';
 import {LunchTable} from './takeaway.js';
 import {atEnd,custom,returning,nextDrop} from '../core/freight.js';
@@ -33,6 +35,7 @@ export class Stage{
    const assets=await loadWorld((f,task)=>progress(task||'正在搭建牧场',12+f*48));
    this.world=new Range(this.renderer,this.env,assets);
    this.pass=new ServiceCounter(this.world.scene);
+   this.receiver=new Receiver(this);
   }
   // A new solo game enters the ranch without waiting for the trail.
   // Restores and shared sessions need both companions before the first tick.
@@ -105,10 +108,15 @@ export class Stage{
   try{this.film.render(w.scene,w.camera,{bloom:.058,off:this.prefs.quality!=='high'})}
   finally{w.truck.visible=true}
  }
+ record(s,u,dt){
+  this.lastTarget='world';
+  (this.deck??=new FieldDeck(this.world)).render(this,s,u,dt);
+ }
  interview(s,id,dt){interview(this,s,id,dt)}
  ranch(s,dt,motion,panel,cowId,land,net,offer,preview){
   this.lastTarget='world';
   const w=this.world,cam=w.camera;
+   this.receiver.idle(s);
    w.step(s,dt,motion,this.prefs.motion);
    if(s.today.route?.hot)(this.lunch??=new LunchTable(w)).update(s,dt,this.prefs.motion,null,this.aspect);
    else if(this.lunch?.key)this.lunch.clear();

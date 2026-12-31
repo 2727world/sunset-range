@@ -35,3 +35,11 @@
  .talk-bubble{padding:8px 11px}
  .talk-options .reply{font-size:12px;min-height:32px;padding:6px}
 }
+
+.talk-note,.guest-context{display:block;margin:8px 0 0;padding:8px 0 0;border-top:1px dashed #b39367;color:#70482e;line-height:1.65}
+.table-reply{margin:10px 0;padding:10px 13px;border-radius:3px 13px 13px;background:#fffaf0;color:#225249;line-height:1.78;font-size:1.02rem}
+.table-reply .btn.solo{width:28px;min-height:27px;vertical-align:middle;padding:1px}
+.cast-audition{border-radius:13px;background:#fff9ea;border:1px solid var(--line);padding:14px;margin:5px 0 14px}
+.cast-audition>div{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px}
+.cast-audition b{display:flex;gap:6px;align-items:center;color:var(--teal)}
+.cast-audition p{padding:8px 0 10px;min-height:3.45em;line-height:1.68}

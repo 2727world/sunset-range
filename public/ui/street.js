@@ -1,3 +1,4 @@
+import {spoken,greetingKey} from './speech.js';
 import {addresses,locals,crowd,goodNeighbor,known,streetFair,friends} from '../core/community.js';
 import {grazingNote} from '../core/lease.js';
 import {highland,highlands} from '../core/country.js';
@@ -63,15 +64,12 @@ function todayWork(s,id){
  return row('驿站的货单','缺伙计送货，你愿意跑一趟吗？',lead('gas','看货单'),'Truck');
 }
 function reply(s,id){
- const q=helped(s,id),g=goodNeighbor(s,id),v=locals[id],visits=s.regulars[id]?.visits||0;
+ const g=goodNeighbor(s,id),v=locals[id],visits=s.regulars[id]?.visits||0;
  const tally=known(s,id)?.work||0;
- const invite=s.today.invited;
- const hello=invite===id?'一言为定。希望你晚上还留着我的位子。':q?
-  ({drive:'护着牛群走那条山路不轻松，赶紧回家歇歇吧。',camp:'等会儿我给夜班送盏马灯，牛群就在草地里过夜。',takeaway:'热腾腾的外送午餐刚好赶上休息时间，谢谢你！',muster:'小家伙们都在栏里嚼干草了，麦粒真是个好帮手。',crossing:'那些牛都安全过了马路，谢谢你踩下刹车。',calf:'那小家伙又跟着妈妈跑了，这回我可得把木门拴好。',wind:'我听见水管噗噗地响，顺着风都能闻到青草味了。',lease:'草地啃得刚刚好，替我摸摸领头那头牛吧。',delivery:'车上的东西都点过了，路上辛苦了！',stand:'这批食材来得正及时。'})[q.reason]:
-  g&&s.day%2===0?'一早就看见你在围场忙了。今天有空来家里，给你留了点东西。':v.hello;
+ const cue=greetingKey(s,id,true);
  const why=s.today.shared?'今天已收下'+people[s.today.shared].name+'的回礼':g?'来，给你留的':!tally?'先帮一次忙，再招待我吃饭':'还差一顿晚饭，等我来店里';
  return `<div class="at-home" style="--paint:${color(id)}"><strong>${people[id].name}</strong><span>${people[id].job} · 住在${v.home}</span></div>
-  <p class="street-quote" data-speaker="${id}">“${esc(hello)}”</p>
+  <p class="street-quote">“${spoken(id,cue)}”</p>
   <div class="bar">${b('talk/'+id,'和'+people[id].name+'聊聊','Coffee','slim')+b('repeatVoice','重听','Volume2','slim')}</div>
   ${todayWork(s,id)}
   ${title('街坊往来','帮忙 '+tally+' 天　·　来店 '+visits+' 次')}

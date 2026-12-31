@@ -9,7 +9,7 @@ import {openArena} from './arena.js';
 import {MAX_BYTES,validSave} from '../public/core/save.js';
 
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2',
- '.glb':'model/gltf-binary','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8'};
+ '.mp3':'audio/mpeg','.glb':'model/gltf-binary','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8'};
 function json(res,status,body){
  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
  res.end(JSON.stringify(body));
@@ -46,7 +46,7 @@ async function api(req,res,path,db){
 }
 async function files(req,res,path,site){
  const name=path==='/'?'index.html':path==='/favicon.ico'?'posters/brand.svg':path.slice(1);
- if(!['GET','HEAD'].includes(req.method)||!(/^(?:(?:materials|models|fonts|posters)\/)?[a-zA-Z0-9_-][\w.-]*$/.test(name))||!mime[extname(name)]){
+ if(!['GET','HEAD'].includes(req.method)||!(/^(?:(?:materials|models|fonts|posters|voices)\/)?[a-zA-Z0-9_-][\w.-]*$/.test(name))||!mime[extname(name)]){
   res.writeHead(404);res.end();return;
  }
  const file=join(site,name);

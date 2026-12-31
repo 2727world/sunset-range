@@ -1,3 +1,5 @@
+import {handCue} from '../core/script.js';
+import {spoken} from './speech.js';
 import {applicants,ids,staffAt,recordOf,skill,staffLine,tallyLine} from '../core/staff.js';
 import {clock} from '../core/catalog.js';
 import {servicePlan} from '../core/life.js';
@@ -25,16 +27,6 @@ function status(s,id,v){
  if(id==='cole')return s.today.camp?'已有牛群驻牧，回牧场后再安排下次出发':'出牧后自动跟队，守在慢牛身后。你负责选牧地、带路和归栏。';
  const {orders}=servicePlan(s);
  return '今晚计划 '+orders+' 桌，预计少付外包费 '+money(orders?8+2*orders:0)+'。工钱另计。';
-}
-function briefing(s,id,v,mode){
- const person=applicants[id];
- if(!v)return person.bio;
- if(v.paused)return '我先在这儿歇脚。需要时点复工，我会接着干。';
- if(id==='luz'&&v.mode!=='beds'&&s.feedStock<1&&s.herd.some(c=>c.age<3&&!c.fed))return '代乳料没了。去牛舍补一袋饲料吧，幼犊还等着吃奶呢。';
- if(id==='cole'&&s.outing)return v.mode==='rear'?'我在队尾看着。你放心带路，掉队的交给我。':'等它们走出木门，我就挨个巡一遍。你和麦粒有事尽管去忙。';
- return ({luz:{care:'牛舍交给我。你在外面跑一趟，回来看看新铺的草。',beds:'今天只换垫草，别忘了给留栏牛打水。',nursery:'水槽和幼犊交给我，换垫草就辛苦你了。'},
-  cole:{patrol:'路上我会挨个巡一遍。走吧，我到木门等你。',rear:'今天专守队尾。我去接掉队的，你来照应其余的牛。'},
-  pip:{service:'洗盘子、做饮料我都包了。你想自己接一杯，喊我一声就行。',wash:'盘子和台面归我，饮料就拜托你了。',drinks:'只要小票上有饮料，我就照着做。洗盘子得另找人了。'}})[id][mode];
 }
 function reason(app,id,v){
  const s=app.game;
@@ -70,7 +62,7 @@ export function staffPanel(app){
   b('signHand',(r?'再请一天':'雇用'+p.name)+' · '+money(p.wage),'ClipboardCheck','prime',!!locked);
  const foot=(v?watch:'')+accept+(v?b('back','完成','Check','prime'):'');
  const details='<div class="hand-intro"><div><strong>'+p.name+'</strong><b>'+p.job+'</b></div>'+b('repeatVoice',voice?'重听':'语音关',voice?'Volume2':'VolumeX','tiny clear')+'</div>'+
-  '<div class="hand-quote" data-speaker="'+id+'">'+esc(briefing(s,id,v,mode))+'</div>'+
+  '<div class="hand-quote">'+spoken(id,handCue(s,id,v,mode))+'</div>'+
   '<div class="hand-skills"><span>'+ico('Star',15)+grade[l]+' · 共 '+(r?.days||0)+' 天</span><small>'+(l<3?'熟练度 '+xp+' / '+to:'满级')+(l>1?'　效率 +'+(l===2?'13.5':'27')+'%':'')+'</small></div>'+
   '<div class="hand-xp"><i style="width:'+progress+'%"></i></div>'+
   '<div class="job-detail">'+ico('MapPin',16)+p.place+'</div><div class="shift-modes">'+radio+'</div>'+

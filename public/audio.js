@@ -1,6 +1,7 @@
+import {fieldSound} from './field-audio.js';
 import {highlands} from './core/country.js';
 import {reaction} from './core/sizzle.js';
-// All sound is synthesized locally, including the wind, grease and vehicle engine.
+// The world is synthesized locally. Dialogue reels get a separate mixer strip.
 export class Sound{
  constructor(enabled){this.enabled=enabled;this.cool=0;this.moos=4;this.spark=0}
  unlock(){
@@ -12,6 +13,7 @@ export class Sound{
    this.bus=c.createGain();this.bus.gain.value=.6;
    const comp=c.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=5;
    this.bus.connect(comp);comp.connect(c.destination);
+   this.dialogue=c.createGain();this.dialogue.connect(comp);
    this.noise=c.createBuffer(1,c.sampleRate*3,c.sampleRate);
    const a=this.noise.getChannelData(0);
    for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
@@ -25,7 +27,15 @@ export class Sound{
   }
   if(this.ctx.state!=='running')this.ctx.resume().catch(()=>{});
  }
- enable(v){this.enabled=v;if(v)this.unlock();this.bus?.gain.setTargetAtTime(v?.6:0,this.ctx.currentTime,.035)}
+ enable(v){
+  this.enabled=v;if(v)this.unlock();
+  this.bus?.gain.setTargetAtTime(v?.6:0,this.ctx.currentTime,.035);
+  this.dialogue?.gain.setTargetAtTime(v?1:0,this.ctx.currentTime,.015);
+ }
+ playSample(id,seconds){return fieldSound(this,id,{seconds})?.stop}
+ duck(active){
+  this.bus?.gain.setTargetAtTime(!this.enabled?0:active?.23:.6,this.ctx.currentTime,active?.042:.22);
+ }
  loop(type,hz,engine=false){
   const c=this.ctx;
   const filter=c.createBiquadFilter(),gain=c.createGain();
@@ -67,6 +77,9 @@ export class Sound{
    case 'start_fillTrough':case 'pumpWell':case 'fillTrough':
     play(2530,775,.37,.154,'noise');
     for(let i=0;i<6;i++)play(465+103*i,1099+121*i,.064,.046,'sine',i*.046);break;
+   case 'tune':
+    play(596,185,.085,.09,'triangle');play(3850,745,.15,.13,'noise');
+    play(296,163,.074,.08,'triangle',.114);break;
    case 'chime':
     for(const [f,d] of [[2123,0],[1918,.106],[2500,.245]])play(f,f*.986,.408,.054,'sine',d);
     play(630,170,.326,.113,'noise');break;

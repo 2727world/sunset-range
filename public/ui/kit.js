@@ -1,6 +1,6 @@
 import {
  ArrowRight,ArrowLeft,ArrowUpRight,ChevronDown,ChevronRight,Check,CheckCheck,Clock,BookOpen,Settings2,UserRound,Users,Cloud,Volume2,VolumeX,
- PhoneCall,Map,MapPin,Truck,Car,Camera,Focus,Sunrise,Sunset,Sun,Wind,CloudRain,SunDim,Snowflake,Beef,Milk,Wheat,Droplets,HandHeart,Brush,HeartPulse,
+ Radio,CassetteTape,AudioLines,RadioTower,Headphones,Mic,Square,SkipBack,SkipForward,PhoneCall,Map,MapPin,Truck,Car,Camera,Focus,Sunrise,Sunset,Sun,Wind,CloudRain,SunDim,Snowflake,Beef,Milk,Wheat,Droplets,HandHeart,Brush,HeartPulse,
  X,Maximize,Minimize,Menu,Play,Pause,RotateCcw,RotateCw,Download,Upload,Save,ClipboardList,Coins,Store,Trophy,ShoppingBasket,
  Wallet,Star,ChartNoAxesCombined,Receipt,NotebookPen,Utensils,Flame,ChefHat,Beaker,Layers3,Plus,Minus,CheckCircle2,XCircle,
  AlertTriangle,CircleHelp,Info,MousePointer2,Joystick,Keyboard,Eye,DoorOpen,BedDouble,Home,Coffee,Fuel,ShowerHead,
@@ -10,7 +10,7 @@ import {
  BadgeDollarSign,ShoppingCart,Route,Send,Search,ZoomIn,ZoomOut,Music2,Dot,Lock,Rotate3d,Move,Hand,PanelTopOpen,ClipboardCheck,Carrot,MapPinned,Dog,PawPrint,Disc3,Recycle,Shovel,Sprout,Sparkles,MoveVertical,Pickaxe,Construction,Waves,FlaskConical,Shirt
 } from 'lucide';
 const icons={ArrowRight,ArrowLeft,ArrowUpRight,ChevronDown,ChevronRight,Check,CheckCheck,Clock,BookOpen,Settings2,UserRound,Users,Cloud,Volume2,VolumeX,
- PhoneCall,Map,MapPin,Truck,Car,Camera,Focus,Sunrise,Sunset,Sun,Wind,CloudRain,SunDim,Snowflake,Beef,Milk,Wheat,Droplets,HandHeart,Brush,HeartPulse,
+ Radio,CassetteTape,AudioLines,RadioTower,Headphones,Mic,Square,SkipBack,SkipForward,PhoneCall,Map,MapPin,Truck,Car,Camera,Focus,Sunrise,Sunset,Sun,Wind,CloudRain,SunDim,Snowflake,Beef,Milk,Wheat,Droplets,HandHeart,Brush,HeartPulse,
  X,Maximize,Minimize,Menu,Play,Pause,RotateCcw,RotateCw,Download,Upload,Save,ClipboardList,Coins,Store,Trophy,ShoppingBasket,
  Wallet,Star,ChartNoAxesCombined,Receipt,NotebookPen,Utensils,Flame,ChefHat,Beaker,Layers3,Plus,Minus,CheckCircle2,XCircle,
  AlertTriangle,CircleHelp,Info,MousePointer2,Joystick,Keyboard,Eye,DoorOpen,BedDouble,Home,Coffee,Fuel,ShowerHead,

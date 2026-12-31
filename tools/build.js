@@ -1,5 +1,6 @@
 // Two targets share rendering and rules. They never share network transports.
 import {build} from 'esbuild';
+import {reels} from '../public/voice-index.js';
 import {fileURLToPath} from 'node:url';
 import {resolve,join,basename} from 'node:path';
 import {copyFile,readFile,writeFile,mkdir,readdir,unlink,realpath} from 'node:fs/promises';
@@ -49,6 +50,18 @@ for(const dir of ['models','fonts','materials','posters']){
   if(!f.isFile()||!/^[-\w.]+\.(glb|woff2|webp|txt|png|jpg|svg)$/i.test(f.name))throw Error('Unexpected asset '+f.name);
   await copyFile(join(folder,f.name),join(dest,f.name));
  }
+}
+// Only ship reels referenced by this release. A new mix has a new hash.
+const voices=join(out,'voices'),used=new Set(Object.values(reels).flatMap(cues=>Object.values(cues).map(([f])=>f)));
+const mp3=/^[a-z]+-[0-9a-f]{12}\.mp3$/;
+await mkdir(voices,{recursive:true});
+if(await realpath(voices)!==join(await realpath(out),'voices'))throw Error('Unexpected voice directory');
+for(const name of used){
+ if(!mp3.test(name))throw Error('Unexpected reel '+name);
+ await copyFile(path('public','voices',name),join(voices,name));
+}
+for(const f of await readdir(voices,{withFileTypes:true})){
+ if(f.isFile()&&mp3.test(f.name)&&!used.has(f.name))await unlink(join(voices,f.name));
 }
 const font=path('node_modules/@fontsource/noto-sans-sc');
 await copyFile(join(font,'LICENSE'),join(out,'fonts/noto.LICENSE.txt'));

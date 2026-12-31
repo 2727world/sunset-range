@@ -1,3 +1,4 @@
+import {radioLink,radioReport} from './broadcast.js';
 import {beforeService} from '../core/staff.js';
 import {staffLink,crewReport} from './staff.js';
 import {fieldLine,signature,feeding} from '../core/grassfed.js';
@@ -152,7 +153,7 @@ function market(s,u){
 }
 function book(s,u,net){
  let body;
- if(u.book==='goals')body=seasonGoal(s).map(m=>row(m[0],m[1],m[4]?ico('CheckCheck',21):Math.min(m[2],m[3])+' / '+m[3],'Trophy')).join('');
+ if(u.book==='goals')body=seasonGoal(s).map(m=>row(m.name,m.goal,m.got?ico('CheckCheck',21):Math.min(m.value,m.limit)+' / '+m.limit,'Trophy')).join('');
  else if(u.book==='log')body=s.log.map(log=>row(esc(log.text),'第 '+log.day+' 天 · '+log.time)).join('')||tip('巡栏、采购、绞肉或开门营业后，这里会记录最近的工作。');
  else if(u.book==='voices')body=shelfLink(s)+(s.regulars.ben?.house?
   title('班尼的招牌单')+row(esc(s.regulars.ben.blend)+' · '+breeds[s.regulars.ben.breed].name,
@@ -167,13 +168,14 @@ function calculator(s,plan){
  if(!p)return '';
  const group=!!s.today.group;
  const line=p.regular?
+  s.today.radio?'含夜台首桌 '+money(p.airPrice)+'，共 '+p.regular+' 桌，按 '+p.id+' 单层芝士堡用料估算。节目奖励另算。':
   (group?'团餐通过验收，另接 ':s.today.letter?'来信首桌成交，另接 ':'接待 ')+p.regular+' 桌散客，每桌按 '+p.id+' 单层芝士堡估算。':
   group?'只做预订，按领队验收通过估算。':'只做食客来信的首桌，按正常成交估算。';
  return '<div class="shift-budget">'+kv('<b>今晚保本测算</b>',(p.net<0?'差 ':'余 ')+cash(Math.abs(p.net)),p.net<0?'negative':'positive')+
   '<p>'+line+'</p>'+
   (p.regular?
-    kv(styles[p.style].name+' '+p.grams+' g · 食材 '+cash(p.per),'售价 '+money(p.price))+
-    kv('散客每桌保本价',money(p.minimum),p.price<p.minimum?'negative':'positive'):
+    kv(styles[p.style].name+' '+p.grams+' g · 食材 '+cash(p.per),s.today.radio?'首桌 '+money(p.airPrice):'售价 '+money(p.price))+
+    kv(s.today.radio?'平均每桌保本价':'散客每桌保本价',money(p.minimum),p.price<p.minimum?'negative':'positive'):
    (p.net<0&&plan.capacity>1&&plan.demand>1?'<b>留几桌给散客试试，这份预订的毛利还不够付账单。</b>':''))+
   '<small>含排班、试煎、当晚账单与 8% 税费。不含小费、配餐、损耗及场外收支。</small></div>';
 }
@@ -183,13 +185,13 @@ function dinner(s,net,u){
  const all=s.lots.filter(usable);
  const closed=s.minute>=1380;
  return nums(metric('可售牛肉',volume(s)+' g'),metric('预计接单',plan.orders+' 桌'),metric('卫生',Math.round(s.hygiene)))+
-  (net?'':mealLink(s))+mailButton(s)+shelfLink(s)+addressLink(s)+stockLink(s)+tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
+  radioLink(s)+(net?'':mealLink(s))+mailButton(s)+shelfLink(s)+addressLink(s)+stockLink(s)+tip('<b>'+event.title+'</b>　'+esc(event.text),'Sunset')+
   (s.day===1&&!s.totals.formed?row('冰柜中有两批自养肉','可直接开门，也可以从分切开始亲手做一盘。',jump('prep','去制饼','Beef')):'')+
   (s.prep?row('半成品还在制饼台','可继续操作，保鲜 '+s.prep.lot.fresh+' 天。',jump('prep','继续','Scale')):'')+
-  (s.today.letter?'':convoy(s,u,net))+
+  (s.today.letter||s.today.radio?'':convoy(s,u,net))+
   staffLink(s,'pip')+title('今晚排班',plan.demand+' 桌客流 · 计划 '+plan.orders+' 桌')+
   (net?.seat?'<p class="caption">由房主调整接待上限。</p>':
-   bar(...[[0,'正常营业'],[1,s.today.group||s.today.letter?'只做预订':'只接一桌'],[3,'最多三桌'],[5,'最多五桌']].map(([n,label])=>
+   bar(...[[0,'正常营业'],[1,s.today.group||s.today.letter||s.today.radio?'只做预订':'只接一桌'],[3,'最多三桌'],[5,'最多五桌']].map(([n,label])=>
     b('limit/'+n,label,'','slim '+((s.today.limit||0)===n?'selected':'')))))+
   expected(s,plan)+calculator(s,plan)+
   (plan.capacity<plan.demand?tip('扣除预订用量后，面包和上架牛肉最多支持共 '+plan.capacity+' 桌。双层或大份会更早售罄。','AlertTriangle'):'')+
@@ -262,7 +264,7 @@ export function report(s,net){
 
  const avg=r.scores.length?Math.round(sum(r.scores)/r.scores.length):0;
  return dialog((net?'协作牧场 · ':'')+'第 '+r.day+' 天 · '+(s.failed?'停业清算':r.auto?'托管结束':'打烊结账'),'DAILY REPORT · SUNSET RANGE',
-  risk(s)+statsReport(r,s,avg)+overnight+closingStory(s)+crewReport(r)+(net?contributions(net):'')+title('餐厅')+
+  risk(s)+statsReport(r,s,avg)+radioReport(s)+overnight+closingStory(s)+crewReport(r)+(net?contributions(net):'')+title('餐厅')+
   kv('堂食成交 / 接单',r.good+' / '+r.scores.length+' 桌')+(r.outside?kv('外送餐费 / 配送费',money(r.outside.earned)+' / '+money(r.outside.fee)):'')+kv('自养肉汉堡',r.house+' 份')+
   kv('餐费与小费',money(r.income)+'　含小费 '+money(r.tips))+closing(s)+
   (r.pasture?kv(camp?'驻牧 · '+camp.title:r.pasture.full?'全群归栏':'牧场小结','鲜草 '+(r.pasture.fresh??r.pasture.ate)+' 头 · 饮足 '+r.pasture.drank+'/'+r.pasture.count):'')+
