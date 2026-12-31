@@ -1,0 +1,41 @@
+.night-welcome{display:grid;gap:7px;grid-template-columns:1fr 1fr;padding:13px;background:#e9d3a5a1;border-radius:8px;font-size:.88rem;margin:3px 0 7px}
+.night-welcome>b,.night-welcome>small,.night-welcome>div{grid-column:1/-1}
+.night-welcome>b,.night-welcome span{display:flex;gap:5px;align-items:center;color:var(--teal)}
+.night-welcome em{display:inline-grid;place-items:center;border-radius:3px;color:var(--paper);font:14px var(--display);width:20px;height:22px;background:#904328}
+.night-welcome span:nth-of-type(2) em{background:var(--teal)}
+.night-welcome>small{line-height:1.66;color:#6b4932;font-size:.83rem}
+.tasting-slip{margin-bottom:9px}
+.tasting-heading,.taste-start,.air-pair,.taste-key,.taste-picks>div{display:flex;align-items:center;gap:5px}
+.tasting-heading{font-weight:bold;color:var(--teal);font-size:.93rem}
+.tasting-heading .solo.btn{margin-left:auto;width:30px;min-height:26px;height:30px;padding:0}
+.tasting-heading .solo.btn .ic{width:16px}
+.taste-start{margin:5px 0 9px}
+.taste-start .btn.tiny{background:#f9d997;border-color:#d6aa6b;flex:1;font-size:.824rem;color:#533117;min-height:36px;padding:6px;line-height:1.22}
+.tasting-slip>small{display:block;color:#826038;font-size:.79rem;margin-bottom:4px}
+.air-pair{margin:6px auto;--taste:#94432e}
+.air-pair~.air-pair{--taste:#1c5348}
+.air-pair .face-tag{background:var(--taste)}
+.taste-key{justify-content:center;flex:1;font-size:.92rem;font-weight:bold;padding:7px 4px;line-height:1.1;min-height:35px;text-align:center;background:#fff7e5;color:var(--taste);border:1px solid #d6aa6b;border-radius:6px}
+.taste-key:hover,.taste-key.chosen{outline:1px solid var(--taste);outline-offset:-1px}
+.taste-key.near{border-color:var(--taste);border-style:dashed;background:#ffd8a0}
+.taste-key.hit{background:var(--taste);color:#fff3db;border-color:var(--taste)}
+.taste-picks{margin:7px 0;padding:9px;border-radius:7px;background:#fffaf0;border:1px dashed #b89771}
+.taste-picks p{margin:0 0 8px;line-height:1.55;font-size:.84rem}
+.taste-picks>div{display:flex;flex-wrap:wrap}
+.taste-picks .btn.air-plus{min-height:32px;color:#184637;padding:5px 7px;font-size:.81rem;background:#e6edda;border-color:#a9b99c}
+.stub .taste-status,.stub .hear-wish,.stub .rerun-recipe{font-size:.84rem;margin-bottom:0;line-height:1.56}
+.stub .taste-status.ok,.stub .hear-wish{color:#215344;border-radius:5px;background:#dfebd0;padding:6px 8px}
+.stub .taste-status.mix{background:#f8d9b6;color:#892f17;padding:6px 8px}
+.tape-prize{width:100%;display:flex;gap:11px;align-items:center;border:1px solid #36231a;color:var(--cream);text-align:left;background:linear-gradient(147deg,#133e39,#1f5143);border-radius:9px;padding:12px;margin:11px auto;box-shadow:0 2px 0 #7c5f3c}
+.tape-prize>span{flex:1;line-height:1.6}
+.tape-prize>span>*{display:block}
+.tape-prize>span small{color:#f3dfb8;font-size:.81rem}
+.tape-prize>span strong{font-size:1.15rem;overflow-wrap:anywhere}
+.tape-prize>span em{color:#ffcb7d;font-size:.78rem;font-style:normal}
+.tape-prize>b,.tape-prize>.ic{font:19px var(--mono);color:#ffc874;flex:none}
+@media(max-width:390px){
+ .night-welcome span{font-size:.8rem}
+ .tape-prize{gap:7px;padding:9px}
+ .tape-prize>b{font-size:16px}
+}
+@media(max-width:340px){.tape-prize>.ic{display:none}}

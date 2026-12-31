@@ -1,3 +1,4 @@
+import {airWelcome} from './night-order.js';
 import {spoken} from './speech.js';
 import {guestQuote} from '../core/script.js';
 import {meetAtDiner,locals,crowd} from '../core/community.js';
@@ -48,9 +49,9 @@ export function meet(s) {
     <div class="overline">GUEST № ${String(t.id+1).padStart(2,'0')}　/　${String(s.today.orders).padStart(2,'0')}</div>
     <h2>${g.name} <small>${g.job} · ${traits[g.trait]}${returning?' · 回访':''}</small></h2>
     <div class="from-mainstreet">${ico('MapPin',14)} 来自对街 · ${locals[t.person].shop}</div>
-    <p>“${spoken(t.person,cue)}”</p>${greeting?'<small class="guest-context">'+esc(greeting)+'</small>':''}${b('repeatVoice','再听一遍','Volume2','tiny clear')}${t.letter?brief(t):''}
+    <p>“${spoken(t.person,cue)}”</p>${greeting?'<small class="guest-context">'+esc(greeting)+'</small>':''}${b('repeatVoice','再听一遍','Volume2','tiny clear')}${t.air?airWelcome(s):t.letter?brief(t):''}
     ${t.surprise?'':kv(esc(t.lotName)+' · '+t.lot,styles[t.style].name+' × '+t.patties)}
-    <div class="order-list">${ingredientList(t).map(n=>'<span>'+esc(n)+'</span>').join('')}</div>
+    <div class="order-list"> ${ingredientList(t).slice(t.air?1:0).map(n=>'<span>'+esc(n)+'</span>').join('')}</div>
     </div><footer><strong>${money(t.price)}</strong>${b('accept','接单下厨','ChefHat','prime')}</footer>
    </div>
    ${ib('pause','Pause','暂停','glass arrivalPause')}

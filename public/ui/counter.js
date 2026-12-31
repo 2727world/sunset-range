@@ -1,3 +1,4 @@
+import {airStub,airWarning,airPrize,airControls,orderOps,refreshTaste} from './night-order.js';
 import {spoken} from './speech.js';
 import {replyQuote} from '../core/script.js';
 import {fieldLine} from '../core/grassfed.js';
@@ -75,7 +76,7 @@ function receipt(s,u,v){
    <span class="wait">${ico('Clock',14)} <span id="waited"></span></span></div>
   <div class="guest"><h2>${guest.name}<small>${t.repeat?'熟客 · ':''}${traits[guest.trait]}</small></h2><strong>${money(t.price)}</strong></div>
   ${note}
-  ${t.surprise?tip('汉堡由你搭配，配餐按单准备。','ChefHat'):`<button class="meat-order ${ready?'checked':v.working?'working':''}" data-c="selectOrder" title="选择小票上的肉馅和做法">
+  ${t.air?airStub(s,u):t.surprise?tip('汉堡由你搭配，配餐按单准备。','ChefHat'):`<button class="meat-order ${ready?'checked':v.working?'working':''}" data-c="selectOrder" title="选择小票上的肉馅和做法">
    <div>${ico('Beef',18)}<b>${styles[t.style].name} × ${t.patties}</b>${ico(ready?'Check':'ChevronRight',17)}</div>
    <span>${esc(t.lotName)} · ${esc(t.lot)} · ${source?.form?.g??styles[t.style].g} g/块</span>
    <small>${state}</small>${balance(source,t.style)}</button>`}
@@ -89,7 +90,7 @@ function receipt(s,u,v){
 function assembled(s,v){
  const k=s.k;
  const line=x=>x.type==='meat'?esc(x.name)+' '+x.g+' g'+(x.cheese?' + '+labels[x.cheese]:''):x.type==='top'?'面包盖':labels[x.type]+(x.amount==='light'?' · 少量':'');
- const headline=v.ready?v.top?'食材齐了':s.state==='tasting'?'可品尝':'可盖面包':v.extra.length?'核对配方':v.bread?'待装 '+(v.total-v.done)+' 份':'待放面包底';
+ const headline=s.ticket?.air&&v.ready&&airWarning(s)?'待选口味':v.ready?v.top?'食材齐了':s.state==='tasting'?'可品尝':'可盖面包':v.extra.length?'核对配方':v.bread?'待装 '+(v.total-v.done)+' 份':'待放面包底';
  const layers=k.stack.map((x,i)=>'<span><i>'+String(i+1).padStart(2,'0')+'</i>'+line(x)+'</span>');
  return `<div class="plated">
  <div class="bar-title">${ico('Layers3',17)} 装配盘 <b>${headline}</b></div>
@@ -187,7 +188,7 @@ export function counter(s,u,net){
  followPatty(s.k,u);
  if(u.bay)return sideBoard(s,u,net);
  const k=s.k,v=slip(k,s.ticket);
- const prompt=v.ready?'用料已齐':v.extra.length?'用料有差异':v.sides.length&&v.top?'缺 '+v.sides.length+' 份配餐':'已装 '+v.done+' / '+v.total;
+ const prompt=s.ticket?.air&&v.ready?(airWarning(s)?'核对故事口味':'故事口味已齐'):v.ready?'用料已齐':v.extra.length?'用料有差异':v.sides.length&&v.top?'缺 '+v.sides.length+' 份配餐':'已装 '+v.done+' / '+v.total;
  const head=  '<span class="kclock">'+ico('Clock',18)+' <b id="dinnerTime">'+clock(s.minute)+'</b></span><span class="register">'+money(s.money)+'</span>';
  return `<section id="counter" class="counter tab-${u.tab} ${u.inspect>=0?'zoomed':''}">
   <header class="service">
@@ -220,8 +221,8 @@ export function review(s,net){
  const next=last?'打烊结账':'接待下一桌';
  return dialog(guest.name+' · '+(r.accepted?'用餐结束':'未成交'),'TABLE '+String(s.today.scores.length).padStart(2,'0')+' · '+guest.job,
   '<div class="grade">'+starRow(r.stars)+'<span>'+r.score+' <small>/ 100</small></span></div>'+
-  '<div class="table-reply">“'+spoken(r.person,replyQuote(r))+'” '+ib('repeatVoice','Volume2','重听','clear tiny')+'</div>'+
-  signatureLine(r)+reviewStory(s,r)+'<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
+  '<div class="table-reply">“'+spoken(r.person,replyQuote(r),'room',r.air?.cut!=null?s.tapes[r.person+r.air.cut].ambience||'':'')+'” '+ib('repeatVoice','Volume2','重听','clear tiny')+'</div>'+
+  airPrize(s)+signatureLine(r)+reviewStory(s,r)+'<div class="review-note">'+r.notes.map(esc).join('<br>')+'</div>'+
   (r.sideNotes?.length?'<div class="side-feedback">'+r.sideNotes.map(esc).join('<br>')+'</div>':'')+
   (v?'<div class="dish-origin"><b>'+esc(v.name)+' · '+styles[v.style].name+'　'+v.grams+' g</b><small>'+breeds[v.breed].name+'　'+esc(v.source)+'<br>熟成 '+v.age+' 天　含脂 '+v.fat+'%　绞盘 '+v.grind+' mm'+(v.formed?'<br>手工制饼 · '+v.mm+' mm · '+esc(v.batch):'')+(v.finish?'<br>主牧地 '+fieldLine(v.finish):'')+(v.order?'<br>'+esc(v.order)+'　出栏 '+v.animalKg+' kg · 牧场品质 '+v.grade:'')+'</small></div>':'')+
   kv('餐费',money(r.base))+kv('小费',money(r.tip))+kv(net?'团队实收':'实收',money(r.earned),'positive')+
@@ -235,6 +236,7 @@ export function counterFrame(s,bench,net){
  if(!s.k)return;
  if(document.querySelector('.bay'))return sideFrame(s,net);
  serverFrame(s);
+ if(s.ticket?.air&&(s.k.stack.some(item=>item.melt!=null)||s.k.pans.some(item=>item?.cheese)))refreshTaste(s,document.querySelector('.tasting-slip'));
  if(s.ticket)set('waited',s.takeaway?'余 '+duration(s.ticket.patience-s.k.time):duration(s.k.time-s.ticket.time));
  set('dinnerTime',clock(s.minute));
  const probe=displayProbe(s.k),el=document.getElementById('probeDisplay');
@@ -257,6 +259,7 @@ export function kitchenCommand(app,op,id){
  if(op==='bay'||u.bay&&op!=='end')return bayActions(app,op,id);
  const doIt=(op,props={})=>app.do({op,i,...props});
  const t=s.ticket,p=k.pans[i];
+ if(t?.air&&orderOps.has(op))return airControls(app,op,id);
  const moveTab=key=>{u.tab=key};
  const pickTab=key=>{u.category=key;u.pantry=true;moveTab('items')};
  if(op==='workTab')moveTab(id);
@@ -332,7 +335,12 @@ export function kitchenCommand(app,op,id){
   if(op==='end')return app.confirm(s.state==='tasting'?'结束试煎':'提前打烊','未出餐的食材不会退回库存。',go);
   if(op==='deliver'&&t&&!s.takeaway){
    const missing=slip(k,t).sides.map(r=>r.id);
-   if(missing.length)return app.confirm('还有配餐没做好','托盘还缺'+missing.map(id=>labels[id]).join('、')+(app.net?'。可以等队友做好后再出餐。':'。回到小票点配餐，可以继续制作。'),()=>doIt('deliver',{partial:true}),'仍然出餐');
+   const warning=t.air&&airWarning(s);
+   if(missing.length||warning){
+    const sides=missing.length?'托盘还缺'+missing.map(id=>labels[id]).join('、')+(app.net?'。可以等队友做好后再出餐。':'。回到小票点配餐，可以继续制作。'):'';
+    const detail=warning?warning+'现在出餐可正常结账，但不会收录磁带。':'';
+    return app.confirm(warning?'按普通餐点结账？':'还有配餐没做好',detail+sides,()=>doIt('deliver',{partial:true}),'仍然出餐');
+   }
   }
   if(op==='refuse')return app.confirm('谢绝本桌','本单记作未成交，装配盘中的食材将被清空。',go);
   if(op==='clear')return app.confirm('清空装配盘','当前盘中的汉堡与配餐将被丢弃。',go);
