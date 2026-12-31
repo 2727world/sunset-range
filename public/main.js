@@ -147,6 +147,11 @@ class RangeApp{
   }
   if(which==='fatal')html=dialog(this.fatalTitle,this.retryWorld?'SUNSET RANGE':'WEBGL 2',tip(esc(this.fatalText),'AlertTriangle'),{cls:'medium',dismiss:null,foot:b('main','返回菜单')+(this.retryWorld?b('retryWorld','继续加载','RefreshCcw','prime'):b('reload','重新载入','RefreshCcw','prime'))});
   target.innerHTML=html;$('hud').inert=!!which;
+  if(this.scene==='report')this.showStage(which==='night'&&!!$('airMonitor')?.clientWidth);
+  if(which==='night'){
+   this.showReelAt=0;
+   this.stage?.resize();
+  }
   speakVisible(this);
   const next=target.querySelector('.sheet-body');
   if(next)next.scrollTop=scroll;
@@ -305,6 +310,22 @@ class RangeApp{
    const s=this.game;
    if(!s||this.scene==='room')return;
    radioFrame(this,now);
+   if(this.overlay==='night'&&this.stage.receiver){
+    const box=$('airMonitor'),visible=!!box?.clientWidth;
+    if(this.scene==='report'&&$('stage').hidden===visible){
+     this.showStage(visible);this.stage.resize();
+    }
+    if(visible){
+     if(this.net)sendPose(this,{},now);
+     if(now>=this.showReelAt||this.redrawStage){
+      this.audio.muteAmbience();
+      this.stage.receiver.show(this.stage,s,this.tuner,Math.min(.1,Math.max(0,now-(this.lastReel??now))/1000),
+       box.getBoundingClientRect(),this.voices.line);
+      this.lastReel=now;this.showReelAt=now+(this.prefs.quality==='low'?50:33);this.redrawStage=false;
+     }
+     return;
+    }
+   }
    if(this.scene==='report')return;
    fittingNews(this,s,now);
    const dt=Math.min(.08,raw),world=this.world;

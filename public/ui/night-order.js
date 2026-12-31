@@ -1,13 +1,20 @@
-import {labels,section} from '../core/catalog.js';
+import {atDesk,passOffer,program,fieldTrack} from '../core/relay.js';
+import {soundscapes,sampleBonus} from '../core/soundwalk.js';
+import {labels,section,people} from '../core/catalog.js';
 import {stories} from '../core/stories.js';
 import {signal,tasting,flavors,faceName,toneName,toneList,recipeText,minBroadcast} from '../core/radio.js';
 import {button as b,iconBtn as ib,esc,ico,money,tip} from './kit.js';
 import {spoken} from './speech.js';
 
-const rerun=s=>s.tapes?.[s.ticket.person+s.today.radio.rerun];
+const rerun=s=>s.ticket.rerun?s.tapes?.[s.ticket.person+s.today.radio.rerun]:null;
+const carryInfo=s=>{
+ const link=atDesk(s.today,s.ticket.id);
+ if(!link.via)return '';
+ return '<div class="carry-caption">接力 '+(s.ticket.id+1)+'/3　从'+people[link.from].name+'的汉堡接过「'+toneName(link.via)+'」，再多拿 $'+4*s.ticket.id+'。</div>';
+};
 export function airWelcome(s){
  const member=stories[s.ticket.person],tape=rerun(s);
- return '<div class="night-welcome"><b>'+ico('Radio',15)+' '+member.title+'</b>'+
+ return '<div class="night-welcome"><b>'+ico('Radio',15)+' '+member.title+'</b>'+carryInfo(s)+
  (tape?'<div>复刻「'+esc(tape.title)+'」　'+esc(recipeText(tape.recipe))+'</div>':'')+
  member.paths.map((path,i)=>'<span><em>'+faceName(i)+'</em>'+toneList(path)+'</span>').join('')+
  '<small>做其中一面即可。自选面包和牛肉，'+minBroadcast+' 分起收录。点小票上的口味查看用料。</small></div>';
@@ -39,6 +46,7 @@ function instructions(s,view){
  if(!view.bun)return s.k.toast?'面包正在烤。取回盘中，再放夹层。':'先放面包底。点下面的口味，自选食材。';
  if(!view.meat.length)return s.k.pans.some(Boolean)?'煎台上的味道要随肉饼装盘才算。':'点煎台下锅，做一种你喜欢的肉饼。';
  if(view.cut==null)return view.paths.some(p=>p.hits)?'还差一味，点口味查看搭配。':'点口味查看搭配，凑齐任一面。';
+ if(view.via)return faceName(view.cut)+' 面口味已齐 · '+(view.carried?'接住了'+toneName(view.via):'再加'+toneName(view.via)+'能接上上一桌');
  return faceName(view.cut)+' 面口味已齐 · '+minBroadcast+' 分起收录';
 }
 export function mealSignal(s){
@@ -55,10 +63,16 @@ export function airStub(s,u){
  const bread=view.bun?'workTab/plate':k.toast?'takeToast':'quick/'+id;
  const meat=view.meat.length?'肉饼 × '+view.meat.length+' ✓':k.pans.some(Boolean)?'煎台上':'去煎台';
  const recipe=tape?'<p class="rerun-recipe">复刻「'+esc(tape.title)+'」 · '+esc(recipeText(tape.recipe))+'</p>':'';
+ const inherited=view.via;
+ const same=view.paths.some(p=>p.notes.includes(inherited));
+ const carry=inherited?'<div class="pass-taste"><small>接力 '+(s.ticket.id+1)+'/3　再拿 $'+s.ticket.id*4+'</small>'+
+  '<button class="taste-key'+(view.carried?' hit':preview.tags.has(inherited)?' near':'')+'" data-c="airNote/'+inherited+'">'+
+   ico(view.carried?'Check':'Plus',14)+toneName(inherited)+'</button></div>'+
+   (!same&&inherited===u.tone?suggestions(s,u.tone,view):''):'';
  const choices=view.paths.map((path,i)=>{
   const notes=path.notes.map((key,j)=>{
    const hit=path.hit[j],working=!hit&&preview.tags.has(key),picked=u.tone===key;
-   return '<button class="taste-key'+(hit?' hit':working?' near':'')+(picked?' chosen':'')+'" data-c="airNote/'+key+'" aria-expanded="'+picked+'">'+
+   return '<button class="taste-key'+(key===inherited?' inherited':'')+(hit?' hit':working?' near':'')+(picked?' chosen':'')+'" data-c="airNote/'+key+'" aria-expanded="'+picked+'">'+
     ico(hit?'Check':working?'Flame':'Plus',14)+toneName(key)+'</button>';
   }).join('');
   return '<div class="air-pair"><i class="face-tag">'+faceName(i)+'</i>'+notes+'</div>'+
@@ -66,7 +80,7 @@ export function airStub(s,u){
  }).join('');
  return '<section class="tasting-slip" data-cut="'+(view.cut??'')+'"><div class="tasting-heading">'+ico('Radio',16)+member.title+ib('hearWish','Volume2','重听客人的心愿','tiny clear')+'</div>'+
  recipe+'<div class="taste-start">'+b(bread,btm,'Sandwich','tiny')+b('workTab/tools',meat,'Beef','tiny')+'</div>'+
- '<small>二选一 · 点口味加料</small>'+choices+
+ carry+'<small>二选一 · 点口味加料</small>'+choices+
  '<p class="taste-status '+(view.excess||view.mixed?'mix':ready?'ok':'')+'">'+esc(text)+'</p>'+
   (u.hear?'<p class="hear-wish">'+spoken(s.ticket.person,'request')+'</p>':'')+
   (u.check?'<p>一至两块肉，最多四份不重复的夹层。只凑齐一面，别煎焦，达到 '+minBroadcast+' 分即可收录。普通汉堡也能结账。</p>':'')+
@@ -76,15 +90,32 @@ export function airWarning(s){
  const v=signal(s);
  if(v?.mixed||v?.excess)return instructions(s,v);
  if(v&&v.cut==null)return '这份汉堡没有凑齐任何一面的两种味道。';
+ if(v?.via&&!v.carried)return '故事口味已齐，但少了上一桌的'+toneName(v.via)+'。现在出餐，接力就到这里。';
  return '';
 }
-export function airPrize(s){
+function relayButton(s,net){
+ const next=passOffer(s),r=s.review.air;
+ if(next){
+  const {via,id,n,prize}=next,clip=fieldTrack(s,n);
+  const caption='带上「'+toneName(via)+'」再赚 $'+prize+(clip?'　·　'+soundscapes[clip.source].label+' +$'+sampleBonus(clip):'');
+  return '<button data-c="passAir" class="pass-invite" '+(net?.seat?'disabled':'')+'>'+ico('Radio',23)+
+   '<span><small>留味接力　'+(n+1)+' / 3</small><b>'+(net?.seat?'等房主邀请':'把麦克风递给')+people[id].name+'</b><small>'+caption+'</small></span>'+ico('ChevronRight')+'</button>';
+ }
+ if(r.turn===3&&r.bridge){
+  const bonus=program(s.today).reduce((v,x)=>v+x.bonus,0);
+  return '<div class="pass-win">'+ico('Trophy',25)+'<span><b>三桌接力成功　节目小费 $'+bonus+'</b><small>'+
+   (s.showcase?.day===s.day?'刷新纪录 · 磁带架上可以连播这一晚':'店内纪录 $'+s.showcase.reward+' · 去磁带架回听')+'</small></span></div>';
+ }
+ if(r.turn&&!r.bridge)return '<p class="pass-ended">这一面已经收录。少了'+toneName(r.via)+'，接力到此结束。</p>';
+ return '';
+}
+export function airPrize(s,net){
  const r=s.review,a=r.air;if(!a)return '';
  if(a.why)return tip('本次没有收录。'+esc(a.why),'Radio');
  const key=r.person+a.cut,rec=s.tapes[key];
- const line=(a.fresh?'新故事 +$6':a.remake?'原配方 +$5':'再次播出')+(a.farm?'　自产 +$3':'')+(a.extra?'　拾音 +$'+a.extra:'');
+ const line=(a.fresh?'新故事 +$6':a.remake?'原配方 +$5':'再次播出')+(a.farm?'　自产 +$3':'')+(a.extra?'　拾音 +$'+a.extra:'')+(a.bridge?'　接力 +$'+a.bridge:'');
  return '<button data-c="tapes/'+key+'" class="tape-prize">'+ico('CassetteTape',29)+'<span><small>七号夜台　'+faceName(a.cut)+' 面 · '+(a.fresh?'首次收录':'再次播出')+'</small>'+
- '<strong>'+esc(rec.title)+'　'+ico('ChevronRight',15)+'</strong><small>节目 $8　'+line+'</small><em>回听 · 看配方 · 起菜名</em></span><b>+'+money(a.bonus)+'</b></button>';
+ '<strong>'+esc(rec.title)+'　'+ico('ChevronRight',15)+'</strong><small>节目 $8　'+line+'</small><em>回听 · 看配方 · 起菜名</em></span><b>+'+money(a.bonus)+'</b></button>'+relayButton(s,net);
 }
 export function airControls(app,op,id){
  const s=app.game,u=app.station,k=s.k,t=s.ticket;
@@ -139,8 +170,7 @@ export function refreshTaste(s,node){
  const buttonSummary=document.querySelector('.bill .tally');
  if(buttonSummary&&buttonSummary.textContent.includes('故事')&&buttonSummary.lastChild?.nodeType===3)
   buttonSummary.lastChild.textContent=ready?'故事口味已齐':'核对故事口味';
- const button=node.querySelector('[data-c="airNote/stretch"]');
- if(button){
+ for(const button of node.querySelectorAll('[data-c="airNote/stretch"]')){
   const hit=view.tags.has('stretch'),warm=melt&&!hit;
   button.classList.toggle('hit',hit);button.classList.toggle('near',warm);
   button.innerHTML=ico(hit?'Check':warm?'Flame':'Plus',14)+toneName('stretch');

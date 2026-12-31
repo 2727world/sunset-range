@@ -39,3 +39,15 @@
  .tape-prize>b{font-size:16px}
 }
 @media(max-width:340px){.tape-prize>.ic{display:none}}
+
+.pass-taste,.pass-invite,.pass-win{display:flex;align-items:center;gap:10px}
+.pass-taste{background:#f4d9a4;padding:4px 6px 4px 9px;border-radius:7px;margin-top:7px}
+.pass-taste small{color:#76431f}
+.pass-taste .taste-key{min-height:28px;padding:4px 7px}
+.taste-key.inherited:not(.hit){border-color:#b46122;background:#ffe5a4}
+.pass-invite,.pass-win{width:100%;text-align:left;color:#482912;background:linear-gradient(120deg,#f7d993,#ffe9ba);border:1px solid #bf8550;border-radius:9px;padding:10px 13px;margin:0 0 12px}
+.pass-invite span,.pass-win span{flex:1;display:grid;gap:1px}
+.pass-invite:disabled{opacity:.84}
+.pass-invite small,.pass-win small{color:#795126;font-size:.85rem}
+.pass-invite:hover:enabled{background:#ffdf9d;box-shadow:0 0 0 1px #a25e36}
+.pass-ended,.carry-caption{font-size:.88rem;color:#813f1f;margin:6px 0}

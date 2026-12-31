@@ -181,3 +181,56 @@
  .night-radio .sheet>header .dial-day,.night-radio .sheet>footer>.btn .ic,.air-glass .air-vu{display:none}
  .ranch-tools .station-open .ic{display:none}
 }
+
+.set-list{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--teal);background:#e9d5b2;border-bottom:1px solid #c6ab82;padding:12px 20px}
+.set-list>div{display:flex;gap:4px;flex-wrap:wrap}
+.set-list .btn.selected{background:#214d42;color:var(--cream);border-color:#264331}
+.set-list strong svg,.anthology strong svg{vertical-align:-2px;margin-right:4px}
+.air-collection .set-hint{background:#f5e5c4;border:1px dashed #c3a97c;border-radius:7px;padding:8px 11px;margin:0 0 12px;color:#695338}
+@media(max-width:490px){
+ .set-list{padding:9px}
+ .set-list strong{display:none}
+ .set-list .btn{padding:4px 7px}
+ .anthology strong{white-space:nowrap}
+}
+@media(max-height:625px) and (orientation:portrait){
+ .night-radio.dial .sheet>header{padding:5px 10px}
+ .night-radio.dial .sheet>footer{padding:7px 10px}
+ .night-radio.dial .receiver{padding:8px 10px}
+ .night-radio.dial .caller-copy{padding:8px 12px}
+ .night-radio.dial .caller-copy p{font-size:.93rem;line-height:1.5;margin:4px 0 7px;min-height:2.9em}
+ .night-radio.dial .air-directions{margin-top:6px}
+ .air-map .sheet>header{padding:7px 11px}
+ .air-map .sheet-body{gap:6px;padding:8px}
+ .air-map .sheet>footer{padding:6px 10px}
+ .sound-lede,.sound-foot,.site-option p{font-size:.83rem;line-height:1.4}
+}
+
+/* Countertop television. Preserve the tuning scale in the compact layout. */
+.tv-space{display:none}
+@media(min-width:920px) and (min-height:480px),(min-width:700px) and (min-aspect-ratio:3/2),(min-height:726px) and (max-aspect-ratio:1/1){
+ #hud:has(+ #overlay .night-radio){visibility:hidden}
+ .scrim.night-radio{gap:2.6vw;padding:var(--top) var(--right) var(--bottom) var(--left);background:linear-gradient(90deg,#150d0721,transparent 32%,#190f0880 93%);backdrop-filter:none}
+ .night-radio .tv-space{display:flex;position:relative;flex:1;min-width:0;height:100%;align-items:center;overflow:hidden}
+ .night-radio .sheet{width:min(49vw,632px);max-height:100%;box-shadow:0 0 0 4px #a16a3d,0 10px 72px #1c0a06af;flex:none}
+ #airMonitor{position:absolute;inset:3% 0 13%}
+ .tv-id{position:absolute;bottom:3%;left:3%;display:grid;gap:2px;color:#fff1d1;border-left:3px solid #ffbe71;padding:8px 26px 8px 14px;text-shadow:0 2px 2px #0008;background:linear-gradient(90deg,#201009c9,transparent)}
+ .tv-id small{font:13px/1.3 var(--mono);color:#ffbf79}
+ .tv-id b{font-size:1.17rem;letter-spacing:.03em}
+}
+@media(min-height:726px) and (max-aspect-ratio:1/1){
+ .scrim.night-radio{flex-direction:column;padding:0;gap:0;background:linear-gradient(#19110b49,transparent 26%)}
+ .night-radio .tv-space{width:min(100%,627px);min-height:0}
+ #airMonitor{inset:1% 0}
+ .tv-id{display:none}
+ .night-radio .sheet{width:min(100%,630px);height:auto;max-height:73%;border-radius:14px 14px 0 0}
+ .night-radio .sheet>header{padding:8px 15px}
+ .night-radio .sheet>footer{padding:9px 12px var(--bottom)}
+ .night-radio .receiver{padding:9px 14px}
+ .night-radio .caller-copy{padding:10px 13px}
+}
+@media(min-width:700px) and (max-width:919px) and (min-aspect-ratio:3/2){
+ .night-radio .sheet{width:51vw}
+ .night-radio .sheet>header .dial-day{display:none}
+ .tv-id{bottom:0}
+}

@@ -1,4 +1,5 @@
 import {siteLink} from './soundwalk.js';
+import {program} from '../core/relay.js';
 import {soundscapes,mixName} from '../core/soundwalk.js';
 import {people,has} from '../core/catalog.js';
 import {applicants} from '../core/staff.js';
@@ -27,15 +28,15 @@ export function radioLink(s){
  const id=s.today.radio?.id;
  return '<button type="button" data-c="night" class="night-menu">'+ico(id?'CassetteTape':'Radio',25)+
   '<span><b>'+(id?'首桌 · '+seatName(s)+(mixName(s)?'　♪ '+mixName(s):''):'七号夜台 · 用汉堡换一段故事')+'</b><small>'+
-  (id?'开店后自由搭配，做出任一面的两种味道。点这里换人或取消。':'今日连线　'+onAir(s).map(k=>people[k].name).join(' / ')+'　·　已收录 '+tapesOf(s)+'/16')+'</small></span>'+ico('ChevronRight')+'</button>';
+  (id?'正常营业可玩三桌接力。只想做一次，选下方「只做预订」。':'今日连线　'+onAir(s).map(k=>people[k].name).join(' / ')+'　·　已收录 '+tapesOf(s)+'/16')+'</small></span>'+ico('ChevronRight')+'</button>';
 }
 export function radioReport(s){
- const r=s.summary.broadcast;
+ const sides=program(s.summary),r=sides.findLast(v=>v.cut!=null)||s.summary.broadcast;
  if(!r&&!tapesOf(s))return '';
  const id=r?.id,cut=r?.cut,record=cut!=null&&clocked(s,id,cut);
  return '<button class="night-menu" data-c="'+(record?'tapes/'+id+cut:'tapes')+'">'+ico('CassetteTape',25)+'<span><b>'+
    (record?people[id].name+' · '+faceName(cut)+' 面「'+esc(record.title)+'」':'七号夜台 · 磁带架 '+tapesOf(s)+'/16')+
-   '</b><small>明早连线　'+onAir(s).map(k=>people[k].name).join(' / ')+'　·　点开回听</small></span>'+ico('Headphones')+'</button>';
+   '</b><small>'+(sides.length>1?sides.map(v=>people[v.id].name).join(' → ')+'　·　共 $'+sides.reduce((v,n)=>v+n.bonus,0)+'　':'明早连线　'+onAir(s).map(k=>people[k].name).join(' / ')+'　')+'·　点开回听</small></span>'+ico('Headphones')+'</button>';
 }
 function meters(){
  return '<i class="air-vu" aria-hidden="true">'+Array.from({length:13},(_,i)=>'<s style="--h:'+(25+Math.round(75*Math.abs(Math.sin(i*1.73+.39))))+'%"></s>').join('')+'</i>';
@@ -63,7 +64,7 @@ function airwaves(app){
  '<section class="caller-copy"><div class="air-title"><b>'+stories[id].title+'</b><div>'+
  b('tune/'+id,key==='request'?'听来电':'听心愿','AudioLines','tiny clear')+repeat(app)+'</div></div>'+
  '<p>'+spoken(id,key,'radio')+'</p><div class="side-lines">'+paths+'</div>'+
- '<div class="air-directions">'+ico('ChefHat',17)+'<span>'+(current?'首桌已留给'+people[id].name+'。开店后选一面做，另一面留待下次。':'先留首桌，夜里亲手做一个汉堡。成品的味道决定故事往哪边走。')+'</span></div></section>'+siteLink(s);
+ '<div class="air-directions">'+ico('ChefHat',17)+'<span>'+(current?'首桌已留给'+people[id].name+'。做出一面后，还能把味道传给下一桌。':'先留首桌，夜里亲手做一个汉堡。成品的味道决定故事往哪边走。')+'</span></div></section>'+siteLink(s);
 }
 function cassette(s,id,cut,large=false){
  const rec=clocked(s,id,cut);
@@ -71,9 +72,28 @@ function cassette(s,id,cut,large=false){
  return '<span class="cassette'+(large?' xl':'')+(!rec?' uncut':'')+'" style="--dye:'+color[id]+'"><i></i><i></i><i></i><i></i>'+
   '<span class="tape-paper">'+face(cut)+'<b>'+esc(title)+'</b><small>SR '+station(id)+'</small>'+rolls()+'</span><span class="cassette-lip"></span></span>';
 }
+const roster=x=>x.keys.map(k=>people[k.slice(0,-1)].name).join(' → ');
+function anthology(s){
+ const v=s.showcase;
+ if(!v)return '<p class="set-hint">'+ico('AudioLines',15)+' 试试三桌接力。把上一桌的一味传给下一位，成功后这里会留下整晚的录音。</p>';
+ return '<button data-c="bestSet/0" class="pass-invite anthology">'+ico('Trophy',23)+
+  '<span><small>第 '+v.day+' 天　/　最佳接力　$'+v.reward+'</small><b>'+roster(v)+'</b></span><strong>'+ico('Play',16)+' 连播</strong></button>';
+}
+function playSet(app,i,auto=true){
+ const record=app.game.showcase,k=record?.keys[i];
+ if(!k||!app.game.tapes[k])return;
+ app.tuner={mode:'play',id:k.slice(0,-1),cut:+k.at(-1),index:i,auto:auto&&app.prefs.voice&&app.prefs.sound};
+ app.redraw();
+}
+function playlist(s,u){
+ if(u.index==null)return '';
+ return '<div class="set-list"><strong>'+ico('AudioLines',16)+' 最佳接力</strong><div>'+s.showcase.keys.map((k,i)=>
+  b('bestSet/'+i,people[k.slice(0,-1)].name,i===u.index?'Play':'','tiny '+(i===u.index?'selected':''))).join('')+
+  b('autoSet',u.auto?'取消连播':'从头连播','','tiny clear')+'</div>';
+}
 function shelf(app){
  const s=app.game;
- return '<div class="air-collection"><div><b>磁带架</b><span>'+tapesOf(s)+' / 16 面</span></div><p>点磁带回听，翻到背面看另一种口味。收录过的客人，每晚都能再约。</p><div class="air-library">'+
+ return '<div class="air-collection"><div><b>磁带架</b><span>'+tapesOf(s)+' / 16 面</span></div><p>点磁带回听，翻到背面看另一种口味。收录过的客人，每晚都能再约。</p>'+anthology(s)+'<div class="air-library">'+
  dial.map(id=>{
   const n=heard(s,id),cut=clocked(s,id,0)?0:1;
   return '<button data-c="listen/'+id+(n?cut:0)+'">'+cassette(s,id,n?cut:0)+'<span><b>'+people[id].name+'</b><small>'+(n?n+'/2 面':onAir(s).includes(id)?'今日连线':'未收录')+'</small></span></button>';
@@ -83,7 +103,7 @@ function player(app){
  const s=app.game,u=app.tuner,{id,cut}=u,rec=clocked(s,id,cut),story=stories[id];
  const hint=mood(id,cut),selectable=listenerList(s).includes(id),canName=!app.net?.seat;
  const control=rec?b('flipTape','翻到 '+faceName(1-cut)+' 面','RotateCw','slim')+(canName?b('titleTape','起菜名','NotebookPen','slim'):''):b('flipTape','翻到 '+faceName(1-cut)+' 面','RotateCw','slim');
- return '<section class="air-player"><div><div class="tape-slot">'+cassette(s,id,cut,true)+'</div><div class="tape-actions">'+control+'</div></div>'+
+ return playlist(s,u)+'<section class="air-player"><div><div class="tape-slot">'+cassette(s,id,cut,true)+'</div><div class="tape-actions">'+control+'</div></div>'+
  '<div class="tape-inside"><small>'+people[id].name+'　/　'+story.title+'</small><div class="air-title"><b>'+faceName(cut)+' 面 · '+(rec?esc(rec.title):'未收录')+'</b>'+repeat(app)+'</div>'+
  '<p>'+spoken(id,rec?(cut?'b':'a'):'request',rec?'tape':'radio',rec?.ambience||'')+'</p><div class="side-hint">'+face(cut)+'<span>'+toneList(hint)+'</span></div>'+
  (rec?'<small>第 '+rec.day+' 天首录　·　出餐 '+rec.plays+' 次　·　最高 '+rec.best+' 分'+(rec.ambience?'　·　现场声　'+soundscapes[rec.ambience].label:'')+'</small><div class="air-recipe"><b>最初的配方</b><span>'+esc(recipeText(rec.recipe))+'</span></div>':
@@ -109,8 +129,10 @@ export function nightPanel(app){
  const {mode,id}=app.tuner,s=app.game;
  if(mode==='dial'&&!listenerList(s).includes(id))app.tuner.id=caller(s);
  const body=mode==='dial'?airwaves(app):mode==='shelf'?shelf(app):player(app);
+ const who=id||Object.keys(s.tapes||{}).sort((a,b)=>s.tapes[b].last-s.tapes[a].last)[0]?.slice(0,-1)||s.today.radio?.id||'sam';
+ const intro='<aside class="tv-space"><div id="airMonitor"></div><div class="tv-id"><small>CHANNEL 7　/　'+(mode==='play'?'ARCHIVE':'SUNSET RANGE')+'</small><b>'+people[who].name+'　·　'+people[who].job+'</b></div></aside>';
  return dialog('七号夜台','SUNSET RADIO　 /　'+(mode==='dial'?'ON AIR':'TAPE DECK'),body,
-  {cls:'night-radio '+mode,icon:'Radio',foot:footer(app),side:'<span class="dial-day">DAY　'+String(s.day).padStart(2,'0')+'</span>'});
+  {cls:'night-radio '+mode,outside:intro,icon:'Radio',foot:footer(app),side:'<span class="dial-day">DAY　'+String(s.day).padStart(2,'0')+'</span>'});
 }
 export function namePanel(app){
  const s=app.game,key=app.tuner.id+app.tuner.cut;
@@ -133,10 +155,11 @@ export function tuneRange(app,el,finish){
  el.closest('.receiver').style.setProperty('--tune',(d-87.5)/20.5*100+'%');
  el.closest('.receiver').querySelector('.air-frequency b').textContent=d.toFixed(1);
 }
-export const airOps=new Set(['night','airJog','tune','tapes','toDial','listen','flipTape','titleTape','writeTape','airDinner','reserveAir','unbook','dismissAir','repeatNotice']);
+export const airOps=new Set(['night','bestSet','autoSet','passAir','airJog','tune','tapes','toDial','listen','flipTape','titleTape','writeTape','airDinner','reserveAir','unbook','dismissAir','repeatNotice']);
 export function broadcast(app,op,id){
  const s=app.game;
  if(!app.live||!s)return;
+ if(op==='passAir'&&s.review&&!app.net?.seat&&!app.overlay)return app.do({op:'next',id:'relay'});
  if(op==='dismissAir')return silence(app);
  if(op==='repeatNotice'&&app.notice)return announce(app,app.notice.id,app.notice.key,app.notice.kind);
  if(op==='night'){
@@ -167,6 +190,12 @@ export function broadcast(app,op,id){
  }
  if(app.overlay!=='night'||!u)return;
  const list=tuning(s);
+ if(op==='bestSet')return playSet(app,Number(id));
+ if(op==='autoSet'&&u.index!=null){
+  if(!app.prefs.sound||!app.prefs.voice)return app.toast('开启音效和人物语音后即可连播');
+  if(u.auto){u.auto=false;return app.redraw(true)}
+  app.voices.stop();return playSet(app,0);
+ }
  if(op==='airJog'&&u.mode==='dial')return tune(app,list[(list.indexOf(u.id)+Number(id)+list.length)%list.length]);
  if(op==='tune')return tune(app,id);
  if(op==='toDial'){app.tuner=initial(s);return app.redraw()}
@@ -176,7 +205,7 @@ export function broadcast(app,op,id){
  if(op==='titleTape'&&s.tapes?.[u.id+u.cut]&&!app.net?.seat){
   app.open('tapeName');document.getElementById('tapeName').select();return;
  }
- if(op==='flipTape'){u.cut=1-u.cut;app.audio.fx('tune');return app.redraw()}
+ if(op==='flipTape'){delete u.index;u.auto=false;u.cut=1-u.cut;app.audio.fx('tune');return app.redraw()}
  if(op==='reserveAir'){
   const a={op:'air',id:u.id};
   if(u.mode==='play'&&clocked(s,u.id,u.cut))a.i=u.cut;
@@ -244,6 +273,14 @@ export function radioFrame(app,now){
   const receiver=document.querySelector('.night-radio');
   const line=app.voices.line;
   const u=app.tuner;
+  if(u.mode==='play'&&u.auto&&line?.id===u.id){
+   if(!line.done)u.changeAt=0;
+   if(line.done&&!u.changeAt)u.changeAt=now+770;
+   if(line.done&&now>=u.changeAt){
+    if(line.failed||u.index===2){u.auto=false;app.redraw(true)}
+    else playSet(app,u.index+1);
+   }
+  }
   if(u.mode==='dial'&&u.nextCue&&u.cue==='call'&&line?.id===u.id&&line.key==='call'&&line.done){
    if(!u.changeAt)u.changeAt=now+300;
    if(now>=u.changeAt){u.nextCue=false;u.cue='request';app.redraw(true)}
