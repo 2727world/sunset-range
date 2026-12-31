@@ -160,7 +160,9 @@ export function receiveTeam(app,v,code){
   const tapes=JSON.stringify(prev.game.tapes)!==JSON.stringify(s.tapes);
   const booking=JSON.stringify(prev.game.today.radio)!==JSON.stringify(s.today.radio);
   if(booking&&app.scene==='field'&&!app.ranch.land||tapes&&['guest','report'].includes(app.scene))app.draw();
-  if((tapes||booking||s.today.letter?.id!==prev.game.today.letter?.id||s.today.group?.n!==prev.game.today.group?.n)&&app.overlay==='night')app.redraw(true);
+  const mix=JSON.stringify(prev.game.today.recording)!==JSON.stringify(s.today.recording);
+  if(app.overlay==='airMap'&&(mix||JSON.stringify(prev.game.today.samples)!==JSON.stringify(s.today.samples)))app.redraw(true);
+  if((mix||tapes||booking||s.today.letter?.id!==prev.game.today.letter?.id||s.today.group?.n!==prev.game.today.group?.n)&&app.overlay==='night')app.redraw(true);
   if(['team','orders','contacts','talk','staff'].includes(app.overlay))app.redraw(true);
   if(app.scene==='counter'&&s.today.hands?.pip?.work.drink!==prev.game.today.hands?.pip?.work.drink)announce(app,'pip','done');
   else if(app.scene==='counter'&&s.today.hands?.pip?.manual&&!prev.game.today.hands?.pip?.manual&&prev.game.today.hands?.pip?.serial)announce(app,'pip','handoff');

@@ -1,3 +1,4 @@
+import {fieldSound} from './field-audio.js';
 import {highlands} from './core/country.js';
 import {reaction} from './core/sizzle.js';
 // The world is synthesized locally. Dialogue reels get a separate mixer strip.
@@ -31,6 +32,7 @@ export class Sound{
   this.bus?.gain.setTargetAtTime(v?.6:0,this.ctx.currentTime,.035);
   this.dialogue?.gain.setTargetAtTime(v?1:0,this.ctx.currentTime,.015);
  }
+ playSample(id,seconds){return fieldSound(this,id,{seconds})?.stop}
  duck(active){
   this.bus?.gain.setTargetAtTime(!this.enabled?0:active?.23:.6,this.ctx.currentTime,active?.042:.22);
  }

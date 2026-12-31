@@ -1,3 +1,4 @@
+import {FieldDeck} from './soundwalk.js';
 import {interview} from './staff.js';
 import {LunchTable} from './takeaway.js';
 import {atEnd,custom,returning,nextDrop} from '../core/freight.js';
@@ -104,6 +105,10 @@ export class Stage{
   w.truck.visible=false;
   try{this.film.render(w.scene,w.camera,{bloom:.058,off:this.prefs.quality!=='high'})}
   finally{w.truck.visible=true}
+ }
+ record(s,u,dt){
+  this.lastTarget='world';
+  (this.deck??=new FieldDeck(this.world)).render(this,s,u,dt);
  }
  interview(s,id,dt){interview(this,s,id,dt)}
  ranch(s,dt,motion,panel,cowId,land,net,offer,preview){

@@ -1,3 +1,5 @@
+import {siteLink} from './soundwalk.js';
+import {soundscapes,mixName} from '../core/soundwalk.js';
 import {people,has} from '../core/catalog.js';
 import {applicants} from '../core/staff.js';
 import {quote,guestQuote} from '../core/script.js';
@@ -22,7 +24,7 @@ export function stationButton(s){
 export function radioLink(s){
  const id=s.today.radio?.id;
  return '<button type="button" data-c="night" class="night-menu">'+ico(id?'CassetteTape':'Radio',25)+
-  '<span><b>'+(id?'首桌 · '+seatName(s):'七号夜台 · 用汉堡换一段故事')+'</b><small>'+
+  '<span><b>'+(id?'首桌 · '+seatName(s)+(mixName(s)?'　♪ '+mixName(s):''):'七号夜台 · 用汉堡换一段故事')+'</b><small>'+
   (id?'开店后自由搭配，做出任一面的两种味道。点这里换人或取消。':'今日连线　'+onAir(s).map(k=>people[k].name).join(' / ')+'　·　已收录 '+tapesOf(s)+'/16')+'</small></span>'+ico('ChevronRight')+'</button>';
 }
 export function radioReport(s){
@@ -58,7 +60,7 @@ function airwaves(app){
  return display(s,id)+'<div class="radio-presets">'+cast+'</div>'+
  '<section class="caller-copy"><div class="air-title"><b>'+stories[id].title+'</b>'+repeat(app)+'</div>'+
  '<p>'+spoken(id,key,'radio')+'</p><div class="side-lines">'+paths+'</div>'+
- '<div class="air-directions">'+ico('ChefHat',17)+'<span>'+(current?'首桌已留给'+people[id].name+'。开店后选一面做，另一面留待下次。':'先留首桌，夜里亲手做一个汉堡。成品的味道决定故事往哪边走。')+'</span></div></section>';
+ '<div class="air-directions">'+ico('ChefHat',17)+'<span>'+(current?'首桌已留给'+people[id].name+'。开店后选一面做，另一面留待下次。':'先留首桌，夜里亲手做一个汉堡。成品的味道决定故事往哪边走。')+'</span></div></section>'+siteLink(s);
 }
 function cassette(s,id,cut,large=false){
  const rec=clocked(s,id,cut);
@@ -81,7 +83,7 @@ function player(app){
  return '<section class="air-player"><div><div class="tape-slot">'+cassette(s,id,cut,true)+'</div><div class="tape-actions">'+control+'</div></div>'+
  '<div class="tape-inside"><small>'+people[id].name+'　/　'+story.title+'</small><div class="air-title"><b>'+faceName(cut)+' 面 · '+(rec?esc(rec.title):'未收录')+'</b>'+repeat(app)+'</div>'+
  '<p>'+spoken(id,rec?(cut?'b':'a'):'request',rec?'tape':'radio',rec?.ambience||'')+'</p><div class="side-hint">'+face(cut)+'<span>'+toneList(hint)+'</span></div>'+
- (rec?'<small>第 '+rec.day+' 天首录　·　出餐 '+rec.plays+' 次　·　最高 '+rec.best+' 分</small><div class="air-recipe"><b>最初的配方</b><span>'+esc(recipeText(rec.recipe))+'</span></div>':
+ (rec?'<small>第 '+rec.day+' 天首录　·　出餐 '+rec.plays+' 次　·　最高 '+rec.best+' 分'+(rec.ambience?'　·　现场声　'+soundscapes[rec.ambience].label:'')+'</small><div class="air-recipe"><b>最初的配方</b><span>'+esc(recipeText(rec.recipe))+'</span></div>':
   tip(selectable?'留给这位客人一桌，做出上面这两种味道，就能听到这一面。':'等今天的节目轮换。每四天会有八位街坊全部来电一次。','Radio'))+
  '</div></section>';
 }

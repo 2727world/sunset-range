@@ -4,10 +4,12 @@ export const soundscapes={
  barn:{title:'草尖上的铜铃',place:'围场',label:'牛铃',icon:'Beef',tip:'三头牛轮流抬头。跟着亮圈找响铃的那一头。'},
  sky:{title:'野雁过谷仓',place:'谷仓上空',label:'雁鸣',icon:'Wind',tip:'领头雁带着雁群划过屋脊，顺着它的飞行方向拖动。'},
  porch:{title:'风从门廊来',place:'木屋',label:'风铃',icon:'Home',tip:'风会依次吹响三串铜管，留心下一串晃动的方向。'},
- road:{title:'公路上的晚班车',place:'七号街',label:'车声',icon:'Truck',tip:'盯住车头的光圈。车开过时，按着跟它一起移动。'}
+ road:{title:'公路上的晚班车',place:'七号街',label:'车声',icon:'Truck',tip:'盯住车身的光圈。车开过时，按着跟它一起移动。'}
 };
 export const soundSites=Object.keys(soundscapes);
 export const length=12,interval=.125,points=length/interval;
+export const minimum=16,hiFi=27,startDelay=length*.95-.56;
+export const walkScale=(w,h)=>Math.min(.412*w,.642*h);
 const glyphs='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
 const near=(x,a,b)=>x>=a&&x<=b;
 const whole=(n,a,b)=>Number.isSafeInteger(n)&&near(n,a,b);
@@ -55,7 +57,7 @@ export function rateSample(s,site,trace){
  if(!has(soundscapes,site)||typeof trace!=='string'||trace.length!==points*2||!/^([\w-]{2}|\.\.)+$/.test(trace))return;
  const score=[0,0,0];
  for(let i=0;i<points;i++)score[Math.floor(i/32)]+=pointScore(s,site,i,trace.slice(i*2,i*2+2));
- const caught=score.filter(v=>v>=16).length,clean=score.every(v=>v>=27);
+ const caught=score.filter(v=>v>=minimum).length,clean=score.every(v=>v>=hiFi);
  return {source:site,done:caught>=2,clean,caught,score};
 }
 export const sampleBonus=v=>!v?.done?0:v.clean?8:5;
@@ -85,7 +87,7 @@ export function micAction(s,a,seat){
  }
  if(!prior||prior.source!==site||a.serial!==prior.serial||prior.closed)return '拾音已经结束，请重新开始';
  if(a.task==='cancel'){prior.closed=true;return ''}
- if(a.task!=='finish'||s.minute-prior.start<length*.95-.56)return '等待三个声段结束';
+ if(a.task!=='finish'||s.minute-prior.start<startDelay)return '等待三个声段结束';
  const result=rateSample(s,site,a.value);
  if(!result)return '录音不完整，请重试';
  prior.closed=true;

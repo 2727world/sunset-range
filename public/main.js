@@ -1,3 +1,4 @@
+import {micCommand,micOps,recordPanel,sitePanel,stopRecording,recordFrame,micRunning} from './ui/soundwalk.js';
 import {broadcast,radioFrame,nightPanel,airOps,namePanel,announce} from './ui/broadcast.js';
 import {staffCommand,staffOps,staffPanel} from './ui/staff.js';
 import {doorstep} from './core/takeaway.js';
@@ -76,7 +77,7 @@ class RangeApp{
  get world(){return this.stage?.world}
  get game(){return this.mode==='net'?this.net?.game:this.s}
  get live(){return this.mode==='play'||this.mode==='net'}
- get paused(){return this.mode==='play'&&(this.scene==='slice'||!!this.overlay||this.s?.review||this.s?.state==='report'||this.s?.awaitGuest)}
+ get paused(){return this.mode==='play'&&(this.scene==='slice'||!!this.overlay&&!micRunning(this)||this.s?.review||this.s?.state==='report'||this.s?.awaitGuest)}
  setPrefs(){
   document.documentElement.classList.toggle('calm',!this.prefs.motion);
   document.documentElement.classList.toggle('touch',this.prefs.touch==='on'||this.prefs.touch==='auto'&&compact());
@@ -98,15 +99,17 @@ class RangeApp{
   this.toastTimer=setTimeout(()=>el.className='',warn?3500:2350);
  }
  open(key){
+  if(this.overlay==='record'&&key!=='record')this.back();
   this.releasePour?.();this.resetKeys();
   if(this.overlay!==key)this.path.push(key);
   this.redraw();
  }
  back(){
   if(!this.overlay)return;
+  if(this.overlay==='record')stopRecording(this);
   this.path.pop();this.redraw();this.time=performance.now();
  }
- clearModal(){this.voices.stop();this.path=[];$('hud').inert=false;$('overlay').replaceChildren();this.time=performance.now()}
+ clearModal(){if(this.mic)stopRecording(this);this.voices.stop();this.path=[];$('hud').inert=false;$('overlay').replaceChildren();this.time=performance.now()}
  confirm(title,message,then,cta='确认'){
   this.question={title,message,then,cta};this.open('confirm');
  }
@@ -114,6 +117,8 @@ class RangeApp{
   const target=$('overlay'),which=this.overlay;
   const prev=target.querySelector('.sheet-body'),scroll=keep?prev?.scrollTop||0:0;
   let html='';
+  if(which==='record')html=recordPanel(this);
+  if(which==='airMap')html=sitePanel(this);
   if(which==='night')html=nightPanel(this);
   if(which==='tapeName')html=namePanel(this);
   if(which==='staff')html=staffPanel(this);
@@ -329,6 +334,10 @@ class RangeApp{
      trip.herd.every(c=>c.ate&&c.drank);
     if(rested||!trip)this.restedTrip=trip;
     if(rested||now>this.nextSave){this.nextSave=now+12000;this.store(true)}
+   }
+   if(this.overlay==='record'){
+    if(this.net)sendPose(this,{},now);
+    recordFrame(this,now,raw);return;
    }
    if(this.overlay==='staff'){
     if(this.net)sendPose(this,{},now);
@@ -566,6 +575,9 @@ class RangeApp{
   const former=fieldOps.has(a.op)?structuredClone(s.farm):null;
   const err=action(s,a);
   if(err){this.toast(err,true);return}
+  if(a.op==='soundwalk'){
+   this.store(true);if(a.task==='mix')this.redraw(true);return;
+  }
   if(a.op==='air'||a.op==='nameTape'){
    this.audio.fx(a.op==='nameTape'?'tune':'chime');this.store(true);
    if(!s.k||s.review)this.draw();
@@ -747,6 +759,7 @@ class RangeApp{
    return this.confirm(host?'解散协作牧场？':'离开协作牧场？',host?'所有伙伴都会退出，未结算的进度将丢失。单人存档不受影响。':'其他伙伴仍可继续。离开后本场不能再次加入。',()=>this.home(),host?'解散房间':'离开');
   }
   if(this.mode==='net'&&op==='account')return this.open('team');
+  if(micOps.has(op))return micCommand(this,op,id);
   if(airOps.has(op))return broadcast(this,op,id);
   if(op==='autoCalls'){
     this.prefs.calls=this.prefs.calls===false;this.setPrefs();this.redraw(true);return;
