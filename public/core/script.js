@@ -11,6 +11,19 @@ export const script=Object.fromEntries(Object.entries(cast).map(([id,speech])=>{
 export function quote(id,key){
  return has(script,id)&&has(script[id],key)?script[id][key]:'';
 }
+export function handCue(s,id,v,mode){
+ if(!v)return 'hello';
+ if(v.paused)return 'rest';
+ if(id==='luz'){
+  if(v.mode!=='beds'&&s.feedStock<1&&s.herd.some(c=>c.age<3&&!c.fed))return 'empty';
+  if(mode!=='nursery'&&s.today.mucked&&v.work.bedStall)return 'done';
+ }
+ if(id==='cole'){
+  if(s.outing&&mode!=='rear')return 'trail';
+  if(!s.outing&&s.today.pasture&&!s.today.pasture.abort&&(v.work.calm||v.work.bring))return 'done';
+ }
+ return mode;
+}
 export function guestQuote(s,t){
  const id=t.person;
  if(t.air)return t.rerun?'usual':'request';

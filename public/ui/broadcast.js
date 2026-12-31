@@ -2,12 +2,14 @@ import {siteLink} from './soundwalk.js';
 import {soundscapes,mixName} from '../core/soundwalk.js';
 import {people,has} from '../core/catalog.js';
 import {applicants} from '../core/staff.js';
-import {quote,guestQuote} from '../core/script.js';
+import {neighborAt} from '../core/street.js';
+import {locals} from '../core/community.js';
+import {handCue,quote,guestQuote} from '../core/script.js';
 import {stories,dial} from '../core/stories.js';
 import {tapeTitle,onAir,listenerList,tapesOf,heard,faceName,tapeKey,toneList,recipeText} from '../core/radio.js';
 import {durationOf,levelOf} from '../voice.js';
 import {button as b,iconBtn as ib,esc,ico,dialog,tip} from './kit.js';
-import {spoken} from './speech.js';
+import {greetingKey,spoken} from './speech.js';
 
 const active=s=>s.state==='ranch'&&!s.outing&&!s.today.route;
 const caller=s=>s.today.radio?.id||onAir(s).sort((a,b)=>heard(s,a)-heard(s,b))[0];
@@ -58,7 +60,8 @@ function airwaves(app){
  const cast=list.map(k=>'<button class="show-preset" data-c="tune/'+k+'" style="--dye:'+color[k]+'" aria-pressed="'+(id===k)+'"><span>'+station(k)+'</span><b>'+people[k].name+'</b><small>'+stories[k].tag+'</small>'+ico(book?.id===k?'CheckCircle2':'Radio',15)+'</button>').join('');
  const paths=stories[id].paths.map((p,i)=>'<div class="side-hint">'+face(i)+'<span>'+toneList(p)+'</span>'+ico(clocked(s,id,i)?'Check':'Lock',14)+'</div>').join('');
  return display(s,id)+'<div class="radio-presets">'+cast+'</div>'+
- '<section class="caller-copy"><div class="air-title"><b>'+stories[id].title+'</b>'+repeat(app)+'</div>'+
+ '<section class="caller-copy"><div class="air-title"><b>'+stories[id].title+'</b><div>'+
+ b('tune/'+id,key==='request'?'听来电':'听心愿','AudioLines','tiny clear')+repeat(app)+'</div></div>'+
  '<p>'+spoken(id,key,'radio')+'</p><div class="side-lines">'+paths+'</div>'+
  '<div class="air-directions">'+ico('ChefHat',17)+'<span>'+(current?'首桌已留给'+people[id].name+'。开店后选一面做，另一面留待下次。':'先留首桌，夜里亲手做一个汉堡。成品的味道决定故事往哪边走。')+'</span></div></section>'+siteLink(s);
 }
@@ -139,8 +142,15 @@ export function broadcast(app,op,id){
  if(op==='night'){
   if(!active(s)||app.ranch.land||app.world.driving)return app.toast('回牧场、下车后再打开电台');
   const current=app.notice?.key==='call'&&app.notice.id;
-  silence(app);app.tuner=initial(s);
-  if(current===app.tuner.id||s.today.radio)app.tuner.cue='request';
+  app.tuner=initial(s);
+  if(current===app.tuner.id&&app.voices.line?.key==='call'&&!app.voices.line.done){
+   // Opening the receiver halfway through a sentence continues the same take.
+   app.notice=null;document.getElementById('radioNotice')?.remove();
+   app.tuner.nextCue=true;
+  }else{
+   silence(app);
+   if(current===app.tuner.id||s.today.radio)app.tuner.cue='request';
+  }
   return app.open('night');
  }
  if(op==='tapes'){
@@ -189,12 +199,43 @@ export function announce(app,id,key,kind='hand'){
 }
 function renderNotice({id,key,kind}){
  const air=kind==='air',name=(people[id]||applicants[id]).name;
- const heading=air?'FM '+station(id)+'　·　'+name+' 来电':name+'　·　'+(kind==='guest'?'客人点单':applicants[id].job);
+ const heading=air?'FM '+station(id)+'　·　'+name+' 来电':name+'　·　'+(kind==='guest'?'客人点单':kind==='street'?locals[id].shop:applicants[id].job);
  const node=document.createElement('aside');
  node.id='radioNotice';node.className='radio-notice '+kind;
  node.innerHTML='<button data-c="'+(air?'night':'repeatNotice')+'"><b><i></i>'+heading+'</b><span>'+esc(quote(id,key))+'</span>'+
    (air?'<small>听心愿，留首桌 '+ico('ChevronRight',14)+'</small>':'')+'</button>'+ib('dismissAir','X','收起','clear tiny');
  document.getElementById('hud').append(node);
+}
+// A worker speaks after actual work, not after the hire button. Queue
+// only changes witnessed in this session so reloading never replays work.
+function dayVoices(app,s,day,now){
+ let state=app.voiceDay;
+ const away=!!s.outing;
+ if(state?.day!==day){
+  state=app.voiceDay={day,away,laid:!!s.today.mucked,queue:[],said:new Set(),after:now+900};
+ }
+ if(s.state!=='ranch'){state.queue.length=0;return}
+ const check=id=>{
+  const v=s.today.hands?.[id];
+  if(v&&handCue(s,id,v,v.mode)==='done'&&!state.queue.includes(id))state.queue.push(id);
+ };
+ if(!state.laid&&s.today.mucked)check('luz');
+ if(state.away&&!away)check('cole');
+ state.away=away;state.laid=!!s.today.mucked;
+ if(app.overlay||away||app.ranch.land||s.today.route||app.world.driving||!['field','shed'].includes(app.scene))return;
+ if(app.notice||app.voices.line&&!app.voices.line.done||now<state.after)return;
+ if(state.queue.length){
+  const id=state.queue.shift();
+  announce(app,id,'done');state.after=now+6200;return;
+ }
+ if(app.scene!=='field'||s.minute>=1340||now<(state.checkAt||0))return;
+ state.checkAt=now+180;
+ const p=app.world.person,id=neighborAt(p.x,p.z);
+ if(!id||state.said.has(id))return;
+ const actor=app.world.keepers?.[id];
+ if(!actor||Math.hypot(actor.x-p.x,actor.z-p.z)>4.64)return;
+ state.said.add(id);state.after=now+11700;
+ announce(app,id,greetingKey(s,id,true),'street');
 }
 export function radioFrame(app,now){
  const s=app.game;
@@ -202,6 +243,11 @@ export function radioFrame(app,now){
  if(app.overlay==='night'){
   const receiver=document.querySelector('.night-radio');
   const line=app.voices.line;
+  const u=app.tuner;
+  if(u.mode==='dial'&&u.nextCue&&u.cue==='call'&&line?.id===u.id&&line.key==='call'&&line.done){
+   if(!u.changeAt)u.changeAt=now+300;
+   if(now>=u.changeAt){u.nextCue=false;u.cue='request';app.redraw(true)}
+  }
   if(receiver&&now>=(app.vuAt||0)){
    app.vuAt=now+55;
    const playing=!!line?.envelope&&!line.done;
@@ -211,7 +257,7 @@ export function radioFrame(app,now){
  }
  const n=app.notice;
  if(n){
-  if(app.overlay||n.day!==s.day||n.scene!==app.scene||n.kind==='air'&&(!active(s)||app.world.driving||app.ranch.land)||document.hidden){
+  if(app.overlay||n.day!==s.day||n.scene!==app.scene||n.kind==='street'&&neighborAt(app.world.person.x,app.world.person.z)!==n.id||n.kind==='air'&&(!active(s)||app.world.driving||app.ranch.land)||document.hidden){
    // The new panel may already be playing the same actor.
    if(app.overlay){app.notice=null;document.getElementById('radioNotice')?.remove()}else silence(app);
   }else{
@@ -228,6 +274,7 @@ export function radioFrame(app,now){
    if(app.prefs.calls!==false)announce(app,caller(s),'call','air');
   }
  }
+ dayVoices(app,s,day,now);
  if(app.net&&app.scene==='counter'&&s.ticket&&!app.overlay){
   const order=day+'/'+s.ticket.id;
   if(order!==app.toldOrder){

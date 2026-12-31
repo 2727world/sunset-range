@@ -4,7 +4,7 @@ import {readFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {Voices,take,durationOf,levelOf,mouthEnvelope,speakingPose} from '../public/voice.js';
 import {reels,reelRate,transcriptHash} from '../public/voice-index.js';
-import {script,quote} from '../public/core/script.js';
+import {script,quote,handCue} from '../public/core/script.js';
 import {talkLines} from '../public/core/dialogue.js';
 import {askKey,spoken} from '../public/ui/speech.js';
 import {createSave} from '../public/core/life.js';
@@ -97,4 +97,16 @@ test('no fetch when muted, no speech on a late load, missing clips can be retrie
  const failed=v.say('tom','life',prefs);wait[1](false);await failed;assert.ok(v.line.failed);
  const retry=v.say('tom','life',prefs,true);wait[2]();await retry;
  assert.equal(nodes.length,1);v.stop();assert.ok(nodes[0].stopped);
+});
+
+test('workers only report a job they actually finished, and rest and missing feed take priority',()=>{
+ const s={today:{},herd:[{age:1,fed:false}],feedStock:2};
+ const a={mode:'care',work:{}},b={mode:'patrol',work:{}};
+ const nurse=()=>handCue(s,'luz',a,a.mode),herder=()=>handCue(s,'cole',b,b.mode);
+ assert.equal(nurse(),'care');s.today.mucked=true;assert.equal(nurse(),'care');
+ a.work.bedStall=2;assert.equal(nurse(),'done');s.feedStock=0;assert.equal(nurse(),'empty');
+ a.paused=true;assert.equal(nurse(),'rest');
+ b.work.calm=1;s.outing={};assert.equal(herder(),'trail');
+ s.outing=null;s.today.pasture={abort:true};assert.equal(herder(),'patrol');
+ s.today.pasture.abort=false;assert.equal(herder(),'done');
 });

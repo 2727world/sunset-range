@@ -193,7 +193,7 @@ class RangeApp{
  }
  async ensureStage(onlyKitchen=false,needTrail=false){
   const show=(msg,progress)=>{$('hud').innerHTML=loading(msg,progress)};
-  this.mode='loading';this.scene='loading';this.clearModal();this.toldOrder=null;this.lastRadioDay=null;this.notice=null;this.dueRadio=null;
+  this.mode='loading';this.scene='loading';this.clearModal();this.toldOrder=null;this.lastRadioDay=null;this.voiceDay=null;this.notice=null;this.dueRadio=null;
   $('stage').hidden=true;$('cover').hidden=false;$('game').className='';
   document.documentElement.classList.remove('kitchen');
   show('准备进入暮野牧场',6);await gesture();

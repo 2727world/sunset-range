@@ -1,3 +1,4 @@
+import {handCue} from '../core/script.js';
 import {spoken} from './speech.js';
 import {applicants,ids,staffAt,recordOf,skill,staffLine,tallyLine} from '../core/staff.js';
 import {clock} from '../core/catalog.js';
@@ -26,13 +27,6 @@ function status(s,id,v){
  if(id==='cole')return s.today.camp?'已有牛群驻牧，回牧场后再安排下次出发':'出牧后自动跟队，守在慢牛身后。你负责选牧地、带路和归栏。';
  const {orders}=servicePlan(s);
  return '今晚计划 '+orders+' 桌，预计少付外包费 '+money(orders?8+2*orders:0)+'。工钱另计。';
-}
-export function handCue(s,id,v,mode){
- if(!v)return 'hello';
- if(v.paused)return 'rest';
- if(id==='luz'&&v.mode!=='beds'&&s.feedStock<1&&s.herd.some(c=>c.age<3&&!c.fed))return 'empty';
- if(id==='cole'&&s.outing&&mode!=='rear')return 'trail';
- return mode;
 }
 function reason(app,id,v){
  const s=app.game;
