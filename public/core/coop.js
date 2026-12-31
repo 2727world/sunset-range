@@ -23,7 +23,7 @@ export const roomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>
 export const validCode=v=>typeof v==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(v);
 const seatNumber=i=>Number.isInteger(i)&&i>=0&&i<seats;
 const hostOnly=new Set(['air','nameTape','staff','recallCamp','invite','open','limit','sleep','closeDay','end','refuse','next','morning','stable','abandonTrail','silo','keep','contract','sellCut','sellFrozen','convoy','repay','restart','advance']);
-const ranchOps=new Set(['air','nameTape','staff','recallCamp','visit','wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
+const ranchOps=new Set(['soundwalk','air','nameTape','staff','recallCamp','visit','wear',...cleaningOps,...yardOps,...barnOps,...prepOps,...fieldOps,...trailWords,'packLunch','unpack','silo','invite','convoy','cow','chore','buy','keep','contract','source','stock','upgrade',
  'thaw','combine','repay','sellFrozen','saveRecipe','aging','sellCut','feature','menu','price','limit','advance','open','sleep']);
 const panOps=new Set(['drop','transfer','flip','press','lid','lift','season','discard']);
 const kitchenOps=new Set(['useCup',...panOps,...sideOps,'heat','probe','toast','takeToast','binToast','add','close','undo','clear','deliver','refuse','next','end']);
@@ -90,6 +90,10 @@ function scope(s){
 }
 function guard(s,a){
  const k=s?.k,op=a.op;
+ if(op==='soundwalk'){
+  const m=s.today.mics?.[a.seat];
+  return a.task==='mix'?s.today.recording?.source||'':[m?.serial,m?.closed].join('/');
+ }
  if(op==='nameTape')return s.tapes?.[a.id]?.title||'';
  if(op==='air')return [s.today.radio?.id,s.today.radio?.rerun,s.today.letter?.id,s.today.group?.n].join('/');
  if(op==='staff'||op==='useCup')return [s.money,s.today.handRev,s.today.hands?.pip?.serial].join('/');
@@ -235,6 +239,7 @@ export function command(m,i,raw){
   const v=raw[k];
   if(v===null||typeof v==='boolean'||Number.isFinite(v)||typeof v==='string'&&v.length<=56)a[k]=v;
  }
+ if(op==='soundwalk'&&a.task==='finish'&&typeof raw.value==='string'&&raw.value.length===192)a.value=raw.value;
  if(op==='invite'){
   for(const key of ['title','bun','cheese','veg','sauce'])if(typeof raw[key]==='string'&&raw[key].length<=24)a[key]=raw[key];
   a.rerun=raw.rerun===true;

@@ -1,3 +1,4 @@
+import {micAction} from './soundwalk.js';
 import {bookAir,airTicket,pressTape,nameTape,tapesOf} from './radio.js';
 import {manage,staffClock,staffAt,applicants,drinkWork,handlesDrinks,manualCup,releaseCup,endCup,heldCup} from './staff.js';
 import {takeCall,boxMeal,handMeal,cookMeal,openBox,cancelMeal,completedMeals,outsideLine} from './takeaway.js';
@@ -225,6 +226,7 @@ export function ranchAction(s,a,seat=0,seats=[0]) {
    if(!err){work(s,custom(r)?backHome(r)?5:21:35,1.1);log(s,(backHome(r)?'返程到镇':'亲自送货')+'，收到 $'+Math.round(s.money-cash))}
    return err;
  }
+ if(a.op==='soundwalk'&&!s.outing)return micAction(s,a,seat);
  if(a.op==='air'){
    const error=bookAir(s,a,seat);
    if(!error)log(s,a.id==='cancel'?'七号夜台 · 已腾出首桌。':'七号夜台 · 首桌留给'+people[a.id].name+'，用味道选故事。');

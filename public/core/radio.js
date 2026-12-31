@@ -1,4 +1,5 @@
 import {stories} from './stories.js';
+import {soundSites,validSamples,sampleBonus} from './soundwalk.js';
 import {roll,pantry,styles,section,labels,has,idName} from './catalog.js';
 import {charFlavor,meatFlaws} from './fire.js';
 import {menuPrice} from './kitchen.js';
@@ -155,7 +156,7 @@ export function pressTape(s,r){
  const recipe=recipeOf(v),remake=rerun===v.cut&&old&&sameRecipe(old.recipe,recipe);
  const farm=v.meat.every(x=>x.own)||s.k.stack.some(x=>x.farmCent!=null);
  const sample=s.today.recording;
- const extra=sample?.done?sample.clean?8:5:0;
+ const extra=sampleBonus(sample);
  const bonus=8+(!old?6:remake?5:0)+(farm?3:0)+extra;
  const record=book[key]={
   day:old?.day??s.day,last:s.day,plays:(old?.plays||0)+1,best:Math.max(r.score,old?.best||0),
@@ -173,8 +174,8 @@ function validRecipe(q){
   ['pepper','onion','toast'].every(k=>typeof q[k]==='boolean');
 }
 const int=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
-export const soundSites=['barn','porch','wind','road','hill','creek'];
 export function validRadio(s){
+ if(!validSamples(s.today)||!validSamples(s.summary))return false;
  const b=s.today.radio,book=s.tapes,record=x=>x&&typeof x==='object'&&!Array.isArray(x);
  if(book!==undefined&&(!record(book)||Object.entries(book).some(([k,v])=>
   !has(stories,k.slice(0,-1))||!/[01]$/.test(k)||!record(v)||!int(v.day,1,s.day)||!int(v.last,v.day,s.day)||
