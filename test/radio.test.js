@@ -135,6 +135,22 @@ test('a second cook can finish the recipe while bookings and naming stay with th
  assert.ok(run(2,{op:'nameTape',id:'sam0',value:'x'}));
  assert.equal(run(0,{op:'nameTape',id:'sam0',value:'山谷小馆'}),'');
  assert.ok(isView(json(view(m,3))));check(s);
+ for(const [guest,veg] of [['ray',['onion','pepper']],['ben',['pepper','bacon']]]){
+  const next={op:'next',id:'relay'};
+  const before=json(s);
+  assert.ok(run(3,next));
+  assert.deepEqual(json(s),before);
+  const queued=intent(view(m,0),next);
+  assert.equal(run(0,next),'');
+  assert.ok(command(m,0,queued),'do not skip a table on a delayed repeat');
+  check(s);assert.equal(s.ticket.person,guest);assert.ok(s.ticket.air);
+  for(let i=0;i<4;i++)assert.ok(isView(json(view(m,i))));
+  cook({...s,ticket:{...s.ticket,veg}},a=>run(a.op==='add'?3:2,a),dt=>advance(m,dt));
+  assert.equal(run(1,{op:'deliver'}),'');check(s);
+  assert.ok(s.review.air.bridge>0);
+ }
+ assert.deepEqual(s.showcase.keys,['sam0','ray1','ben0']);
+ for(let i=0;i<4;i++)assert.ok(isView(json(view(m,i))));
 });
 
 function chain(id='sam',seats=3){
@@ -174,12 +190,14 @@ test('passing a flavour through three plates yields a best set, unique recording
  assert.equal(s.review.air.bridge,4);assert.equal(s.review.air.bonus,21);
  act(s,'next',{id:'relay'});touchSide(s,0);
  assert.equal(s.review.air.bridge,8);assert.equal(s.review.air.bonus,25);
- assert.deepEqual(s.showcase,{day:1,keys:['sam0','ray1','ben0'],reward:63});
+ assert.deepEqual(s.showcase,{day:1,keys:['sam0','ray1','ben0'],beds:[null,null,null],reward:63});
  assert.equal(program(s.today).length,3);assert.ok(!passOffer(s));
  assert.ok(action(s,{op:'next',id:'relay'}));
  act(s,'next');check(s);assert.equal(s.state,'report');
  assert.equal(program(s.summary).length,3);
- for(const change of [copy=>copy.showcase.reward=100,copy=>copy.showcase.keys[0]='ray1',
+ for(const change of [copy=>copy.showcase.reward=100,copy=>copy.showcase.reward=62,
+  copy=>copy.showcase.beds=['sky',null,null],copy=>copy.showcase.beds=[null,'sky',null],
+  copy=>copy.showcase.keys[0]='ray1',
   copy=>copy.summary.relay[1].from='jo',copy=>copy.summary.relay[1].via='toast',
   copy=>copy.summary.relay[0].result.turn=3,copy=>copy.summary.relay[1].result.bridge=4]){
   const copy=json(s);change(copy);assert.ok(!validSave(copy));
@@ -203,4 +221,24 @@ test('a full night draws once from each different field recording, selected clip
  assert.equal(fieldTrack(s,0).source,'porch');
  assert.equal(fieldTrack(s,1).source,'barn');assert.equal(fieldTrack(s,2).source,'sky');
  assert.equal(fieldTrack(s,3),undefined);
+});
+
+test('the best set keeps its original field mix through a new take on a later night',()=>{
+ const s=createSave(222);
+ const take=source=>({source,caught:3,clean:true,done:true,seat:0});
+ s.today.samples={barn:take('barn'),sky:take('sky')};
+ s.today.recording=take('sky');
+ act(s,'air',{id:'sam'});act(s,'limit',{value:3});act(s,'open');touchSide(s,0);
+ act(s,'next',{id:'relay'});touchSide(s,1);
+ act(s,'next',{id:'relay'});touchSide(s,0);
+ act(s,'next');check(s);
+ const best=json(s.showcase);
+ assert.deepEqual(best.beds,['sky','barn',null]);assert.equal(best.reward,79);
+ act(s,'morning');s.today.samples={road:take('road')};s.today.recording=take('road');
+ act(s,'air',{id:'sam',i:0});act(s,'limit',{value:1});act(s,'open');touchSide(s,0);
+ assert.equal(s.tapes.sam0.ambience,'road');assert.deepEqual(s.showcase,best);
+ act(s,'next');check(s);
+ for(const beds of [['bad',null,null],['sky','sky',null],['sky',null],['sky',null,'road']]){
+  const copy=json(s);copy.showcase.beds=beds;assert.ok(!validSave(copy));
+ }
 });

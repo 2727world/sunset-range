@@ -65,9 +65,10 @@ function airwaves(app){
  const list=onAir(s),current=book?.id===id;
  const key=u.cue||'request';
  const cast=list.map(k=>'<button class="show-preset" data-c="tune/'+k+'" style="--dye:'+color[k]+'" aria-pressed="'+(id===k)+'"><span>'+station(k)+'</span><b>'+people[k].name+'</b><small>'+stories[k].tag+'</small>'+ico(book?.id===k?'CheckCircle2':'Radio',15)+'</button>').join('');
+ const title=(list.includes(id)?'':people[id].name+' · ')+stories[id].title;
  const paths=stories[id].paths.map((p,i)=>'<div class="side-hint">'+face(i)+'<span>'+toneList(p)+'</span>'+ico(clocked(s,id,i)?'Check':'Lock',14)+'</div>').join('');
  return display(s,id)+'<div class="radio-presets">'+cast+'</div>'+
- '<section class="caller-copy"><div class="air-title"><b>'+stories[id].title+'</b><div>'+
+ '<section class="caller-copy"><div class="air-title"><b>'+title+'</b><div>'+
  b('tune/'+id,key==='request'?'听来电':'听心愿','AudioLines','tiny clear')+repeat(app)+'</div></div>'+
  '<p>'+spoken(id,key,'radio')+'</p><div class="side-lines">'+paths+'</div>'+
  '<div class="air-directions">'+ico('ChefHat',17)+'<span>'+(current?'首桌已留给'+people[id].name+'。做出一面后，还能把味道传给下一桌。':'先留首桌，夜里亲手做一个汉堡。成品的味道决定故事往哪边走。')+'</span></div></section>'+siteLink(s);
@@ -107,12 +108,13 @@ function shelf(app){
 }
 function player(app){
  const s=app.game,u=app.tuner,{id,cut}=u,rec=clocked(s,id,cut),story=stories[id];
+ const bed=u.index!=null&&s.showcase?.beds?s.showcase.beds[u.index]:rec?.ambience;
  const hint=mood(id,cut),selectable=listenerList(s).includes(id),canName=!app.net?.seat;
  const control=rec?b('flipTape','翻到 '+faceName(1-cut)+' 面','RotateCw','slim')+(canName?b('titleTape','起菜名','NotebookPen','slim'):''):b('flipTape','翻到 '+faceName(1-cut)+' 面','RotateCw','slim');
  return playlist(s,u)+'<section class="air-player"><div><div class="tape-slot">'+cassette(s,id,cut,true)+'</div><div class="tape-actions">'+control+'</div></div>'+
  '<div class="tape-inside"><small>'+people[id].name+'　/　'+story.title+'</small><div class="air-title"><b>'+faceName(cut)+' 面 · '+(rec?esc(rec.title):'未收录')+'</b>'+repeat(app)+'</div>'+
- '<p>'+spoken(id,rec?(cut?'b':'a'):'request',rec?'tape':'radio',rec?.ambience||'')+'</p><div class="side-hint">'+face(cut)+'<span>'+toneList(hint)+'</span></div>'+
- (rec?'<small>第 '+rec.day+' 天首录　·　出餐 '+rec.plays+' 次　·　最高 '+rec.best+' 分'+(rec.ambience?'　·　现场声　'+soundscapes[rec.ambience].label:'')+'</small><div class="air-recipe"><b>最初的配方</b><span>'+esc(recipeText(rec.recipe))+'</span></div>':
+ '<p>'+spoken(id,rec?(cut?'b':'a'):'request',rec?'tape':'radio',bed||'')+'</p><div class="side-hint">'+face(cut)+'<span>'+toneList(hint)+'</span></div>'+
+ (rec?'<small>第 '+rec.day+' 天首录　·　出餐 '+rec.plays+' 次　·　最高 '+rec.best+' 分'+(bed?'　·　现场声　'+soundscapes[bed].label:'')+'</small><div class="air-recipe"><b>最初的配方</b><span>'+esc(recipeText(rec.recipe))+'</span></div>':
   tip(selectable?'留给这位客人一桌，做出上面这两种味道，就能听到这一面。':'等今天的节目轮换。每四天会有八位街坊全部来电一次。','Radio'))+
  '</div></section>';
 }
@@ -132,8 +134,9 @@ function footer(app){
  return back+b('reserveAir',rerun?'复刻 '+faceName(cut)+' 面 · 留首桌':book?'改约'+people[id].name:'首桌留给'+people[id].name,'Utensils','prime');
 }
 export function nightPanel(app){
- const {mode,id}=app.tuner,s=app.game;
- if(mode==='dial'&&!listenerList(s).includes(id))app.tuner.id=caller(s);
+ const {mode}=app.tuner,s=app.game;
+ if(mode==='dial'&&!listenerList(s).includes(app.tuner.id))app.tuner.id=caller(s);
+ const {id}=app.tuner;
  const body=mode==='dial'?airwaves(app):mode==='shelf'?shelf(app):player(app);
  const who=id||Object.keys(s.tapes||{}).sort((a,b)=>s.tapes[b].last-s.tapes[a].last)[0]?.slice(0,-1)||s.today.radio?.id||'sam';
  const intro='<aside class="tv-space"><div id="airMonitor"></div><div class="tv-id"><small>CHANNEL 7　/　'+(mode==='play'?'ARCHIVE':'SUNSET RANGE')+'</small><b>'+people[who].name+'　·　'+people[who].job+'</b></div></aside>';
