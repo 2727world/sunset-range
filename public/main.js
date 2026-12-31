@@ -766,6 +766,11 @@ class RangeApp{
     const f=this.question?.then;this.question=null;this.back();
     if(f)await f();return;
   }
+  if(op==='radioStart'&&this.mode==='home'){
+   await this.start();
+   if(this.mode==='play'&&this.scene==='field'&&!this.overlay)this.click('night');
+   return;
+  }
   if(op==='start')return this.start();
   if(op==='main'||op==='leave')return this.home();
   if(op==='retryWorld')return this.retryWorld?.();

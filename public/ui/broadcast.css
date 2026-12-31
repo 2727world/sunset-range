@@ -234,3 +234,16 @@
  .night-radio .sheet>header .dial-day{display:none}
  .tv-id{bottom:0}
 }
+
+/* Only the small dismiss target intercepts workbench input. */
+#hud #lineView .radio-notice{top:59px;bottom:auto;width:min(405px,93%);max-width:none;pointer-events:none;box-shadow:0 2px 6px #1c100e26}
+#hud #lineView .radio-notice>button:first-child{pointer-events:none;cursor:default;font-size:.83rem;padding:7px 1px 8px 11px;line-height:1.54}
+#hud #lineView .radio-notice b{font-size:inherit}
+#hud #lineView .radio-notice .btn{height:29px;min-height:29px}
+#hud .bay #lineView .radio-notice{top:auto;bottom:12px}
+#hud .bay #lineView:has(.radio-notice) .bay-caption{display:none}
+@media(max-width:600px),(max-height:490px){
+ #hud #lineView .radio-notice{top:45px;width:96%}
+ #hud #lineView .radio-notice>button:first-child{font-size:11.5px;line-height:1.42}
+ #hud .bay #lineView .radio-notice{bottom:7px}
+}

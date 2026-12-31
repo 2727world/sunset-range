@@ -166,6 +166,12 @@ async function team(){
   throw e;
  }
  await b.shot('crew-order');
+ const overlap=await b.p.evaluate(()=>{
+  const text=document.querySelector('#radioNotice')?.getBoundingClientRect();
+  const controls=document.querySelector('.bay-controls').getBoundingClientRect();
+  return !text||text.bottom>controls.top;
+ });
+ assert.equal(overlap,false,'caption should stay above the fryer controls');
  console.log('Simultaneous WebSocket recordings, host mix, synced booking and opening service passed');
 }
 try{

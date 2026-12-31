@@ -107,3 +107,24 @@
 @media(min-aspect-ratio:3/2) and (max-aspect-ratio:17/10){
  #cover{background-position:28% 50%}
 }
+
+/* A short path into the current farm's opening table. */
+.front .front-radio{
+ position:fixed;right:calc(var(--right) + 1.4vw);bottom:calc(var(--bottom) + 5vh);display:flex;align-items:center;gap:13px;
+ padding:11px 15px 11px 12px;border:1px solid #f2d19c66;border-radius:12px;color:#ffefce;text-align:left;
+ background:linear-gradient(110deg,#201817da,#271e19b3);box-shadow:0 6px 18px #1d0c0d44;backdrop-filter:blur(9px)
+}
+.front-radio i{display:grid;place-items:center;width:41px;aspect-ratio:1;background:#e9924736;border:1px solid #efad6592;color:#ffcc85;border-radius:50%}
+.front-radio span{flex:1}
+.front-radio span small{color:#ffc579;letter-spacing:.05em;line-height:1.4;font-size:12px}
+.front-radio b{font-size:15px;font-weight:500}
+.front-radio:hover{background:#2d2219f0;border-color:#ffdfaa}
+@media(max-aspect-ratio:1/1){
+ .front .front-radio{position:static;width:81%;margin-top:3.5cqi;gap:8px;padding:6px 10px;background:#281c17b5}
+ .front-radio i{width:32px}
+ .front-radio span small{font-size:11px}
+ .front-radio b{font-size:13px}
+}
+@media(max-height:620px) and (max-aspect-ratio:1/1),(max-height:460px) and (orientation:landscape){
+ .front .front-radio{display:none}
+}

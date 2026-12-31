@@ -21,6 +21,12 @@ const clocked=(s,id,i)=>s.tapes?.[tapeKey(id,i)];
 const mood=(id,cut)=>stories[id].paths[cut];
 const seatName=(s,id=s.today.radio?.id)=>id?people[id].name+' · '+stories[id].title:'';
 const repeat=(app,key='重听')=>b('repeatVoice',app.prefs.voice&&app.prefs.sound?key:'语音关',app.prefs.voice&&app.prefs.sound?'Volume2':'VolumeX','tiny clear');
+export function frontStation(s){
+ if(s&&(!active(s)||s.minute>=1380))return '';
+ const id=s?caller(s):'sam',book=s?.today.radio;
+ return '<button type="button" class="front-radio" data-c="radioStart" aria-label="进入牧场，收听'+people[id].name+'的故事">'+
+  '<i>'+ico('Radio',23)+'</i><span><small>FM '+station(id)+'　/　七号夜台</small><b>'+people[id].name+' · '+(book?'今晚的预订':stories[id].title)+'</b></span>'+ico('ChevronRight',18)+'</button>';
+}
 export function stationButton(s){
  return b('night','<span>夜台</span> <kbd>R</kbd>','Radio','clear station-open'+(s.today.radio?' booked':''),false,'七号夜台 · '+(seatName(s)||'听一段来电，留一张桌子'));
 }
@@ -165,7 +171,9 @@ export function broadcast(app,op,id){
  if(op==='night'){
   if(!active(s)||app.ranch.land||app.world.driving)return app.toast('回牧场、下车后再打开电台');
   const current=app.notice?.key==='call'&&app.notice.id;
+  app.lastRadioDay=[app.mode,s.run||0,s.day].join(':');
   app.tuner=initial(s);
+  if(!current&&!s.today.radio)app.tuner.nextCue=true;
   if(current===app.tuner.id&&app.voices.line?.key==='call'&&!app.voices.line.done){
    // Opening the receiver halfway through a sentence continues the same take.
    app.notice=null;document.getElementById('radioNotice')?.remove();
@@ -233,7 +241,9 @@ function renderNotice({id,key,kind}){
  node.id='radioNotice';node.className='radio-notice '+kind;
  node.innerHTML='<button data-c="'+(air?'night':'repeatNotice')+'"><b><i></i>'+heading+'</b><span>'+esc(quote(id,key))+'</span>'+
    (air?'<small>听心愿，留首桌 '+ico('ChevronRight',14)+'</small>':'')+'</button>'+ib('dismissAir','X','收起','clear tiny');
- document.getElementById('hud').append(node);
+ // Keep speech inside the 3D viewport. Side-station controls and the
+ // receipt can scroll separately, especially on tall touch screens.
+ (document.getElementById('lineView')||document.getElementById('hud')).append(node);
 }
 // A worker speaks after actual work, not after the hire button. Queue
 // only changes witnessed in this session so reloading never replays work.
