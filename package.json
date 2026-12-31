@@ -31,7 +31,9 @@
     "test:jobs:team": "node test/valley-team.js --staff",
     "test:country:team": "node test/valley-team.js --country",
     "test:valley:team": "node test/valley-team.js",
-    "test:regulars": "node test/regulars.js"
+    "test:regulars": "node test/regulars.js",
+    "test:radio": "node test/frequency.js",
+    "test:radio:team": "node test/frequency.js --team"
   },
   "dependencies": {
     "mysql2": "3.27.0",
