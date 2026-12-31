@@ -130,7 +130,7 @@ class RangeApp{
   if(which==='mealSlip')html=mealSlip(this.game);
   if(which==='pause')html=pause(this.s);
   if(which==='guide')html=guide(this.chapter);
-  if(which==='settings')html=settings(this.prefs);
+  if(which==='settings')html=settings(this.prefs,this.listening);
   if(which==='account')html=accountBox(this.platform,this.s,this.savedText);
   if(which==='lobby')html=lobby(this.platform,this.crewName,this.history);
   if(which==='confirm'){
@@ -241,6 +241,7 @@ class RangeApp{
    }
   }
   if(!s)return;
+  if(!this.overlay&&this.scene==='guest'&&!s.review&&!s.awaitGuest)this.voices.stop();
   if(s.state==='report'){
    this.scene='report';this.showStage(false);this.audio.muteAmbience();
    hud.innerHTML=report(s,this.net);return;
@@ -746,6 +747,7 @@ class RangeApp{
     this.scene==='yard'||this.scene==='field'&&this.game?.today.route?'haul':this.scene==='feed'?'ranch':'start';
    return this.open('guide');
   }
+  if(op==='settings')this.listening=null;
   if(op==='settings'||op==='account')return this.open(op);
   if(op==='sound'||op==='quality'||op==='motion'||op==='control'){
    const p=this.prefs;

@@ -381,11 +381,12 @@ export function bindInput(app){
  window.addEventListener('blur',()=>{tracker=null;app.releasePour();app.resetKeys();clearGrip();stick=null;});
  document.addEventListener('visibilitychange',()=>{
   app.releasePour();app.time=performance.now();app.audio.muteAmbience();app.resetKeys();clearGrip();
+  if(document.hidden)app.voices.stop();
   if(document.hidden&&app.mode==='play'){
    app.store(true);
    if(!app.overlay&&!['report','guest','slice'].includes(app.scene))app.open('pause');
   }
  });
- window.addEventListener('pagehide',()=>{app.releasePour();app.store();app.disconnect()});
+ window.addEventListener('pagehide',()=>{app.voices.stop();app.releasePour();app.store();app.disconnect()});
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();app.store();app.problem(new Error('WebGL context lost'))});
 }
